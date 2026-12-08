@@ -55,6 +55,8 @@ export const CORE_SOURCES = [
 	// fingerprint logic and the incremental stop are upstream's; only the
 	// transport under it is new (cpp/bindings/ble-stream.cpp).
 	'core/libdivecomputer.cpp',
+	// Guesses each tank's gas mix on download, when the preference asks for it.
+	'core/tankgasguess.cpp',
 
 	// Math
 	'core/deco.cpp',

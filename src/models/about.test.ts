@@ -12,8 +12,8 @@ import { aboutRows, licenseNotice, privacyNotice, type AboutInfo } from './about
 const INFO: AboutInfo = {
   appVersion: '1.0.0',
   buildNumber: '7',
-  coreCommit: '0d61c9135',
-  coreVersion: '6.0.5798',
+  coreCommit: '77a85b5db',
+  coreVersion: '6.0.5864',
   sourceUrl: 'https://github.com/agrippa1994/subsurface-mobile',
 };
 
@@ -21,8 +21,8 @@ describe('aboutRows', () => {
   it('names the app build and the core it was built against', () => {
     expect(aboutRows(INFO)).toEqual([
       { label: 'Version', value: '1.0.0 (7)' },
-      { label: 'Subsurface core', value: '6.0.5798' },
-      { label: 'Core commit', value: '0d61c9135' },
+      { label: 'Subsurface core', value: '6.0.5864' },
+      { label: 'Core commit', value: '77a85b5db' },
     ]);
   });
 

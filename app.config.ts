@@ -22,7 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Subsurface',
   slug: 'subsurface-mobile',
-  version: '1.16.0',
+  version: '1.16.1',
   // The app declares every orientation so a tablet can use any, and a phone's
   // dive profile can go full screen when the device is turned
   // (src/hooks/use-landscape.ts). A phone's other screens are held in portrait at
@@ -152,6 +152,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-image',
     'expo-status-bar',
     'expo-sharing',
+    'expo-web-browser',
     // The languages the app speaks (src/i18n). Declaring them lets iOS and
     // Android offer a per-app language in the system settings, and makes the
     // system's own controls (Back, Done, pickers) follow the app's language.
