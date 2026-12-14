@@ -28,6 +28,8 @@ export default {
     inline_other: '{{count}} dives',
   },
   title: {
+    linkDiveMedia: 'Link photos and videos',
+    promotePhotoLinks: 'Update iCloud Photos links',
     addDive: 'Add Dive',
     updateDive: 'Edit {{dive}}',
     deleteDive: 'Delete {{dive}}',
@@ -52,6 +54,8 @@ export default {
     other: 'Change to the Logbook',
   },
   done: {
+    linkDiveMedia: 'Photos and videos linked',
+    promotePhotoLinks: 'iCloud Photos links updated',
     addDive: 'Dive added',
     updateDive: '{{dive}} updated',
     deleteDive: '{{dive}} deleted',

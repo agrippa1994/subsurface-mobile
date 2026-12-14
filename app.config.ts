@@ -22,7 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Subsurface',
   slug: 'subsurface-mobile',
-  version: '1.16.1',
+  version: '1.17.0',
   // The app declares every orientation so a tablet can use any, and a phone's
   // dive profile can go full screen when the device is turned
   // (src/hooks/use-landscape.ts). A phone's other screens are held in portrait at
@@ -49,6 +49,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: true,
     requireFullScreen: false,
     infoPlist: {
+      NSPhotoLibraryUsageDescription: 'Link photos and videos to dives and find matches by capture time. Originals stay in Photos.',
+      PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true,
       // Document types the app opens (task 11): its own logbooks plus the dive
       // exports it can import. Tapping one of these in Files or Mail offers
       // Subsurface, and the file arrives as a URL - see
@@ -105,7 +107,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'codes.mani.subsurfacereact',
-    versionCode: 12,
+    versionCode: 13,
     adaptiveIcon: {
       backgroundColor: '#062C53',
       foregroundImage: './assets/images/android-icon-foreground.png',

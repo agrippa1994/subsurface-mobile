@@ -4,6 +4,8 @@ export default {
   untitledTrip: 'Untitled trip',
   unnamedDive: 'Unnamed dive',
   spoken: {
+    media_one: '{{count}} attachment',
+    media_other: '{{count}} attachments',
     dateAt: '{{date}} at {{time}}',
     number: 'dive number {{number}}',
     maxDepth: 'maximum depth {{depth}}',

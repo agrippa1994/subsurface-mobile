@@ -6,6 +6,8 @@ const diveList: typeof en = {
   untitledTrip: 'Unbenannte Reise',
   unnamedDive: 'Unbenannter Tauchgang',
   spoken: {
+    media_one: '{{count}} Anhang',
+    media_other: '{{count}} Anhänge',
     dateAt: '{{date}} um {{time}}',
     number: 'Tauchgang Nummer {{number}}',
     maxDepth: 'maximale Tiefe {{depth}}',

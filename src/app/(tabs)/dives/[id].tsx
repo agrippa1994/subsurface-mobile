@@ -14,7 +14,7 @@ import { HeaderAction } from '@/components/header-action';
 import { SymbolView, type SymbolViewProps } from '@/components/symbol';
 import { Link, Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Children, Fragment, isValidElement, useMemo, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PlanNotesView } from '@/components/plan-notes-view';
 import { ProfileChart } from '@/components/profile-chart';
@@ -22,6 +22,7 @@ import { ProfileFullscreen } from '@/components/profile-fullscreen';
 import { MAPS_AVAILABLE, SiteMap } from '@/components/site-map';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
+import { DivePhotos, useDivePhotos } from '@/features/dives/photos';
 import { ComputerPicker } from '@/features/dives/computer-picker';
 import { useComputerSelection } from '@/features/dives/use-computer-selection';
 import { useDiveCsvExport } from '@/features/dives/use-dive-csv-export';
@@ -99,6 +100,7 @@ export default function DiveDetailScreen({ stackPath = '/dives' }: { stackPath?:
   const ssiAccount = useSsiAccount();
   const { data: sites = [] } = useSites();
   const dive = diveQuery.data;
+  const media = useDivePhotos(dive);
   const profile = profileQuery.data;
 
   const plot = useMemo(
@@ -221,6 +223,7 @@ export default function DiveDetailScreen({ stackPath = '/dives' }: { stackPath?:
             pi={profile}
             units={units}
             series={profileSeries}
+            markers={media.markers}
           />
         ) : (
           <Text style={[styles.placeholder, { color: theme.textSecondary }]}>
@@ -251,7 +254,25 @@ export default function DiveDetailScreen({ stackPath = '/dives' }: { stackPath?:
           pi={profile}
           units={units}
           series={profileSeries}
+          markers={media.markers}
         />
+      ) : null}
+
+      {Platform.OS === 'ios' || dive.pictures?.length ? (
+        <Section
+          title={t('dive.media.title')}
+          action={Platform.OS === 'ios' ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('dive.media.about')}
+              hitSlop={Spacing.three}
+              onPress={() => Alert.alert(t('dive.media.title'), t('dive.media.hint'))}>
+              <SymbolView name="info.circle" size={17} tintColor={theme.accent} />
+            </Pressable>
+          ) : null}
+        >
+          <DivePhotos key={dive.id} dive={dive} media={media} />
+        </Section>
       ) : null}
 
       <Section title={t('dive.details')}>

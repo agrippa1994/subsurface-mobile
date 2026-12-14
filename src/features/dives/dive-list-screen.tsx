@@ -33,6 +33,9 @@ import { DiveSelectionRow } from '@/components/dive-selection-row';
 import { HeaderActions, type HeaderActionProps } from '@/components/header-action';
 import { PaneHeader } from '@/components/pane-header';
 import { StatusView } from '@/components/status-view';
+import { MatchMedia } from '@/features/dives/match-media';
+import { photos } from '@/lib/dive-photos';
+import { useMediaCounts } from '@/features/dives/use-media-counts';
 import { useDiveMerge } from '@/features/dives/use-dive-merge';
 import { SurfaceGfCardView } from '@/features/surface-gf/surface-gf-card';
 import { useSurfaceGf } from '@/features/surface-gf/use-surface-gf';
@@ -152,6 +155,7 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
     [openPicker, router, tripActions],
   );
 
+  const [matching, setMatching] = useState(false);
   const openDownload = useCallback(() => router.push('/dives/download'), [router]);
   const openAdd = useCallback(() => router.push('/dives/add'), [router]);
   const openStatistics = useCallback(() => router.push('/statistics'), [router]);
@@ -164,13 +168,22 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
       items: [
         { label: t('diveList.addManually'), icon: 'square.and.pencil', onPress: openAdd },
         { label: t('ui.downloadFromDiveComputer'), icon: 'arrow.down.circle', onPress: openDownload },
+        ...(photos && dives.length > 0
+          ? [{
+              label: t('dive.media.bulk'),
+              icon: 'photo.on.rectangle' as const,
+              onPress: () => setMatching(true),
+            }]
+          : []),
       ],
     }),
-    [openAdd, openDownload],
+    [openAdd, openDownload, dives.length],
   );
 
   const [query, setQuery] = useState('');
-  const searchIndex = useMemo(() => buildDiveSearchIndex(dives), [dives]);
+  // Enrich only the displayed rows so arriving counts keep multi-selection intact.
+  const displayDives = useMediaCounts(dives, divesQuery.dataUpdatedAt);
+  const searchIndex = useMemo(() => buildDiveSearchIndex(displayDives), [displayDives]);
   const searching = query.trim() !== '';
   const matches = useMemo(() => searchDives(searchIndex, query), [searchIndex, query]);
   const sections = useMemo(() => groupDivesByTrip(matches), [matches]);
@@ -322,6 +335,7 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
 
   return chrome(
     <>
+      {matching && <MatchMedia close={() => setMatching(false)} />}
       <DiveListView
         sections={sections}
         units={units}

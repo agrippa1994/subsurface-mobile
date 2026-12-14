@@ -125,6 +125,8 @@ export type GasMix = {
  * are different, so never store one across a load.
  */
 export type DiveSummary = {
+  /** All linked photos and videos, including unavailable references. */
+  mediaCount?: number;
   id: number;
   number: number;
   /** Unix timestamp in seconds, UTC. */
@@ -236,7 +238,10 @@ export type DiveComputer = {
   extraData: { key: string; value: string }[];
 };
 
+export type DivePicture = { filename: string; offsetSec: number };
+
 export type Dive = DiveSummary & {
+  pictures?: DivePicture[];
   notes: string;
   wavesize: number;
   current: number;
@@ -328,6 +333,7 @@ export type WeightSystemPatch = {
 };
 
 export type DivePatch = {
+  media?: { remove?: string; add: DivePicture[] };
   notes?: string;
   buddy?: string;
   diveguide?: string;

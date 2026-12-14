@@ -69,7 +69,19 @@ export function DiveRowView({
             {subtitle}
           </Text>
         ) : null}
-        {row.rating > 0 ? <Text style={diveRowTextStyles.stars}>{ratingStars(row.rating)}</Text> : null}
+        {row.rating > 0 || row.mediaCount > 0 ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
+            {row.rating > 0 ? (
+              <Text style={diveRowTextStyles.stars}>{ratingStars(row.rating)}</Text>
+            ) : null}
+            {row.mediaCount > 0 ? (
+              <>
+                <SymbolView name="photo.on.rectangle" size={13} tintColor={theme.textSecondary} />
+                <Text style={{ color: theme.textSecondary, fontSize: 13 }}>{row.mediaCount}</Text>
+              </>
+            ) : null}
+          </View>
+        ) : null}
       </View>
       <View style={diveRowStyles.trailing}>
         {row.depthText !== '' ? (

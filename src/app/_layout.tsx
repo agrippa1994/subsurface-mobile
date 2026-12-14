@@ -20,6 +20,7 @@ import { StatusView } from '@/components/status-view';
 import { UndoToastHost } from '@/features/history/undo-toast';
 import { useIncomingFileImports } from '@/features/transfer/use-incoming-files';
 import { useWidgetSync } from '@/features/widgets/use-widget-sync';
+import { usePhotoPromotion } from '@/hooks/use-photo-promotion';
 import { usePortraitLock } from '@/hooks/use-landscape';
 import { useNavigationTheme, useRootScreenOptions } from '@/hooks/use-navigation-theme';
 import { useFlushOnBackground } from '@/hooks/use-logbook-persist';
@@ -86,7 +87,8 @@ function AppShell() {
 
   // Mounted here so the logbook starts loading at launch rather than when the
   // first screen that renders dives happens to mount.
-  useLogbook();
+  const log = useLogbook();
+  usePhotoPromotion(log.isSuccess ? log.dataUpdatedAt : null);
 
   // A file opened from Files, Mail or AirDrop reaches the app as a URL, so the
   // handler belongs above every screen (task 11).

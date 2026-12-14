@@ -2,7 +2,7 @@
   "platforms": ["apple", "android", "web"],
   "apple": {
     "podspecPath": "SsrfCore.podspec",
-    "modules": ["SsrfCoreModule"]
+    "modules": ["SsrfCoreModule", "DivePhotosModule"]
   },
   "android": {
     "modules": ["expo.modules.ssrfcore.SsrfCoreModule"]
