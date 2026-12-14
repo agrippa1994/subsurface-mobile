@@ -8,9 +8,9 @@ far the mobile build diverges from upstream.
 
 | Component | Pin |
 | --- | --- |
-| `subsurface/` submodule | `0d61c9135` ("docs: document cloud connection checks and regression tests") |
-| Core version string | `6.0.5798` (from `subsurface/scripts/get-version.sh`) |
-| `subsurface/libdivecomputer` submodule | `617ffd77e` — 0.10.0-devel-Subsurface-NG |
+| `subsurface/` submodule | `77a85b5db` ("build(deps): bump anthropics/claude-code-action from 1.0.290 to 1.0.294") |
+| Core version string | `6.0.5864` (from `subsurface/scripts/get-version.sh`) |
+| `subsurface/libdivecomputer` submodule | `dbf9fc7e5` — 0.10.0-devel-Subsurface-NG |
 
 ## How the build is assembled
 
@@ -36,7 +36,7 @@ overridden header wins by replacing the copy in `cpp/generated/core/`.
 
 **Importers** — `import-suunto.cpp`, `import-suunto-json.cpp`
 
-**Download** — `libdivecomputer.cpp`
+**Download** — `libdivecomputer.cpp`, `tankgasguess.cpp` (Qt-free; guesses each tank's gas mix when `prefs.guess_tank_gasmixes` asks for it)
 
 **Math** — `deco.cpp`, `planner.cpp`, `plannernotes.cpp`, `profile.cpp`,
 `gaspressures.cpp`, `po2.cpp`, `statistics.cpp`
