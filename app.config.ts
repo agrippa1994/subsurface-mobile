@@ -49,6 +49,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     supportsTablet: true,
     requireFullScreen: false,
     infoPlist: {
+      NSPhotoLibraryUsageDescription: 'Link photos and videos to dives and find matches by capture time. Originals stay in Photos.',
+      PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true,
       // Document types the app opens (task 11): its own logbooks plus the dive
       // exports it can import. Tapping one of these in Files or Mail offers
       // Subsurface, and the file arrives as a URL - see

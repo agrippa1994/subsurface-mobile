@@ -177,6 +177,7 @@ json dive_summary_to_json(const struct dive &d)
 
 	return json{
 		{ "suit", d.suit },
+		{ "mediaCount", d.pictures.size() },
 		{ "cylinderDescriptions", std::move(cylinderDescriptions) },
 		{ "weightDescriptions", std::move(weightDescriptions) },
 		{ "id", d.id },
@@ -220,6 +221,9 @@ json dive_to_json(const struct dive &d)
 	json j = dive_summary_to_json(d);
 
 	j["notes"] = d.notes;
+	j["pictures"] = json::array();
+	for (const auto &pic : d.pictures)
+		j["pictures"].push_back({{"filename", pic.filename}, {"offsetSec", pic.offset.seconds}});
 	j["wavesize"] = d.wavesize;
 	j["current"] = d.current;
 	j["surge"] = d.surge;

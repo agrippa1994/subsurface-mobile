@@ -30,6 +30,8 @@ const history: typeof en = {
     inline_other: '{{count}} Tauchgänge',
   },
   title: {
+    linkDiveMedia: 'Fotos und Videos verknüpfen',
+    promotePhotoLinks: 'iCloud-Fotoverknüpfungen aktualisieren',
     addDive: 'Tauchgang hinzufügen',
     updateDive: '{{dive}} bearbeiten',
     deleteDive: '{{dive}} löschen',
@@ -54,6 +56,8 @@ const history: typeof en = {
     other: 'Änderung am Logbuch',
   },
   done: {
+    linkDiveMedia: 'Fotos und Videos verknüpft',
+    promotePhotoLinks: 'iCloud-Fotoverknüpfungen aktualisiert',
     addDive: 'Tauchgang hinzugefügt',
     updateDive: '{{dive}} aktualisiert',
     deleteDive: '{{dive}} gelöscht',

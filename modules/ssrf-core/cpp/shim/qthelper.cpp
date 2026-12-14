@@ -255,8 +255,7 @@ std::string get_file_name(const std::string &fileName)
 
 std::string local_file_path(const struct picture &)
 {
-	// Media handling is out of scope for v1 (pictures are parsed and saved,
-	// but never resolved to a local file).
+	// PhotoKit resolves links at display time. Never materialize a file here.
 	return std::string();
 }
 

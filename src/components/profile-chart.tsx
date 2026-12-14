@@ -25,9 +25,10 @@ import {
   type SkPathBuilder,
 } from '@shopify/react-native-skia';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
+import { SymbolView } from '@/components/symbol';
 import { ChartColors } from '@/constants/chart-theme';
 import { Spacing } from '@/constants/theme';
 import type { PlotInfo, Units } from '@/models';
@@ -78,6 +79,7 @@ export type ProfileChartProps = {
    * when left out: the computer's ceiling on, the rest off.
    */
   series?: ProfileSeries;
+  markers?: { filename: string; offsetSec: number; duration: number; onPress: () => void }[];
 };
 
 /** The visible slice of the time axis, in seconds. */
@@ -156,6 +158,7 @@ export function ProfileChart({
   units,
   height = 260,
   series = DEFAULT_PROFILE_SERIES,
+  markers = [],
 }: ProfileChartProps) {
   const { showGfNow, showGfSurface, showDcCeiling, showCalcCeiling, threeMeterGrid } = series;
   const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
@@ -613,6 +616,46 @@ export function ProfileChart({
             ))}
         </View>
       </GestureDetector>
+      {markers.length > 0 && (
+        <View style={{ height: 38 }}>
+          {markers.map(({ filename, offsetSec, duration, onPress }) => {
+            if (offsetSec > view.to || offsetSec + duration < view.from) return null;
+            const left = x(Math.max(view.from, offsetSec));
+            const right = x(Math.min(view.to, offsetSec + duration));
+            const width = Math.max(18, right - left);
+            return (
+              <Pressable
+                key={filename}
+                onPress={onPress}
+                accessibilityRole="button"
+                accessibilityLabel={t('dive.media.marker', { time: formatDuration(offsetSec) })}
+                style={{
+                  position: 'absolute',
+                  left: (left + right - width) / 2,
+                  top: 0,
+                  height: 38,
+                  width,
+                  justifyContent: 'center',
+                }}>
+                <View
+                  style={{
+                    height: 16,
+                    borderRadius: 8,
+                    backgroundColor: colors.depth,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  {duration > 0 ? (
+                    <SymbolView name="play.fill" size={10} tintColor="white" />
+                  ) : (
+                    <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: 'white' }} />
+                  )}
+                </View>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
 
       <View style={styles.legend}>
         <LegendItem

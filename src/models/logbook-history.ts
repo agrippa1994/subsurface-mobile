@@ -64,6 +64,10 @@ export function changeTitle(entry: HistoryEntry): string {
   switch (entry.kind) {
     case 'addDive':
       return t('history.title.addDive');
+    case 'linkDiveMedia':
+      return t('history.title.linkDiveMedia');
+    case 'promotePhotoLinks':
+      return t('history.title.promotePhotoLinks');
     case 'updateDive':
       return t('history.title.updateDive', { dive: diveName(entry) });
     case 'deleteDive':
@@ -109,6 +113,10 @@ export function changeDone(entry: HistoryEntry): string {
   switch (entry.kind) {
     case 'addDive':
       return t('history.done.addDive');
+    case 'linkDiveMedia':
+      return t('history.done.linkDiveMedia');
+    case 'promotePhotoLinks':
+      return t('history.done.promotePhotoLinks');
     case 'updateDive':
       return t('history.done.updateDive', { dive: diveName(entry) });
     case 'deleteDive':

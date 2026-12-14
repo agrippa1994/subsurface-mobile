@@ -90,7 +90,7 @@ export function ProfileFullscreen({
               style={styles.body}
               onLayout={(event) => setAvailable(event.nativeEvent.layout.height)}>
               {available > 0 ? (
-                <ProfileChart key={chartKey} {...chart} height={Math.max(160, available - CHROME_HEIGHT)} />
+                <ProfileChart key={chartKey} {...chart} height={Math.max(160, available - CHROME_HEIGHT - (chart.markers?.length ? 38 : 0))} />
               ) : null}
             </View>
           </SafeAreaView>

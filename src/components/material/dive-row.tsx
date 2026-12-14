@@ -73,7 +73,7 @@ export function M3DiveRow({
           {row.title}
         </Text>
       </ListItem.HeadlineContent>
-      {subtitle !== '' || row.rating > 0 ? (
+      {subtitle !== '' || row.rating > 0 || row.mediaCount > 0 ? (
         <ListItem.SupportingContent>
           <Column>
             {subtitle !== '' ? (
@@ -81,11 +81,22 @@ export function M3DiveRow({
                 {subtitle}
               </Text>
             ) : null}
-            {row.rating > 0 ? (
-              <Row>
+            {row.rating > 0 || row.mediaCount > 0 ? (
+              <Row verticalAlignment="center">
                 {Array.from({ length: row.rating }, (_, index) => (
                   <M3Icon key={index} symbol="star.fill" size={14} tint={STAR_COLOR} />
                 ))}
+                {row.mediaCount > 0 ? (
+                  <Row
+                    verticalAlignment="center"
+                    horizontalArrangement={{ spacedBy: 4 }}
+                    modifiers={[padding(row.rating > 0 ? 8 : 0, 0, 0, 0)]}>
+                    <M3Icon symbol="photo.on.rectangle" size={14} tint={palette.onSurfaceVariant} />
+                    <Text color={palette.onSurfaceVariant} style={{ typography: 'labelMedium' }}>
+                      {String(row.mediaCount)}
+                    </Text>
+                  </Row>
+                ) : null}
               </Row>
             ) : null}
           </Column>

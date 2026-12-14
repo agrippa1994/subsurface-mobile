@@ -6,7 +6,7 @@
 // it hands over are ordered, grouped and rendered, which is what the vitest
 // suite can check without a device.
 
-import type { DiveSummary } from './index';
+import type { Dive, DiveSummary } from './index';
 import {
   formatDiveDate,
   formatDiveDateNumeric,
@@ -98,6 +98,33 @@ export function groupDivesByTrip(dives: readonly DiveSummary[]): DiveTripSection
   return sections;
 }
 
+/** Yield between small batches of synchronous JSI reads on older native builds. */
+export async function readMissingMediaCounts(
+  dives: DiveSummary[],
+  read: (id: number) => Pick<Dive, 'pictures'>,
+  cancelled: () => boolean,
+): Promise<DiveSummary[]> {
+  const rows = dives.slice();
+  let start = Date.now();
+  for (let i = 0; i < dives.length; i++) {
+    const dive = dives[i];
+    if (dive.mediaCount !== undefined) continue;
+    if (Date.now() - start >= 5) {
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+      start = Date.now();
+    }
+    if (cancelled()) return dives;
+    try {
+      const count = read(dive.id).pictures?.length ?? 0;
+      if (count) rows[i] = { ...dive, mediaCount: count };
+    } catch {
+      // A merge or deletion may remove this ID before the list refreshes.
+      continue;
+    }
+  }
+  return rows;
+}
+
 // --- Row rendering ---------------------------------------------------------
 
 export type DiveRow = {
@@ -117,6 +144,7 @@ export type DiveRow = {
    * always drawn so the rows line up; an unnumbered dive shows "-".
    */
   badgeText: string;
+  mediaCount: number;
   /** e.g. "20.1 m", or an empty string when the depth is unknown. */
   depthText: string;
   /** e.g. "42:15", or an empty string when the duration is unknown. */
@@ -179,6 +207,10 @@ export function toDiveRow(
   if (dive.rating > 0) {
     spoken.push(t('diveList.spoken.rated', { rating: Math.round(dive.rating) }));
   }
+  const mediaCount = dive.mediaCount ?? 0;
+  if (mediaCount > 0) {
+    spoken.push(t('diveList.spoken.media', { count: mediaCount }));
+  }
   if (dive.invalid) {
     spoken.push(t('diveList.spoken.invalid'));
   }
@@ -196,6 +228,7 @@ export function toDiveRow(
     badgeText: dive.number > 0 ? String(dive.number) : '-',
     depthText,
     durationText,
+    mediaCount,
     rating: dive.rating,
     invalid: dive.invalid,
     planned: dive.planned,
@@ -317,6 +350,7 @@ export function skeletonRows(count = 8): DiveRow[] {
     badgeText: '000',
     depthText: '20.1 m',
     durationText: '42:15',
+    mediaCount: 0,
     rating: 0,
     invalid: false,
     planned: false,

@@ -68,7 +68,7 @@ export function DiveRowContent({
           modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(SECONDARY), lineLimit(1)]}>
           {row.subtitle}
         </Text>
-        {stars > 0 || row.invalid || row.planned ? (
+        {stars > 0 || row.invalid || row.planned || row.mediaCount > 0 ? (
           <HStack spacing={2}>
             {Array.from({ length: stars }, (_, i) => (
               <Image key={i} systemName="star.fill" size={10} color={STAR} />
@@ -82,6 +82,15 @@ export function DiveRowContent({
               <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(SECONDARY)]}>
                 {`${stars > 0 || row.planned ? '  ' : ''}${t('diveList.invalid')}`}
               </Text>
+            ) : null}
+            {row.mediaCount > 0 ? (
+              <HStack spacing={4} modifiers={[foregroundStyle(SECONDARY)]}>
+                {stars || row.planned || row.invalid ? <Spacer modifiers={[frame({ width: 4 })]} /> : null}
+                <Image systemName="photo.on.rectangle" size={13} />
+                <Text modifiers={[font({ textStyle: 'caption' }), monospacedDigit()]}>
+                  {String(row.mediaCount)}
+                </Text>
+              </HStack>
             ) : null}
           </HStack>
         ) : null}

@@ -18,6 +18,7 @@ import {
   type DeleteDiveResult,
   type Dive,
   type DivePatch,
+  type DivePicture,
   type NewDiveInput,
   type DiveSite,
   type DiveSiteInput,
@@ -213,6 +214,27 @@ export function defaultCylinder(): Cylinder | null {
 
 export function listDives(): DiveSummary[] {
   return call<DiveSummary[]>('listDives');
+}
+
+export function linkDiveMedia(groups: { id: number; add: DivePicture[] }[]): void {
+  try {
+    call<number>('linkDiveMedia', { groups });
+  } catch (error) {
+    // Older Photos dev clients support only single-dive updates. Never retry
+    // a failed validation or a write that might already have succeeded.
+    if (!(error instanceof SsrfCoreError) || error.message !== "unknown method 'linkDiveMedia'") {
+      throw error;
+    }
+    for (const { id, add } of groups) updateDive(id, { media: { add } });
+  }
+}
+
+export function localPhotoLinks(): string[] {
+  return call<string[]>('localPhotoLinks');
+}
+
+export function promotePhotoLinks(links: Record<string, string>): number {
+  return call<number>('promotePhotoLinks', { links });
 }
 
 export function getDive(id: number): Dive {
