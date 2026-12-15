@@ -20,6 +20,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  saveToXML.mockReset();
   // Leave no failure behind for the next test to trip over.
   setPersistTarget('/logbook.ssrf');
   await flush().catch(() => undefined);
@@ -63,12 +64,24 @@ describe('flush', () => {
     expect(saveToXML).not.toHaveBeenCalled();
   });
 
-  it('reports a failure once', async () => {
+  it('retries a failed write once a target is available', async () => {
     setPersistTarget(null);
     schedulePersist();
     await expect(flush()).rejects.toThrow();
 
     setPersistTarget('/logbook.ssrf');
     await expect(flush()).resolves.toBeUndefined();
+    expect(saveToXML).toHaveBeenCalledOnce();
   });
+});
+
+it('retains the write across repeated failures until it reaches disk', async () => {
+  saveToXML.mockImplementation(() => { throw new Error('disk full'); });
+  schedulePersist();
+  await expect(flush()).rejects.toThrow('disk full');
+  await expect(flush()).rejects.toThrow('disk full');
+  saveToXML.mockImplementation(() => undefined);
+  await flush();
+  await flush();
+  expect(saveToXML).toHaveBeenCalledTimes(3);
 });

@@ -64,6 +64,25 @@ final class DivePhotos: NSObject, PHPickerViewControllerDelegate {
     PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject
   }
 
+  func resolveCloudIDs(_ ids: [String], done: @escaping ([String]) -> Void) {
+    queue.async {
+      let keys = ids.map { PHCloudIdentifier(stringValue: $0) }
+      let mappings = PHPhotoLibrary.shared().localIdentifierMappings(for: keys)
+      let locals = keys.compactMap { key -> String? in
+        if let local = try? mappings[key]?.get() {
+          self.cache[key.stringValue] = local
+          return local
+        }
+        return self.cache[key.stringValue]
+      }
+      var visible = [String]()
+      PHAsset.fetchAssets(withLocalIdentifiers: locals, options: nil).enumerateObjects { asset, _, _ in
+        visible.append(asset.localIdentifier)
+      }
+      done(visible)
+    }
+  }
+
   func resolve(_ id: String, cloud: Bool, done: @escaping ([String: Any]?) -> Void) {
     queue.async {
       if !cloud { done(self.asset(id).map(self.describe)); return }

@@ -12,6 +12,7 @@
 // `withToken` sign in again and retry once, so a dive sync does not fail with
 // "sign in again" in the middle of a boat trip. Signing out erases both.
 
+import { serialQueue } from '../serial';
 import * as SecureStore from 'expo-secure-store';
 
 import { normalizeCredentials, type SsiCredentials } from '@/models/ssi/credentials';
@@ -36,40 +37,35 @@ export type SsiAccount = {
   hasToken: boolean;
 };
 
-async function readJson<T>(key: string): Promise<T | null> {
-  try {
-    const raw = await SecureStore.getItemAsync(key, KEYCHAIN_OPTIONS);
-    return raw === null ? null : (JSON.parse(raw) as T);
-  } catch {
-    // A keychain item written by an older build, or one the device will not
-    // hand over, is treated as absent: the user signs in again.
-    return null;
-  }
+type Session = SsiCredentials & { version: 1; token: string | null };
+const serialized = serialQueue();
+let generation = 0;
+let accountRequest = 0;
+let refreshing: { generation: number; promise: Promise<string> } | undefined;
+
+async function store(session: Session) {
+  await SecureStore.setItemAsync(CREDENTIALS_KEY, JSON.stringify(session), KEYCHAIN_OPTIONS);
 }
 
-export async function readCredentials(): Promise<SsiCredentials | null> {
-  const stored = await readJson<Partial<SsiCredentials>>(CREDENTIALS_KEY);
-  if (typeof stored?.email !== 'string' || typeof stored?.password !== 'string') {
-    return null;
+async function readSession(): Promise<Session | null> {
+  const raw = await SecureStore.getItemAsync(CREDENTIALS_KEY, KEYCHAIN_OPTIONS);
+  if (!raw) return null;
+  const data = JSON.parse(raw) as Partial<Session>;
+  if (typeof data?.email !== 'string' || typeof data.password !== 'string') return null;
+  const { email, password } = data;
+  if (data.version === 1) {
+    return { email, password, version: 1, token: typeof data.token === 'string' ? data.token : null };
   }
-  return { email: stored.email, password: stored.password };
+  const token = await SecureStore.getItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
+  const session: Session = { email, password, version: 1, token };
+  await store(session);
+  await SecureStore.deleteItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
+  return session;
 }
 
-export async function readToken(): Promise<string | null> {
-  try {
-    return await SecureStore.getItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
-  } catch {
-    return null;
-  }
-}
-
-/** Who the app is signed in as, for the Settings row. */
 export async function readAccount(): Promise<SsiAccount | null> {
-  const credentials = await readCredentials();
-  if (credentials === null) {
-    return null;
-  }
-  return { email: credentials.email, hasToken: (await readToken()) !== null };
+  const session = await serialized(readSession);
+  return session && { email: session.email, hasToken: !!session.token };
 }
 
 /** Exchanges credentials for a session token. Does not store anything. */
@@ -92,18 +88,26 @@ export async function authenticate(credentials: SsiCredentials): Promise<string>
  * `withToken` to keep retrying with.
  */
 export async function signIn(credentials: SsiCredentials): Promise<SsiAccount> {
+  const request = ++accountRequest;
   const normalized = normalizeCredentials(credentials);
   const token = await authenticate(normalized);
 
-  await SecureStore.setItemAsync(CREDENTIALS_KEY, JSON.stringify(normalized), KEYCHAIN_OPTIONS);
-  await SecureStore.setItemAsync(TOKEN_KEY, token, KEYCHAIN_OPTIONS);
-
-  return { email: normalized.email, hasToken: true };
+  return serialized(async () => {
+    if (request !== accountRequest) throw new NotSignedInError();
+    await store({ ...normalized, version: 1, token });
+    generation++;
+    await SecureStore.deleteItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS).catch(() => undefined);
+    return { email: normalized.email, hasToken: true };
+  });
 }
 
 export async function signOut(): Promise<void> {
-  await SecureStore.deleteItemAsync(CREDENTIALS_KEY, KEYCHAIN_OPTIONS);
-  await SecureStore.deleteItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
+  accountRequest++;
+  return serialized(async () => {
+    generation++;
+    await SecureStore.deleteItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
+    await SecureStore.deleteItemAsync(CREDENTIALS_KEY, KEYCHAIN_OPTIONS);
+  });
 }
 
 /** Thrown instead of calling SSI when there is no account to call it with. */
@@ -121,23 +125,36 @@ export class NotSignedInError extends Error {
  * same way the second time.
  */
 export async function withToken<T>(call: (token: string) => Promise<T>): Promise<T> {
-  const credentials = await readCredentials();
-  if (credentials === null) {
-    throw new NotSignedInError();
-  }
-
-  const existing = await readToken();
-  if (existing !== null) {
+  const { session, epoch } = await serialized(async () => ({ session: await readSession(), epoch: generation }));
+  if (!session) throw new NotSignedInError();
+  if (session.token) {
     try {
-      return await call(existing);
+      return await call(session.token);
     } catch (caught) {
-      if (!(caught instanceof SsiApiError) || !caught.unauthenticated) {
-        throw caught;
-      }
+      if (!(caught instanceof SsiApiError) || !caught.unauthenticated) throw caught;
     }
   }
 
-  const token = await authenticate(credentials);
-  await SecureStore.setItemAsync(TOKEN_KEY, token, KEYCHAIN_OPTIONS);
+  if (epoch !== generation) throw new NotSignedInError();
+  if (refreshing?.generation !== epoch) {
+    const promise = refresh(session, epoch).finally(() => {
+      if (refreshing?.generation === epoch) refreshing = undefined;
+    });
+    refreshing = { generation: epoch, promise };
+  }
+  const token = await refreshing.promise;
+  if (epoch !== generation) throw new NotSignedInError();
   return call(token);
+}
+
+async function refresh(session: Session, epoch: number) {
+  const current = await serialized(readSession);
+  if (!current || generation !== epoch) throw new NotSignedInError();
+  if (current.token && current.token !== session.token) return current.token;
+  const token = await authenticate(session);
+  return serialized(async () => {
+    if (generation !== epoch) throw new NotSignedInError();
+    await store({ ...session, token });
+    return token;
+  });
 }

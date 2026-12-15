@@ -115,6 +115,11 @@ function sourceArgs(pathOrBuffer: string | ArrayBuffer): Record<string, unknown>
 
 // --- Logbook I/O -----------------------------------------------------------
 
+/** Install a parsed candidate atomically. Git keeps the original bytes. */
+export function replaceLogbook(source: string, path: string, preserveBytes: boolean): LoadResult {
+  return call<LoadResult>('replaceLogbook', { source, path, preserveBytes });
+}
+
 /**
  * Parses an SSRF/XML logbook into the module's in-memory divelog, replacing
  * whatever was loaded before. Dive ids are reassigned on every load.

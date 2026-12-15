@@ -12,6 +12,7 @@ export type PhotoMatch = {
 type Source = {
   read(id: number): Pick<Dive, 'pictures'> & { dcs: { timezoneOffset: number }[] };
   matches(start: number, end: number): Promise<PhotoAsset[]>;
+  resolveCloudIDs?(ids: string[]): Promise<string[]>;
   resolve(id: string, cloud: boolean): Promise<PhotoAsset | null>;
 };
 
@@ -79,11 +80,17 @@ export async function matchLogbook(
   }
 
   // A previously linked cloud asset may currently only have a local ID.
-  if (results.some((m) => !m.asset.cloud)) {
-    for (const id of clouds) {
-      if (!current()) return [];
-      const asset = await source.resolve(id, true);
-      if (asset) linked.add(asset.local);
+  const pending = new Set(results.filter(m => !m.asset.cloud).map(m => m.asset.local));
+  const ids = [...clouds];
+  const size = source.resolveCloudIDs ? 200 : 1;
+  for (let i = 0; i < ids.length && pending.size; i += size) {
+    if (!current()) return [];
+    const locals = source.resolveCloudIDs
+      ? await source.resolveCloudIDs(ids.slice(i, i + size))
+      : [(await source.resolve(ids[i], true))?.local];
+    if (!current()) return [];
+    for (const local of locals) {
+      if (local && pending.delete(local)) linked.add(local);
     }
   }
   return results.filter((m) => !linked.has(m.asset.local)).reverse();

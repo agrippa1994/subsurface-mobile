@@ -5,6 +5,7 @@ const errors: typeof en = {
   unreadable: 'Das Logbuch konnte nicht gelesen werden.',
   unknown: 'Unbekannter Fehler',
   noLogbook: 'Es ist kein Logbuch geöffnet, daher konnte die Änderung nicht gesichert werden.',
+  logbookChanged: 'Das Logbuch wurde während des Vorgangs geändert.',
   syncRunning: 'Eine Synchronisierung läuft. Versuche es erneut, wenn sie beendet ist.',
   ssi: {
     noLookups: 'SSI hat keine Nachschlagetabellen geliefert.',

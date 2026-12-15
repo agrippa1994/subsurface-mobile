@@ -13,7 +13,6 @@ import type {
   StatsChart,
   StatsChartChange,
   StatsChartConfig,
-  StatsChartConfigInput,
   StatsChartItem,
   StatsChartOption,
   StatsChartOptions,
@@ -21,7 +20,6 @@ import type {
   StatsChartType,
   StatsFeature,
   StatsOperationName,
-  StatsSegment,
   StatsSortMode,
   StatsVariableOption,
 } from './index';
@@ -462,298 +460,8 @@ export function chartEmptyText(config: StatsChartConfig, dives: number): string 
   return t('stats.empty.noValue', { count: dives, variable: missing });
 }
 
-// --- Presets ---------------------------------------------------------------------
-
-export type StatsPreset = {
-  key: string;
-  /** Getters on the presets below: looked up in the language in force. */
-  readonly title: string;
-  readonly detail: string;
-  /** An SF Symbol; see src/components/symbol.tsx. */
-  icon: string;
-  config: StatsChartConfigInput;
-};
-
-/**
- * Useful questions, each an ordinary configuration. tests/stats-chart-presets.test.ts
- * holds the binner indices against upstream's lists: 0 is "none" for a continuous
- * variable, then its steps.
- */
-export const STATS_PRESETS: readonly StatsPreset[] = [
-  {
-    key: 'sac-depth',
-    get title() {
-      return t('stats.preset.sacDepth.title');
-    },
-    get detail() {
-      return t('stats.preset.sacDepth.detail');
-    },
-    icon: 'wind',
-    config: { var1: 'Max. Depth', binner1: 0, var2: 'SAC' },
-  },
-  {
-    key: 'depth-temperature',
-    get title() {
-      return t('stats.preset.depthTemperature.title');
-    },
-    get detail() {
-      return t('stats.preset.depthTemperature.detail');
-    },
-    icon: 'thermometer.medium',
-    config: { var1: 'Max. Depth', binner1: 0, var2: 'Water temperature' },
-  },
-  {
-    key: 'year-mode',
-    get title() {
-      return t('stats.preset.yearMode.title');
-    },
-    get detail() {
-      return t('stats.preset.yearMode.detail');
-    },
-    icon: 'chart.bar.fill',
-    config: {
-      var1: 'Date',
-      binner1: 1,
-      var2: 'Dive mode',
-      chart: { type: 'HistogramStacked', subtype: 'VerticalStacked' },
-    },
-  },
-  {
-    key: 'sac-year',
-    get title() {
-      return t('stats.preset.sacYear.title');
-    },
-    get detail() {
-      return t('stats.preset.sacYear.detail');
-    },
-    icon: 'chart.line.downtrend.xyaxis',
-    config: {
-      var1: 'Date',
-      binner1: 1,
-      var2: 'SAC',
-      operation: 'Median',
-      chart: { type: 'HistogramValue', subtype: 'Vertical' },
-    },
-  },
-  {
-    key: 'sites',
-    get title() {
-      return t('stats.preset.sites.title');
-    },
-    get detail() {
-      return t('stats.preset.sites.detail');
-    },
-    icon: 'mappin.and.ellipse',
-    config: {
-      var1: 'Dive site',
-      chart: { type: 'DiscreteCount', subtype: 'Horizontal' },
-      sort: 'Count',
-    },
-  },
-  {
-    key: 'people',
-    get title() {
-      return t('stats.preset.people.title');
-    },
-    get detail() {
-      return t('stats.preset.people.detail');
-    },
-    icon: 'person.2.fill',
-    config: {
-      var1: 'People',
-      chart: { type: 'DiscreteCount', subtype: 'Horizontal' },
-      sort: 'Count',
-    },
-  },
-  {
-    key: 'depth-histogram',
-    get title() {
-      return t('stats.preset.depthHistogram.title');
-    },
-    get detail() {
-      return t('stats.preset.depthHistogram.detail');
-    },
-    icon: 'arrow.down.to.line',
-    config: {
-      var1: 'Max. Depth',
-      binner1: 1,
-      chart: { type: 'HistogramCount', subtype: 'Vertical' },
-      features: {
-        labels: false,
-        legend: true,
-        median: true,
-        mean: true,
-        quartiles: true,
-        regression: true,
-        confidence: true,
-      },
-    },
-  },
-  {
-    key: 'duration-depth',
-    get title() {
-      return t('stats.preset.durationDepth.title');
-    },
-    get detail() {
-      return t('stats.preset.durationDepth.detail');
-    },
-    icon: 'timer',
-    config: { var1: 'Max. Depth', binner1: 0, var2: 'Duration' },
-  },
-  {
-    key: 'temperature-month',
-    get title() {
-      return t('stats.preset.temperatureMonth.title');
-    },
-    get detail() {
-      return t('stats.preset.temperatureMonth.detail');
-    },
-    icon: 'calendar',
-    config: {
-      var1: 'Month of year',
-      var2: 'Water temperature',
-      chart: { type: 'DiscreteBox', subtype: 'Box' },
-    },
-  },
-  {
-    key: 'gases',
-    get title() {
-      return t('stats.preset.gases.title');
-    },
-    get detail() {
-      return t('stats.preset.gases.detail');
-    },
-    icon: 'circle.hexagongrid',
-    config: {
-      var1: 'Gas type',
-      chart: { type: 'Pie', subtype: 'Pie' },
-      sort: 'Count',
-    },
-  },
-  {
-    key: 'weekday',
-    get title() {
-      return t('stats.preset.weekday.title');
-    },
-    get detail() {
-      return t('stats.preset.weekday.detail');
-    },
-    icon: 'calendar.day.timeline.left',
-    config: { var1: 'Day of week', chart: { type: 'DiscreteCount', subtype: 'Vertical' } },
-  },
-];
-
-/** The chart a configuration is first asked for when there is none yet. */
-export const DEFAULT_STATS_CONFIG: StatsChartConfigInput = STATS_PRESETS[0].config;
-
-/**
- * Reads a saved configuration. Its content is checked by the bindings, which complete
- * or correct anything they do not recognise; this only guards the shape.
- */
-export function parseStatsConfig(raw: unknown): StatsChartConfig | null {
-  if (typeof raw !== 'object' || raw === null) {
-    return null;
-  }
-  const config = raw as Partial<StatsChartConfig>;
-  return typeof config.var1 === 'string' && typeof config.chart === 'object' && config.chart !== null
-    ? (config as StatsChartConfig)
-    : null;
-}
-
-// --- Series beyond the palette ---------------------------------------------------------
-
-/** The palette's size: more would need a hue nobody could tell from another. */
-export const MAX_SERIES = 8;
-
-const OTHER_LABEL = (n: number) => t('stats.otherSeries', { count: n });
-
-/**
- * Keeps the largest series and folds the rest into a last "Other". A pie comes with its
- * own "other" already, but can still have up to twenty slices.
- */
-export function foldSeries(chart: StatsChart): StatsChart {
-  const series = chart.series;
-  if (!series || series.length <= MAX_SERIES || !chart.items) {
-    return chart;
-  }
-  return chart.family === 'pie' ? foldPie(chart) : foldSegments(chart, series);
-}
-
-function foldSegments(chart: StatsChart, series: string[]): StatsChart {
-  const totals = series.map((_, index) => {
-    let total = 0;
-    for (const item of chart.items!) {
-      total += item.segments?.[index]?.count ?? 0;
-    }
-    return { index, total };
-  });
-  const kept = new Set(
-    [...totals]
-      .sort((a, b) => b.total - a.total || a.index - b.index)
-      .slice(0, MAX_SERIES - 1)
-      .map((entry) => entry.index),
-  );
-  const folded = series.length - kept.size;
-  const names = [...series.filter((_, index) => kept.has(index)), OTHER_LABEL(folded)];
-  const items = chart.items!.map((item) => {
-    const segments: StatsSegment[] = [];
-    const rest: number[] = [];
-    let restCount = 0;
-    item.segments?.forEach((segment, index) => {
-      if (kept.has(index)) {
-        segments.push(segment);
-      } else {
-        restCount += segment.count;
-        rest.push(...segment.dives);
-      }
-    });
-    segments.push({ count: restCount, dives: [...new Set(rest)] });
-    return { ...item, segments };
-  });
-  return { ...chart, series: names, items };
-}
-
-function foldPie(chart: StatsChart): StatsChart {
-  const slices = chart.items!;
-  const kept = new Set(
-    slices
-      .map((item, index) => ({ index, count: item.count, other: item.other !== undefined }))
-      .filter((entry) => !entry.other)
-      .sort((a, b) => b.count - a.count || a.index - b.index)
-      .slice(0, MAX_SERIES - 1)
-      .map((entry) => entry.index),
-  );
-  const items: StatsChartItem[] = [];
-  const other: { name: string; count: number }[] = [];
-  const dives: number[] = [];
-  let at = 0;
-  slices.forEach((item, index) => {
-    if (kept.has(index)) {
-      items.push({ ...item, from: at, to: at + item.count });
-      at += item.count;
-    } else {
-      if (item.other) {
-        other.push(...item.other);
-      } else {
-        other.push({ name: item.full, count: item.count });
-      }
-      dives.push(...(item.dives ?? []));
-    }
-  });
-  const count = other.reduce((acc, row) => acc + row.count, 0);
-  const label = t('stats.otherSlice', { count: other.length });
-  items.push({
-    label,
-    full: label,
-    from: at,
-    to: at + count,
-    count,
-    total: slices[0].total,
-    other,
-    dives: [...new Set(dives)],
-  });
-  return { ...chart, items, series: items.map((item) => item.label) };
-}
+export * from './stats-chart-config';
+export * from './stats-chart-series';
 
 // --- Rows: the table under a chart, and a horizontal chart itself -----------------------
 
@@ -810,13 +518,8 @@ function barRows(chart: StatsChart, items: StatsChartItem[]): StatRow[] {
     const label = binLabel(item.full);
     const value = item.value ?? null;
     if (item.segments) {
-      const dives = [...new Set(item.segments.flatMap((segment) => segment.dives))];
-      const detail = (chart.series ?? [])
-        .flatMap((name, series) => {
-          const count = item.segments![series]?.count ?? 0;
-          return count > 0 ? [`${binLabel(name)}: ${count}`] : [];
-        })
-        .join(', ');
+      const { dives, lines } = segmentValues(chart, item);
+      const detail = lines.map(({ label, value }) => label + ': ' + value).join(', ');
       return {
         key: `${index}`,
         label,
@@ -1007,6 +710,15 @@ export function selectionReadout(chart: StatsChart, selection: ChartSelection): 
   };
 }
 
+function segmentValues(chart: StatsChart, item: StatsChartItem) {
+  const segments = item.segments ?? [];
+  return {
+    dives: [...new Set(segments.flatMap(segment => segment.dives))],
+    lines: segments.flatMap((segment, i) => segment.count > 0
+      ? [{ label: binLabel(chart.series?.[i] ?? ''), value: String(segment.count) }] : []),
+  };
+}
+
 function segmentReadout(
   chart: StatsChart,
   item: StatsChartItem,
@@ -1025,15 +737,11 @@ function segmentReadout(
       dives: chosen.dives,
     };
   }
+  const { lines, dives } = segmentValues(chart, item);
   return {
     title,
-    lines: [
-      { label: t('stats.readout.dives'), value: String(item.count) },
-      ...(item.segments ?? []).flatMap((s, series) =>
-        s.count > 0 ? [{ label: binLabel(names[series] ?? ''), value: String(s.count) }] : [],
-      ),
-    ],
-    dives: [...new Set((item.segments ?? []).flatMap((s) => s.dives))],
+    lines: [{ label: t('stats.readout.dives'), value: String(item.count) }, ...lines],
+    dives,
   };
 }
 

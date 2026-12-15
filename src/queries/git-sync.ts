@@ -19,7 +19,7 @@ import {
 import * as Device from 'expo-device';
 import { File, Paths } from 'expo-file-system';
 
-import { clearHistory, importFile, listDives, listDiveSites, loadFromXML } from '../../modules/ssrf-core/src';
+import { clearHistory, importFile, listDives, listDiveSites, replaceLogbook, getHistoryState } from '../../modules/ssrf-core/src';
 import {
   aheadBehind,
   commitFile,
@@ -46,7 +46,7 @@ import {
   writeKey,
   type StoredKey,
 } from '@/lib/git/store';
-import { runSync, type SyncDeps, type SyncMode, type SyncResult } from '@/lib/git/sync';
+import { installRemoteLog, runSync, type SyncDeps, type SyncMode, type SyncResult } from '@/lib/git/sync';
 import { decodeBase64 } from '@/models/git/base64';
 import { hostKeyId, parseRemoteUrl } from '@/models/git/remote-url';
 import { describePrivateKey, encodeEd25519Key } from '@/models/git/ssh-key';
@@ -301,7 +301,13 @@ async function remoteFor(config: GitSyncConfig): Promise<Remote> {
   };
 }
 
+function removeSyncFile(path: string) {
+  const file = new File('file://' + encodeURI(path));
+  if (file.exists) file.delete();
+}
+
 function syncDeps(client: QueryClient): SyncDeps {
+  let revision = -1;
   return {
     git: { heads, fetchBranch, commitFile, aheadBehind, setBranch, extractFile, pushBranch },
     logbook: {
@@ -310,22 +316,34 @@ function syncDeps(client: QueryClient): SyncDeps {
         // initial load (src/queries/logbook-mutations.ts explains that race).
         const { path } = await ensureLogbookLoaded(client);
         await flush();
+        revision = getHistoryState().revision;
         return path;
       },
       mergeFrom: async (path) => {
         importFile(path);
+        schedulePersist();
         // What came in is the server's, and is not the diver's to take back: a state
         // from before it would overwrite it unasked. A sync with nothing to bring in
         // leaves the history alone. Taking the server's logbook whole goes through
-        // loadFromXML, which forgets by itself.
+        // replaceLogbook, which forgets by itself.
         clearHistory();
         await resetData(client);
-        schedulePersist();
         await flush();
       },
-      reload: async () => {
+      install: async (source, advance) => {
         const { path } = await ensureLogbookLoaded(client);
-        await adoptLogbook(client, { path, lastLoad: loadFromXML(path) });
+        if (revision !== getHistoryState().revision) throw new Error(t('errors.logbookChanged'));
+        await installRemoteLog(source, advance, {
+          backup() {
+            const backup = new File(Paths.cache, 'git-previous-' + Date.now() + '.ssrf');
+            new File('file://' + encodeURI(path)).copySync(backup);
+            return toNativePath(backup.uri);
+          },
+          replace: (candidate) => replaceLogbook(candidate, path, true),
+          revision: () => getHistoryState().revision,
+          publish: (lastLoad) => adoptLogbook(client, { path, lastLoad }),
+          remove: removeSyncFile,
+        });
       },
       isEmpty: async () => {
         await ensureLogbookLoaded(client);
@@ -333,12 +351,7 @@ function syncDeps(client: QueryClient): SyncDeps {
       },
     },
     tempPath: () => toNativePath(new File(Paths.cache, `git-sync-${Date.now()}.ssrf`).uri),
-    removeFile: (path) => {
-      const file = new File(`file://${encodeURI(path)}`);
-      if (file.exists) {
-        file.delete();
-      }
-    },
+    removeFile: removeSyncFile,
   };
 }
 

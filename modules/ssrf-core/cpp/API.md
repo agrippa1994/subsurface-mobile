@@ -71,6 +71,7 @@ rendered metric or imperial.
 | Method | Arguments | Result |
 | --- | --- | --- |
 | `loadFromXML` | `{ path }` or `{ base64 }` | `{ dives, sites, trips }` |
+| `replaceLogbook` | `{ source, path, preserveBytes }` | `{ dives, sites, trips }` |
 | `saveToXML` | `{ path }` | `{ path, dives }` |
 | `clear` | `{}` | `{}` |
 | `importSuunto` | `{ path }` or `{ base64 }` | `{ added, merged, failed, dives, sites }` |
@@ -124,6 +125,12 @@ directly and avoids the copy.
   this the flag latches: `<autogroup state='1'/>` in any file ever loaded sets
   it, `parse-xml.cpp` never clears it and neither does `divelog::clear()`. The
   flag is consequently not written back out either.
+- **`replaceLogbook`** retains the current logbook under the core lock while
+  parsing the candidate at `source`. It atomically installs the result at
+  `path`. Git sets `preserveBytes` to keep the exact incoming XML. Manual
+  replacement serializes the parsed log. Parse and write failures restore the
+  previous in-memory log with its IDs and undo history. Success resets history
+  and requires the same cache refresh as a new load.
 - **`saveToXML`** writes `path.tmp` via `save_dives()` and `rename(2)`s it over
   the target, so an interrupted write can never truncate the logbook. The SSRF
   file is the source of truth; there is no database.

@@ -2,10 +2,12 @@
 // The React side of src/lib/logbook-persist.ts.
 
 import { useEffect, useSyncExternalStore } from 'react';
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 
 import { recordProblem } from '@/lib/diagnostics';
-import { flush, isSaving, subscribeSaving } from '@/lib/logbook-persist';
+import { t } from '@/i18n';
+import { describeError, formatErrorLine } from '@/models/errors';
+import { flush, lastPersistError, isSaving, subscribeSaving } from '@/lib/logbook-persist';
 
 /** True between the first unsaved mutation and the write completing. */
 export function useSaving(): boolean {
@@ -20,8 +22,19 @@ export function useSaving(): boolean {
  */
 export function useFlushOnBackground(): void {
   useEffect(() => {
+    function retry() {
+      void flush().catch((error: unknown) => {
+        recordProblem('save', error);
+        Alert.alert(t('alerts.saveFailed'), formatErrorLine(describeError(error)), [
+          { text: t('common.cancel'), style: 'cancel' },
+          { text: t('common.tryAgain'), onPress: retry },
+        ]);
+      });
+    }
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') {
+      if (state === 'active' && lastPersistError() !== null) {
+        retry();
+      } else if (state !== 'active') {
         void flush().catch((error: unknown) => recordProblem('save', error));
       }
     });

@@ -10,6 +10,7 @@ type Photos = {
   manage(): Promise<void>;
   pick(single: boolean): Promise<PhotoAsset[]>;
   matches(start: number, end: number): Promise<PhotoAsset[]>;
+  resolveCloudIDs?(ids: string[]): Promise<string[]>;
   resolve(id: string, cloud: boolean): Promise<PhotoAsset | null>;
   thumbnail(id: string): Promise<string | null>;
   open(id: string): Promise<boolean>;

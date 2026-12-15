@@ -392,6 +392,13 @@ json history_run(const std::string &method, const json &args, const history_disp
 	if (leaves_log_alone(method))
 		return dispatch(method, args);
 
+	if (method == "replaceLogbook") {
+		auto result = dispatch(method, args);
+		forget_everything();
+		note("clear");
+		return result;
+	}
+
 	// What replaces the log: its history was of another one. A load that fails has
 	// left nothing either.
 	if (method == "loadFromXML" || method == "clear") {

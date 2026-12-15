@@ -237,6 +237,7 @@ The module API, all new code — no upstream file is involved.
 
 | File | Role |
 | --- | --- |
+| pictures.h / pictures.cpp | Picture tables, URI validation, linking and promotion |
 | `api.h` / `api.cpp` | The single JSI entry point `ssrf::call(method, argsJson)`, its dispatch table, and the load/save/import/mutate implementations |
 | `stats-chart.h` / `stats-chart.cpp` | Configurable statistics: rebuilds a `StatsState` from the app's configuration, and the data half of `StatsView::plot*` |
 | `history.h` / `history.cpp` | Undo and redo: wraps the dispatch, keeps states of the log as shared chunks of its XML, and puts dive and trip ids back after a restore |

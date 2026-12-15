@@ -2,6 +2,7 @@
 import type en from '../en/ssi-sync';
 
 const ssiSync: typeof en = {
+  uploaded: 'An SSI gesendet. Lokal erneut speichern.',
   pickSite: 'Wähle den SSI-Tauchplatz, zu dem dieser Tauchgang gehört.',
   noSearch: 'SSI hat keine Tauchplatzsuche, daher muss der Katalog heruntergeladen werden, bevor ein Tauchgang abgelegt werden kann.',
   nearest: 'Nächster Tauchplatz zur Position dieses Tauchgangs, {{distance}} entfernt.',

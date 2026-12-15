@@ -261,6 +261,9 @@ describe('the readout', () => {
     ]);
     const whole = selectionReadout(chart, { kind: 'item', item: 0, segment: null })!;
     expect(whole.dives).toEqual([1, 2, 3, 4]);
+    const [row] = chartRows(chart);
+    expect(row.dives).toEqual(whole.dives);
+    expect(row.detail).toBe(whole.lines.slice(1).map(line => line.label + ': ' + line.value).join(', '));
     const one = selectionReadout(chart, { kind: 'item', item: 0, segment: 1 })!;
     expect(one.title).toBe('y, B');
     expect(one.dives).toEqual([2, 3, 4]);
