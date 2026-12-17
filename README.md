@@ -194,6 +194,24 @@ the plugin or either icon.
 
 ## Tests
 
+The logbook regression tests run in CI with Vitest. Run them separately with
+`bun run test tests/e2e`. They restart the native core against temporary SSRF
+files and check repeated imports, personal edits, profile samples, statistics,
+deletion and undo.
+
+For the mobile UI check, use a dedicated English-language iPhone simulator
+with an empty logbook and a standalone build that opens directly to Dives.
+With Maestro installed and the simulator booted, run
+
+```sh
+maestro test -e APP_ID=codes.mani.subsurface-react tests/e2e/manual-dive.yaml
+```
+
+Use the installed build's bundle ID. The flow checks validation and discard,
+then creates, edits and deletes a dive, relaunching after each save. It stops
+if the logbook is already populated. An interrupted run can leave a test dive
+behind. This device check runs separately from CI.
+
 ```sh
 bun run test          # vitest: models + golden tests against the real C++ bindings
 bun run typecheck
