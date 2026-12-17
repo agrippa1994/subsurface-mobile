@@ -17,3 +17,21 @@ it('releases the URL even when copying rejects', async () => {
   await expect(queue.offer('content://file', async () => { throw new Error('copy'); })).rejects.toThrow('copy');
   expect(await queue.offer('content://file', async () => 'success')).toBe('success');
 });
+
+it('serializes different providers offering the same filename and deduplicates queued deliveries', async () => {
+  const queue = new IncomingFiles();
+  let release!: () => void;
+  const waiting = new Promise<void>(resolve => { release = resolve; });
+  const first = queue.offer('content://one/log.ssrf', async () => {
+    await waiting;
+    return 'cancelled';
+  });
+  const process = vi.fn(async () => 'success' as const);
+  const second = queue.offer('content://two/log.ssrf', process);
+  expect(await queue.offer('content://two/log.ssrf', process)).toBeUndefined();
+  expect(process).not.toHaveBeenCalled();
+  release();
+  expect(await first).toBe('cancelled');
+  expect(await second).toBe('success');
+  expect(process).toHaveBeenCalledOnce();
+});

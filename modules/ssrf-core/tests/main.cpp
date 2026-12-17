@@ -12,6 +12,8 @@
 #include "../cpp/bindings/api.h"
 #include "../cpp/ssrfcore.h"
 #include "fake-dive-computer.h"
+#include "selection.h"
+#include "core/dive.h"
 
 #include <nlohmann/json.hpp>
 
@@ -173,6 +175,12 @@ int run_repl()
 		size_t tab = line.find('\t');
 		std::string method = line.substr(0, tab);
 		std::string args = tab == std::string::npos ? "{}" : line.substr(tab + 1);
+		if (method == "host.selection") {
+			const auto selected = getDiveSelection();
+			json state = {{"count", amount_selected}, {"id", selected.empty() ? -1 : selected.front()->id}};
+			std::cout << json({{"ok", true}, {"result", state}}).dump() << std::endl;
+			continue;
+		}
 		// sim.* drives the simulated dive computer; everything else is the API.
 		std::string reply = method.rfind("sim.", 0) == 0 ? fake_dive_computer_call(method, args) : ssrf::call(method.c_str(), args);
 		// A reply must stay one line; the envelope is compact JSON already,

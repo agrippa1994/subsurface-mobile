@@ -3,7 +3,7 @@
 //
 // Everything here is a thin typed wrapper over a single native entry point
 // (`call(method, argsJson)`). The native module owns the in-memory divelog;
-// this file holds no state.
+// the bridge coordinates exclusive replacement while Git advances its branch.
 //
 // All values are the core's raw integer units - see SsrfCore.types.ts.
 import SsrfCoreModule from './SsrfCoreModule';
@@ -77,6 +77,30 @@ export function subscribeHistory(listener: (state: HistoryState) => void): () =>
   };
 }
 
+// Keep reads available for React Query's cache refresh, but reject competing
+// writes synchronously. Queuing them would replay IDs from the previous log.
+let replacementError: string | undefined;
+
+export async function withLogbookReplacement<T>(
+  busyMessage: string,
+  work: (install: (source: string, path: string) => LoadResult) => Promise<T>,
+): Promise<T> {
+  if (replacementError !== undefined) throw new Error(replacementError);
+  replacementError = busyMessage;
+  try {
+    return await work((source, path) =>
+      call<LoadResult>('replaceLogbook', { source, path, preserveBytes: true }),
+    );
+  } finally {
+    replacementError = undefined;
+  }
+}
+
+function write<T>(method: string, args: Record<string, unknown> = {}): T {
+  if (replacementError !== undefined) throw new Error(replacementError);
+  return call<T>(method, args);
+}
+
 function call<T>(method: string, args: Record<string, unknown> = {}): T {
   const reply = JSON.parse(SsrfCoreModule.call(method, JSON.stringify(args))) as Envelope<T>;
   if (reply.history) {
@@ -117,7 +141,7 @@ function sourceArgs(pathOrBuffer: string | ArrayBuffer): Record<string, unknown>
 
 /** Install a parsed candidate atomically. Git keeps the original bytes. */
 export function replaceLogbook(source: string, path: string, preserveBytes: boolean): LoadResult {
-  return call<LoadResult>('replaceLogbook', { source, path, preserveBytes });
+  return write<LoadResult>('replaceLogbook', { source, path, preserveBytes });
 }
 
 /**
@@ -125,7 +149,7 @@ export function replaceLogbook(source: string, path: string, preserveBytes: bool
  * whatever was loaded before. Dive ids are reassigned on every load.
  */
 export function loadFromXML(pathOrBuffer: string | ArrayBuffer): LoadResult {
-  return call<LoadResult>('loadFromXML', sourceArgs(pathOrBuffer));
+  return write<LoadResult>('loadFromXML', sourceArgs(pathOrBuffer));
 }
 
 /**
@@ -133,7 +157,7 @@ export function loadFromXML(pathOrBuffer: string | ArrayBuffer): LoadResult {
  * writes `path.tmp` first and renames it into place.
  */
 export function saveToXML(path: string): SaveResult {
-  return call<SaveResult>('saveToXML', { path });
+  return write<SaveResult>('saveToXML', { path });
 }
 
 /**
@@ -158,7 +182,7 @@ export function exportDiveCSV(
 
 /** Drops the in-memory divelog. */
 export function clear(): void {
-  call<Record<string, never>>('clear');
+  write<Record<string, never>>('clear');
 }
 
 /**
@@ -167,7 +191,7 @@ export function clear(): void {
  * else besides; this stays for callers that want the format pinned.
  */
 export function importSuunto(pathOrBuffer: string | ArrayBuffer): ImportResult {
-  return call<ImportResult>('importSuunto', sourceArgs(pathOrBuffer));
+  return write<ImportResult>('importSuunto', sourceArgs(pathOrBuffer));
 }
 
 /**
@@ -185,7 +209,7 @@ export function importSuunto(pathOrBuffer: string | ArrayBuffer): ImportResult {
  * Note that this does not save - the caller persists the logbook afterwards.
  */
 export function importFile(pathOrBuffer: string | ArrayBuffer): ImportResult {
-  return call<ImportResult>('importFile', sourceArgs(pathOrBuffer));
+  return write<ImportResult>('importFile', sourceArgs(pathOrBuffer));
 }
 
 /**
@@ -223,7 +247,7 @@ export function listDives(): DiveSummary[] {
 
 export function linkDiveMedia(groups: { id: number; add: DivePicture[] }[]): void {
   try {
-    call<number>('linkDiveMedia', { groups });
+    write<number>('linkDiveMedia', { groups });
   } catch (error) {
     // Older Photos dev clients support only single-dive updates. Never retry
     // a failed validation or a write that might already have succeeded.
@@ -239,7 +263,7 @@ export function localPhotoLinks(): string[] {
 }
 
 export function promotePhotoLinks(links: Record<string, string>): number {
-  return call<number>('promotePhotoLinks', { links });
+  return write<number>('promotePhotoLinks', { links });
 }
 
 export function getDive(id: number): Dive {
@@ -305,7 +329,7 @@ export function planDive(input: PlanInput): PlanResult {
 
 /** Plans again and adds the result to the logbook as a planned dive. */
 export function savePlan(input: PlanInput): SavePlanResult {
-  return call<SavePlanResult>('savePlan', input);
+  return write<SavePlanResult>('savePlan', input);
 }
 
 /** MOD and END or EAD per pO2 for one mix, and optionally the best mix for a depth. */
@@ -338,12 +362,12 @@ export function getLastError(): string {
 
 /** Creates a site (no uuid) or updates the named one. Returns the uuid. */
 export function upsertDiveSite(site: DiveSiteInput): number {
-  return call<{ uuid: number }>('upsertDiveSite', site as Record<string, unknown>).uuid;
+  return write<{ uuid: number }>('upsertDiveSite', site as Record<string, unknown>).uuid;
 }
 
 /** Removes a site and detaches every dive that referenced it. */
 export function deleteDiveSite(uuid: number): void {
-  call<{ sites: number }>('deleteDiveSite', { uuid });
+  write<{ sites: number }>('deleteDiveSite', { uuid });
 }
 
 /**
@@ -351,7 +375,7 @@ export function deleteDiveSite(uuid: number): void {
  * change under something other than an edit, for one the diver did not make as such.
  */
 export function updateDive(id: number, patch: DivePatch, historyKind?: string): Dive {
-  return call<Dive>('updateDive', { id, patch, ...(historyKind ? { historyKind } : {}) });
+  return write<Dive>('updateDive', { id, patch, ...(historyKind ? { historyKind } : {}) });
 }
 
 /**
@@ -359,7 +383,7 @@ export function updateDive(id: number, patch: DivePatch, historyKind?: string): 
  * profile the core draws from the figures. Numbered as the core numbers a new dive.
  */
 export function addDive(input: NewDiveInput): Dive {
-  return call<Dive>('addDive', input);
+  return write<Dive>('addDive', input);
 }
 
 /** The dive `addDive(input)` would add, without adding it. */
@@ -369,12 +393,12 @@ export function previewNewDive(input: NewDiveInput): Dive {
 
 /** Takes the log back to before the newest change. Throws if there is none. */
 export function undo(): HistoryStepResult {
-  return call<HistoryStepResult>('undo');
+  return write<HistoryStepResult>('undo');
 }
 
 /** Puts back the change last undone. Throws if there is none. */
 export function redo(): HistoryStepResult {
-  return call<HistoryStepResult>('redo');
+  return write<HistoryStepResult>('redo');
 }
 
 export function getHistoryState(): HistoryState {
@@ -383,7 +407,7 @@ export function getHistoryState(): HistoryState {
 
 /** Forgets the history, for changes that came from elsewhere (a git sync's merge). */
 export function clearHistory(): void {
-  call<HistoryState>('clearHistory');
+  write<HistoryState>('clearHistory');
 }
 
 /**
@@ -391,7 +415,7 @@ export function clearHistory(): void {
  * A trip this was the last dive of goes with it. See api.cpp, delete_dive().
  */
 export function deleteDive(id: number): DeleteDiveResult {
-  return call<DeleteDiveResult>('deleteDive', { id });
+  return write<DeleteDiveResult>('deleteDive', { id });
 }
 
 /**
@@ -413,7 +437,7 @@ export function previewDive(id: number, patch: DivePatch): Dive {
  * those on its own, so this is the user's undo. See api.cpp, ungroup_dives().
  */
 export function ungroupDives(): UngroupResult {
-  return call<UngroupResult>('ungroupDives');
+  return write<UngroupResult>('ungroupDives');
 }
 
 // --- Downloading from a dive computer ---------------------------------------
@@ -454,7 +478,7 @@ export function dcDownloadCancel(): void {
  * this is not on disk until the caller persists it.
  */
 export function dcDownloadAccept(indices: number[]): ImportResult {
-  return call<ImportResult>('dcDownloadAccept', { indices });
+  return write<ImportResult>('dcDownloadAccept', { indices });
 }
 
 export function dcDownloadDiscard(): void {
@@ -491,12 +515,12 @@ export function listTrips(): Trip[] {
  * the site of the oldest dive unless `location` is given.
  */
 export function createTrip(diveIds: number[], location?: string): Trip {
-  return call<Trip>('createTrip', location === undefined ? { diveIds } : { diveIds, location });
+  return write<Trip>('createTrip', location === undefined ? { diveIds } : { diveIds, location });
 }
 
 /** Moves dives into a trip. A trip left without dives goes away. */
 export function addDivesToTrip(diveIds: number[], tripId: number): Trip {
-  return call<Trip>('addDivesToTrip', { diveIds, tripId });
+  return write<Trip>('addDivesToTrip', { diveIds, tripId });
 }
 
 /**
@@ -504,12 +528,12 @@ export function addDivesToTrip(diveIds: number[], tripId: number): Trip {
  * left without dives goes away, its location and notes with it.
  */
 export function removeDivesFromTrip(diveIds: number[]): RemoveFromTripResult {
-  return call<RemoveFromTripResult>('removeDivesFromTrip', { diveIds });
+  return write<RemoveFromTripResult>('removeDivesFromTrip', { diveIds });
 }
 
 /** Applies a partial update to a trip's location and notes. */
 export function updateTrip(id: number, patch: TripPatch): Trip {
-  return call<Trip>('updateTrip', { id, ...patch });
+  return write<Trip>('updateTrip', { id, ...patch });
 }
 
 /** The neighbouring dives that can be merged, oldest first. */
@@ -528,7 +552,7 @@ export function previewMerge(diveIds: number[]): MergePreview {
  * undo. See api.cpp, merge_dives().
  */
 export function mergeDives(diveIds: number[]): MergeResult {
-  return call<MergeResult>('mergeDives', { diveIds });
+  return write<MergeResult>('mergeDives', { diveIds });
 }
 
 /**
@@ -538,7 +562,7 @@ export function mergeDives(diveIds: number[]): MergeResult {
  * out of range throws. Undoable. See api.cpp, make_first_dive_computer().
  */
 export function makeFirstDiveComputer(id: number, dcIndex: number): Dive {
-  return call<Dive>('makeFirstDiveComputer', { id, dcIndex });
+  return write<Dive>('makeFirstDiveComputer', { id, dcIndex });
 }
 
 // `plotPressureAt` is re-exported from ./SsrfCore.types by the `export *` above:

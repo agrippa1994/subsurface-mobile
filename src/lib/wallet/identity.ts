@@ -76,11 +76,8 @@ export function savePassIdentity(p12Base64: string, password: string): Promise<S
 
 export function deletePassIdentity(): Promise<void> {
   return serialized(async () => {
-    const slot = await active();
-    if (!slot) {
-      const legacy = await readPair(null);
-      if (legacy) await activate(legacy, null);
-    }
+    // Remove legacy entries before clearing the pointer so interrupted
+    // deletion cannot make an older signing identity active again.
     await removePair(null);
     await SecureStore.deleteItemAsync(ACTIVE, KEYCHAIN_OPTIONS);
     await removePair('a');

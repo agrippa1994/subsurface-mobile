@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// Keep multi-step keychain changes ordered, including after a rejected operation.
+// Keep asynchronous operations ordered, including after a rejected operation.
 export function serialQueue() {
   let tail = Promise.resolve();
   return <T>(work: () => Promise<T>): Promise<T> => {

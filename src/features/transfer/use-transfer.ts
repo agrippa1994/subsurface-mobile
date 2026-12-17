@@ -5,7 +5,7 @@
 // src/models/transfer.ts; what is left here is the OS plumbing.
 
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
+import { Directory, File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
@@ -166,12 +166,19 @@ export function useTransfer(): Transfer {
 
   const handleIncoming = useCallback(
     async (incoming: string): Promise<Delivery> => {
-      let temporary: File | undefined;
+      let temporary: File | Directory | undefined;
       try {
         const copied = incoming.startsWith('content://');
         const path = copied ? await copyContentUri(incoming) : toNativePath(incoming);
-        if (copied || path.startsWith(toNativePath(Paths.document.uri).replace(/\/$/, '') + '/Inbox/')) {
-          temporary = new File(copied ? 'file://' + encodeURI(path) : incoming);
+        if (copied) {
+          const file = new File('file://' + path.split('/').map(encodeURIComponent).join('/'));
+          const parent = file.parentDirectory;
+          const root = new Directory(Paths.cache, 'incoming');
+          // Older clients put every copy directly in the shared incoming directory.
+          temporary = parent.parentDirectory.uri === root.uri && /^[a-f0-9-]{36}$/.test(parent.name)
+            ? parent : file;
+        } else if (path.startsWith(toNativePath(Paths.document.uri).replace(/\/$/, '') + '/Inbox/')) {
+          temporary = new File(incoming);
         }
         const name = path.slice(path.lastIndexOf('/') + 1);
         if (!isLogbookName(name)) return await merge(path);

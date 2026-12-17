@@ -2,6 +2,7 @@
 // Exercise the real registry client with synthetic network responses and
 // in-memory platform storage. Never send credentials or writes to SSI.
 
+import * as SecureStore from 'expo-secure-store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 
@@ -19,7 +20,7 @@ const { secrets, files } = vi.hoisted(() => ({
 
 vi.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only',
-  getItemAsync: async (key: string) => secrets.get(key) ?? null,
+  getItemAsync: vi.fn(async (key: string) => secrets.get(key) ?? null),
   setItemAsync: async (key: string, value: string) => { secrets.set(key, value); },
   deleteItemAsync: async (key: string) => { secrets.delete(key); },
 }));
@@ -442,4 +443,22 @@ it('does not restore a signed-out session when a renewal completes late', async 
   finish(Response.json({ authenticated: true, token: 'late' }));
   await expect(pending).rejects.toThrow('Sign in to SSI');
   expect(secrets.size).toBe(0);
+});
+
+it.each(['{', 'null', '[]', JSON.stringify({ ...credentials, version: 2 }),
+  JSON.stringify({ ...credentials, version: 1, token: 42 })])(
+  'treats malformed or unsupported sessions as absent without migrating them', async raw => {
+    secrets.set('ssi-credentials', raw);
+    secrets.set('ssi-token', 'legacy');
+    expect(await readAccount()).toBeNull();
+    expect(secrets.get('ssi-credentials')).toBe(raw);
+    expect(secrets.get('ssi-token')).toBe('legacy');
+  },
+);
+
+it('propagates temporary keychain failures and allows another read', async () => {
+  storedAccount();
+  vi.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('locked'));
+  await expect(readAccount()).rejects.toThrow('locked');
+  expect(await readAccount()).toEqual({ email: credentials.email, hasToken: true });
 });

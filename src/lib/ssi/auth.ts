@@ -15,7 +15,7 @@
 import { serialQueue } from '../serial';
 import * as SecureStore from 'expo-secure-store';
 
-import { normalizeCredentials, type SsiCredentials } from '@/models/ssi/credentials';
+import { normalizeCredentials, validateCredentials, type SsiCredentials } from '@/models/ssi/credentials';
 import { createSsiClient, ssiData, SsiApiError } from './api';
 import { t } from '@/i18n';
 
@@ -50,12 +50,25 @@ async function store(session: Session) {
 async function readSession(): Promise<Session | null> {
   const raw = await SecureStore.getItemAsync(CREDENTIALS_KEY, KEYCHAIN_OPTIONS);
   if (!raw) return null;
-  const data = JSON.parse(raw) as Partial<Session>;
-  if (typeof data?.email !== 'string' || typeof data.password !== 'string') return null;
-  const { email, password } = data;
-  if (data.version === 1) {
-    return { email, password, version: 1, token: typeof data.token === 'string' ? data.token : null };
+  let data: unknown;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    // Only malformed JSON is treated as absent. Keychain access errors propagate.
+    return null;
   }
+  if (!data || typeof data !== 'object' ||
+      !('email' in data) || typeof data.email !== 'string' ||
+      !('password' in data) || typeof data.password !== 'string') return null;
+  const { email, password } = data;
+  if (!validateCredentials({ email, password }).ok) return null;
+  if ('version' in data) {
+    if (data.version !== 1 || !('token' in data)) return null;
+    const token = data.token;
+    if (token !== null && typeof token !== 'string') return null;
+    return { email, password, version: 1, token: token || null };
+  }
+  if ('token' in data) return null;
   const token = await SecureStore.getItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
   const session: Session = { email, password, version: 1, token };
   await store(session);

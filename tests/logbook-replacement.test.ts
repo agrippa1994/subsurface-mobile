@@ -18,8 +18,11 @@ it('keeps working bytes, IDs and history on parse or installation failure', asyn
     await host.saveToXML(path);
     const before = readFileSync(path);
     const history = await host.call('historyState');
+    const selection = await host.call('host.selection');
+    expect(selection).toMatchObject({ count: 1 });
     await expect(host.call('replaceLogbook', { source: bad, path })).rejects.toThrow();
     await expect(host.call('replaceLogbook', { source, path: path + '/missing' })).rejects.toThrow();
+    expect(await host.call('host.selection')).toEqual(selection);
     expect(await host.call('historyState')).toEqual(history);
     expect((await host.getDive(dive.id)).notes).toBe('keep');
     expect(readFileSync(path)).toEqual(before);

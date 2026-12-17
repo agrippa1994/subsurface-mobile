@@ -17,7 +17,8 @@ export function useToastColors() {
 
 export function ToastLayer({ children }: { children: ReactNode }) {
   return (
-    <FullWindowOverlay>
+    // The persistent undo layer must leave the underlying screen reachable by VoiceOver.
+    <FullWindowOverlay unstable_accessibilityContainerViewIsModal={false}>
       <GestureHandlerRootView style={StyleSheet.absoluteFill} pointerEvents="box-none">
         {children}
       </GestureHandlerRootView>

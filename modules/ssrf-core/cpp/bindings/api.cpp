@@ -29,6 +29,7 @@
 #include "core/profile.h"
 #include "core/qthelper.h"
 #include "core/save-profiledata.h"
+#include "selection.h"
 #include "core/statistics.h"
 #include "core/subsurface-time.h"
 #include "core/tanksensormapping.h"
@@ -346,6 +347,8 @@ json save_to_xml(const json &args, const std::string *original = nullptr, bool r
 // the candidate has parsed and its sibling temp file has been renamed.
 json replace_logbook(const json &args)
 {
+	// process_loaded_dives changes the global selection outside the divelog.
+	const auto selection = getDiveSelection();
 	auto previous = std::move(divelog);
 	try {
 		auto bytes = read_file(args.at("source").get<std::string>());
@@ -354,6 +357,9 @@ json replace_logbook(const json &args)
 		return result;
 	} catch (...) {
 		divelog = std::move(previous);
+		// Moving back already restores the individual flags (also used by stats).
+		current_dive = selection.empty() ? nullptr : selection.front();
+		amount_selected = static_cast<int>(selection.size());
 		throw;
 	}
 }

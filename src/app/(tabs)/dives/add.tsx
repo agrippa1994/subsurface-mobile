@@ -5,7 +5,7 @@
 // computer named "manually added dive", with a profile the core draws from the figures
 // (api.cpp, add_dive), which is what lets depth and duration be corrected later.
 
-import { useNavigation, usePreventRemove, useRouter } from 'expo-router';
+import { type NavigationAction, useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Alert, ScrollView, type ScrollViewInstance } from 'react-native';
 import { useStore } from '@tanstack/react-form';
@@ -115,24 +115,27 @@ export default function AddDiveScreen() {
     }
   }, [attempts]);
 
-  usePreventRemove(!untouched && savedId === null, ({ data }) => {
+  const [discardAction, setDiscardAction] = useState<NavigationAction | null>(null);
+  usePreventRemove(!untouched && savedId === null && !discardAction, ({ data }) => {
     warned();
     Alert.alert(t('diveForm.discardTitle'), t('diveForm.discardMessage'), [
       { text: t('diveForm.keepEditing'), style: 'cancel' },
       {
         text: t('diveForm.discard'),
         style: 'destructive',
-        onPress: () => navigation.dispatch(data.action),
+        onPress: () => setDiscardAction(data.action),
       },
     ]);
   });
 
   // In an effect, since the guard above has to have let go first.
   useEffect(() => {
-    if (savedId !== null) {
+    if (discardAction) {
+      navigation.dispatch(discardAction);
+    } else if (savedId !== null) {
       router.replace(`/dives/${savedId}`);
     }
-  }, [router, savedId]);
+  }, [discardAction, navigation, router, savedId]);
 
   const previewSac = (values: DiveFormValues): number => {
     if (

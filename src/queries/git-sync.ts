@@ -19,7 +19,7 @@ import {
 import * as Device from 'expo-device';
 import { File, Paths } from 'expo-file-system';
 
-import { clearHistory, importFile, listDives, listDiveSites, replaceLogbook, getHistoryState } from '../../modules/ssrf-core/src';
+import { clearHistory, importFile, listDives, listDiveSites, withLogbookReplacement, getHistoryState } from '../../modules/ssrf-core/src';
 import {
   aheadBehind,
   commitFile,
@@ -333,16 +333,18 @@ function syncDeps(client: QueryClient): SyncDeps {
       install: async (source, advance) => {
         const { path } = await ensureLogbookLoaded(client);
         if (revision !== getHistoryState().revision) throw new Error(t('errors.logbookChanged'));
-        await installRemoteLog(source, advance, {
-          backup() {
-            const backup = new File(Paths.cache, 'git-previous-' + Date.now() + '.ssrf');
-            new File('file://' + encodeURI(path)).copySync(backup);
-            return toNativePath(backup.uri);
-          },
-          replace: (candidate) => replaceLogbook(candidate, path, true),
-          revision: () => getHistoryState().revision,
-          publish: (lastLoad) => adoptLogbook(client, { path, lastLoad }),
-          remove: removeSyncFile,
+        await withLogbookReplacement(t('errors.syncRunning'), async (install) => {
+          await installRemoteLog(source, advance, {
+            backup() {
+              const backup = new File(Paths.cache, 'git-previous-' + Date.now() + '.ssrf');
+              new File('file://' + encodeURI(path)).copySync(backup);
+              return toNativePath(backup.uri);
+            },
+            replace: (candidate) => install(candidate, path),
+            revision: () => getHistoryState().revision,
+            publish: (lastLoad) => adoptLogbook(client, { path, lastLoad }),
+            remove: removeSyncFile,
+          });
         });
       },
       isEmpty: async () => {

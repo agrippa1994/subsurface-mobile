@@ -17,7 +17,10 @@ vi.mock('expo-secure-store', () => ({
 }));
 vi.mock('./signing', () => ({
   importPassIdentity: (id: string) => ({ keyPem: id + '-key', certPem: id + '-cert' }),
-  describeIdentity: () => ({}),
+  describeIdentity: ({ keyPem }: { keyPem: string }) => {
+    if (keyPem === 'corrupt') throw new Error('invalid pair');
+    return {};
+  },
 }));
 
 beforeEach(() => {
@@ -43,6 +46,16 @@ it('migrates the legacy pair and can resume interrupted deletion', async () => {
   await expect(deletePassIdentity()).rejects.toThrow('interrupted');
   expect(await readPassIdentity()).toBeNull();
   store.fail = '';
+  await deletePassIdentity();
+  expect(store.data.size).toBe(0);
+});
+
+it.each([null, 'invalid-slot'])('deletes unreadable storage with pointer %s', async pointer => {
+  if (pointer) store.data.set('wallet-pass-active', pointer);
+  store.data.set('wallet-pass-key', 'corrupt');
+  store.data.set('wallet-pass-cert', 'old-cert');
+  store.data.set('wallet-pass-key-b', 'abandoned');
+  await expect(readPassIdentity()).rejects.toThrow();
   await deletePassIdentity();
   expect(store.data.size).toBe(0);
 });

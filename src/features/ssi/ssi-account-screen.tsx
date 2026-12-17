@@ -246,7 +246,7 @@ export function SsiAccountScreen() {
                     : t('certificates.wallet.notSetUp')}
                 </Text>
               </View>
-              {wallet.identity ? (
+              {wallet.canRemove ? (
                 <FormButtonRow label={t('certificates.wallet.remove')} destructive onPress={wallet.confirmRemove} />
               ) : (
                 <FormButtonRow
