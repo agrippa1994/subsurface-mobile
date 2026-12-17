@@ -1,0 +1,42 @@
+appId: ${APP_ID}
+name: Validate, discard, save, correct and delete a manual dive
+---
+# Require a dedicated empty logbook. Never clear a developer's app data.
+- launchApp
+- assertVisible: "No dives yet"
+- tapOn: "Add dive manually"
+- tapOn: "Save"
+- assertVisible: "Enter how deep the dive went.*"
+- assertVisible: "Enter how long the dive lasted.*"
+- tapOn: "Maximum depth in .*"
+- inputText: "18"
+- tapOn: "Cancel"
+- tapOn: "Discard"
+- assertVisible: "No dives yet"
+
+- tapOn: "Add dive manually"
+- tapOn: "Maximum depth in .*"
+- inputText: "24"
+- tapOn: "Duration in minutes, or hours and minutes"
+- inputText: "45"
+- tapOn: "Save"
+- assertVisible: "Edit"
+- launchApp
+- tapOn: ".*maximum depth 24.*duration 45 minutes.*"
+- tapOn: "Edit"
+- tapOn: "Duration in minutes, or hours and minutes"
+- eraseText
+- inputText: "37"
+- tapOn: "Save"
+- assertVisible: "Edit"
+- launchApp
+- assertNotVisible: ".*duration 45 minutes.*"
+- tapOn: ".*maximum depth 24.*duration 37 minutes.*"
+- tapOn: "Edit"
+- scrollUntilVisible:
+    element: "Delete dive"
+    direction: DOWN
+- tapOn: "Delete dive"
+- assertVisible: "No dives yet"
+- launchApp
+- assertVisible: "No dives yet"
