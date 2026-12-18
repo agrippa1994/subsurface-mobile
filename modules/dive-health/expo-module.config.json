@@ -1,0 +1,7 @@
+{
+  "platforms": ["apple"],
+  "apple": {
+    "podspecPath": "DiveHealth.podspec",
+    "modules": ["DiveHealthModule"]
+  }
+}

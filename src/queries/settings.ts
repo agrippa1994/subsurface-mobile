@@ -42,14 +42,15 @@ function readSettings(): Settings {
   }
 }
 
-function writeSettings(settings: Settings): void {
+function writeSettings(settings: Settings, strict: boolean): void {
   try {
     const file = settingsFile();
     if (!file.exists) {
       file.create({ intermediates: true });
     }
-    file.write(serializeSettings(settings));
-  } catch {
+    file.writeSync(serializeSettings(settings));
+  } catch (error) {
+    if (strict) throw error;
     // A preference that cannot be persisted still applies for this session;
     // failing the interaction over it would be worse.
   }
@@ -122,7 +123,7 @@ export function useUpdateSettings() {
     mutationFn: async (patch: Partial<Settings>): Promise<Settings> => {
       const current = client.getQueryData<Settings>(queryKeys.settings()) ?? readSettings();
       const settings: Settings = { ...current, ...patch };
-      writeSettings(settings);
+      writeSettings(settings, patch.appleHealth !== undefined);
       return settings;
     },
     onSuccess: (settings) => client.setQueryData(queryKeys.settings(), settings),

@@ -60,7 +60,7 @@ import type {
   TripPatch,
 } from '@/models';
 import { ensureLogbook } from '@/lib/logbook-file';
-import { flush, schedulePersist, setPersistTarget } from '@/lib/logbook-persist';
+import { flush, recordRemovedDives, schedulePersist, setPersistTarget } from '@/lib/logbook-persist';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import { ensureLogbookLoaded, settleLogbook, type Logbook } from '@/queries/logbook';
@@ -134,7 +134,11 @@ export function useAddDive(): UseMutationResult<Dive, Error, NewDiveInput> {
 export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, number> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (id: number) => changed(deleteDive(id)),
+    mutationFn: async (id: number) => {
+      const result = changed(deleteDive(id));
+      recordRemovedDives([id]);
+      return result;
+    },
     onSuccess: async (_result, id) => {
       client.removeQueries({ queryKey: queryKeys.dive(id) });
       client.removeQueries({ queryKey: queryKeys.diveProfiles(id) });
@@ -152,7 +156,11 @@ export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, numb
 export function useMergeDives(): UseMutationResult<MergeResult, Error, number[]> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (ids: number[]) => changed(mergeDives(ids)),
+    mutationFn: async (ids: number[]) => {
+      const result = changed(mergeDives(ids));
+      recordRemovedDives(ids);
+      return result;
+    },
     onSuccess: async (result, ids) => {
       recordMerge(ids, result.id);
       for (const id of ids) {

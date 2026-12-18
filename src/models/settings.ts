@@ -56,6 +56,8 @@ export type Settings = {
   defaultCylinder: string;
   /** The live surface GF: where the ambient pressure comes from, and the planned next entry. */
   surfaceGf: SurfaceGfSettings;
+  /** Mirror the logbook into Apple Health as diving workouts (iOS). */
+  appleHealth: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -80,6 +82,8 @@ export const DEFAULT_SETTINGS: Settings = {
   // None, as in the core's default_prefs: a guessed tank would change the SAC.
   defaultCylinder: '',
   surfaceGf: DEFAULT_SURFACE_GF_SETTINGS,
+  // Off: writing to Health asks the diver for access, so they turn it on.
+  appleHealth: false,
 };
 
 /**
@@ -163,6 +167,7 @@ export function parseSettings(json: string): Settings {
       statsChart: parseStatsConfig(raw?.statsChart),
       defaultCylinder: typeof raw?.defaultCylinder === 'string' ? raw.defaultCylinder.trim() : '',
       surfaceGf: parseSurfaceGfSettings(raw?.surfaceGf),
+      appleHealth: flag(raw?.appleHealth, DEFAULT_SETTINGS.appleHealth),
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -188,6 +193,7 @@ export function serializeSettings(settings: Settings): string {
     statsChart: settings.statsChart,
     defaultCylinder: settings.defaultCylinder,
     surfaceGf: settings.surfaceGf,
+    appleHealth: settings.appleHealth,
   });
 }
 

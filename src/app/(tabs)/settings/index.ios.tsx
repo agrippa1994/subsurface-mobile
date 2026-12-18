@@ -15,6 +15,7 @@ import {
 import { disabled, pickerStyle, tag, textSelection } from '@expo/ui/swift-ui/modifiers';
 import { Fragment } from 'react';
 
+import { useHealthSection } from '@/features/health/use-health-section';
 import { useSettingsScreen } from '@/features/settings/use-settings-screen';
 import { aboutRows, licenseNotice, privacyNotice, sourceNotice } from '@/models/about';
 import { diveDataDisclaimer } from '@/models/disclaimer';
@@ -30,6 +31,7 @@ import { t } from '@/i18n';
 
 export default function SettingsScreen() {
   const screen = useSettingsScreen();
+  const health = useHealthSection();
 
   return (
     <Host style={{ flex: 1 }} useViewportSizeMeasurement>
@@ -201,6 +203,33 @@ export default function SettingsScreen() {
           ) : null}
           <Button label={t('ui.gitSyncSettings')} onPress={screen.git.open} />
         </Section>
+
+        {health.available ? (
+          <Section title={t('health.section')} footer={<Text>{t('health.footer')}</Text>}>
+            <Toggle label={t('health.toggle')} modifiers={[disabled(!health.on && health.busy)]} isOn={health.on} onIsOnChange={health.setOn} />
+            <LabeledContent label={t('health.status.label')}>
+              <Text>{health.status}</Text>
+            </LabeledContent>
+            {health.on ? (
+              <>
+                <LabeledContent label={t('health.lastSync')}>
+                  <Text>{health.lastSync}</Text>
+                </LabeledContent>
+                <Button
+                  label={t('health.syncNow')}
+                  modifiers={[disabled(health.busy)]}
+                  onPress={health.syncNow}
+                />
+              </>
+            ) : null}
+            <Button
+              label={t('health.removeAll')}
+              role="destructive"
+              modifiers={[disabled(health.busy)]}
+              onPress={health.removeAll}
+            />
+          </Section>
+        ) : null}
 
         <Section
           title={t('ui.mcpServer')}
