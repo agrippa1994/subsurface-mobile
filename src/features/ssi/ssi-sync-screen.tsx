@@ -108,13 +108,24 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
         return;
       }
       try {
-        await sync.mutateAsync({
+        const result = await sync.mutateAsync({
           dive,
           profile,
           site,
           ssiSiteId: value.site.id,
           ssiBuddyIds: value.buddies.map((buddy) => buddy.id),
         });
+        if (!result.saved) {
+          const retry = result.retryLocal;
+          function localFailure(error: unknown) {
+            Alert.alert(t('ssiSync.uploaded'), formatErrorLine(describeError(error)), [
+              { text: t('common.cancel'), onPress: () => router.back() },
+              { text: t('common.tryAgain'), onPress: () => void retry().then(() => router.back(), localFailure) },
+            ]);
+          }
+          localFailure(result.error);
+          return;
+        }
         operationSucceeded();
         router.back();
       } catch (caught) {

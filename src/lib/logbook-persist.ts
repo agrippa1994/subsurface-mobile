@@ -18,7 +18,7 @@ import { t } from '@/i18n';
 const SAVE_DEBOUNCE_MS = 400;
 
 let saveTimer: ReturnType<typeof setTimeout> | null = null;
-let pendingSave: Promise<void> | null = null;
+let dirty = false;
 let lastSaveError: unknown = null;
 
 /** Where `saveToXML` writes. Set by whoever loads a logbook. */
@@ -63,6 +63,7 @@ export function subscribeSaving(listener: () => void): () => void {
 
 /** Marks the log dirty and arms the debounce. */
 export function schedulePersist(): void {
+  dirty = true;
   setSaving(true);
   if (saveTimer !== null) {
     clearTimeout(saveTimer);
@@ -73,61 +74,28 @@ export function schedulePersist(): void {
   }, SAVE_DEBOUNCE_MS);
 }
 
-/** Writes the logbook now, if a mutation is still waiting for the debounce. */
+/** Native serialization is synchronous. Reporting an error never acknowledges a write. */
 export async function flush(): Promise<void> {
-  if (saveTimer !== null) {
-    clearTimeout(saveTimer);
-    saveTimer = null;
-    persist();
-  }
-  await pendingSave;
-  // A write that failed inside the debounce had nobody to report to; the caller
-  // of flush() is that somebody, so it is raised here rather than left sitting
-  // as a message no screen shows.
-  if (lastSaveError !== null) {
-    const error = lastSaveError;
-    lastSaveError = null;
-    throw error;
-  }
+  if (saveTimer !== null) clearTimeout(saveTimer);
+  saveTimer = null;
+  if (dirty) persist();
+  if (lastSaveError !== null) throw lastSaveError;
 }
 
-/**
- * The last write failure, if one is still unreported. Screens that show the
- * logbook use this to surface a background save failure that no `flush()`
- * caller happened to be waiting for.
- */
 export function lastPersistError(): unknown {
   return lastSaveError;
 }
 
 function persist(): void {
-  if (target === null) {
-    // No logbook is open, so there is nowhere to write. This is kept as a
-    // failure rather than skipped: a change that cannot be written is a change
-    // the user is about to be told about and will never get back, and silence
-    // here is what made an import report "complete" while the file on disk
-    // never saw it.
-    lastSaveError = new Error(t('errors.noLogbook'));
+  setSaving(true);
+  try {
+    if (target === null) throw new Error(t('errors.noLogbook'));
+    saveToXML(target);
+    dirty = false;
+    lastSaveError = null;
+  } catch (error) {
+    lastSaveError = error;
+  } finally {
     setSaving(false);
-    return;
   }
-  const path = target;
-  // The write itself is synchronous in the module (save_dives to path.tmp, then
-  // rename), so `pendingSave` exists only so that flush() has something to await
-  // and a caller can be sure the file is on disk before it returns.
-  pendingSave = (async () => {
-    try {
-      saveToXML(path);
-      lastSaveError = null;
-    } catch (error) {
-      // The in-memory log still holds the edit; only the file is behind. The
-      // error is kept rather than swallowed, because the file is the source of
-      // truth and the user has to know it did not get the change: flush()
-      // rethrows it, and the editor that called flush() shows it.
-      lastSaveError = error;
-    } finally {
-      pendingSave = null;
-      setSaving(false);
-    }
-  })();
 }

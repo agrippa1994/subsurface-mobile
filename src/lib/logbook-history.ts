@@ -108,6 +108,7 @@ export async function stepHistory(
     throw new Error(t('errors.syncRunning'));
   }
   const { entry, idsKept } = direction === 'undo' ? undo() : redo();
+  schedulePersist();
   reconcileMerges(new Set(listDives().map((dive) => dive.id)));
   if (idsKept) {
     // Dropped, not left stale: nothing refetches on mount in this app, and a query
@@ -118,7 +119,6 @@ export async function stepHistory(
   } else {
     await client.resetQueries({ queryKey: queryKeys.logData() });
   }
-  schedulePersist();
   await flush();
   return entry;
 }

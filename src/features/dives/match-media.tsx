@@ -21,7 +21,6 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { photos } from '@/lib/dive-photos';
-import { flush, schedulePersist } from '@/lib/logbook-persist';
 import { recordProblem } from '@/lib/diagnostics';
 import { savePhotoMatches } from '@/lib/save-photo-matches';
 import { describeError, formatErrorLine } from '@/models/errors';
@@ -83,6 +82,7 @@ export function MatchMedia({ close }: { close: () => void }) {
         Number(correction),
         {
           read: getDive,
+          resolveCloudIDs: library.resolveCloudIDs?.bind(library),
           matches: (a, b) => library.matches(a, b),
           resolve: (id, cloud) => library.resolve(id, cloud),
         },
@@ -112,16 +112,20 @@ export function MatchMedia({ close }: { close: () => void }) {
     }
     setSaving(true);
     const result = await savePhotoMatches(client, selectedGroups(review));
-    for (const { stage, error } of result.failures) recordProblem('media ' + stage, error);
+    const { link, total, write, refresh } = result;
+    if (link.kind !== 'complete') recordProblem('media link', link.error);
+    else if (link.warning) recordProblem('media link', link.warning);
+    if (link.kind === 'unverified') recordProblem('media verify', link.verificationError);
+    if (write) recordProblem('media write', write.error);
+    if (refresh) recordProblem('media refresh', refresh.error);
     if (!active.current) return;
     setSaving(false);
     setReview(undefined);
 
     function finish() {
-      const { linked, total, failures } = result;
-      const refresh = failures.find((f) => f.stage === 'refresh');
-      if (linked !== total) {
-        const detail = formatErrorLine(describeError(failures[0].error));
+      if (link.kind !== 'complete') {
+        const linked = link.kind === 'partial' ? link.linked : undefined;
+        const detail = formatErrorLine(describeError(link.error));
         Alert.alert(
           linked === undefined
             ? t('dive.media.unverified')
@@ -138,7 +142,8 @@ export function MatchMedia({ close }: { close: () => void }) {
     }
 
     function writeFailed(error: unknown) {
-      const failedRevision = getHistoryState().revision;
+      if (!write) return;
+      const retry = write.retry;
       Alert.alert(
         t('alerts.saveFailed'),
         t('dive.media.unsaved') + '\n\n' + formatErrorLine(describeError(error)),
@@ -147,14 +152,9 @@ export function MatchMedia({ close }: { close: () => void }) {
           {
             text: t('common.tryAgain'),
             onPress: async () => {
-              if (getHistoryState().revision !== failedRevision) {
-                Alert.alert(t('dive.media.changed'));
-                return;
-              }
               try {
-                schedulePersist();
-                await flush();
-                finish();
+                if (await retry()) finish();
+                else Alert.alert(t('dive.media.changed'));
               } catch (retryError) {
                 recordProblem('media write', retryError);
                 writeFailed(retryError);
@@ -164,7 +164,6 @@ export function MatchMedia({ close }: { close: () => void }) {
         ],
       );
     }
-    const write = result.failures.find((f) => f.stage === 'write');
     if (write) writeFailed(write.error);
     else finish();
   }

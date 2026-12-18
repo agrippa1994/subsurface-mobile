@@ -1,5 +1,6 @@
 // AI-generated (Claude)
 export default {
+  uploaded: 'Uploaded to SSI. Retry saving locally.',
   pickSite: 'Pick the SSI dive site this dive belongs to.',
   noSearch: 'SSI has no site search, so the catalogue has to be downloaded before a dive can be filed.',
   nearest: 'Nearest site to this dive\'s position, {{distance}} away.',

@@ -26,8 +26,13 @@
 // configured GF and the end-of-dive GF are kept as extra data, under the "GF Low"
 // and "GF High" keys the core's own importers use.
 
+import { asObject, flag, list, num, positive, str, type Json } from './raw-fields';
+import { attr, element, escapeXml, fixed, minutes } from './ssrf-xml';
+import { sampleSummary, readSamples, samplesXml, type Sample } from './ssrf-samples';
+import { DiveIndex } from './dive-index';
 import { distanceMeters } from '../site-edit';
 import { t } from '@/i18n';
+export { isSameDive } from './dive-index';
 
 /** The app's tag for a dive that exists in SSI. See src/queries/ssi.ts. */
 const SSI_TAG = 'ssi';
@@ -38,13 +43,8 @@ const MANUAL_MODEL = 'manually added dive';
 /** libdivecomputer's event numbers, which is what SSRF stores. */
 const EVENT = { decoStop: 1, ascent: 3, violation: 7, gasChange: 25 } as const;
 
-/** Above this a reading is not in bar, and there is no telling what it is in. */
-const MAX_PLAUSIBLE_BAR = 500;
-
 const NEARBY_SITE_METERS = 100;
 const SAME_NAME_SITE_METERS = 5000;
-
-type Json = Record<string, unknown>;
 
 /** Labels for SSI's numeric codes, by `logbook_vars` table name. All optional. */
 export type SsiLogbookLabels = {
@@ -116,59 +116,6 @@ export type SsiToSsrfResult = {
   sites: number;
 };
 
-// --- Tolerant reading ------------------------------------------------------
-
-function asObject(value: unknown): Json {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Json)
-    : {};
-}
-
-/** A number from a number or a numeric string. Null for anything else. */
-function num(value: unknown): number | null {
-  if (typeof value === 'number') {
-    return Number.isFinite(value) ? value : null;
-  }
-  if (typeof value === 'string' && value.trim() !== '') {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
-  return null;
-}
-
-/** As `num`, for fields where SSI's 0 means nothing was recorded. */
-function positive(value: unknown): number | null {
-  const parsed = num(value);
-  return parsed !== null && parsed > 0 ? parsed : null;
-}
-
-function str(value: unknown): string {
-  if (typeof value === 'string') {
-    return value.trim();
-  }
-  return typeof value === 'number' && Number.isFinite(value) ? String(value) : '';
-}
-
-function flag(value: unknown): boolean {
-  return value === true || value === 1 || value === '1' || value === 'true';
-}
-
-/** An array, or the JSON text of one, which is how SSI nests its datasets. */
-function list(value: unknown): unknown[] {
-  if (Array.isArray(value)) {
-    return value;
-  }
-  if (typeof value === 'string' && value.trim().startsWith('[')) {
-    try {
-      const parsed: unknown = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }
-  return [];
-}
-
 function fromImperial(metric: unknown, imperial: unknown, factor: number): number | null {
   const direct = positive(metric);
   if (direct !== null) {
@@ -190,35 +137,6 @@ function celsius(c: unknown, f: unknown): number | null {
   }
   const imperial = positive(f);
   return imperial === null ? null : ((imperial - 32) * 5) / 9;
-}
-
-// --- XML ------------------------------------------------------------------
-
-function escapeXml(text: string): string {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/'/g, '&apos;')
-    .replace(/"/g, '&quot;');
-}
-
-function attr(name: string, value: string): string {
-  return ` ${name}='${escapeXml(value)}'`;
-}
-
-function fixed(value: number, digits: number): string {
-  return String(Math.round(value * 10 ** digits) / 10 ** digits);
-}
-
-/** "12:05 min", the only form SSRF has for a duration. */
-function minutes(seconds: number): string {
-  const whole = Math.max(0, Math.round(seconds));
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')} min`;
-}
-
-function element(name: string, text: string): string {
-  return text === '' ? '' : `  <${name}>${escapeXml(text)}</${name}>\n`;
 }
 
 /** FNV-1a. Stable ids for the core's 32-bit device and dive identifiers. */
@@ -258,223 +176,6 @@ function readWhen(raw: Json): { date: string; time: string; when: number } | nul
     return null;
   }
   return { date, time, when: when / 1000 };
-}
-
-// --- Recognizing a dive ----------------------------------------------------
-
-/** dive.cpp `similar`: within `expected`, or within 10% of the larger value. */
-function similar(a: number, b: number, expected: number): boolean {
-  if (a === 0 && b === 0) {
-    return true;
-  }
-  if (a === 0 || b === 0) {
-    return false;
-  }
-  const diff = Math.abs(a - b);
-  return diff < expected || diff * 10 < Math.max(a, b);
-}
-
-/**
- * The core's `dive::likely_same`, so a dive skipped here is the dive the core would
- * have merged. Skipped rather than merged because a merge files SSI's 5-second copy
- * as a second dive computer on a dive that already has the original download.
- */
-export function isSameDive(a: ExistingDive, b: ExistingDive): boolean {
-  if (
-    !similar(a.maxDepthMm, b.maxDepthMm, 1000) ||
-    (a.meanDepthMm > 0 && b.meanDepthMm > 0 && !similar(a.meanDepthMm, b.meanDepthMm, 1000)) ||
-    a.durationSec === 0 ||
-    b.durationSec === 0 ||
-    !similar(a.durationSec, b.durationSec, 5 * 60)
-  ) {
-    return false;
-  }
-  const fuzz = Math.max(Math.floor(Math.max(a.durationSec, b.durationSec) / 2), 60);
-  return Math.abs(a.when - b.when) <= fuzz;
-}
-
-// --- Samples ---------------------------------------------------------------
-
-type Sample = {
-  sec: number;
-  depthM: number;
-  tempC: number | null;
-  pressureBar: [number | null, number | null];
-  ndlSec: number | null;
-  inDeco: boolean | null;
-  stopDepthM: number | null;
-  stopSec: number | null;
-  ttsSec: number | null;
-  cns: number | null;
-  heartbeat: number | null;
-  bearing: number | null;
-  setpointBar: number | null;
-  gasIndex: number | null;
-};
-
-type NumericField =
-  | 'ndlSec'
-  | 'ttsSec'
-  | 'stopSec'
-  | 'stopDepthM'
-  | 'cns'
-  | 'setpointBar'
-  | 'heartbeat'
-  | 'bearing';
-
-function plausibleBar(value: unknown): number | null {
-  const bar = positive(value);
-  return bar !== null && bar <= MAX_PLAUSIBLE_BAR ? bar : null;
-}
-
-function nullableSeries(value: unknown): (number | null)[] {
-  return list(value).map(num);
-}
-
-function readSamples(raw: Json): Sample[] {
-  const tankSeries = nullableSeries(raw.odin_user_log_tankPressureDataset);
-  const heartSeries = nullableSeries(raw.odin_user_log_heartRateDataset);
-  const records = list(raw.odin_user_log_diveSamples).map(asObject);
-
-  if (records.length > 0) {
-    const samples: Sample[] = [];
-    records.forEach((record, index) => {
-      const ms = num(record.t);
-      const depth = num(record.d);
-      if (ms === null || depth === null) {
-        return;
-      }
-      const tank = asObject(record.pr);
-      const tankIndex = num(tank.t) ?? 0;
-      const fromRecord = plausibleBar(tank.v);
-      const stop = asObject(record.de);
-      const stopDepth = num(stop.d);
-      const setpoint = positive(record.sp);
-      const inDeco = record.dr;
-      const ndl = num(record.ndl);
-
-      samples.push({
-        sec: Math.round(ms / 1000),
-        depthM: Math.abs(depth),
-        tempC: num(record.te),
-        pressureBar: [
-          (tankIndex === 0 ? fromRecord : null) ??
-            plausibleBar(record.pressure) ??
-            plausibleBar(tankSeries[index]),
-          tankIndex === 1 ? fromRecord : null,
-        ],
-        // Zero is a real reading here: the limit ran out, and the next sample must
-        // not inherit the previous minutes.
-        ndlSec: ndl === null ? null : ndl * 60,
-        inDeco: typeof inDeco === 'boolean' || inDeco === 0 || inDeco === 1 ? flag(inDeco) : null,
-        stopDepthM: stopDepth === null ? null : Math.abs(stopDepth),
-        stopSec: num(stop.t),
-        ttsSec: num(stop.tts),
-        cns: num(record.cn),
-        heartbeat: num(record.hb) ?? heartSeries[index] ?? null,
-        bearing: num(record.b),
-        // Bar is the only scale a sensible setpoint fits.
-        setpointBar: setpoint !== null && setpoint <= 3 ? setpoint : null,
-        gasIndex: num(asObject(record.gm).index),
-      });
-    });
-    return samples.sort((a, b) => a.sec - b.sec);
-  }
-
-  // A dive with datasets but no records: the flat arrays have no times, so they
-  // are spread evenly across the logged dive.
-  const depths = nullableSeries(raw.odin_user_log_depthDataset);
-  if (depths.length === 0) {
-    return [];
-  }
-  const temps = nullableSeries(raw.odin_user_log_tempDataset);
-  const durationSec = (positive(raw.odin_user_log_divetime) ?? 0) * 60;
-  const interval = durationSec > 0 ? Math.max(1, Math.round(durationSec / depths.length)) : 5;
-
-  const samples: Sample[] = [];
-  depths.forEach((depth, index) => {
-    if (depth === null) {
-      return;
-    }
-    samples.push({
-      sec: (index + 1) * interval,
-      depthM: Math.abs(depth),
-      tempC: temps[index] ?? null,
-      pressureBar: [plausibleBar(tankSeries[index]), null],
-      ndlSec: null,
-      inDeco: null,
-      stopDepthM: null,
-      stopSec: null,
-      ttsSec: null,
-      cns: null,
-      heartbeat: heartSeries[index] ?? null,
-      bearing: null,
-      setpointBar: null,
-      gasIndex: null,
-    });
-  });
-  return samples;
-}
-
-/**
- * Written as the core writes them: a value appears when it changes, because the
- * parser starts each sample as a copy of the previous one (parse.cpp, sample_start).
- * Pressure alone is not carried over, so it is always written.
- */
-function samplesXml(samples: readonly Sample[]): string {
-  let out = '';
-  let previous: Sample | null = null;
-
-  for (const sample of samples) {
-    let line = `  <sample${attr('time', minutes(sample.sec))}${attr('depth', `${fixed(sample.depthM, 3)} m`)}`;
-
-    if (sample.tempC !== null && sample.tempC !== previous?.tempC) {
-      line += attr('temp', `${fixed(sample.tempC, 2)} C`);
-    }
-    sample.pressureBar.forEach((bar, index) => {
-      if (bar !== null) {
-        line += attr(`pressure${index}`, `${fixed(bar, 3)} bar`);
-      }
-    });
-    // Unset is zero to the core, so a first sample has no need to say so.
-    const changed = (key: NumericField): boolean => {
-      const value = sample[key];
-      return value !== null && value !== (previous?.[key] ?? 0);
-    };
-    const written = <K extends NumericField>(key: K): number => sample[key] as number;
-
-    if (changed('ndlSec')) {
-      line += attr('ndl', minutes(written('ndlSec')));
-    }
-    if (changed('ttsSec')) {
-      line += attr('tts', minutes(written('ttsSec')));
-    }
-    if (sample.inDeco !== null && sample.inDeco !== (previous?.inDeco ?? false)) {
-      line += attr('in_deco', sample.inDeco ? '1' : '0');
-    }
-    if (changed('stopSec')) {
-      line += attr('stoptime', minutes(written('stopSec')));
-    }
-    if (changed('stopDepthM')) {
-      line += attr('stopdepth', `${fixed(written('stopDepthM'), 3)} m`);
-    }
-    if (changed('cns')) {
-      line += attr('cns', `${Math.round(written('cns'))}%`);
-    }
-    if (changed('setpointBar')) {
-      line += attr('po2', `${fixed(written('setpointBar'), 3)} bar`);
-    }
-    if (changed('heartbeat')) {
-      line += attr('heartbeat', String(Math.round(written('heartbeat'))));
-    }
-    if (changed('bearing')) {
-      line += attr('bearing', String(Math.round(written('bearing'))));
-    }
-
-    out += `${line} />\n`;
-    previous = sample;
-  }
-  return out;
 }
 
 // --- Events ----------------------------------------------------------------
@@ -978,7 +679,7 @@ type Converted = {
   number: number | null;
   buddy: string;
   identity: ExistingDive;
-  xml: string;
+  serialize(): string;
   site: SiteDraft | null;
   hasSamples: boolean;
 };
@@ -999,27 +700,10 @@ function convertDive(
   }
 
   const { labels } = context;
-  const samples = readSamples(raw);
-  const tanks = readTanks(raw, labels);
-  // The core has nowhere to keep a pressure reading without a cylinder to put it on,
-  // and SSI logs them independently. The readings themselves describe this one.
-  const readings = samples.flatMap((sample) => sample.pressureBar[0] ?? []);
-  if (tanks.length === 0 && readings.length > 0) {
-    tanks.push({
-      sizeL: null,
-      startBar: readings[0],
-      endBar: readings[readings.length - 1],
-      o2: null,
-      he: null,
-      description: '',
-    });
-  }
-  const events = readEvents(raw, samples, tanks.length);
+  const { sampleEnd, sampleDepth, hasSamples } = sampleSummary(raw);
   const site = resolveSite(raw, context.ssiSites, context.catalogue, context.existingSites);
 
-  const sampleEnd = samples.length === 0 ? 0 : samples[samples.length - 1].sec;
   const durationSec = sampleEnd || Math.round((positive(raw.odin_user_log_divetime) ?? 0) * 60);
-  const sampleDepth = samples.reduce((deepest, sample) => Math.max(deepest, sample.depthM), 0);
   const maxDepth =
     fromImperial(raw.odin_user_log_depth_m, raw.odin_user_log_depth_ft, 0.3048) ?? sampleDepth;
   const meanDepth = fromImperial(
@@ -1028,112 +712,133 @@ function convertDive(
     0.3048,
   );
 
-  // Attributes of <dive>
-  let dive = '<dive';
   const number = positive(raw.odin_user_log_nr);
-  if (number !== null) {
-    dive += ` number='${Math.round(number)}'`;
-  }
-  const rating = positive(raw.odin_user_log_rating);
-  if (rating !== null && rating <= 5) {
-    dive += ` rating='${Math.round(rating)}'`;
-  }
-  const sac = positive(raw.odin_user_log_amv_l);
-  if (sac !== null) {
-    dive += ` sac='${sac.toFixed(3)} l/min'`;
-  }
-  const otu = positive(raw.odin_user_log_otu_end);
-  if (otu !== null) {
-    dive += ` otu='${Math.round(otu)}'`;
-  }
-  const cns = positive(raw.odin_user_log_cns_end);
-  if (cns !== null) {
-    dive += ` cns='${Math.round(cns)}%'`;
-  }
-  if (site !== null) {
-    dive += ` divesiteid='${hex32(site.uuid)}'`;
-  }
-  const tags = readTags(raw, labels);
-  dive += attr('tags', tags.join(', '));
-  dive += ` date='${when.date}' time='${when.time}' duration='${minutes(durationSec)}'>\n`;
-
-  // Children of <dive>
-  dive += element('divemaster', withoutLeaderNumber(str(raw.odin_user_log_leader_confirmed_name)));
-  dive += element('buddy', readBuddies(raw, context.buddies));
-  dive += element('notes', readNotes(raw, labels, samples.length > 0));
-  dive += element('suit', labelOf(labels, 'suit', raw.odin_user_log_frd_suit));
-  dive += tanksXml(tanks);
-  const weight = fromImperial(raw.odin_user_log_weight_kg, raw.odin_user_log_weight_lb, 0.453592);
-  if (weight !== null) {
-    dive += `  <weightsystem weight='${fixed(weight, 3)} kg' />\n`;
-  }
-
-  // The dive computer
-  const computer = str(raw.odin_user_log_divecomputer_name) || str(raw.odin_user_log_diveComputer);
-  const manufacturer = str(raw.odin_user_log_divecomputer_manufacturer);
-  const model = [manufacturer, computer].filter((part) => part !== '').join(' ');
-  const serial = str(raw.odin_user_log_divecomputer_serial_nr);
   const identity = str(raw.odin_user_log_id) || `${when.date} ${when.time}`;
+  const buddy = readBuddies(raw, context.buddies);
+  const serialize = () => {
+    const samples = readSamples(raw);
+    const tanks = readTanks(raw, labels);
+    // The core has nowhere to keep a pressure reading without a cylinder to put it on,
+    // and SSI logs them independently. The readings themselves describe this one.
+    const readings = samples.flatMap((sample) => sample.pressureBar[0] ?? []);
+    if (tanks.length === 0 && readings.length > 0) {
+      tanks.push({
+        sizeL: null,
+        startBar: readings[0],
+        endBar: readings[readings.length - 1],
+        o2: null,
+        he: null,
+        description: '',
+      });
+    }
+    const events = readEvents(raw, samples, tanks.length);
+    // Attributes of <dive>
+    let dive = '<dive';
+    if (number !== null) {
+      dive += ` number='${Math.round(number)}'`;
+    }
+    const rating = positive(raw.odin_user_log_rating);
+    if (rating !== null && rating <= 5) {
+      dive += ` rating='${Math.round(rating)}'`;
+    }
+    const sac = positive(raw.odin_user_log_amv_l);
+    if (sac !== null) {
+      dive += ` sac='${sac.toFixed(3)} l/min'`;
+    }
+    const otu = positive(raw.odin_user_log_otu_end);
+    if (otu !== null) {
+      dive += ` otu='${Math.round(otu)}'`;
+    }
+    const cns = positive(raw.odin_user_log_cns_end);
+    if (cns !== null) {
+      dive += ` cns='${Math.round(cns)}%'`;
+    }
+    if (site !== null) {
+      dive += ` divesiteid='${hex32(site.uuid)}'`;
+    }
+    const tags = readTags(raw, labels);
+    dive += attr('tags', tags.join(', '));
+    dive += ` date='${when.date}' time='${when.time}' duration='${minutes(durationSec)}'>\n`;
 
-  dive += '  <divecomputer';
-  dive += attr('model', model || MANUAL_MODEL);
-  if (model !== '') {
-    dive += ` deviceid='${hex32(hash32(`ssi-${model}-${serial}`))}'`;
-    dive += ` diveid='${hex32(hash32(`ssi-dive-${identity}`))}'`;
-  }
-  const mode = readDiveMode(raw);
-  if (mode !== '') {
-    dive += attr('dctype', mode);
-  }
-  dive += ` date='${when.date}' time='${when.time}' duration='${minutes(durationSec)}'>\n`;
+    // Children of <dive>
+    dive += element('divemaster', withoutLeaderNumber(str(raw.odin_user_log_leader_confirmed_name)));
+    dive += element('buddy', buddy);
+    dive += element('notes', readNotes(raw, labels, samples.length > 0));
+    dive += element('suit', labelOf(labels, 'suit', raw.odin_user_log_frd_suit));
+    dive += tanksXml(tanks);
+    const weight = fromImperial(raw.odin_user_log_weight_kg, raw.odin_user_log_weight_lb, 0.453592);
+    if (weight !== null) {
+      dive += `  <weightsystem weight='${fixed(weight, 3)} kg' />\n`;
+    }
 
-  let depth = '  <depth';
-  if (maxDepth > 0) {
-    depth += ` max='${fixed(maxDepth, 3)} m'`;
-  }
-  if (meanDepth !== null) {
-    depth += ` mean='${fixed(meanDepth, 3)} m'`;
-  }
-  if (depth !== '  <depth') {
-    dive += `${depth} />\n`;
-  }
-  const water = celsius(raw.odin_user_log_watertemp_c, raw.odin_user_log_watertemp_f);
-  const air = celsius(raw.odin_user_log_airtemp_c, raw.odin_user_log_airtemp_f);
-  if (water !== null || air !== null) {
-    dive += '  <temperature';
-    dive += air === null ? '' : ` air='${fixed(air, 2)} C'`;
-    dive += water === null ? '' : ` water='${fixed(water, 2)} C'`;
-    dive += ' />\n';
-  }
-  const surfaceInterval = positive(raw.odin_user_log_si_before);
-  if (surfaceInterval !== null) {
-    dive += `  <surfacetime>${minutes(surfaceInterval)}</surfacetime>\n`;
-  }
-  // Fresh and salt are the only two water types SSI has, and the only ones it needs.
-  const waterType = positive(raw.odin_user_log_var_watertype_id);
-  if (waterType === 4 || waterType === 5) {
-    dive += `  <water salinity='${waterType === 4 ? 1000 : 1030} g/l' />\n`;
-  }
-  for (const [key, value] of readExtraData(raw)) {
-    dive += `  <extradata${attr('key', key)}${attr('value', value)} />\n`;
-  }
-  dive += eventsXml(events);
-  dive += samplesXml(samples);
-  dive += '  </divecomputer>\n</dive>\n';
+    // The dive computer
+    const computer = str(raw.odin_user_log_divecomputer_name) || str(raw.odin_user_log_diveComputer);
+    const manufacturer = str(raw.odin_user_log_divecomputer_manufacturer);
+    const model = [manufacturer, computer].filter((part) => part !== '').join(' ');
+    const serial = str(raw.odin_user_log_divecomputer_serial_nr);
+
+    dive += '  <divecomputer';
+    dive += attr('model', model || MANUAL_MODEL);
+    if (model !== '') {
+      dive += ` deviceid='${hex32(hash32(`ssi-${model}-${serial}`))}'`;
+      dive += ` diveid='${hex32(hash32(`ssi-dive-${identity}`))}'`;
+    }
+    const mode = readDiveMode(raw);
+    if (mode !== '') {
+      dive += attr('dctype', mode);
+    }
+    dive += ` date='${when.date}' time='${when.time}' duration='${minutes(durationSec)}'>\n`;
+
+    let depth = '  <depth';
+    if (maxDepth > 0) {
+      depth += ` max='${fixed(maxDepth, 3)} m'`;
+    }
+    if (meanDepth !== null) {
+      depth += ` mean='${fixed(meanDepth, 3)} m'`;
+    }
+    if (depth !== '  <depth') {
+      dive += `${depth} />\n`;
+    }
+    const water = celsius(raw.odin_user_log_watertemp_c, raw.odin_user_log_watertemp_f);
+    const air = celsius(raw.odin_user_log_airtemp_c, raw.odin_user_log_airtemp_f);
+    if (water !== null || air !== null) {
+      dive += '  <temperature';
+      dive += air === null ? '' : ` air='${fixed(air, 2)} C'`;
+      dive += water === null ? '' : ` water='${fixed(water, 2)} C'`;
+      dive += ' />\n';
+    }
+    const surfaceInterval = positive(raw.odin_user_log_si_before);
+    if (surfaceInterval !== null) {
+      dive += `  <surfacetime>${minutes(surfaceInterval)}</surfacetime>\n`;
+    }
+    // Fresh and salt are the only two water types SSI has, and the only ones it needs.
+    const waterType = positive(raw.odin_user_log_var_watertype_id);
+    if (waterType === 4 || waterType === 5) {
+      dive += `  <water salinity='${waterType === 4 ? 1000 : 1030} g/l' />\n`;
+    }
+    for (const [key, value] of readExtraData(raw)) {
+      dive += `  <extradata${attr('key', key)}${attr('value', value)} />\n`;
+    }
+    dive += eventsXml(events);
+    dive += samplesXml(samples);
+    dive += '  </divecomputer>\n</dive>\n';
+
+    return dive;
+  };
 
   return {
     key: identity,
     number,
-    buddy: readBuddies(raw, context.buddies),
+    buddy,
     identity: {
       when: when.when,
       durationSec,
       maxDepthMm: Math.round(maxDepth * 1000),
       meanDepthMm: Math.round((meanDepth ?? 0) * 1000),
     },
-    xml: dive,
+    serialize,
     site,
-    hasSamples: samples.length > 0,
+    hasSamples,
   };
 }
 
@@ -1166,6 +871,9 @@ function collectDives({
     existingSites,
   };
 
+  const existingIndex = new DiveIndex(existingDives);
+  const presentIndex = new DiveIndex();
+  const keptIndex = new DiveIndex();
   const kept: Converted[] = [];
   const present: Converted[] = [];
   let duplicates = 0;
@@ -1180,25 +888,28 @@ function collectDives({
       unreadable++;
       continue;
     }
-    if (existingDives.some((dive) => isSameDive(dive, converted.identity))) {
+    if (existingIndex.find(converted.identity) >= 0) {
       // SSI's own duplicates count once here too, so a list of these adds up.
-      if (present.some((other) => isSameDive(other.identity, converted.identity))) {
+      if (presentIndex.find(converted.identity) >= 0) {
         duplicates++;
       } else {
+        presentIndex.put(converted.identity);
         present.push(converted);
       }
       continue;
     }
 
-    const twin = kept.findIndex((other) => isSameDive(other.identity, converted.identity));
+    const twin = keptIndex.find(converted.identity);
     if (twin >= 0) {
       duplicates++;
       // The copy with a profile is the one worth having.
       if (!kept[twin].hasSamples && converted.hasSamples) {
+        keptIndex.put(converted.identity, twin);
         kept[twin] = converted;
       }
       continue;
     }
+    keptIndex.put(converted.identity);
     kept.push(converted);
   }
 
@@ -1230,7 +941,7 @@ export function convertSsiLogbookToSsrf(input: SsiToSsrfInput): SsiToSsrfResult 
     [...sites.values()].map(siteXml).join('') +
     '</divesites>\n' +
     '<dives>\n' +
-    kept.map((dive) => dive.xml).join('') +
+    kept.map((dive) => dive.serialize()).join('') +
     '</dives>\n' +
     '</divelog>\n';
 
@@ -1264,7 +975,8 @@ export function countDivesOnlyInLog(
   existing: readonly ExistingDive[],
   ssi: readonly ExistingDive[],
 ): number {
-  return existing.filter((dive) => !ssi.some((other) => isSameDive(dive, other))).length;
+  const index = new DiveIndex(ssi);
+  return existing.filter(dive => index.find(dive) < 0).length;
 }
 
 /** The result in a sentence, for the screen that ran the import. */

@@ -32,7 +32,7 @@ import {
   deleteDiveSite,
   exportDiveCSV,
   importFile,
-  loadFromXML,
+  replaceLogbook,
   makeFirstDiveComputer,
   mergeDives,
   removeDivesFromTrip,
@@ -51,7 +51,6 @@ import type {
   DivePatch,
   DiveSiteInput,
   ImportResult,
-  LoadResult,
   NewDiveInput,
   MergeResult,
   PlanInput,
@@ -65,6 +64,12 @@ import { flush, schedulePersist, setPersistTarget } from '@/lib/logbook-persist'
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import { ensureLogbookLoaded, settleLogbook, type Logbook } from '@/queries/logbook';
+
+// Call synchronously at the native boundary, before React Query or UI callbacks run.
+function changed<T>(result: T): T {
+  schedulePersist();
+  return result;
+}
 
 /** After an edit: re-read everything derived, leaving the load itself alone. */
 function invalidateData(client: QueryClient): Promise<void> {
@@ -96,10 +101,9 @@ export async function adoptLogbook(client: QueryClient, logbook: Logbook): Promi
 export function useUpdateDive(): UseMutationResult<Dive, Error, { id: number; patch: DivePatch }> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, patch }) => updateDive(id, patch),
+    mutationFn: async ({ id, patch }) => changed(updateDive(id, patch)),
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -113,11 +117,10 @@ export function useAddDive(): UseMutationResult<Dive, Error, NewDiveInput> {
     mutationFn: async (input: NewDiveInput) => {
       // As an import: it must not land in a logbook still being loaded.
       await ensureLogbookLoaded(client);
-      return addDive(input);
+      return changed(addDive(input));
     },
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
       await flush();
     },
   });
@@ -131,12 +134,11 @@ export function useAddDive(): UseMutationResult<Dive, Error, NewDiveInput> {
 export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, number> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (id: number) => deleteDive(id),
+    mutationFn: async (id: number) => changed(deleteDive(id)),
     onSuccess: async (_result, id) => {
       client.removeQueries({ queryKey: queryKeys.dive(id) });
       client.removeQueries({ queryKey: queryKeys.diveProfiles(id) });
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -150,7 +152,7 @@ export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, numb
 export function useMergeDives(): UseMutationResult<MergeResult, Error, number[]> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (ids: number[]) => mergeDives(ids),
+    mutationFn: async (ids: number[]) => changed(mergeDives(ids)),
     onSuccess: async (result, ids) => {
       recordMerge(ids, result.id);
       for (const id of ids) {
@@ -158,7 +160,6 @@ export function useMergeDives(): UseMutationResult<MergeResult, Error, number[]>
         client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
       }
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -177,14 +178,13 @@ export function useMakeFirstDiveComputer(): UseMutationResult<
 > {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, dcIndex }) => makeFirstDiveComputer(id, dcIndex),
+    mutationFn: async ({ id, dcIndex }) => changed(makeFirstDiveComputer(id, dcIndex)),
     onSuccess: async (dive, { id, onApplied }) => {
       client.setQueryData(queryKeys.dive(id), dive);
       // Every index now names another computer: none of the cached plots is kept.
       client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
       await onApplied?.();
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -192,10 +192,9 @@ export function useMakeFirstDiveComputer(): UseMutationResult<
 export function useSaveSite(): UseMutationResult<number, Error, DiveSiteInput> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (input: DiveSiteInput) => upsertDiveSite(input),
+    mutationFn: async (input: DiveSiteInput) => changed(upsertDiveSite(input)),
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -203,10 +202,9 @@ export function useSaveSite(): UseMutationResult<number, Error, DiveSiteInput> {
 export function useDeleteSite(): UseMutationResult<void, Error, number> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (uuid: number) => deleteDiveSite(uuid),
+    mutationFn: async (uuid: number) => changed(deleteDiveSite(uuid)),
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -215,10 +213,9 @@ export function useDeleteSite(): UseMutationResult<void, Error, number> {
 export function useCreateTrip(): UseMutationResult<Trip, Error, { diveIds: number[]; location?: string }> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ diveIds, location }) => createTrip(diveIds, location),
+    mutationFn: async ({ diveIds, location }) => changed(createTrip(diveIds, location)),
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -227,10 +224,9 @@ export function useCreateTrip(): UseMutationResult<Trip, Error, { diveIds: numbe
 export function useAddDivesToTrip(): UseMutationResult<Trip, Error, { diveIds: number[]; tripId: number }> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ diveIds, tripId }) => addDivesToTrip(diveIds, tripId),
+    mutationFn: async ({ diveIds, tripId }) => changed(addDivesToTrip(diveIds, tripId)),
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -239,10 +235,9 @@ export function useAddDivesToTrip(): UseMutationResult<Trip, Error, { diveIds: n
 export function useRemoveDivesFromTrip(): UseMutationResult<RemoveFromTripResult, Error, number[]> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (diveIds) => removeDivesFromTrip(diveIds),
+    mutationFn: async (diveIds) => changed(removeDivesFromTrip(diveIds)),
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -250,10 +245,9 @@ export function useRemoveDivesFromTrip(): UseMutationResult<RemoveFromTripResult
 export function useUpdateTrip(): UseMutationResult<Trip, Error, { id: number; patch: TripPatch }> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, patch }) => updateTrip(id, patch),
+    mutationFn: async ({ id, patch }) => changed(updateTrip(id, patch)),
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
     },
   });
 }
@@ -266,11 +260,10 @@ export function useUngroupDives(): UseMutationResult<void, Error, void> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      ungroupDives();
+      changed(ungroupDives());
     },
     onSuccess: async () => {
       await invalidateData(client);
-      schedulePersist();
       await flush();
     },
   });
@@ -297,11 +290,10 @@ export function useImportFile(): UseMutationResult<ImportResult, Error, string> 
       // target is set by the same load and was still null when the import
       // asked for a save.
       await ensureLogbookLoaded(client);
-      return importFile(path);
+      return changed(importFile(path));
     },
     onSuccess: async () => {
       await resetData(client);
-      schedulePersist();
       await flush();
     },
   });
@@ -317,11 +309,10 @@ export function useSavePlan(): UseMutationResult<SavePlanResult, Error, PlanInpu
   return useMutation({
     mutationFn: async (input: PlanInput) => {
       await ensureLogbookLoaded(client);
-      return savePlan(input);
+      return changed(savePlan(input));
     },
     onSuccess: async () => {
       await resetData(client);
-      schedulePersist();
       await flush();
     },
   });
@@ -337,11 +328,10 @@ export function useAcceptDownload(): UseMutationResult<ImportResult, Error, numb
     mutationFn: async (indices: number[]) => {
       // As an import: the merge must not land in a logbook still being loaded.
       await ensureLogbookLoaded(client);
-      return dcDownloadAccept(indices);
+      return changed(dcDownloadAccept(indices));
     },
     onSuccess: async () => {
       await resetData(client);
-      schedulePersist();
       await flush();
     },
   });
@@ -360,26 +350,11 @@ export function useReplaceLogbook(): UseMutationResult<Logbook, Error, string> {
       // in flight would resolve after this one and put the previous logbook
       // back, persist target included.
       await settleLogbook(client);
-      const target = ensureLogbook();
-      let lastLoad: LoadResult;
-      try {
-        lastLoad = loadFromXML(path);
-      } catch (error) {
-        // A failed parse leaves the module's divelog cleared, so the app would
-        // be sitting on a cache of dives that are no longer there. Put the
-        // working logbook back before handing the failure to the screen.
-        await adoptLogbook(client, { path: target, lastLoad: loadFromXML(target) });
-        throw error;
-      }
-      // The loaded content now belongs to the app's own logbook, not to the
-      // file it came from.
-      return { path: target, lastLoad };
-    },
-    onSuccess: async (logbook) => {
-      await adoptLogbook(client, logbook);
-      schedulePersist();
       await flush();
+      const target = ensureLogbook();
+      return { path: target, lastLoad: replaceLogbook(path, target, false) };
     },
+    onSuccess: (logbook) => adoptLogbook(client, logbook),
   });
 }
 

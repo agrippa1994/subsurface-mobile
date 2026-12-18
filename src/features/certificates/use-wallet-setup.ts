@@ -108,6 +108,7 @@ export function useWalletSetup() {
 
   return {
     identity: identity.data ?? null,
+    canRemove: !!identity.data || identity.isError,
     importing: importIdentity.isPending,
     importCertificate,
     setUp,

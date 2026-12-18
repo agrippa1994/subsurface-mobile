@@ -40,7 +40,7 @@ export function ensureLogbook(): string {
       documents.create({ intermediates: true });
     }
     target.create();
-    target.write(EMPTY_LOGBOOK);
+    target.writeSync(EMPTY_LOGBOOK);
   }
   return toNativePath(target.uri);
 }

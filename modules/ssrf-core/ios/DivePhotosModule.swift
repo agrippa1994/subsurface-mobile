@@ -54,6 +54,9 @@ public class DivePhotosModule: Module {
     AsyncFunction("matches") { (start: Double, end: Double, promise: Promise) in
       self.library.lookup([], start: start, end: end) { promise.resolve($0) }
     }
+    AsyncFunction("resolveCloudIDs") { (ids: [String], promise: Promise) in
+      self.library.resolveCloudIDs(ids) { promise.resolve($0) }
+    }
     AsyncFunction("resolve") { (id: String, cloud: Bool, promise: Promise) in
       self.library.resolve(id, cloud: cloud) { promise.resolve($0) }
     }

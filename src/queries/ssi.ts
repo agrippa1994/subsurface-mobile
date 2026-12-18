@@ -25,9 +25,9 @@ import { useMemo } from 'react';
 import { ensureLogbookLoaded } from '@/queries/logbook';
 import { resetData, useReplaceLogbook } from '@/queries/logbook-mutations';
 
-import { importFile, listDives, listDiveSites, updateDive } from '../../modules/ssrf-core/src';
+import { importFile, listDives, listDiveSites } from '../../modules/ssrf-core/src';
 import { flush, schedulePersist } from '@/lib/logbook-persist';
-import { SSI_TAG_KIND } from '@/models/logbook-history';
+import { uploadAndTag, type SsiUploadResult } from '@/lib/ssi/upload';
 import { fetchSsiSiteDetail, fetchSsiSiteLookups } from '@/lib/ssi/site-detail';
 import { queryKeys } from '@/lib/query-keys';
 import {
@@ -62,16 +62,7 @@ import {
 } from '@/models/ssi/sites';
 import { t } from '@/i18n';
 
-/**
- * The tag a synced dive carries. It is the only durable record that a dive went
- * to SSI - the SSRF format has nowhere else the app may write, and it is in the
- * file, so it survives an export and a reinstall.
- */
-export const SSI_TAG = 'ssi';
-
-export function isSyncedToSsi(dive: { tags: string[] }): boolean {
-  return dive.tags.some((tag) => tag.toLocaleLowerCase() === SSI_TAG);
-}
+export { isSyncedToSsi, SSI_TAG } from '@/lib/ssi/upload';
 
 // --- Account ---------------------------------------------------------------
 
@@ -235,37 +226,23 @@ export type SsiSyncInput = {
  * The number is fetched here rather than taken from the query above so that a
  * sync begun minutes after the screen opened still lands on a free number.
  */
-export function useSyncDiveToSsi(): UseMutationResult<void, Error, SsiSyncInput> {
+export function useSyncDiveToSsi(): UseMutationResult<SsiUploadResult, Error, SsiSyncInput> {
   const client = useQueryClient();
 
   return useMutation({
-    mutationFn: async ({ dive, profile, site, ssiSiteId, ssiBuddyIds }: SsiSyncInput) => {
-      const logbook = await client.fetchQuery({
-        queryKey: queryKeys.ssiLogbook(),
-        queryFn: ({ signal }) => fetchSsiLogbook(signal),
-        staleTime: 60 * 1000,
+    scope: { id: 'ssi-upload' },
+    mutationFn: async ({ dive, profile, site, ssiSiteId, ssiBuddyIds }: SsiSyncInput): Promise<SsiUploadResult> => {
+      return uploadAndTag(client, dive.id, async (checkLogbook) => {
+        const logbook = await client.fetchQuery({
+          queryKey: queryKeys.ssiLogbook(),
+          queryFn: ({ signal }) => fetchSsiLogbook(signal),
+          staleTime: 0,
+        });
+        checkLogbook();
+        await saveSsiDive(convertDiveToSsi({
+          dive, profile, site, ssiSiteId, ssiBuddyIds, nr: logbook.nextNumber, diveRef: uuid.v4(),
+        }));
       });
-
-      await saveSsiDive(
-        convertDiveToSsi({
-          dive, profile, site, ssiSiteId, ssiBuddyIds, nr: logbook.nextNumber,
-          diveRef: uuid.v4(),
-        })
-      );
-
-      if (!isSyncedToSsi(dive)) {
-        updateDive(dive.id, { tags: [...dive.tags, SSI_TAG] }, SSI_TAG_KIND);
-        // flush() only writes a change that was scheduled, so mark the log dirty
-        // first. The screen is about to close, so this must not sit in the
-        // debounce.
-        schedulePersist();
-        await flush();
-      }
-    },
-    onSuccess: async () => {
-      // The dive gained a tag, and SSI's next free number moved on.
-      client.removeQueries({ queryKey: queryKeys.ssiLogbook() });
-      await client.invalidateQueries({ queryKey: queryKeys.logData() });
     },
     retry: false,
   });
@@ -323,6 +300,7 @@ export function useImportSelectedSsiDives(): UseMutationResult<
         const file = writeSsiSsrfFile(result.xml, 'ssi-import.ssrf');
         try {
           importFile(file.nativePath);
+          schedulePersist();
         } finally {
           file.remove();
         }
@@ -332,7 +310,6 @@ export function useImportSelectedSsiDives(): UseMutationResult<
     onSuccess: async (result) => {
       if (result.dives > 0) {
         await resetData(client);
-        schedulePersist();
         await flush();
       }
     },

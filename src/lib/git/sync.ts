@@ -17,6 +17,51 @@ import type { CommitFileArgs, Heads, Remote } from '../../../modules/git-sync/sr
 import type { GitSyncConfig } from '../../models/git/sync-config';
 import { planSync } from '../../models/git/sync-plan';
 
+// Keep the backup until both native installation and branch advancement
+// succeed. If rollback itself fails, leave the original bytes recoverable.
+export async function installRemoteLog<T>(
+  source: string,
+  advance: () => Promise<void>,
+  io: {
+    backup(): string;
+    replace(path: string): T;
+    revision(): number;
+    publish(log: T): Promise<void>;
+    remove(path: string): void;
+  },
+) {
+  const previous = io.backup();
+  let retain = false;
+  try {
+    const installed = io.replace(source);
+    const revision = io.revision();
+    try {
+      await advance();
+    } catch (error) {
+      retain = true;
+      if (revision === io.revision()) {
+        let restored: T;
+        try {
+          restored = io.replace(previous);
+        } catch (rollbackError) {
+          // The native replacement is atomic. The installed log is still live.
+          await io.publish(installed);
+          throw rollbackError;
+        }
+        await io.publish(restored);
+        retain = false;
+      } else {
+        // Preserve edits that landed while the branch update was in flight.
+        await io.publish(installed);
+      }
+      throw error;
+    }
+    await io.publish(installed);
+  } finally {
+    if (!retain) io.remove(previous);
+  }
+}
+
 export type SyncDeps = {
   git: {
     heads(branch: string): Promise<Heads>;
@@ -32,8 +77,7 @@ export type SyncDeps = {
     flush(): Promise<string>;
     /** Merges a logbook file into the loaded one and writes the result. */
     mergeFrom(path: string): Promise<void>;
-    /** Reloads the working logbook after its file was replaced. */
-    reload(): Promise<void>;
+    install(source: string, advance: () => Promise<void>): Promise<void>;
     /** True when the loaded logbook has no dives and no sites. */
     isEmpty(): Promise<boolean>;
   };
@@ -111,16 +155,15 @@ export async function runSync(
   let outcome: SyncOutcome;
   let logbookChanged = false;
 
-  // Replaces the working logbook with the server's, byte for byte - written
-  // straight over it rather than re-serialized, so the next sync does not find
-  // a reformatted file to commit. False when the server has no logbook.
   const takeServerLogbook = async (from: string): Promise<boolean> => {
-    if (!(await git.extractFile(from, pathInRepo, logbookPath))) {
-      return false;
+    const temp = deps.tempPath();
+    try {
+      if (!(await git.extractFile(from, pathInRepo, temp))) return false;
+      await logbook.install(temp, () => git.setBranch(branch, from));
+      return true;
+    } finally {
+      deps.removeFile(temp);
     }
-    await git.setBranch(branch, from);
-    await logbook.reload();
-    return true;
   };
 
   if (before.local === null && remoteHead !== null) {

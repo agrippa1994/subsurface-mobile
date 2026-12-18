@@ -2,10 +2,11 @@
 // Exercise the real registry client with synthetic network responses and
 // in-memory platform storage. Never send credentials or writes to SSI.
 
+import * as SecureStore from 'expo-secure-store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 
-import { authenticate, readAccount, signIn, signOut } from './auth';
+import { authenticate, readAccount, signIn, signOut, withToken } from './auth';
 import { fetchSsiLogbook } from './divelog';
 import { createSsiClient, ssiData } from './api';
 import { buildSsiSsrf, writeSsiSsrfFile } from './logbook-download';
@@ -19,7 +20,7 @@ const { secrets, files } = vi.hoisted(() => ({
 
 vi.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only',
-  getItemAsync: async (key: string) => secrets.get(key) ?? null,
+  getItemAsync: vi.fn(async (key: string) => secrets.get(key) ?? null),
   setItemAsync: async (key: string, value: string) => { secrets.set(key, value); },
   deleteItemAsync: async (key: string) => { secrets.delete(key); },
 }));
@@ -66,7 +67,7 @@ describe('SSI client integration', () => {
   it('signs in, stores the session, and erases it on sign-out', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ authenticated: true, token: 'new-token' }));
     expect(await signIn(credentials)).toEqual({ email: credentials.email, hasToken: true });
-    expect(secrets.get('ssi-token')).toBe('new-token');
+    expect(JSON.parse(secrets.get('ssi-credentials')!)).toMatchObject({ version: 1, token: 'new-token' });
     expect(request(0).url.searchParams.get('what')).toBe('authenticate');
     expect(request(0).url.searchParams.get('l')).toBe(credentials.email);
     expect(request(0).init?.headers).toMatchObject({ 'user-agent': 'Dart/3.12 (dart:io)' });
@@ -115,7 +116,7 @@ describe('SSI client integration', () => {
     expect(logbook.nextNumber).toBe(42);
     expect(logbook.buddies).toMatchObject([{ id: 7, name: 'Test', dives: 1, favorite: true,
       pro: true, city: 'Graz', country: 'AUT' }]);
-    expect(secrets.get('ssi-token')).toBe('new-token');
+    expect(JSON.parse(secrets.get('ssi-credentials')!)).toMatchObject({ version: 1, token: 'new-token' });
     expect(request(0).url.searchParams.get('token')).toBe('old-token');
     expect(request(1).url.searchParams.get('what')).toBe('authenticate');
     expect(request(2).url.searchParams.get('token')).toBe('new-token');
@@ -420,4 +421,44 @@ describe('SSI logbook download', () => {
     file.remove();
     expect(files.size).toBe(0);
   });
+});
+
+it('shares overlapping session renewals and migrates a legacy account', async () => {
+  storedAccount();
+  secrets.delete('ssi-token');
+  fetchMock.mockResolvedValueOnce(Response.json({ authenticated: true, token: 'shared' }));
+  const read = () => withToken(async token => token);
+  expect(await Promise.all([read(), read()])).toEqual(['shared', 'shared']);
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it('does not restore a signed-out session when a renewal completes late', async () => {
+  storedAccount();
+  secrets.delete('ssi-token');
+  let finish!: (response: Response) => void;
+  fetchMock.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const pending = withToken(async token => token);
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledOnce());
+  await signOut();
+  finish(Response.json({ authenticated: true, token: 'late' }));
+  await expect(pending).rejects.toThrow('Sign in to SSI');
+  expect(secrets.size).toBe(0);
+});
+
+it.each(['{', 'null', '[]', JSON.stringify({ ...credentials, version: 2 }),
+  JSON.stringify({ ...credentials, version: 1, token: 42 })])(
+  'treats malformed or unsupported sessions as absent without migrating them', async raw => {
+    secrets.set('ssi-credentials', raw);
+    secrets.set('ssi-token', 'legacy');
+    expect(await readAccount()).toBeNull();
+    expect(secrets.get('ssi-credentials')).toBe(raw);
+    expect(secrets.get('ssi-token')).toBe('legacy');
+  },
+);
+
+it('propagates temporary keychain failures and allows another read', async () => {
+  storedAccount();
+  vi.mocked(SecureStore.getItemAsync).mockRejectedValueOnce(new Error('locked'));
+  await expect(readAccount()).rejects.toThrow('locked');
+  expect(await readAccount()).toEqual({ email: credentials.email, hasToken: true });
 });

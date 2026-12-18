@@ -16,6 +16,8 @@ import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { recordProblem } from '@/lib/diagnostics';
+import { IncomingFiles, type Delivery } from './incoming-files';
 import { useTransfer } from './use-transfer';
 
 export function isFileUrl(url: string): boolean {
@@ -26,30 +28,33 @@ export function isFileUrl(url: string): boolean {
  * Watches for incoming files and offers to import each one. Mounted once, at
  * the root of the app.
  */
-export function useIncomingFiles(handle: (uri: string) => Promise<void>): void {
-  // The launch URL is reported again on every remount, and iOS re-delivers the
-  // same URL when the app is foregrounded from the share sheet; without this
-  // the user would be asked about the same file twice.
-  const handled = useRef<string | null>(null);
+export function useIncomingFiles(handle: (uri: string) => Promise<Delivery>): void {
+  const deliveries = useRef(new IncomingFiles());
+  const initial = useRef(false);
+  const latest = useRef(handle);
+  useEffect(() => { latest.current = handle; }, [handle]);
 
   useEffect(() => {
     let cancelled = false;
 
     const offer = (url: string | null) => {
-      if (cancelled || url === null || !isFileUrl(url) || handled.current === url) {
+      if (cancelled || url === null || !isFileUrl(url)) {
         return;
       }
-      handled.current = url;
-      void handle(url);
+      void deliveries.current.offer(url, latest.current).catch(error => recordProblem('Incoming file', error));
     };
 
-    void Linking.getInitialURL().then(offer);
+    void Linking.getInitialURL().then((url) => {
+      if (cancelled || initial.current) return;
+      initial.current = true;
+      offer(url);
+    });
     const subscription = Linking.addEventListener('url', (event) => offer(event.url));
     return () => {
       cancelled = true;
       subscription.remove();
     };
-  }, [handle]);
+  }, []);
 }
 
 /** Convenience wrapper for the root layout: its own transfer hook, wired up. */
@@ -63,7 +68,7 @@ export function useIncomingFileImports(): void {
   const handle = useCallback(
     async (uri: string) => {
       router.navigate('/dives');
-      await handleIncoming(uri);
+      return handleIncoming(uri);
     },
     [handleIncoming, router]
   );

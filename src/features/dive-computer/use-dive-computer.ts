@@ -9,6 +9,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { ScanPermission } from './scan-permission';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, PermissionsAndroid, Platform } from 'react-native';
 
@@ -170,6 +171,14 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
     }
   }, []);
 
+  const [scanRequest] = useState(() => new ScanPermission());
+  const requestScan = useCallback(() => {
+    void scanRequest.request(ensureBluetoothPermission, beginScan, (error) => {
+      setPermissionDenied(true);
+      recordProblem('Bluetooth permission', error);
+    });
+  }, [beginScan, scanRequest]);
+
   const refreshStatus = useCallback(() => {
     const next = dcDownloadStatus();
     setStatus(next);
@@ -224,8 +233,9 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
         }, 150);
       }
     });
-    void ensureBluetoothPermission().then(beginScan);
+    requestScan();
     return () => {
+      scanRequest.cancel();
       subscription.remove();
       if (scanTimer !== null) {
         clearTimeout(scanTimer);
@@ -237,7 +247,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
         dcDownloadCancel();
       }
     };
-  }, [beginScan, onDownloadEnded, refreshStatus]);
+  }, [requestScan, onDownloadEnded, refreshStatus, scanRequest]);
 
   const setVendor = useCallback((next: string) => {
     setPicked({ vendor: next, product: '', connection: form.current.connection });
@@ -373,7 +383,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
     choices,
     showAllDevices,
     setShowAllDevices,
-    rescan: () => void ensureBluetoothPermission().then(beginScan),
+    rescan: requestScan,
     permissionDenied,
 
     force,

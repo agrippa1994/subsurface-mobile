@@ -52,6 +52,10 @@ function attribute(cert: forge.pki.Certificate, match: (attr: forge.pki.Certific
 
 export function describeIdentity(identity: PassIdentity): PassIdentityInfo {
   const cert = forge.pki.certificateFromPem(identity.certPem);
+  const key = forge.pki.privateKeyFromPem(identity.keyPem);
+  if (!('n' in cert.publicKey) || !key.n.equals(cert.publicKey.n)) {
+    throw new PassCertificateError(t('certificates.wallet.noKey'));
+  }
   const passTypeIdentifier = attribute(cert, (attr) => attr.type === UID_OID);
   const teamIdentifier = attribute(cert, (attr) => attr.shortName === 'OU');
   if (passTypeIdentifier === null || !passTypeIdentifier.startsWith('pass.')) {

@@ -34,6 +34,11 @@ it('round trips links, rebases a merge, preserves desktop GPS and supports undo'
     const [a, b] = (await host.listDives()).sort((x, y) => x.when - y.when);
     const count = async (id: number) =>
       (await host.listDives()).find((d) => d.id === id)?.mediaCount;
+    for (const id of ['%XX', '%00', '%FF', 'a/b', 'x:y', '']) {
+      const bad = 'ssrf-photos://v1/local/' + id;
+      expect(parsePhotoURI(bad)).toBeNull();
+      await expect(host.updateDive(a.id, { media: { add: [{ filename: bad, offsetSec: 0 }] } })).rejects.toThrow();
+    }
     expect(a.mediaCount).toBe(2);
     expect(b.mediaCount).toBe(0);
     const first = { filename, offsetSec: -17 };
@@ -256,6 +261,26 @@ it('matches the whole log, reviews overlaps, and commits one reversible batch', 
       () => {},
     );
     expect(ranges).toEqual([[390, 540]]);
+    const batches: number[] = [];
+    const batched = {
+      ...source,
+      read: () => ({
+        dcs: [{ timezoneOffset: 3600 }],
+        pictures: Array.from({ length: 450 }, (_, i) => ({
+          filename: photoURI({ cloud: String(i), local: 'old' }), offsetSec: 0,
+        })),
+      }),
+      matches: async () => [photo],
+      resolveCloudIDs: async (ids: string[]) => {
+        batches.push(ids.length);
+        return ids.includes('210') ? [photo.local] : [];
+      },
+    };
+    expect(await matchLogbook(dives, 10, batched, () => true, () => {})).toEqual([]);
+    expect(batches).toEqual([200, 200]);
+    batches.length = 0;
+    expect(await matchLogbook(dives, 10, batched, () => !batches.length, () => {})).toEqual([]);
+    expect(batches).toEqual([200]);
     expect(matches.map((m) => m.selected)).toEqual([b.id, undefined, a.id]);
     expect(matches[1].options.map((o) => o.offsetSec)).toEqual([70, 20]);
     expect(selectedGroups(matches).flatMap((g) => g.add)).toHaveLength(2);

@@ -62,15 +62,9 @@ class SsrfCoreModule : Module() {
       val displayName = resolver.query(source, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
         if (it.moveToFirst() && !it.isNull(0)) it.getString(0) else null
       }
-      // Only the last path component: a provider's name is not trusted to stay
-      // inside the directory.
-      val name = File(displayName ?: source.lastPathSegment ?: "incoming").name.ifEmpty { "incoming" }
-      val dir = File(context.cacheDir, "incoming")
-      dir.mkdirs()
-      val target = File(dir, name)
-      val input = resolver.openInputStream(source) ?: throw IllegalStateException("Cannot read $uri")
-      input.use { stream -> target.outputStream().use { stream.copyTo(it) } }
-      target.absolutePath
+      copyIncomingFile(context.cacheDir, displayName ?: source.lastPathSegment ?: "incoming") {
+        resolver.openInputStream(source) ?: throw IllegalStateException("Cannot read $uri")
+      }.absolutePath
     }
   }
 

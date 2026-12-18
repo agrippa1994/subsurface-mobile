@@ -22,6 +22,7 @@ import { formatDuration, type Dive } from '@/models';
 import { captureStart, parsePhotoURI, photoURI, type PhotoAsset } from '@/models/dive-photos';
 import { useUpdateDive } from '@/queries/logbook-mutations';
 
+import { getHistoryState } from '../../../modules/ssrf-core/src';
 import { photos, type Access } from '@/lib/dive-photos';
 
 type Picture = NonNullable<Dive['pictures']>[number];
@@ -134,6 +135,85 @@ export function useDivePhotos(dive?: Dive) {
   return { access, resolved, markers, open, reload: () => refresh((n) => n + 1) };
 }
 
+function PhotoCaption({ stamp, local = false }: { stamp: string; local?: boolean }) {
+  const theme = useTheme();
+  return (
+    <View style={styles.caption}>
+      <SymbolView name="timer" size={13} tintColor={theme.textSecondary} />
+      <Text style={[styles.stamp, { color: theme.text }]}>{stamp}</Text>
+      {local && <Text style={{ color: theme.warning, fontSize: 12 }}>{t('dive.media.local')}</Text>}
+    </View>
+  );
+}
+
+function CandidateTile({ item, busy, toggle }: { item: Candidate; busy: boolean; toggle: () => void }) {
+  const theme = useTheme();
+  const stamp = time(item.offsetSec);
+  return (
+    <View style={styles.tile}>
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityLabel={t('dive.media.marker', { time: stamp })}
+        accessibilityState={{ checked: item.selected }}
+        disabled={busy}
+        onPress={toggle}
+        style={({ pressed }) => ({ opacity: pressed || !item.selected ? 0.55 : 1 })}
+      >
+        <Thumb asset={item.asset} />
+        <View style={[styles.selection, { backgroundColor: item.selected ? theme.accent : '#0005' }]}>
+          {item.selected && <SymbolView name="checkmark" size={14} tintColor="white" />}
+        </View>
+        <PhotoCaption stamp={stamp} local={!item.asset.cloud} />
+      </Pressable>
+    </View>
+  );
+}
+
+function GalleryTile({ item, asset, busy, open, edit }: {
+  item: Picture;
+  asset?: PhotoAsset;
+  busy: boolean;
+  open: (asset?: PhotoAsset) => Promise<void>;
+  edit: (item: Picture) => void;
+}) {
+  const theme = useTheme();
+  const stamp = time(item.offsetSec);
+  const label = t('dive.media.marker', { time: stamp });
+  const link = parsePhotoURI(item.filename);
+  return (
+    <View style={styles.tile}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={asset ? label : t('dive.media.unavailable') + ', ' + label}
+        disabled={busy || !photos || !link}
+        onPress={() => void open(asset)}
+        style={({ pressed }) => ({ opacity: pressed ? 0.55 : 1 })}
+      >
+        <Thumb key={asset?.local} asset={asset} />
+        <PhotoCaption stamp={stamp} />
+        {!link && (
+          <Text numberOfLines={1} ellipsizeMode="middle" style={{ color: theme.textSecondary, fontSize: 12 }}>
+            {item.filename}
+          </Text>
+        )}
+      </Pressable>
+      {photos && link && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('common.edit') + ', ' + label}
+          disabled={busy}
+          onPress={() => edit(item)}
+          style={styles.more}
+        >
+          <View style={styles.disc}>
+            <SymbolView name="ellipsis" size={16} tintColor="white" />
+          </View>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
 export function DivePhotos({
   dive,
   media,
@@ -144,8 +224,11 @@ export function DivePhotos({
   const theme = useTheme();
   const update = useUpdateDive();
   const [correction, setCorrection] = useState(0);
-  const [editing, edit] = useState<Picture>();
-  const [review, setReview] = useState<Candidate[]>([]);
+  const [review, setReview] = useState<{
+    revision: number;
+    replacement?: string;
+    candidates: Candidate[];
+  }>();
   const [busy, setBusy] = useState(false);
   const pictures = dive.pictures ?? [];
   const { access, resolved, reload, open } = media;
@@ -164,12 +247,19 @@ export function DivePhotos({
 
   async function save(add: Picture[], remove?: string) {
     await update.mutateAsync({ id: dive.id, patch: { media: { add, remove } } });
-    edit(undefined);
-    setReview([]);
+    setReview(undefined);
+  }
+
+  function stillCurrent(revision: number) {
+    if (revision === getHistoryState().revision) return true;
+    setReview(undefined);
+    Alert.alert(t('dive.media.changed'));
+    return false;
   }
 
   async function choose(auto: boolean, replace?: Picture) {
     if (!photos) return;
+    const revision = getHistoryState().revision;
     const status = await photos.access(true);
     reload();
     if (status === 'denied' || status === 'unknown') return;
@@ -177,7 +267,7 @@ export function DivePhotos({
     const assets = auto
       ? await photos.matches(start, start + dive.durationSec)
       : await photos.pick(!!replace);
-    if (!auto && !assets.length) return;
+    if (!stillCurrent(revision) || (!auto && !assets.length)) return;
     const candidates = assets
       .filter(
         (asset) =>
@@ -194,8 +284,7 @@ export function DivePhotos({
         offsetSec: replace?.offsetSec ?? (asset.time == null ? 0 : Math.round(asset.time - start)),
       }));
     if (!candidates.length) return Alert.alert(t('dive.media.none'));
-    edit(replace);
-    setReview(candidates);
+    setReview({ revision, replacement: replace?.filename, candidates });
   }
 
   function secondsPrompt(
@@ -275,100 +364,38 @@ export function DivePhotos({
   }
 
   const divider = <View style={[styles.divider, { backgroundColor: theme.separator }]} />;
-  const selected = review.filter((p) => p.selected);
-  const reviewing = review.length > 0;
-  const items: Picture[] = reviewing ? review : pictures;
+  const selected = review?.candidates.filter((p) => p.selected) ?? [];
+  const items: (Candidate | Picture)[] = review?.candidates ?? pictures;
   return (
     <View>
-      {reviewing && (
+      {review && (
         <Text style={[styles.review, { color: theme.text }]}>{t('dive.media.review')}</Text>
       )}
       {items.length > 0 && (
         <FlatList
           horizontal
           showsHorizontalScrollIndicator={false}
-          key={reviewing ? 'review' : 'gallery'}
+          key={review ? 'review' : 'gallery'}
           data={items}
           contentContainerStyle={styles.strip}
           keyExtractor={(item) => item.filename}
-          renderItem={({ item, index }) => {
-            const candidate = reviewing ? review[index] : undefined;
-            const asset = candidate?.asset ?? resolved[item.filename];
-            const link = parsePhotoURI(item.filename);
-            const stamp = time(item.offsetSec);
-            const label = t('dive.media.marker', { time: stamp });
-            return (
-              <View style={styles.tile}>
-                <Pressable
-                  accessibilityRole={candidate ? 'checkbox' : 'button'}
-                  accessibilityLabel={asset ? label : t('dive.media.unavailable') + ', ' + label}
-                  accessibilityState={candidate ? { checked: candidate.selected } : undefined}
-                  disabled={busy || !photos || !link}
-                  onPress={() =>
-                    candidate
-                      ? setReview((previous) =>
-                          previous.map((p) =>
-                            p.filename === item.filename ? { ...p, selected: !p.selected } : p,
-                          ),
-                        )
-                      : void open(asset)
-                  }
-                  style={({ pressed }) => [
-                    { opacity: pressed || candidate?.selected === false ? 0.55 : 1 },
-                  ]}
-                >
-                  <Thumb key={asset?.local} asset={asset} />
-                  {candidate && (
-                    <View
-                      style={[
-                        styles.selection,
-                        { backgroundColor: candidate.selected ? theme.accent : '#0005' },
-                      ]}
-                    >
-                      {candidate.selected && (
-                        <SymbolView name="checkmark" size={14} tintColor="white" />
-                      )}
-                    </View>
-                  )}
-                  <View style={styles.caption}>
-                    <SymbolView name="timer" size={13} tintColor={theme.textSecondary} />
-                    <Text style={[styles.stamp, { color: theme.text }]}>{stamp}</Text>
-                    {candidate && !candidate.asset.cloud && (
-                      <Text style={{ color: theme.warning, fontSize: 12 }}>
-                        {t('dive.media.local')}
-                      </Text>
-                    )}
-                  </View>
-                  {!link && (
-                    <Text
-                      numberOfLines={1}
-                      ellipsizeMode="middle"
-                      style={{ color: theme.textSecondary, fontSize: 12 }}
-                    >
-                      {item.filename}
-                    </Text>
-                  )}
-                </Pressable>
-                {!candidate && photos && link && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={t('common.edit') + ', ' + label}
-                    disabled={busy}
-                    onPress={() => options(item)}
-                    style={styles.more}
-                  >
-                    <View style={styles.disc}>
-                      <SymbolView name="ellipsis" size={16} tintColor="white" />
-                    </View>
-                  </Pressable>
-                )}
-              </View>
-            );
-          }}
+          renderItem={({ item }) => 'selected' in item ? (
+            <CandidateTile
+              item={item}
+              busy={busy}
+              toggle={() => setReview(previous => previous && ({
+                ...previous,
+                candidates: previous.candidates.map(p =>
+                  p === item ? { ...p, selected: !p.selected } : p),
+              }))}
+            />
+          ) : (
+            <GalleryTile item={item} asset={resolved[item.filename]} busy={busy} open={open} edit={options} />
+          )}
         />
       )}
       {busy && <ActivityIndicator style={styles.loading} />}
-      {reviewing ? (
+      {review ? (
         <>
           {divider}
           <View style={styles.toolbar}>
@@ -376,8 +403,7 @@ export function DivePhotos({
               accessibilityRole="button"
               disabled={busy}
               onPress={() => {
-                setReview([]);
-                edit(undefined);
+                setReview(undefined);
               }}
               style={styles.control}
             >
@@ -387,10 +413,10 @@ export function DivePhotos({
               accessibilityRole="button"
               disabled={busy || !selected.length}
               onPress={() =>
-                run(() =>
+                stillCurrent(review.revision) && run(() =>
                   save(
                     selected.map(({ filename, offsetSec }) => ({ filename, offsetSec })),
-                    editing?.filename,
+                    review.replacement,
                   ),
                 )
               }
