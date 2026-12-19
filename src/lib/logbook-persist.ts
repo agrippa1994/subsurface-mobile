@@ -23,6 +23,22 @@ let lastSaveError: unknown = null;
 
 /** Where `saveToXML` writes. Set by whoever loads a logbook. */
 let target: string | null = null;
+let revision = 0;
+let session = 0;
+const removedIds = new Set<number>();
+
+/** Process-local ids are valid only until the next load, even at the same path. */
+export function currentRevision() {
+  return revision;
+}
+
+export function logbookRevision() {
+  return { session, revision, removedIds: new Set(removedIds) };
+}
+
+export function recordRemovedDives(ids: readonly number[]) {
+  for (const id of ids) removedIds.add(id);
+}
 
 let saving = false;
 const listeners = new Set<() => void>();
@@ -42,6 +58,9 @@ function setSaving(next: boolean): void {
  * while no logbook is open is reported as a save failure, not dropped.
  */
 export function setPersistTarget(path: string | null): void {
+  session++;
+  revision++;
+  removedIds.clear();
   target = path;
 }
 
@@ -63,6 +82,7 @@ export function subscribeSaving(listener: () => void): () => void {
 
 /** Marks the log dirty and arms the debounce. */
 export function schedulePersist(): void {
+  revision++;
   dirty = true;
   setSaving(true);
   if (saveTimer !== null) {

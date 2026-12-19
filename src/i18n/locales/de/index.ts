@@ -23,6 +23,7 @@ import errors from './errors';
 import gasCalculator from './gas-calculator';
 import git from './git';
 import gitScreen from './git-screen';
+import health from './health';
 import history from './history';
 import location from './location';
 import mcp from './mcp';
@@ -81,6 +82,7 @@ const de: typeof en = {
   gasCalculator,
   git,
   gitScreen,
+  health,
   history,
   location,
   mcp,

@@ -19,6 +19,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusView } from '@/components/status-view';
 import { UndoToastHost } from '@/features/history/undo-toast';
 import { useIncomingFileImports } from '@/features/transfer/use-incoming-files';
+import { useHealthSync } from '@/features/health/use-health-sync';
 import { useWidgetSync } from '@/features/widgets/use-widget-sync';
 import { usePhotoPromotion } from '@/hooks/use-photo-promotion';
 import { usePortraitLock } from '@/hooks/use-landscape';
@@ -102,6 +103,9 @@ function AppShell() {
 
   // The home screen and Lock Screen widgets show what the logbook holds now.
   useWidgetSync();
+
+  // Apple Health mirrors the logbook while the sync is on in Settings.
+  useHealthSync();
 
   return (
     <ThemeProvider value={navigationTheme}>

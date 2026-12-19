@@ -2,6 +2,8 @@
   "ios": {
     "NSPhotoLibraryUsageDescription": "Verknüpfe Fotos und Videos anhand der Aufnahmezeit mit Tauchgängen. Die Originale bleiben in Fotos.",
     "NSBluetoothAlwaysUsageDescription": "Subsurface verbindet sich über Bluetooth mit deinem Tauchcomputer, um deine Tauchgänge herunterzuladen.",
+    "NSHealthShareUsageDescription": "Subsurface prüft lesbare Tauchtrainings in Apple Health, um doppelte Einträge zu vermeiden.",
+    "NSHealthUpdateUsageDescription": "Subsurface speichert deine Tauchgänge als Tauch-Trainings in Apple Health, mit Tiefe, Wassertemperatur, Herzfrequenz und Tauchplatz.",
     "NSLocalNetworkUsageDescription": "Der MCP-Server, den du in den Einstellungen einschalten kannst, lässt KI-Assistenten in deinem lokalen Netzwerk dein Logbuch lesen.",
     "NSLocationWhenInUseUsageDescription": "Dein Standort wird verwendet, um SSI-Tauchplätze in der Nähe zu finden.",
     "NSMotionUsageDescription": "Subsurface liest den Luftdruck vom Barometer, um deinen Oberflächen-Gradientenfaktor auf deiner Höhe zu berechnen."

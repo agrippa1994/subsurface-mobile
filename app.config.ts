@@ -22,7 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Subsurface',
   slug: 'subsurface-mobile',
-  version: '1.17.0',
+  version: '1.18.0',
   // The app declares every orientation so a tablet can use any, and a phone's
   // dive profile can go full screen when the device is turned
   // (src/hooks/use-landscape.ts). A phone's other screens are held in portrait at
@@ -103,6 +103,18 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       // local network; iOS may ask before it lets clients there reach it.
       NSLocalNetworkUsageDescription:
         'The MCP server you can switch on in Settings lets AI assistants on your local network read your logbook.',
+      // The Apple Health sync in Settings (src/lib/health/health-sync.ts). It
+      // reads diving workouts only to leave alone dives another app (the Apple
+      // Watch Depth app) already recorded.
+      NSHealthUpdateUsageDescription:
+        'Subsurface saves your dives to Apple Health as diving workouts, with their depth, water temperature, heart rate and dive site.',
+      NSHealthShareUsageDescription:
+        'Subsurface checks readable diving workouts in Apple Health to help avoid duplicates.',
+    },
+    entitlements: {
+      // Writing dives to Apple Health (modules/dive-health). No clinical records.
+      'com.apple.developer.healthkit': true,
+      'com.apple.developer.healthkit.access': [],
     },
   },
   android: {

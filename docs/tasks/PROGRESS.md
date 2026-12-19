@@ -1583,3 +1583,42 @@ criteria** pass. If blocked, leave it unchecked and add a note.
   72 h; covered by model tests only); Android on an emulator; a real barometer; VoiceOver and
   TalkBack; Dynamic Type at large sizes. Not done: an ambient pressure history (a drive to
   altitude part way through the interval), and the iOS widget.
+
+
+- 2026-12-03 - **Apple Health sync** (iOS): a switch in Settings mirrors the logbook into
+  Apple Health. Each dive becomes an HKWorkout of type `underwaterDiving` (iOS 17), built
+  with `HKWorkoutBuilder`:
+
+  | In Health | From the dive |
+  | --- | --- |
+  | Workout span | start (computer's zone if it reported one, else the phone's zone on that date) and duration |
+  | `underwaterDepth` samples | plotted profile, one point per 5 s, deepest point always kept; `HKMetadataKeyWaterSalinity` from the dive's salinity |
+  | `waterTemperature` samples | every change of the recorded temperature |
+  | `heartRate` samples | where the computer recorded a heart rate |
+  | Workout route | the dive site's GPS position, so Fitness shows it on a map |
+  | `HKDevice` | first dive computer: maker split off the model by libdivecomputer's vendor list, firmware, serial |
+  | Marker events | visible computer events (gas switches with the gas, bookmarks, alarms) |
+  | Apple metadata | `HKMetadataKeyWeatherTemperature` (air), `HKMetadataKeyTimeZone`, `HKMetadataKeyIndoorWorkout` |
+  | `Subsurface*` metadata | number, site and region, trip, buddy, guide, suit, tags, notes, rating, visibility, dive mode, gases with tank and pressures, CNS, OTU, SAC, max/average depth, min water temperature, surface pressure, weight, surface interval, computer extra data |
+
+  Reconciliation uses the dive computer's device and dive ids where available,
+  with the wall-clock start as a fallback. Ambiguous identities, conflicting edits
+  and uncertain overlaps are reported and preserved. A readable diving workout
+  starting within two minutes and covering at least 80% of the longer span suppresses
+  a new export. Existing Subsurface profiles are retained when another app overlaps.
+  Other workout types and data hidden by permissions cannot be matched.
+
+  Per-logbook atomic checkpoints track the local fingerprint, observed Health UUID,
+  version, hash, and exported components. Profiles are read on every pass so corrected
+  samples can be detected. Confirmed deletions and merges apply only to previously
+  observed dives in the same loaded session. Empty, unreadable or changing snapshots
+  cannot trigger automatic cleanup. A reload before sync can leave an old workout
+  for manual review. Staged replacements have independent sample identifiers and
+  a recovery journal. A verified replacement retires the previous UUID, and an
+  interrupted unverified write is rolled back on the next sync.
+
+  Sync runs two seconds after dive list changes and on foreground. Disabling it
+  cancels queued work. Remove all waits for active work and reports partial failures.
+  Tests cover the mapping, planner, coordinator and mocked runner. The DiveHealth
+  pod builds for the simulator. Live permissions, route display, recovery during
+  HealthKit writes, Suunto exports and two devices sharing iCloud remain unverified.
