@@ -32,7 +32,7 @@ import {
   deleteDiveSite,
   exportDiveCSV,
   importFile,
-  replaceLogbook,
+  withLogbookReplacement,
   makeFirstDiveComputer,
   mergeDives,
   removeDivesFromTrip,
@@ -59,8 +59,24 @@ import type {
   Trip,
   TripPatch,
 } from '@/models';
-import { ensureLogbook } from '@/lib/logbook-file';
-import { flush, recordRemovedDives, schedulePersist, setPersistTarget } from '@/lib/logbook-persist';
+import { File } from 'expo-file-system';
+import { uuid } from 'expo';
+import { snapshot } from '@/lib/portable';
+import { t } from '@/i18n';
+import {
+  ensureLogbook,
+  isBackup,
+  exportBackup,
+  InvalidBackupError,
+  storageQueue,
+  restore,
+} from '@/lib/logbook-file';
+import {
+  flush,
+  recordRemovedDives,
+  schedulePersist,
+  setPersistTarget,
+} from '@/lib/logbook-persist';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import { ensureLogbookLoaded, settleLogbook, type Logbook } from '@/queries/logbook';
@@ -218,7 +234,11 @@ export function useDeleteSite(): UseMutationResult<void, Error, number> {
 }
 
 /** A new trip holding these dives; they leave any trip they were in. */
-export function useCreateTrip(): UseMutationResult<Trip, Error, { diveIds: number[]; location?: string }> {
+export function useCreateTrip(): UseMutationResult<
+  Trip,
+  Error,
+  { diveIds: number[]; location?: string }
+> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ diveIds, location }) => changed(createTrip(diveIds, location)),
@@ -229,7 +249,11 @@ export function useCreateTrip(): UseMutationResult<Trip, Error, { diveIds: numbe
 }
 
 /** Moves dives into an existing trip. */
-export function useAddDivesToTrip(): UseMutationResult<Trip, Error, { diveIds: number[]; tripId: number }> {
+export function useAddDivesToTrip(): UseMutationResult<
+  Trip,
+  Error,
+  { diveIds: number[]; tripId: number }
+> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ diveIds, tripId }) => changed(addDivesToTrip(diveIds, tripId)),
@@ -357,23 +381,41 @@ export function useReplaceLogbook(): UseMutationResult<Logbook, Error, string> {
       // Same launch race as the import above, from the other side: a load still
       // in flight would resolve after this one and put the previous logbook
       // back, persist target included.
-      await settleLogbook(client);
-      await flush();
-      const target = ensureLogbook();
-      return { path: target, lastLoad: replaceLogbook(path, target, false) };
+      return storageQueue(async () => {
+        await settleLogbook(client);
+        await flush();
+        const target = ensureLogbook();
+        const zip = isBackup(path) || /\.zip$/i.test(path);
+        const source = new File('file://' + path.split('/').map(encodeURIComponent).join('/'));
+        const files = zip ? source : snapshot(uuid.v4(), source.bytesSync());
+        return withLogbookReplacement(t('errors.syncRunning'), async (install) => {
+          let book: Logbook;
+          await restore(files, install, async (lastLoad) => {
+            book = { path: target, lastLoad };
+            await adoptLogbook(client, book);
+          }).catch((error) => {
+            if (error instanceof InvalidBackupError) throw new Error(t('ui.invalidBackup'));
+            throw error;
+          });
+          return book!;
+        });
+      });
     },
-    onSuccess: (logbook) => adoptLogbook(client, logbook),
   });
 }
 
 /** Writes the current logbook to `path` for sharing. Flushes first. */
 export function useExportTo(): UseMutationResult<void, Error, string> {
+  const client = useQueryClient();
   return useMutation({
-    mutationFn: async (path: string) => {
-      // Anything still inside the debounce belongs in the export too.
-      await flush();
-      saveToXML(path);
-    },
+    mutationFn: (path: string) =>
+      storageQueue(async () => {
+        await ensureLogbookLoaded(client);
+        // Anything still inside the debounce belongs in the export too.
+        await flush();
+        if (path.endsWith('.zip')) await exportBackup(new File('file://' + encodeURI(path)));
+        else saveToXML(path);
+      }),
   });
 }
 

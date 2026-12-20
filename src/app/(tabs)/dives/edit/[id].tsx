@@ -45,7 +45,7 @@ import {
   validateDiveBasics,
   type DiveBasicsRules,
 } from '@/models/dive-basics';
-import { buildDivePatch, diveDraftFrom, isEmptyPatch } from '@/models/dive-edit';
+import { buildDivePatch, diveDraftFrom, isEmptyPatch, isGearTag } from '@/models/dive-edit';
 import { buildWeightPatches, weightDraftsFrom } from '@/models/weight-edit';
 import { describeError, formatErrorLine } from '@/models/errors';
 import { useDive } from '@/queries/logbook';
@@ -104,7 +104,7 @@ function DiveEditForm({ dive, units }: { dive: Dive; units: Units }) {
     () => ({
       ...diveDraftFrom(dive),
       ...diveBasicsDraftFrom(dive, units),
-      tagText: dive.tags.join(', '),
+      tagText: dive.tags.filter(tag=>!isGearTag(tag)).join(', '),
       cylinders: cylinderDraftsFrom(dive, units),
       weights: weightDraftsFrom(dive, units),
     }),

@@ -91,7 +91,8 @@ export default function SettingsScreen() {
         <ActionRow label={t('ui.downloadFromDiveComputer')} onPress={screen.diveComputers.open} />
         <ActionRow label={t('ui.importDives')} onPress={screen.transfer.importFile} />
         <ActionRow label={t('ui.exportAndShare')} onPress={screen.transfer.shareLogbook} />
-        <ActionRow label={t('ui.openALogbook')} onPress={screen.transfer.openLogbook} />
+        <ActionRow label={t('ui.exportBackup')} onPress={screen.transfer.shareBackup} />
+        <ActionRow label={t('ui.openBookOrBackup')} onPress={screen.transfer.openLogbook} />
         <ActionRow
           label={t('ui.forgetRememberedDiveComputers')}
           onPress={screen.diveComputers.forget}

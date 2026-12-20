@@ -76,6 +76,7 @@ typedef NS_ERROR_ENUM(GitSyncErrorDomain, GitSyncErrorCode) {
 /// { "commit": id, "created": bool }.
 + (nullable NSDictionary *)commitFile:(NSString *)file
                                asPath:(NSString *)pathInRepo
+                      additional:(NSArray<NSString *> *)additional
                                branch:(NSString *)branch
                               parents:(NSArray<NSString *> *)parents
                               message:(NSString *)message

@@ -117,7 +117,13 @@ export default function SettingsScreen() {
           onPress={screen.transfer.shareLogbook}
         />
         <M3ActionRow
-          label={t('ui.openALogbook')}
+          label={t('ui.exportBackup')}
+          icon="square.and.arrow.up"
+          disabled={screen.transfer.busy}
+          onPress={screen.transfer.shareBackup}
+        />
+        <M3ActionRow
+          label={t('ui.openBookOrBackup')}
           icon="folder"
           destructive
           disabled={screen.transfer.busy}

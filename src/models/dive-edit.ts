@@ -100,8 +100,12 @@ export function harvestNames(dives: readonly DiveSummary[]): string[] {
 }
 
 /** Every tag used in the loaded log, deduplicated and sorted. */
+export function isGearTag(tag:string){
+  return /^gear:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(tag);
+}
+
 export function harvestTags(dives: readonly DiveSummary[]): string[] {
-  return harvestStrings(dives, (dive) => dive.tags);
+  return harvestStrings(dives, (dive) => dive.tags.filter(tag=>!isGearTag(tag)));
 }
 
 /**
@@ -276,7 +280,7 @@ export function buildDivePatch(dive: DiveDraft, draft: DiveDraft): DivePatch {
     patch.visibility = clampRating(draft.visibility);
   }
 
-  const tags = normalizeTags(draft.tags);
+  const tags = normalizeTags([...draft.tags,...dive.tags.filter(isGearTag)]);
   if (!sameTags(tags, normalizeTags(dive.tags))) {
     patch.tags = tags;
   }

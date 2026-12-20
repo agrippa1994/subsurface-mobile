@@ -16,10 +16,18 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
+import { strFromU8 } from 'fflate';
 import * as Device from 'expo-device';
 import { File, Paths } from 'expo-file-system';
 
-import { clearHistory, importFile, listDives, listDiveSites, withLogbookReplacement, getHistoryState } from '../../modules/ssrf-core/src';
+import {
+  clearHistory,
+  importFile,
+  listDives,
+  listDiveSites,
+  withLogbookReplacement,
+  getHistoryState,
+} from '../../modules/ssrf-core/src';
 import {
   aheadBehind,
   commitFile,
@@ -34,7 +42,9 @@ import {
   type CommitInfo,
   type Remote,
 } from '../../modules/git-sync/src';
-import { toNativePath } from '@/lib/logbook-file';
+import { additionalFiles, compatible, gitManifest, remoteSnapshot } from '@/lib/git/managed';
+import { limit, type Snapshot } from '@/lib/portable';
+import { readSnapshot, restore, stage, storageQueue, toNativePath } from '@/lib/logbook-file';
 import { holdingHistory } from '@/lib/logbook-history';
 import { flush, schedulePersist } from '@/lib/logbook-persist';
 import { queryKeys } from '@/lib/query-keys';
@@ -46,7 +56,7 @@ import {
   writeKey,
   type StoredKey,
 } from '@/lib/git/store';
-import { installRemoteLog, runSync, type SyncDeps, type SyncMode, type SyncResult } from '@/lib/git/sync';
+import { runSync, type SyncDeps, type SyncMode, type SyncResult } from '@/lib/git/sync';
 import { decodeBase64 } from '@/models/git/base64';
 import { hostKeyId, parseRemoteUrl } from '@/models/git/remote-url';
 import { describePrivateKey, encodeEd25519Key } from '@/models/git/ssh-key';
@@ -306,10 +316,68 @@ function removeSyncFile(path: string) {
   if (file.exists) file.delete();
 }
 
-function syncDeps(client: QueryClient): SyncDeps {
+function emptyBook(files: Snapshot) {
+  return listDives().length === 0 && listDiveSites().length === 0 && emptyMetadata(files);
+}
+
+function emptyMetadata(files: Snapshot) {
+  return (
+    Object.keys(files).length === 4 &&
+    !JSON.parse(strFromU8(files['equipment.json'])).items.length &&
+    !JSON.parse(strFromU8(files['configurations.json'])).configurations.length
+  );
+}
+
+export function syncDeps(client: QueryClient): SyncDeps {
   let revision = -1;
+  let incoming: Snapshot | null = null;
+  const read = async (commit: string, path: string) => {
+    const temp = new File(Paths.cache, 'git-entry-' + Date.now());
+    try {
+      if (!(await extractFile(commit, path, toNativePath(temp.uri)))) return null;
+      if (temp.size > limit) throw new Error(t('ui.invalidBackup'));
+      return temp.bytesSync();
+    } finally {
+      if (temp.exists) temp.delete();
+    }
+  };
   return {
-    git: { heads, fetchBranch, commitFile, aheadBehind, setBranch, extractFile, pushBranch },
+    git: {
+      heads,
+      fetchBranch,
+      aheadBehind,
+      setBranch,
+      pushBranch,
+      async commitFile(args) {
+        // Native Git runs off-thread. Freeze all bytes before its first read,
+        // so an editor save during the commit belongs to the next sync.
+        const files = readSnapshot();
+        const dir = stage(files);
+        try {
+          const file = toNativePath(new File(dir, 'logbook.ssrf').uri);
+          new File(dir, 'manifest.json').writeSync(
+            gitManifest(files['manifest.json'], args.pathInRepo),
+          );
+          const additional = await additionalFiles(
+            read,
+            args.parents[0],
+            args.pathInRepo,
+            file,
+            files,
+          );
+          return await commitFile({ ...args, file, additional });
+        } finally {
+          if (dir.exists) dir.delete();
+        }
+      },
+      async extractFile(commit, path, destination) {
+        const found = await extractFile(commit, path, destination);
+        const file = new File('file://' + encodeURI(destination));
+        if (found && file.size > limit) throw new Error(t('ui.invalidBackup'));
+        incoming = await remoteSnapshot(read, commit, path, found ? file.bytesSync() : null);
+        return found;
+      },
+    },
     logbook: {
       flush: async () => {
         // The commit must hold every edit made so far, and must not race the
@@ -320,6 +388,8 @@ function syncDeps(client: QueryClient): SyncDeps {
         return path;
       },
       mergeFrom: async (path) => {
+        if (incoming && !compatible(readSnapshot(), incoming, true))
+          throw new Error(t('ui.bookConflict'));
         importFile(path);
         schedulePersist();
         // What came in is the server's, and is not the diver's to take back: a state
@@ -330,26 +400,49 @@ function syncDeps(client: QueryClient): SyncDeps {
         await resetData(client);
         await flush();
       },
-      install: async (source, advance) => {
+      canUpgradeLegacy: async (local, remote, path) => {
+        const root = path.slice(0, path.lastIndexOf('/') + 1);
+        if (
+          (await read(local, root + 'manifest.json')) ||
+          !(await read(remote, root + 'manifest.json'))
+        )
+          return false;
+        const current = readSnapshot();
+        if (!emptyMetadata(current)) return false;
+        const prior = await read(local, path);
+        const dives = current['logbook.ssrf'];
+        if (!prior || prior.length !== dives.length || !prior.every((b, i) => b === dives[i]))
+          return false;
+        // Reject partial metadata sets even if the parent lacks a manifest.
+        return (await remoteSnapshot(read, local, path, prior)) === null;
+      },
+      install: async (source, advance, legacyUpgrade) => {
         const { path } = await ensureLogbookLoaded(client);
         if (revision !== getHistoryState().revision) throw new Error(t('errors.logbookChanged'));
         await withLogbookReplacement(t('errors.syncRunning'), async (install) => {
-          await installRemoteLog(source, advance, {
-            backup() {
-              const backup = new File(Paths.cache, 'git-previous-' + Date.now() + '.ssrf');
-              new File('file://' + encodeURI(path)).copySync(backup);
-              return toNativePath(backup.uri);
-            },
-            replace: (candidate) => install(candidate, path),
-            revision: () => getHistoryState().revision,
-            publish: (lastLoad) => adoptLogbook(client, { path, lastLoad }),
-            remove: removeSyncFile,
-          });
+          const current = readSnapshot();
+          if (
+            incoming &&
+            !legacyUpgrade &&
+            !compatible(current, incoming, false) &&
+            !emptyBook(current)
+          )
+            throw new Error(t('ui.bookConflict'));
+          const files = incoming ?? {
+            ...current,
+            'logbook.ssrf': new File('file://' + encodeURI(source)).bytesSync(),
+          };
+          await restore(
+            files,
+            install,
+            (lastLoad) => adoptLogbook(client, { path, lastLoad }),
+            advance,
+          );
         });
       },
       isEmpty: async () => {
         await ensureLogbookLoaded(client);
-        return listDives().length === 0 && listDiveSites().length === 0;
+        return emptyBook(readSnapshot());
       },
     },
     tempPath: () => toNativePath(new File(Paths.cache, `git-sync-${Date.now()}.ssrf`).uri),
@@ -369,16 +462,18 @@ export function useGitSync(): UseMutationResult<SyncResult, Error, SyncMode> {
       const config = readConfig();
       const remote = await remoteFor(config);
       const device = Device.deviceName ?? 'Subsurface Mobile';
-      return holdingHistory(() =>
-        runSync(
-          mode,
-          config,
-          remote,
-          {
-            update: `Update logbook from ${device}`,
-            merge: `Merge logbook changes into ${device}`,
-          },
-          syncDeps(client),
+      return storageQueue(() =>
+        holdingHistory(() =>
+          runSync(
+            mode,
+            config,
+            remote,
+            {
+              update: `Update logbook from ${device}`,
+              merge: `Merge logbook changes into ${device}`,
+            },
+            syncDeps(client),
+          ),
         ),
       );
     },

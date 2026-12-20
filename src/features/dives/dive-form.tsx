@@ -39,6 +39,7 @@ import {
   harvestNames,
   harvestSuits,
   harvestTags,
+  isGearTag,
   harvestWeightDescriptions,
   parseTagInput,
   type DiveDraft,
@@ -501,7 +502,7 @@ export function DiveFormSections({
                 onSelect={(tag) => {
                   const next = [...tags, tag];
                   form.setFieldValue('tags', next);
-                  form.setFieldValue('tagText', next.join(', '));
+                  form.setFieldValue('tagText', next.filter(tag=>!isGearTag(tag)).join(', '));
                 }}
               />
             </>

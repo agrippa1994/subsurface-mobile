@@ -83,6 +83,8 @@ export function pushBranch(branch: string, remote: Remote): Promise<void> {
 }
 
 export type CommitFileArgs = {
+  /** Alternating repository paths and local sources. Empty source removes a tracked attachment. */
+  additional?: string[];
   /** The file to commit, a plain path. */
   file: string;
   pathInRepo: string;
