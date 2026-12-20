@@ -1,3 +1,4 @@
+import type { Equipment } from '../src/lib/portable';
 // AI-generated (Claude)
 // The MCP server's tools, driven through the real C++ bindings: the same
 // handler the app runs (src/models/mcp), with the host binary standing in for
@@ -26,7 +27,25 @@ beforeAll(async () => {
   await host.configure();
   await host.loadFromXML(SAMPLE);
   const dir = tempDir('mcp-');
+  const items: Equipment[] = [];
   const logbook: McpLogbook = {
+    canWrite: () => true,
+    equipment: () => ({ items, configurations: [] }),
+    async saveItem(fields, id) {
+      if (id) {
+        const item = items.find((i) => i.id === id);
+        if (!item) throw Error('Unknown equipment ID');
+        return Object.assign(item, fields);
+      }
+      const item = { id: '12345678-1234-4123-a123-123456789abc', name: '', ...fields };
+      items.push(item);
+      return item;
+    },
+    async editDives(changes) {
+      const updated = [];
+      for (const { id, patch } of changes) updated.push(await host.updateDive(id, patch));
+      return updated;
+    },
     listDives: () => host.listDives(),
     getDive: (id) => host.getDive(id),
     listDiveSites: () => host.listDiveSites(),
@@ -239,4 +258,38 @@ describe('export_dive_csv', () => {
     expect(summary.text.startsWith('dive number,date,time,duration [min]')).toBe(true);
     expect((await callTool('export_dive_csv', { id: dive.id, format: 'xlsx' })).isError).toBe(true);
   });
+});
+
+it('creates, edits and assigns equipment through JSON-RPC and edits native dives without losing references', async () => {
+  const { data } = await callTool('create_equipment', { name: 'Wing', category: 'BCD' });
+  const gear = data.item.id;
+  expect(
+    (await callTool('update_equipment', { id: gear, name: 'Travel wing' })).data.item.category,
+  ).toBe('BCD');
+  const dives = (await host.listDives()).filter((d) => !d.planned && !d.invalid).slice(0, 2);
+  const diveIds = dives.map((d) => d.id);
+  const id = diveIds[0];
+  const missing = 'gear:12345678-1234-4123-a123-123456789abd';
+  await host.updateDive(id, { tags: ['original', missing] });
+  expect(
+    (await callTool('assign_equipment', { diveIds: [id, -999], equipmentIds: [gear] })).isError,
+  ).toBe(true);
+  expect((await host.getDive(id)).tags).not.toContain('gear:' + gear);
+  expect((await callTool('assign_equipment', { diveIds, equipmentIds: [gear] })).data.updated).toBe(
+    2,
+  );
+  expect((await callTool('list_equipment')).data.items[0]).toMatchObject({
+    name: 'Travel wing',
+    usage: { diveCount: 2 },
+  });
+  const result = await callTool('edit_dive', { id, notes: 'Revised', rating: 4, tags: ['boat'] });
+  expect(result.data).toMatchObject({ notes: 'Revised', rating: 4, tags: ['boat'] });
+  expect(result.data.equipmentIds).toContain(gear);
+  expect((await callTool('edit_dive', { id, rating: 6 })).isError).toBe(true);
+  expect((await callTool('edit_dive', { id, tags: ['gear:' + gear] })).isError).toBe(true);
+  expect(
+    (await callTool('assign_equipment', { diveIds, equipmentIds: [], mode: 'replace' })).data
+      .updated,
+  ).toBe(2);
+  expect((await host.getDive(id)).tags.sort()).toEqual(['boat', missing].sort());
 });

@@ -18,25 +18,38 @@ export type Param =
   | { type: 'string'; description: string; choices?: readonly string[] }
   | { type: 'number' | 'integer'; description: string; minimum?: number; maximum?: number }
   | { type: 'boolean'; description: string }
+  | { type: 'strings' | 'integers'; description: string }
   | { type: 'choices'; description: string; choices: readonly string[] };
 
 export type Params = Record<string, Param>;
 
 type ValueOf<P extends Param> = P extends { type: 'string'; choices: readonly (infer C)[] }
   ? C
-  : P extends { type: 'string' }
-    ? string
-    : P extends { type: 'boolean' }
-      ? boolean
-      : P extends { type: 'choices'; choices: readonly (infer C)[] }
-        ? C[]
-        : number;
+  : P extends { type: 'strings' }
+    ? string[]
+    : P extends { type: 'integers' }
+      ? number[]
+      : P extends { type: 'string' }
+        ? string
+        : P extends { type: 'boolean' }
+          ? boolean
+          : P extends { type: 'choices'; choices: readonly (infer C)[] }
+            ? C[]
+            : number;
 
 /** A parsed call: every parameter optional, typed by its declaration. */
 export type Args<P extends Params> = { [K in keyof P]?: ValueOf<P[K]> };
 
 function schemaOf(param: Param): Record<string, unknown> {
   switch (param.type) {
+    case 'strings':
+    case 'integers':
+      return {
+        type: 'array',
+        items: { type: param.type === 'strings' ? 'string' : 'integer' },
+        uniqueItems: true,
+        description: param.description,
+      };
     case 'choices':
       return {
         type: 'array',
@@ -75,6 +88,17 @@ function check(key: string, param: Param, value: unknown): unknown {
         throw new ToolArgumentError(`"${key}" must be true or false`);
       }
       return value;
+    case 'strings':
+    case 'integers':
+      if (
+        !Array.isArray(value) ||
+        new Set(value).size !== value.length ||
+        value.some((v) =>
+          param.type === 'strings' ? typeof v !== 'string' : !Number.isSafeInteger(v),
+        )
+      )
+        throw new ToolArgumentError(`"${key}" must be a list of distinct ${param.type}`);
+      return value;
     case 'choices':
       if (!Array.isArray(value) || value.some((v) => !param.choices.includes(v as string))) {
         throw new ToolArgumentError(`"${key}" must be a list of: ${param.choices.join(', ')}`);
@@ -107,7 +131,7 @@ export function parseArgs<P extends Params>(params: P, args: Record<string, unkn
   const parsed: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(args)) {
     const param = params[key];
-    if (!param) {
+    if (!Object.prototype.hasOwnProperty.call(params, key)) {
       throw new ToolArgumentError(`Unknown argument "${key}"`);
     }
     if (value !== null && value !== undefined) {

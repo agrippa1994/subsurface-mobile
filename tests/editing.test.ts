@@ -108,6 +108,7 @@ describe('dive edits persist', () => {
       notes: 'Edited by the test.',
       rating: 5,
       tags: ['boat', 'test-edit'],
+      gear: ['12345678-1234-4123-a123-123456789abc'],
       siteUuid: uuid,
     });
     expect(patch.siteUuid).toBe(uuid);
@@ -126,6 +127,7 @@ describe('dive edits persist', () => {
     expect(full.notes).toBe('Edited by the test.');
     expect(full.rating).toBe(5);
     expect(full.tags).toContain('test-edit');
+    expect(full.tags).toContain('gear:12345678-1234-4123-a123-123456789abc');
     expect(full.siteUuid).toBe(uuid);
     expect(full.siteName).toBe('Test Reef');
 

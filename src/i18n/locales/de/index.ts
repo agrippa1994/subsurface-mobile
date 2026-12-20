@@ -19,6 +19,7 @@ import diveForm from './dive-form';
 import diveList from './dive-list';
 import download from './download';
 import equipment from './equipment';
+import gear from './gear';
 import errors from './errors';
 import gasCalculator from './gas-calculator';
 import git from './git';
@@ -78,6 +79,7 @@ const de: typeof en = {
   diveList,
   download,
   equipment,
+  gear,
   errors,
   gasCalculator,
   git,

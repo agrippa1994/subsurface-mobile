@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// The tools the MCP server in Settings offers: read-only queries over the
+// The tools the MCP server in Settings offers: queries and edits to the
 // loaded logbook, plus the per-dive CSV exports.
 //
 // Every number comes from the native module (see modules/ssrf-core); what a
@@ -11,6 +11,7 @@ import type {
   CsvExportOptions,
   CsvFormat,
   Dive,
+  DivePatch,
   DiveSite,
   DiveSummary,
   GradientFactors,
@@ -28,10 +29,30 @@ import {
   type Json,
 } from './format';
 
+import { statuses, type Equipment, type Configuration } from '@/lib/portable';
+import { normalizeTags } from '../dive-edit';
+import { usage } from '../equipment';
+import { indexGear, isGearTag, planAssignment, type AssignMode } from '../gear';
+import {
+  MAX_WHEN,
+  MIN_DEPTH_MM,
+  MAX_DEPTH_MM,
+  MAX_DURATION_SEC,
+  MIN_AIR_TEMP_MKELVIN,
+  MAX_AIR_TEMP_MKELVIN,
+  MIN_WATER_TEMP_MKELVIN,
+  MAX_WATER_TEMP_MKELVIN,
+  isManualDive,
+} from '../dive-basics';
+
 type Awaitable<T> = T | Promise<T>;
 
 /** What the tools read from. In the app, the ssrf-core module. */
 export type McpLogbook = {
+  canWrite(): boolean;
+  equipment(): { items: Equipment[]; configurations: Configuration[] };
+  saveItem(fields: Partial<Equipment>, id?: string): Promise<Equipment>;
+  editDives(changes: { id: number; patch: DivePatch }[]): Promise<Dive[]>;
   listDives(): Awaitable<DiveSummary[]>;
   getDive(id: number): Awaitable<Dive>;
   listDiveSites(): Awaitable<DiveSite[]>;
@@ -49,12 +70,13 @@ export type McpTool = {
   name: string;
   title: string;
   description: string;
+  write?: boolean;
   inputSchema: Record<string, unknown>;
   /** Checks `args` against the tool's parameters and runs it. */
   call(args: Record<string, unknown>, logbook: McpLogbook): Promise<ToolOutput>;
 };
 
-/** Every tool here is read-only; `tools/list` sends this with each. */
+/** Default annotations for queries. */
 export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 
 function defineTool<const P extends Params>(spec: {
@@ -62,14 +84,22 @@ function defineTool<const P extends Params>(spec: {
   title: string;
   description: string;
   params: P;
+  write?: boolean;
+  required?: (keyof P)[];
   run(args: Args<P>, logbook: McpLogbook): Awaitable<ToolOutput>;
 }): McpTool {
   return {
     name: spec.name,
     title: spec.title,
     description: spec.description,
-    inputSchema: inputSchema(spec.params),
-    call: async (args, logbook) => spec.run(parseArgs(spec.params, args), logbook),
+    write: spec.write,
+    inputSchema: { ...inputSchema(spec.params), required: spec.required ?? [] },
+    call: async (args, logbook) => {
+      const parsed = parseArgs(spec.params, args);
+      for (const key of spec.required ?? [])
+        if (parsed[key] === undefined) throw new ToolArgumentError('Missing ' + String(key));
+      return spec.run(parsed, logbook);
+    },
   };
 }
 
@@ -334,10 +364,213 @@ const exportDiveCsv = defineTool({
   },
 });
 
+const field = (description: string) => ({ type: 'string', description }) as const;
+const integer = (description: string, minimum = 0, maximum = 2147483647) =>
+  ({ type: 'integer', description, minimum, maximum }) as const;
+const itemFields = {
+  name: field('Equipment display name'),
+  status: { type: 'string', choices: statuses, description: 'Ownership or lifecycle status' },
+  category: field('Equipment category'),
+  manufacturer: field('Manufacturer'),
+  model: field('Model'),
+  serial: field('Serial number'),
+  purchase: field('Purchase date YYYY-MM-DD'),
+  price: field('Nonnegative decimal purchase amount, e.g. 125.50'),
+  currency: field('Currency code'),
+  notes: field('Equipment notes'),
+  due: field('Next service date YYYY-MM-DD'),
+  interval: field('Positive dive count between services'),
+  suit: field('Default suit description'),
+  weight: field('Default weight description'),
+  cylinder: field('Default cylinder description'),
+} as const;
+const listEquipment = defineTool({
+  name: 'list_equipment',
+  title: 'List equipment',
+  description:
+    'All equipment including archived items, service history, usage, and named configurations. Use item UUIDs for assignments.',
+  params: {},
+  async run(_, book) {
+    const index = indexGear(await book.listDives());
+    const { items, configurations } = book.equipment();
+    return {
+      items: items.map((item) => {
+        const { linked, ...stats } = usage(item, index);
+        return {
+          status: 'owned',
+          ...item,
+          usage: { ...stats, diveCount: linked.length, diveIds: linked.map((d) => d.id) },
+        };
+      }),
+      configurations,
+    };
+  },
+});
+function checkItem(fields: Partial<Equipment>) {
+  if (!Object.keys(fields).length)
+    throw new ToolArgumentError('Provide equipment fields to change');
+  if (fields.name !== undefined && !fields.name.trim())
+    throw new ToolArgumentError('Name cannot be blank');
+}
+const createEquipment = defineTool({
+  name: 'create_equipment',
+  title: 'Create equipment',
+  write: true,
+  description: 'Create a new inventory item with a generated UUID. Defaults to owned.',
+  params: itemFields,
+  required: ['name'],
+  async run(fields, book) {
+    checkItem(fields);
+    return { item: await book.saveItem(fields) };
+  },
+});
+const updateEquipment = defineTool({
+  name: 'update_equipment',
+  title: 'Update equipment',
+  write: true,
+  description:
+    'Patch an existing item by UUID. Omitted fields, service records and attachments stay unchanged. Clear optional text with an empty string.',
+  params: { id: field('Equipment UUID from list_equipment'), ...itemFields },
+  required: ['id'],
+  async run({ id, ...fields }, book) {
+    checkItem(fields);
+    if (!id) throw new ToolArgumentError('Missing equipment UUID');
+    return { item: await book.saveItem(fields, id) };
+  },
+});
+function knownEquipment(items: Equipment[], ids: string[]) {
+  const known = new Set(items.map((i) => i.id));
+  for (const id of ids)
+    if (!known.has(id)) throw new ToolArgumentError('Unknown equipment ID: ' + id);
+  return known;
+}
+const equipmentIds = {
+  type: 'strings',
+  description: 'Equipment UUIDs from list_equipment',
+} as const;
+const assignEquipment = defineTool({
+  name: 'assign_equipment',
+  title: 'Assign equipment to dives',
+  write: true,
+  description:
+    'Add equipment to one or more dives by process-local ID. Optionally copy a configuration. Remove or replace only known gear. Never changes ordinary tags or recorded gas data.',
+  params: {
+    diveIds: { type: 'integers', description: 'Dive IDs from list_dives' },
+    equipmentIds,
+    configurationId: field('Configuration UUID to copy'),
+    mode: {
+      type: 'string',
+      choices: ['add', 'remove', 'replace'],
+      description: 'Defaults to add. Replace with [] to clear known equipment.',
+    },
+  },
+  required: ['diveIds'],
+  async run({ diveIds, equipmentIds, configurationId, mode = 'add' }, book) {
+    if (!diveIds?.length) throw new ToolArgumentError('Choose at least one dive');
+    const { items, configurations } = book.equipment();
+    const config = configurations.find((c) => c.id === configurationId);
+    if (configurationId !== undefined && !config)
+      throw new ToolArgumentError('Unknown configuration');
+    const ids = [
+      ...new Set([...(equipmentIds ?? []), ...(config?.itemIds ?? [])].map((i) => i.toLowerCase())),
+    ];
+    if (!ids.length && (mode !== 'replace' || equipmentIds === undefined))
+      throw new ToolArgumentError('Supply equipmentIds or a configuration');
+    const known = knownEquipment(items, ids);
+    const dives = new Map((await book.listDives()).map((d) => [d.id, d]));
+    const targets = diveIds.map((id) => {
+      const dive = dives.get(id);
+      if (!dive) throw new ToolArgumentError('Unknown dive ID: ' + id);
+      return dive;
+    });
+    const changes = planAssignment(targets, ids, mode as AssignMode, known);
+    return {
+      updated: changes.length,
+      // A retry may have no tag differences but still need to flush a failed save.
+      dives: (await book.editDives(changes)).map(diveRow),
+    };
+  },
+});
+const editDive = defineTool({
+  name: 'edit_dive',
+  title: 'Edit a dive',
+  write: true,
+  description:
+    'Patch one dive by id or unique number. Only supplied fields change. Tags replace ordinary tags and preserve gear. Profile figures are for manual dives only. Use assign_equipment for gear.',
+  params: {
+    ...DIVE_REF,
+    notes: field('Dive notes'),
+    buddy: field('Buddy names'),
+    diveguide: field('Dive guide'),
+    suit: field('Suit description'),
+    rating: integer('Rating 0–5', 0, 5),
+    visibility: integer('Visibility 0–5', 0, 5),
+    tags: { type: 'strings', description: 'Replacement ordinary tags, [] to clear' },
+    siteUuid: integer('Site UUID from list_dive_sites, 0 to detach', 0, 4294967295),
+    invalid: { type: 'boolean', description: 'Flag invalid' },
+    newNumber: integer('New dive number'),
+    when: integer('Dive time in Unix seconds using the logbook wall clock', 1, MAX_WHEN - 1),
+    airTempMkelvin: integer('Air temperature in millikelvin, 0 to clear', 0, MAX_AIR_TEMP_MKELVIN),
+    waterTempMkelvin: integer(
+      'Water temperature in millikelvin, 0 to clear',
+      0,
+      MAX_WATER_TEMP_MKELVIN,
+    ),
+    durationSec: integer('Manual dive duration in seconds', 1, MAX_DURATION_SEC),
+    maxDepthMm: integer('Manual maximum depth in millimetres', MIN_DEPTH_MM, MAX_DEPTH_MM),
+    meanDepthMm: integer('Manual average depth in millimetres', 0, MAX_DEPTH_MM - 1),
+  },
+  async run({ id, number, newNumber, tags, ...fields }, book) {
+    if ((id === undefined) === (number === undefined))
+      throw new ToolArgumentError('Specify exactly one id or number');
+    const matches = (await book.listDives()).filter((d) =>
+      id !== undefined ? d.id === id : d.number === number,
+    );
+    if (matches.length !== 1)
+      throw new ToolArgumentError('Dive missing or ambiguous. Use list_dives and specify an id.');
+    const dive = matches[0];
+    const patch: DivePatch = { ...fields };
+    if (
+      (patch.durationSec !== undefined ||
+        patch.maxDepthMm !== undefined ||
+        patch.meanDepthMm !== undefined) &&
+      !isManualDive(dive)
+    )
+      throw new ToolArgumentError('Only manual dives support profile edits');
+    if (patch.meanDepthMm && patch.meanDepthMm >= (patch.maxDepthMm ?? dive.maxDepthMm))
+      throw new ToolArgumentError('Average depth must be less than maximum depth');
+    if (
+      (patch.airTempMkelvin && patch.airTempMkelvin < MIN_AIR_TEMP_MKELVIN) ||
+      (patch.waterTempMkelvin && patch.waterTempMkelvin < MIN_WATER_TEMP_MKELVIN)
+    )
+      throw new ToolArgumentError('Temperature below supported range');
+    if (newNumber !== undefined) patch.number = newNumber;
+    if (tags) {
+      if (tags.some((t) => !t.trim() || t.includes(',') || isGearTag(t.trim())))
+        throw new ToolArgumentError('Use nonempty individual tags and assign_equipment for gear');
+      patch.tags = [...normalizeTags(tags), ...dive.tags.filter((t) => isGearTag(t))];
+    }
+    if (!Object.keys(patch).length)
+      throw new ToolArgumentError('Supply at least one field to edit');
+    if (patch.siteUuid && !(await book.listDiveSites()).some((s) => s.uuid === patch.siteUuid))
+      throw new ToolArgumentError('Unknown site');
+    const [updated] = await book.editDives([{ id: dive.id, patch }]);
+    return diveOut(
+      updated,
+      (await book.listDiveSites()).find((s) => s.uuid === updated.siteUuid),
+    );
+  },
+});
+
 export const MCP_TOOLS: readonly McpTool[] = [
   listDives,
   getDive,
   getStatistics,
   listDiveSites,
   exportDiveCsv,
+  listEquipment,
+  createEquipment,
+  updateEquipment,
+  assignEquipment,
+  editDive,
 ];

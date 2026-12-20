@@ -166,6 +166,9 @@ export default function SettingsScreen() {
         title={t('ui.mcpServer')}
         footer={t('ui.letsAnAiAssistantOnA')}>
         <M3SwitchRow label={t('ui.runMcpServer')} value={screen.mcp.on} onChange={screen.mcp.setOn} />
+        {screen.mcp.running ? (
+          <M3SwitchRow label={t('ui.allowMcpEdits')} value={screen.mcp.edits} onChange={screen.mcp.setEdits} />
+        ) : null}
         <M3ValueRow label={t('ui.status')} value={screen.mcp.status} />
         {screen.mcp.urls.map(({ kind, url }) => (
           <Fragment key={url}>

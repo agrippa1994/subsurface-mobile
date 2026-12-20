@@ -9,7 +9,7 @@ import { AppState } from 'react-native';
 
 import { networkAddresses } from '../../../modules/http-server/src';
 import { operationSucceeded } from '@/lib/haptics';
-import { startMcpServer, stopMcpServer, useMcpServer } from '@/lib/mcp/server';
+import { setMcpEdits, startMcpServer, stopMcpServer, useMcpServer } from '@/lib/mcp/server';
 import {
   labelAddresses,
   mcpUrl,
@@ -28,6 +28,9 @@ export type McpUrl = {
 export type McpSection = {
   /** The switch: on unless the server is off. */
   on: boolean;
+  edits: boolean;
+  running: boolean;
+  setEdits: (value: boolean) => void;
   setOn: (on: boolean) => void;
   /** e.g. "Off", "Starting...", "Running", or what went wrong. */
   status: string;
@@ -111,6 +114,9 @@ export function useMcpSection(): McpSection {
 
   return {
     on: server.status !== 'off',
+    running: server.status === 'running',
+    edits: server.status === 'running' && server.edits,
+    setEdits: setMcpEdits,
     setOn,
     status: mcpStatusLabel(server, urls.length),
     urls,

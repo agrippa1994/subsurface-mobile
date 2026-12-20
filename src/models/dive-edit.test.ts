@@ -181,3 +181,13 @@ it('keeps unresolved gear references through user tag edits',()=>{
  const d=dive({tags:['old',ref]});
  expect(buildDivePatch(d,{...diveDraftFrom(d),tags:['new']})).toEqual({tags:['new',ref]});
 });
+
+it('removes only explicitly deselected equipment without rewriting unchanged tags', () => {
+  const ref = 'gear:12345678-1234-4123-a123-123456789abc';
+  const unknown = 'gear:12345678-1234-4123-a123-123456789abd';
+  const d = dive({ tags: [ref, 'reef', unknown] });
+  const draft = diveDraftFrom(d);
+  expect(draft.tags).toEqual(['reef']);
+  expect(buildDivePatch(d, draft)).toEqual({});
+  expect(buildDivePatch(d, { ...draft, gear: [unknown.slice(5)] })).toEqual({ tags: ['reef', unknown] });
+});

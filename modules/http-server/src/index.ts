@@ -8,6 +8,15 @@ import type { HttpRequest, HttpResponse, NetworkAddress } from './HttpServer.typ
 
 export * from './HttpServer.types';
 
+// The native singleton survives a Fast Refresh of this bridge. Once its
+// generation counter resets, callbacks from an earlier bridge must never
+// receive requests belonging to a later listener.
+if (typeof __DEV__ !== 'undefined' && __DEV__ && HttpServerModule.listenerCount('onRequest')) {
+  HttpServerModule.removeAllListeners('onRequest');
+  HttpServerModule.removeAllListeners('onStop');
+  void HttpServerModule.stop();
+}
+
 /**
  * The native module holds one listener, and starting replaces it. Each start
  * takes a generation; events and `stop` act only for the current one, so a

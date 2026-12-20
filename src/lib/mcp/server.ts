@@ -13,6 +13,15 @@
 // takes the listening socket with it; the server is then `interrupted` - still
 // switched on - and listens again when the app comes back to the foreground.
 
+import { uuid } from 'expo';
+import { serialQueue } from '@/lib/serial';
+import { commitDiveChanges, DiveWriteError } from '@/lib/dive-changes';
+import {
+  currentRevision,
+  currentSession,
+  logbookRevision,
+  subscribeSession,
+} from '@/lib/logbook-persist';
 import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
@@ -27,7 +36,7 @@ import {
   listDiveSites,
 } from '../../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
-import { toNativePath } from '@/lib/logbook-file';
+import { equipmentBook, saveEquipment, toNativePath } from '@/lib/logbook-file';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
 import { MCP_DEFAULT_PORT } from '@/models/mcp/address';
@@ -43,50 +52,126 @@ import { ensureLogbookLoaded } from '@/queries/logbook';
 export type McpServerState =
   | { status: 'off'; error: string | null }
   | { status: 'starting' }
-  | { status: 'running'; port: number; stop: () => Promise<void> }
+  | { status: 'running'; edits: boolean; port: number; stop: () => Promise<void> }
   | { status: 'interrupted'; error: string | null };
 
+const requests = serialQueue();
+let permissionEpoch = 0;
+export function setMcpEdits(edits: boolean) {
+  if (state.status !== 'running') return;
+  permissionEpoch++;
+  setState({ ...state, edits });
+}
+
 /**
- * The tools' view of the logbook: the ssrf-core module itself. Synchronous on
- * purpose - the handler below waits for the logbook once per request, after
- * which a whole tool call runs against one divelog with no reload in between.
+ * The logbook a request belongs to, fixed when it arrives. Dive ids are
+ * process-local, so a queued edit must never run against a book opened after
+ * it was sent - dive 42 exists in both. A request that arrives before the first
+ * load belongs to the book that load opens.
  */
-const logbook: McpLogbook = {
-  listDives,
-  getDive,
-  listDiveSites,
-  getStatistics,
-  exportDiveCsv(id, options) {
-    // The core writes CSV to a path only; the file is read back and dropped.
-    const target = new File(Paths.cache, `mcp-dive-${id}-${options.format}.csv`);
-    try {
-      if (target.exists) {
-        target.delete();
-      }
-      exportDiveCSV(id, toNativePath(target.uri), options);
-      return target.textSync();
-    } finally {
-      if (target.exists) {
-        target.delete();
-      }
+function admit() {
+  const { session } = logbookRevision();
+  return currentSession() === null ? session + 1 : session;
+}
+
+function requestBook(epoch: number, session: number): McpLogbook {
+  let revision = currentRevision();
+  const canWrite = () =>
+    epoch === permissionEpoch &&
+    state.status === 'running' &&
+    state.edits &&
+    logbookRevision().session === session;
+  function check() {
+    if (!canWrite()) {
+      throw Error(
+        logbookRevision().session === session
+          ? 'MCP edits disabled'
+          : 'Another logbook was opened. No dives were edited.',
+      );
     }
-  },
-  gradientFactors() {
-    const settings = queryClient.getQueryData<Settings>(queryKeys.settings()) ?? DEFAULT_SETTINGS;
-    return { gfLow: settings.gfLow, gfHigh: settings.gfHigh };
-  },
-};
+    if (revision !== currentRevision()) throw Error('Logbook changed. Refresh and retry.');
+  }
+  return {
+    canWrite,
+    equipment: equipmentBook,
+    async saveItem(fields, id) {
+      check();
+      const book = equipmentBook();
+      const old = book.items.find((i) => i.id === id);
+      if (id !== undefined && !old) throw Error('Unknown equipment ID');
+      const item = { name: '', ...old, ...fields, id: id ?? uuid.v4() };
+      if (!item.name.trim()) throw Error('Missing equipment name');
+      await saveEquipment(
+        book,
+        { ...book, items: [...book.items.filter((i) => i.id !== item.id), item] },
+        {},
+        check,
+      );
+      await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      return item;
+    },
+    async editDives(changes) {
+      check();
+      try {
+        return await commitDiveChanges(changes);
+      } catch (error) {
+        throw error instanceof DiveWriteError ? describeWriteError(error) : error;
+      } finally {
+        revision = currentRevision();
+        await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      }
+    },
+    listDives,
+    getDive,
+    listDiveSites,
+    getStatistics,
+    exportDiveCsv(id, options) {
+      // The core writes CSV to a path only; the file is read back and dropped.
+      const target = new File(Paths.cache, `mcp-dive-${id}-${options.format}.csv`);
+      try {
+        if (target.exists) {
+          target.delete();
+        }
+        exportDiveCSV(id, toNativePath(target.uri), options);
+        return target.textSync();
+      } finally {
+        if (target.exists) {
+          target.delete();
+        }
+      }
+    },
+    gradientFactors() {
+      const settings = queryClient.getQueryData<Settings>(queryKeys.settings()) ?? DEFAULT_SETTINGS;
+      return { gfLow: settings.gfLow, gfHigh: settings.gfHigh };
+    },
+  };
+}
 
-const answer = createMcpHandler(logbook, {
-  name: 'subsurface-mobile',
-  title: 'Subsurface',
-  version: Constants.expoConfig?.version ?? '0.0.0',
-});
+/** What an MCP client is told, so it knows whether to retry. */
+function describeWriteError(error: DiveWriteError) {
+  if (error.kind === 'rolled-back') return Error(error.message + '. No dives were changed.');
+  const ids = error.ids.join(', ');
+  return Error(
+    error.kind === 'not-saved'
+      ? `Changed dives ${ids} in the app, but saving failed: ${error.message}. Retry to save.`
+      : `Failed partway and could not undo: ${error.message}. Dives ${ids} may be changed.`,
+  );
+}
 
-/** Dive ids are only valid once the logbook load the rest of the app waits on has finished. */
-async function handler(request: HttpRequest) {
-  await ensureLogbookLoaded(queryClient);
-  return answer(request);
+// Capture permission and logbook before queueing, so neither a later toggle
+// nor a later logbook can authorize an old request.
+function handler(request: HttpRequest) {
+  const epoch = permissionEpoch;
+  const session = admit();
+  return requests(async () => {
+    await ensureLogbookLoaded(queryClient);
+    const answer = createMcpHandler(requestBook(epoch, session), {
+      name: 'subsurface-mobile',
+      title: 'Subsurface',
+      version: Constants.expoConfig?.version ?? '0.0.0',
+    });
+    return answer(request);
+  });
 }
 
 let state: McpServerState = { status: 'off', error: null };
@@ -95,6 +180,7 @@ let attempt = 0;
 const listeners = new Set<() => void>();
 
 function setState(next: McpServerState): void {
+  if (next.status !== 'running') permissionEpoch++;
   state = next;
   listeners.forEach((listener) => listener());
 }
@@ -124,7 +210,7 @@ async function listen(): Promise<void> {
       await server.stop();
       return;
     }
-    setState({ status: 'running', port: server.port, stop: server.stop });
+    setState({ status: 'running', edits: false, port: server.port, stop: server.stop });
   } catch (error) {
     if (mine === attempt) {
       setState({ status: 'off', error: message(error) });
@@ -149,10 +235,19 @@ export function stopMcpServer(): void {
 
 // Back in the foreground: the system may have taken the socket while the app
 // was suspended.
-AppState.addEventListener('change', (next) => {
+const lifecycle = AppState.addEventListener('change', (next) => {
   if (next === 'active' && state.status === 'interrupted') {
     void listen();
   }
+});
+
+// Permission to edit was given for the logbook open at the time. Opening the
+// first one is no change of book; replacing or closing it is.
+let openSession = currentSession();
+const unsubscribeSession = subscribeSession(() => {
+  const previous = openSession;
+  openSession = currentSession();
+  if (previous !== null && state.status === 'running' && state.edits) setMcpEdits(false);
 });
 
 function subscribe(listener: () => void): () => void {
@@ -162,4 +257,15 @@ function subscribe(listener: () => void): () => void {
 
 export function useMcpServer(): McpServerState {
   return useSyncExternalStore(subscribe, () => state);
+}
+
+// A hot replacement resets the Settings switch. Revoke writes and remove
+// the previous listener before another instance can take ownership.
+if (typeof __DEV__ !== 'undefined' && __DEV__) {
+  const hot = (module as { hot?: { dispose(callback: () => void): void } }).hot;
+  hot?.dispose(() => {
+    lifecycle.remove();
+    unsubscribeSession();
+    stopMcpServer();
+  });
 }

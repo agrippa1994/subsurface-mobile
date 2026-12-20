@@ -33,7 +33,7 @@ import {
   type DiveBasicsRules,
 } from '@/models/dive-basics';
 import { copyCylinderSetup, copyWeights, findPreviousDive, mergeNames } from '@/models/copy-previous';
-import { validateCylinderDrafts, type CylinderDraft } from '@/models/cylinder-edit';
+import { newCylinderDraft, validateCylinderDrafts, type CylinderDraft } from '@/models/cylinder-edit';
 import {
   harvestCylinderDescriptions,
   harvestNames,
@@ -44,7 +44,8 @@ import {
   parseTagInput,
   type DiveDraft,
 } from '@/models/dive-edit';
-import { validateWeightDrafts, type WeightDraft } from '@/models/weight-edit';
+import { newWeightDraft, validateWeightDrafts, type WeightDraft } from '@/models/weight-edit';
+import { GearPicker } from '@/features/equipment/picker';
 import { useDive, useDives, useSites, useTrips } from '@/queries/logbook';
 import { useDefaultCylinder } from '@/queries/settings';
 import { t } from '@/i18n';
@@ -338,7 +339,8 @@ export function DiveFormSections({
                 value={
                   field.state.value === 0
                     ? t('ui.none')
-                    : sites.find((site) => site.uuid === field.state.value)?.name || t('sites.unnamed')
+                    : sites.find((site) => site.uuid === field.state.value)?.name ||
+                      t('sites.unnamed')
                 }
                 onPress={() => setPickingSite(true)}
               />
@@ -370,12 +372,12 @@ export function DiveFormSections({
           onCopySuit={() => form.setFieldValue('suit', previous.suit.trim())}
           onCopyCylinders={() =>
             form.setFieldValue('cylinders', (cylinders) =>
-              copyCylinderSetup(cylinders, previous.cylinders, units)
+              copyCylinderSetup(cylinders, previous.cylinders, units),
             )
           }
           onCopyWeights={() =>
             form.setFieldValue('weights', (weights) =>
-              copyWeights(weights, previous.weightsystems, units)
+              copyWeights(weights, previous.weightsystems, units),
             )
           }
         />
@@ -410,7 +412,11 @@ export function DiveFormSections({
       <FormSection title={t('ui.conditions')}>
         <form.Field name="rating">
           {(field) => (
-            <RatingField label={t('ui.rating')} value={field.state.value} onChange={field.handleChange} />
+            <RatingField
+              label={t('ui.rating')}
+              value={field.state.value}
+              onChange={field.handleChange}
+            />
           )}
         </form.Field>
         <form.Field name="visibility">
@@ -462,13 +468,16 @@ export function DiveFormSections({
 
       <FormSection
         title={t('ui.gasConsumption')}
-        footer={t('ui.surfaceAirConsumptionComputedFromThe')}>
+        footer={t('ui.surfaceAirConsumptionComputedFromThe')}
+      >
         <form.Subscribe selector={(state) => state.values}>
           {(values) => {
             const sac = previewSac(values);
             return (
               <View style={styles.valueRow}>
-                <Text style={[styles.valueLabel, { color: theme.text }]}>{t('dive.field.sac')}</Text>
+                <Text style={[styles.valueLabel, { color: theme.text }]}>
+                  {t('dive.field.sac')}
+                </Text>
                 <Text style={[styles.sacValue, { color: theme.text }]}>
                   {sac > 0 ? formatSac(sac, units) : t('diveForm.notEnoughData')}
                 </Text>
@@ -478,6 +487,24 @@ export function DiveFormSections({
         </form.Subscribe>
       </FormSection>
 
+      <form.Subscribe selector={(state) => state.values.gear}>
+        {(gear) => (
+          <GearPicker
+            ids={gear ?? []}
+            previousTags={previous?.tags}
+            change={(next) => form.setFieldValue('gear', next)}
+            applyDefaults={({ suit, weight, cylinder }) => {
+              // Only empty fields: recorded suit, weights and gas stay as they are.
+              const v = form.state.values;
+              if (suit && !v.suit.trim()) form.setFieldValue('suit', suit);
+              if (weight && !v.weights.length)
+                form.setFieldValue('weights', [{ ...newWeightDraft(), description: weight }]);
+              if (cylinder && !v.cylinders.length)
+                form.setFieldValue('cylinders', [{ ...newCylinderDraft(), description: cylinder }]);
+            }}
+          />
+        )}
+      </form.Subscribe>
       <FormSection title={t('ui.tags')}>
         <form.Subscribe selector={(state) => state.values.tags}>
           {(tags) => (
@@ -502,7 +529,7 @@ export function DiveFormSections({
                 onSelect={(tag) => {
                   const next = [...tags, tag];
                   form.setFieldValue('tags', next);
-                  form.setFieldValue('tagText', next.filter(tag=>!isGearTag(tag)).join(', '));
+                  form.setFieldValue('tagText', next.filter((tag) => !isGearTag(tag)).join(', '));
                 }}
               />
             </>

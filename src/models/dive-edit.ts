@@ -11,6 +11,7 @@
 // if the log were reloaded underneath the editor.
 
 import type { Dive, DivePatch, DiveSummary } from './index';
+import { gearIds, isGearTag, withGear } from './gear';
 
 /**
  * The editor's own state. Everything is a string or a number the UI can bind
@@ -25,6 +26,9 @@ export type DiveDraft = {
   suit: string;
   rating: number;
   visibility: number;
+  /** Equipment ids worn; undefined leaves the dive's references alone. */
+  gear?: string[];
+  /** Ordinary tags only. Equipment references live in `gear`. */
   tags: string[];
   /** 0 means "no site". */
   siteUuid: number;
@@ -50,7 +54,8 @@ export function diveDraftFrom(dive: Dive): DiveDraft {
     suit: dive.suit,
     rating: dive.rating,
     visibility: dive.visibility,
-    tags: [...dive.tags],
+    gear: gearIds(dive.tags),
+    tags: dive.tags.filter((tag) => !isGearTag(tag)),
     siteUuid: dive.siteUuid,
   };
 }
@@ -99,13 +104,11 @@ export function harvestNames(dives: readonly DiveSummary[]): string[] {
   return [...byKey.values()].sort((a, b) => a.localeCompare(b));
 }
 
-/** Every tag used in the loaded log, deduplicated and sorted. */
-export function isGearTag(tag:string){
-  return /^gear:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(tag);
-}
+export { isGearTag };
 
+/** Every ordinary tag used in the loaded log, deduplicated and sorted. */
 export function harvestTags(dives: readonly DiveSummary[]): string[] {
-  return harvestStrings(dives, (dive) => dive.tags.filter(tag=>!isGearTag(tag)));
+  return harvestStrings(dives, (dive) => dive.tags.filter((tag) => !isGearTag(tag)));
 }
 
 /**
@@ -280,8 +283,11 @@ export function buildDivePatch(dive: DiveDraft, draft: DiveDraft): DivePatch {
     patch.visibility = clampRating(draft.visibility);
   }
 
-  const tags = normalizeTags([...draft.tags,...dive.tags.filter(isGearTag)]);
-  if (!sameTags(tags, normalizeTags(dive.tags))) {
+  const recorded = dive.tags.filter(isGearTag);
+  const draftTags = normalizeTags([...draft.tags.filter((tag) => !isGearTag(tag)), ...recorded]);
+  const tags = draft.gear ? (withGear(draftTags, draft.gear) ?? draftTags) : draftTags;
+  const before = normalizeTags([...dive.tags.filter((tag) => !isGearTag(tag)), ...recorded]);
+  if (!sameTags(tags, before)) {
     patch.tags = tags;
   }
   if (draft.siteUuid !== dive.siteUuid) {

@@ -8,10 +8,25 @@
 // that gets switched on.
 
 import { writeZip, extractZip } from './zip-file';
-import { strToU8 } from 'fflate';
+import { strToU8, strFromU8 } from 'fflate';
 import { toNativePath } from './native-path';
 import { uuid } from 'expo';
-import { manifest, snapshot, validate, archiveLimit, unarchive, type Snapshot } from './portable';
+import {
+  decodeConfigurations,
+  decodeEquipment,
+  encodeConfigurations,
+  encodeEquipment,
+  encodeManifest,
+  manifest,
+  snapshot,
+  validate,
+  type Configuration,
+  type Equipment,
+  limit,
+  archiveLimit,
+  unarchive,
+  type Snapshot,
+} from './portable';
 import { serialQueue } from './serial';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 
@@ -56,6 +71,7 @@ function recover() {
 let swapping = false;
 export function ensureLogbook(): string {
   if (!swapping) recover();
+  if (active().exists) recoverMetadata();
   if (!active().exists) {
     const legacy = new File(Paths.document, LOGBOOK_FILENAME);
     // Copy directly so the ZIP limit never blocks a large legacy installation.
@@ -164,4 +180,127 @@ export async function restore<T>(
     swapping = false;
   }
   await publish(result);
+}
+
+export type EquipmentBook = {
+  /** The three metadata files as read, to detect a concurrent change. */
+  revision: string;
+  id: string;
+  attachments: string[];
+  items: Equipment[];
+  configurations: Configuration[];
+};
+
+const METADATA = ['manifest.json', 'equipment.json', 'configurations.json'] as const;
+
+/** Equipment metadata, decoded and validated. Payloads are never read. */
+export function equipmentBook(): EquipmentBook {
+  const [m, equipment, configurations] = METADATA.map((name) => new File(active(), name).bytesSync());
+  const { id, paths } = manifest(m);
+  return {
+    revision: [m, equipment, configurations].map((bytes) => strFromU8(bytes)).join('\0'),
+    id,
+    attachments: paths.filter((path) => path.startsWith('attachments/')),
+    items: decodeEquipment(equipment, paths),
+    configurations: decodeConfigurations(configurations),
+  };
+}
+
+const OWNED_ATTACHMENT = /^attachments\/(equipment|receipts)\//;
+
+/**
+ * Writes changed equipment metadata. `added` maps new attachment paths to the
+ * picked files, which are checked for size and copied straight to disk.
+ *
+ * No step rewrites the SSRF or an existing payload. Each metadata file is
+ * replaced on its own (see `replaceFile`), in an order that leaves a valid
+ * book after every step: new payloads, a manifest listing old and new, the
+ * items, the configurations, the final manifest, and only then removal of
+ * payloads nothing refers to any more.
+ */
+export function saveEquipment(
+  base: EquipmentBook,
+  next: Pick<EquipmentBook, 'items' | 'configurations'>,
+  added: Record<string, File> = {},
+  beforeWrite?: () => void,
+) {
+  return storageQueue(async () => {
+    beforeWrite?.();
+    const current = equipmentBook();
+    if (current.revision !== base.revision) throw new Error('Logbook changed');
+    const referenced = new Set(next.items.flatMap((item) => item.files ?? []));
+    const additions = Object.keys(added).filter((path) => referenced.has(path));
+    if (additions.some((path) => current.attachments.includes(path)))
+      throw new Error('Attachment exists');
+    const removed = current.attachments.filter(
+      (path) => OWNED_ATTACHMENT.test(path) && !referenced.has(path),
+    );
+    const final = [...current.attachments.filter((p) => !removed.includes(p)), ...additions];
+    const union = [...current.attachments, ...additions];
+    // Validate everything, sizes included, before the first byte is written.
+    const equipment = encodeEquipment(next.items);
+    const configurations = encodeConfigurations(next.configurations);
+    const finalManifest = encodeManifest(current.id, final);
+    const unionManifest = encodeManifest(current.id, union);
+    decodeEquipment(equipment, manifest(finalManifest).paths);
+    decodeConfigurations(configurations);
+    manifest(unionManifest);
+    let total = 0;
+    for (const path of manifest(finalManifest).paths) {
+      const source = added[path] ?? new File(active(), path);
+      if (source.exists) total += source.size ?? 0;
+    }
+    total += equipment.length + configurations.length - sizeOf('equipment.json') - sizeOf('configurations.json');
+    if (total > limit) throw new Error('Backup size limit');
+
+    const copied: File[] = [];
+    try {
+      for (const path of additions) {
+        const dest = new File(active(), path);
+        if (!dest.parentDirectory.exists) dest.parentDirectory.create({ intermediates: true });
+        added[path].copySync(dest);
+        copied.push(dest);
+      }
+      replaceFile('manifest.json', unionManifest);
+    } catch (error) {
+      for (const file of copied) if (file.exists) file.delete();
+      throw error;
+    }
+    replaceFile('equipment.json', equipment);
+    replaceFile('configurations.json', configurations);
+    replaceFile('manifest.json', finalManifest);
+    for (const path of removed) {
+      const file = new File(active(), path);
+      if (file.exists) file.delete();
+    }
+  });
+}
+
+function sizeOf(name: string) {
+  return new File(active(), name).size ?? 0;
+}
+
+/**
+ * Replaces one metadata file. The new bytes land in `<name>.next` first; the
+ * old file is deleted and the new one renamed into place. `recoverMetadata`
+ * finishes a replacement cut short between those two steps.
+ */
+function replaceFile(name: string, data: Uint8Array) {
+  const next = new File(active(), name + '.next');
+  if (next.exists) next.delete();
+  next.writeSync(data);
+  const file = new File(active(), name);
+  if (file.exists) file.delete();
+  next.moveSync(file);
+}
+
+/** A `.next` with its original gone is complete; one beside it never committed. */
+function recoverMetadata() {
+  for (const name of METADATA) {
+    const next = new File(active(), name + '.next');
+    if (!next.exists) continue;
+    const file = new File(active(), name);
+    if (file.exists) next.delete();
+    else next.moveSync(file);
+  }
 }
