@@ -2,6 +2,10 @@
 import type en from '../en/tools';
 
 const tools: typeof en = {
+  equipment: {
+    title: 'Ausrüstung',
+    summary: 'Inventar, Wartung und Konfigurationen',
+  },
   planner: {
     title: 'Tauchgangsplaner',
     summary: 'Laufzeit, Stopps und Gas für einen geplanten Tauchgang',

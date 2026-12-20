@@ -36,10 +36,10 @@ export function isManualDive(dive: Pick<DiveSummary, 'dcModel'>): boolean {
 export const MIN_DEPTH_MM = 1000;
 export const MAX_DEPTH_MM = 500000;
 export const MAX_DURATION_SEC = 24 * 3600;
-const MIN_WATER_TEMP_MKELVIN = celsiusToMkelvin(-5);
-const MAX_WATER_TEMP_MKELVIN = celsiusToMkelvin(50);
-const MIN_AIR_TEMP_MKELVIN = celsiusToMkelvin(-70);
-const MAX_AIR_TEMP_MKELVIN = celsiusToMkelvin(70);
+export const MIN_WATER_TEMP_MKELVIN = celsiusToMkelvin(-5);
+export const MAX_WATER_TEMP_MKELVIN = celsiusToMkelvin(50);
+export const MIN_AIR_TEMP_MKELVIN = celsiusToMkelvin(-70);
+export const MAX_AIR_TEMP_MKELVIN = celsiusToMkelvin(70);
 /** The core's date parser gives 0 for any year past 2029 (`utc_mktime`). */
 export const MAX_WHEN = 1893456000;
 /** A day ahead, since a diver's phone can be on a different time from the dive's. */

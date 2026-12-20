@@ -16,7 +16,7 @@ export type Tool = {
 };
 
 /** A tool whose words are looked up when read. */
-function tool(key: 'planner' | 'gas' | 'nitrox' | 'surfaceGf', rest: Omit<Tool, 'key' | 'title' | 'summary'> & { key: string }): Tool {
+function tool(key: 'equipment' | 'planner' | 'gas' | 'nitrox' | 'surfaceGf', rest: Omit<Tool, 'key' | 'title' | 'summary'> & { key: string }): Tool {
   return {
     ...rest,
     get title() {
@@ -29,6 +29,7 @@ function tool(key: 'planner' | 'gas' | 'nitrox' | 'surfaceGf', rest: Omit<Tool, 
 }
 
 export const TOOLS: readonly Tool[] = [
+  tool('equipment', { key: 'equipment', systemImage: 'bag.fill', href: '/tools/equipment' }),
   tool('planner', {
     key: 'planner',
     systemImage: 'list.bullet.clipboard',

@@ -10,6 +10,8 @@
 // canvas, and a SwiftUI list cannot host one. It still draws the grouped-list
 // look - section titles over rounded cards of separated rows - so it sits
 // next to the native screens without looking off.
+import { equipmentHref, useGear } from '@/features/equipment/data';
+import { splitTags } from '@/models/gear';
 import { HeaderAction } from '@/components/header-action';
 import { SymbolView, type SymbolViewProps } from '@/components/symbol';
 import { Link, Redirect, Stack, useLocalSearchParams, useRouter } from 'expo-router';
@@ -149,12 +151,13 @@ export default function DiveDetailScreen({ stackPath = '/dives' }: { stackPath?:
   const notes = dive.notes.trim();
   // A site with a position gets a section of its own, with the map.
   const siteOnMap = sites.some((site) => site.uuid === dive.siteUuid && site.hasGps);
+  const { ordinary: tags, gear: equipmentIds } = splitTags(dive.tags);
   const hasPeopleOrPlace =
     (dive.siteName !== '' && !siteOnMap) ||
     dive.buddy !== '' ||
     dive.diveguide !== '' ||
     dive.suit !== '' ||
-    dive.tags.length > 0;
+    tags.length > 0;
 
   return (
     <ScrollView
@@ -303,7 +306,7 @@ export default function DiveDetailScreen({ stackPath = '/dives' }: { stackPath?:
           {dive.buddy ? <Row label={t('dive.field.buddy')} value={dive.buddy} /> : null}
           {dive.diveguide ? <Row label={t('dive.field.divemaster')} value={dive.diveguide} /> : null}
           {dive.suit ? <Row label={t('dive.field.suit')} value={dive.suit} /> : null}
-          {dive.tags.length > 0 ? <TagsRow tags={dive.tags} /> : null}
+          {tags.length > 0 ? <TagsRow tags={tags} /> : null}
         </Section>
       ) : null}
 
@@ -322,6 +325,8 @@ export default function DiveDetailScreen({ stackPath = '/dives' }: { stackPath?:
           )}
         </Section>
       ) : null}
+
+      {equipmentIds.length > 0 ? <EquipmentSection ids={equipmentIds} /> : null}
 
       {dive.cylinders.length > 0 ? (
         <Section title={t('dive.cylinders')}>
@@ -833,6 +838,41 @@ function ActionRow({
         <SymbolView name="chevron.right" size={13} tintColor={theme.textSecondary} />
       ) : null}
     </Pressable>
+  );
+}
+
+function EquipmentSection({ ids }: { ids: string[] }) {
+  const { data, isPending } = useGear();
+  if (isPending) return null;
+
+  return (
+    <Section title={t('gear.title')}>
+      {ids.map((id) => {
+        const item = data?.items.find((entry) => entry.id === id);
+        if (!item) {
+          return (
+            <Row
+              key={id}
+              label={t('gear.unknown')}
+              value={`…${id.slice(-8)}`}
+            />
+          );
+        }
+        const model = [item.manufacturer, item.model].filter(Boolean).join(' ');
+        const detail = [item.category, model]
+          .filter((part) => part && part !== item.name)
+          .join(' · ');
+        return (
+          <Link
+            key={id}
+            href={equipmentHref({ kind: 'detail', id })}
+            asChild
+          >
+            <ActionRow symbol="bag.fill" label={item.name} detail={detail} chevron />
+          </Link>
+        );
+      })}
+    </Section>
   );
 }
 

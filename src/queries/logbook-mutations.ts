@@ -71,6 +71,7 @@ import {
   storageQueue,
   restore,
 } from '@/lib/logbook-file';
+import { assignReviewed, type GearReview } from '@/lib/dive-changes';
 import {
   flush,
   recordRemovedDives,
@@ -430,5 +431,24 @@ export function useExportDiveCSV(): UseMutationResult<void, Error, DiveCsvExport
     mutationFn: async ({ id, path, options }: DiveCsvExport) => {
       exportDiveCSV(id, path, options);
     },
+  });
+}
+
+/**
+ * Adds equipment to reviewed dives (see `assignReviewed`). Resolves only once
+ * the file is written.
+ */
+export function useAssignGear(): UseMutationResult<
+  Dive[],
+  Error,
+  { review: GearReview; ids: string[] }
+> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ review, ids }) => {
+      await ensureLogbookLoaded(client);
+      return assignReviewed(review, ids);
+    },
+    onSettled: () => invalidateData(client),
   });
 }

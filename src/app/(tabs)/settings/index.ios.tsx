@@ -244,6 +244,9 @@ export default function SettingsScreen() {
             </Text>
           }>
           <Toggle label={t('ui.runMcpServer')} isOn={screen.mcp.on} onIsOnChange={screen.mcp.setOn} />
+          {screen.mcp.running ? (
+            <Toggle label={t('ui.allowMcpEdits')} isOn={screen.mcp.edits} onIsOnChange={screen.mcp.setEdits} />
+          ) : null}
           <LabeledContent label={t('ui.status')}>
             <Text>{screen.mcp.status}</Text>
           </LabeledContent>

@@ -1,11 +1,11 @@
 // AI-generated (Claude)
 // The Model Context Protocol over HTTP, as the MCP server in Settings speaks it.
 //
-// This is the "Streamable HTTP" transport reduced to what a read-only tool
+// This is the "Streamable HTTP" transport reduced to what a local tool
 // server needs: every JSON-RPC request is a POST, answered with a single JSON
 // body (the transport allows that in place of an event stream), notifications
 // get 202, and GET - the optional server-to-client stream - is 405. There are no
-// sessions: nothing a client does changes what the next request sees.
+// client sessions. Edit permission belongs to the running listener.
 //
 // No authentication, by design: the server runs only while the user has it
 // switched on, on the local network. What is checked is what keeps a web page
@@ -40,7 +40,7 @@ const INVALID_PARAMS = -32602;
 const INTERNAL_ERROR = -32603;
 
 const INSTRUCTIONS =
-  'Read-only access to the Subsurface dive logbook on this phone. Start with list_dives or ' +
+  'Access to the Subsurface dive logbook on this phone. Use list_equipment for gear UUIDs. Edits require Allow edits in Settings. Start with list_dives or ' +
   'get_statistics; get_dive has notes, cylinders and weights; export_dive_csv returns the ' +
   'computed profile of a dive. Times are the local time of the dive. Values are metric; the ' +
   'unit is in each field name.';
@@ -109,6 +109,8 @@ export function createMcpHandler(
       throw new RpcError(INVALID_PARAMS, '"arguments" must be an object');
     }
     try {
+      if (tool.write && !logbook.canWrite())
+        throw new Error('Editing is disabled. Enable Allow edits in MCP server settings.');
       const output = await tool.call(args as Record<string, unknown>, logbook);
       return typeof output === 'string'
         ? { content: [{ type: 'text', text: output }] }
@@ -144,7 +146,13 @@ export function createMcpHandler(
             title: tool.title,
             description: tool.description,
             inputSchema: tool.inputSchema,
-            annotations: READ_ONLY,
+            annotations: tool.write
+              ? {
+                  readOnlyHint: false,
+                  destructiveHint: tool.name !== 'create_equipment',
+                  openWorldHint: false,
+                }
+              : READ_ONLY,
           })),
         };
       case 'tools/call':

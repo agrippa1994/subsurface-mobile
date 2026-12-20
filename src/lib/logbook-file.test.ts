@@ -1,12 +1,22 @@
 // AI-generated (Codex)
 import { afterEach, expect, it, vi } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync, readFileSync, renameSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+  readFileSync,
+  renameSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { File } from 'expo-file-system';
 import {
   exportBackup,
+  equipmentBook,
+  saveEquipment,
   isBackup,
   readBackup,
   ensureLogbook,
@@ -88,4 +98,107 @@ it('streams multiple chunks in both directions and rejects corruption before ins
   install.mockClear();
   await expect(restore(zip, install, publish)).rejects.toThrow();
   expect(install).not.toHaveBeenCalled();
+});
+function receipt(name: string, bytes: Uint8Array | string) {
+  const path = join(root.path, name);
+  writeFileSync(path, bytes);
+  return new File(path);
+}
+it('saves inventory and attachments together and refuses stale drafts', async () => {
+  const original = migrate();
+  const book = equipmentBook();
+  const id = validate(original).id;
+  const path = 'attachments/receipts/a.pdf';
+  const items = [
+    {
+      id,
+      name: 'Wing',
+      status: 'retired' as const,
+      services: [{ date: '2025-01-01', cost: '42', notes: 'Valve' }],
+      files: [path],
+    },
+  ];
+  const configurations = [{ id, name: 'Travel', itemIds: [id] }];
+  await saveEquipment(book, { items, configurations }, { [path]: receipt('in.pdf', 'receipt') });
+  const saved = equipmentBook();
+  expect(saved.items).toEqual(items);
+  expect(saved.configurations).toEqual(configurations);
+  expect(saved.attachments).toEqual([path]);
+  expect(readSnapshot()['logbook.ssrf']).toEqual(original['logbook.ssrf']);
+  // The draft was made against the book before the first save.
+  await expect(saveEquipment(book, { items: [], configurations: [] })).rejects.toThrow();
+  const zip = new File(join(root.path, 'equipment.zip'));
+  await exportBackup(zip);
+  expect(readBackup(zip.uri.replace('file://', ''))).toEqual(readSnapshot());
+});
+it('changes metadata without rewriting the SSRF or existing payloads', async () => {
+  migrate();
+  const id = '12345678-1234-4123-a123-123456789abc';
+  const photo = 'attachments/equipment/p.jpg';
+  await saveEquipment(
+    equipmentBook(),
+    { items: [{ id, name: 'Wing', files: [photo] }], configurations: [] },
+    { [photo]: receipt('p.jpg', 'jpeg') },
+  );
+  const ssrf = join(root.path, 'logbook', 'logbook.ssrf');
+  const payload = join(root.path, 'logbook', photo);
+  const before = [statSync(ssrf).ino, statSync(payload).ino, statSync(ssrf).mtimeMs];
+  await saveEquipment(equipmentBook(), {
+    items: [{ id, name: 'Renamed', files: [photo] }],
+    configurations: [],
+  });
+  expect([statSync(ssrf).ino, statSync(payload).ino, statSync(ssrf).mtimeMs]).toEqual(before);
+  // Dropping the photo removes its payload and its manifest entry.
+  await saveEquipment(equipmentBook(), { items: [{ id, name: 'Renamed' }], configurations: [] });
+  expect(existsSync(payload)).toBe(false);
+  expect(equipmentBook().attachments).toEqual([]);
+  expect(validate(readSnapshot()).paths).toHaveLength(4);
+});
+it('refuses an oversized pick before copying anything', async () => {
+  migrate();
+  const id = '12345678-1234-4123-a123-123456789abc';
+  const photo = 'attachments/equipment/big.jpg';
+  const big = receipt('big.jpg', 'x');
+  Object.defineProperty(big, 'size', { value: 300 * 1024 * 1024 });
+  await expect(
+    saveEquipment(
+      equipmentBook(),
+      { items: [{ id, name: 'Wing', files: [photo] }], configurations: [] },
+      { [photo]: big },
+    ),
+  ).rejects.toThrow('size limit');
+  expect(existsSync(join(root.path, 'logbook', photo))).toBe(false);
+  expect(equipmentBook().items).toEqual([]);
+});
+it('reads a book whose manifest lists a missing payload, and still saves it', async () => {
+  migrate();
+  const id = '12345678-1234-4123-a123-123456789abc';
+  const photo = 'attachments/equipment/p.jpg';
+  await saveEquipment(
+    equipmentBook(),
+    { items: [{ id, name: 'Wing', files: [photo] }], configurations: [] },
+    { [photo]: receipt('p.jpg', 'jpeg') },
+  );
+  rmSync(join(root.path, 'logbook', photo));
+  const book = equipmentBook();
+  expect(book.items[0].files).toEqual([photo]);
+  await saveEquipment(book, { items: [{ ...book.items[0], name: 'Kept' }], configurations: [] });
+  expect(equipmentBook().items[0].name).toBe('Kept');
+});
+it('finishes or discards a metadata replacement cut short', async () => {
+  migrate();
+  const dir = join(root.path, 'logbook');
+  const id = '12345678-1234-4123-a123-123456789abc';
+  const next = (items: { id: string; name: string }[]) =>
+    snapshot(id, strToU8('x'), items)['equipment.json'];
+  // Crash after the old file was deleted: the complete .next is promoted.
+  rmSync(join(dir, 'equipment.json'));
+  writeFileSync(join(dir, 'equipment.json.next'), next([{ id, name: 'Promoted' }]));
+  ensureLogbook();
+  expect(equipmentBook().items).toEqual([{ id, name: 'Promoted' }]);
+  // Crash while writing .next: the original stays and the partial file goes.
+  writeFileSync(join(dir, 'equipment.json.next'), '{"version":1,"ite');
+  ensureLogbook();
+  expect(existsSync(join(dir, 'equipment.json.next'))).toBe(false);
+  expect(equipmentBook().items).toEqual([{ id, name: 'Promoted' }]);
 });

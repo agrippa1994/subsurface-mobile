@@ -6,7 +6,13 @@ import { additionalFiles, compatible, gitManifest, remoteSnapshot } from './mana
 
 const id = '12345678-1234-4123-a123-123456789abc';
 const data = strToU8('<divelog/>');
-const files = snapshot(id, data, [], [], { 'attachments/equipment/a.jpg': data });
+const files = snapshot(
+  id,
+  data,
+  [{ id, name: 'Wing', price: '12', files: ['attachments/equipment/a.jpg'] }],
+  [{ id, name: 'Kit', itemIds: [id] }],
+  { 'attachments/equipment/a.jpg': data },
+);
 const read = async (_: string, path: string) =>
   path === 'book/manifest.json'
     ? gitManifest(files['manifest.json'], 'book/legacy.xml')

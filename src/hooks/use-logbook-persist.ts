@@ -7,7 +7,13 @@ import { Alert, AppState } from 'react-native';
 import { recordProblem } from '@/lib/diagnostics';
 import { t } from '@/i18n';
 import { describeError, formatErrorLine } from '@/models/errors';
-import { flush, lastPersistError, isSaving, subscribeSaving } from '@/lib/logbook-persist';
+import {
+  flush,
+  hasPendingChanges,
+  lastPersistError,
+  isSaving,
+  subscribeSaving,
+} from '@/lib/logbook-persist';
 
 /** True between the first unsaved mutation and the write completing. */
 export function useSaving(): boolean {
@@ -31,6 +37,9 @@ export function useFlushOnBackground(): void {
         ]);
       });
     }
+    // A refresh remounts this hook with a save still pending or failed:
+    // the state lives in logbook-persist, so finishing it is all there is.
+    if (hasPendingChanges()) retry();
     const subscription = AppState.addEventListener('change', (state) => {
       if (state === 'active' && lastPersistError() !== null) {
         retry();

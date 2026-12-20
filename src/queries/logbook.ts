@@ -53,7 +53,7 @@ import type {
 import { toStatsFilter, type StatsFilterInput } from '@/models/statistics';
 import { coreUnits } from '@/models/units';
 import { ensureLogbook } from '@/lib/logbook-file';
-import { setPersistTarget } from '@/lib/logbook-persist';
+import { flush, persistTarget, setPersistTarget } from '@/lib/logbook-persist';
 import { queryKeys } from '@/lib/query-keys';
 import { useGradientFactors } from '@/queries/settings';
 
@@ -80,6 +80,10 @@ export function logbookQuery() {
     queryKey: queryKeys.log(),
     queryFn: async (): Promise<Logbook> => {
       const path = ensureLogbook();
+      // A development refresh can drop this cache while the native log, and
+      // a change to it not yet on disk, carry on. Save that change before the
+      // reload reads the file back.
+      if (persistTarget() === path) await flush();
       const lastLoad = loadFromXML(path);
       setPersistTarget(path);
       return { path, lastLoad };

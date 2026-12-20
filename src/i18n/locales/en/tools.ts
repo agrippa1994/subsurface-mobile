@@ -1,5 +1,9 @@
 // AI-generated (Claude)
 export default {
+  equipment: {
+    title: 'Equipment',
+    summary: 'Inventory, service and configurations',
+  },
   planner: {
     title: 'Dive planner',
     summary: 'Runtime, stops and gas for a planned dive',

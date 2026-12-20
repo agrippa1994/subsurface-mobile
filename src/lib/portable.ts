@@ -2,8 +2,82 @@
 import { strFromU8, strToU8, zipSync } from 'fflate';
 
 export type Snapshot = Record<string, Uint8Array>;
-export type Equipment = { id: string; name: string };
-export type Configuration = Equipment & { itemIds: string[] };
+export const attributes = [
+  'category',
+  'manufacturer',
+  'model',
+  'serial',
+  'purchase',
+  'price',
+  'currency',
+  'notes',
+  'due',
+  'interval',
+  'suit',
+  'weight',
+  'cylinder',
+] as const;
+export const statuses = ['owned', 'rented', 'borrowed', 'retired', 'sold', 'archived'] as const;
+export type Attribute = (typeof attributes)[number];
+export type Status = (typeof statuses)[number];
+export type Service = { date: string; cost: string; notes: string };
+/** What equipment and configurations share: a stable UUID and a display name. */
+export type Identity = { id: string; name: string };
+export type Equipment = Identity & {
+  status?: Status;
+  services?: Service[];
+  files?: string[];
+} & Partial<Record<Attribute, string>>;
+/** A named set of items, copied onto dives as individual references. */
+export type Configuration = Identity & { itemIds: string[] };
+function dateOk(s: string) {
+  return (
+    /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+    Number.isFinite(Date.parse(s)) &&
+    new Date(s).toISOString().startsWith(s)
+  );
+}
+function money(s: string) {
+  return !s || (/^\d+(?:\.\d+)?$/.test(s) && Number.isFinite(Number(s)));
+}
+function validateEquipment(row: Equipment, paths: readonly string[]) {
+  check(
+    Object.keys(row).every((k) =>
+      ['id', 'name', 'status', 'services', 'files', ...attributes].includes(k),
+    ),
+  );
+  for (const k of attributes) check(!(k in row) || typeof row[k] === 'string');
+  check(!('status' in row) || statuses.includes(row.status!));
+  check(
+    (!row.purchase || dateOk(row.purchase)) &&
+      (!row.due || dateOk(row.due)) &&
+      money(row.price ?? '') &&
+      (!row.interval || /^[1-9]\d{0,7}$/.test(row.interval)),
+  );
+  if ('services' in row) {
+    check(Array.isArray(row.services));
+    for (const s of row.services) {
+      fields(s, ['date', 'cost', 'notes']);
+      check(
+        typeof s.date === 'string' &&
+          dateOk(s.date) &&
+          typeof s.cost === 'string' &&
+          money(s.cost) &&
+          typeof s.notes === 'string',
+      );
+    }
+  }
+  if ('files' in row)
+    check(
+      Array.isArray(row.files) &&
+        row.files.every(
+          (p) =>
+            typeof p === 'string' &&
+            /^attachments\/(equipment|receipts)\//.test(p) &&
+            paths.includes(p),
+        ),
+    );
+}
 export const limit = 256 * 1024 * 1024;
 const mapping = {
   dives: 'logbook.ssrf',
@@ -26,7 +100,7 @@ function fields(value: object, expected: string[]) {
 function json(value: unknown) {
   return strToU8(JSON.stringify(value, null, 2) + '\n');
 }
-function sorted<T extends Equipment>(items: T[]) {
+function sorted<T extends Identity>(items: T[]) {
   return [...items].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -38,28 +112,11 @@ export function snapshot(
   attachments: Snapshot = {},
 ): Snapshot {
   const paths = Object.keys(attachments).sort();
-  check(paths.every((path) => attachment.test(path)));
   const files: Snapshot = {
-    'manifest.json': json({
-      format: 'subsurface-mobile',
-      version: 1,
-      id,
-      files: mapping,
-      attachments: paths,
-    }),
+    'manifest.json': encodeManifest(id, paths),
     'logbook.ssrf': dives,
-    'equipment.json': json({
-      version: 1,
-      items: sorted(items).map(({ id, name }) => ({ id, name })),
-    }),
-    'configurations.json': json({
-      version: 1,
-      configurations: sorted(configurations).map(({ id, name, itemIds }) => ({
-        id,
-        name,
-        itemIds: [...itemIds].sort(),
-      })),
-    }),
+    'equipment.json': encodeEquipment(items),
+    'configurations.json': encodeConfigurations(configurations),
   };
   for (const path of paths) files[path] = attachments[path];
   validate(files);
@@ -90,6 +147,46 @@ export function manifest(bytes: Uint8Array) {
   return { id: m.id as string, paths };
 }
 
+function rows(bytes: Uint8Array, key: 'items' | 'configurations'): Identity[] {
+  check(bytes && bytes.length <= 8 * 1024 * 1024);
+  const data = JSON.parse(strFromU8(bytes));
+  fields(data, ['version', key]);
+  check(data.version === 1 && Array.isArray(data[key]));
+  const ids = new Set<string>();
+  for (const row of data[key]) {
+    check(
+      row &&
+        typeof row.id === 'string' &&
+        uuid.test(row.id) &&
+        !ids.has(row.id) &&
+        typeof row.name === 'string',
+    );
+    ids.add(row.id);
+  }
+  return data[key];
+}
+
+/** equipment.json, checked against the attachment paths the manifest declares. */
+export function decodeEquipment(bytes: Uint8Array, paths: readonly string[]): Equipment[] {
+  const items = rows(bytes, 'items') as Equipment[];
+  for (const item of items) validateEquipment(item, paths);
+  return items;
+}
+
+/** configurations.json. Item ids may name items this logbook no longer has. */
+export function decodeConfigurations(bytes: Uint8Array): Configuration[] {
+  const configs = rows(bytes, 'configurations') as Configuration[];
+  for (const row of configs) {
+    fields(row, ['id', 'name', 'itemIds']);
+    check(
+      Array.isArray(row.itemIds) &&
+        row.itemIds.every((id: unknown) => typeof id === 'string' && uuid.test(id)) &&
+        new Set(row.itemIds).size === row.itemIds.length,
+    );
+  }
+  return configs;
+}
+
 export function validate(files: Snapshot) {
   const m = manifest(files['manifest.json']);
   check(
@@ -97,39 +194,29 @@ export function validate(files: Snapshot) {
       m.paths.every((p) => files[p] instanceof Uint8Array),
   );
   check(files['logbook.ssrf'].length);
-  for (const key of ['equipment', 'configurations']) {
-    const data = JSON.parse(strFromU8(files[key + '.json']));
-    fields(data, ['version', key === 'equipment' ? 'items' : key]);
-    const rows = data[key === 'equipment' ? 'items' : key];
-    check(data.version === 1 && Array.isArray(rows));
-    const ids = new Set<string>();
-    for (const row of rows) {
-      fields(row, key === 'equipment' ? ['id', 'name'] : ['id', 'name', 'itemIds']);
-      check(
-        typeof row.id === 'string' &&
-          uuid.test(row.id) &&
-          !ids.has(row.id) &&
-          typeof row.name === 'string',
-      );
-      ids.add(row.id);
-      if (key === 'configurations')
-        check(
-          Array.isArray(row.itemIds) &&
-            row.itemIds.every((id: unknown) => typeof id === 'string' && uuid.test(id)) &&
-            new Set(row.itemIds).size === row.itemIds.length,
-        );
-    }
-  }
+  decodeEquipment(files['equipment.json'], m.paths);
+  decodeConfigurations(files['configurations.json']);
   return m;
 }
 
-export function applyConfiguration(tags: readonly string[], config: Configuration) {
-  const result = [...tags];
-  for (const id of config.itemIds) {
-    check(uuid.test(id));
-    if (!result.includes('gear:' + id)) result.push('gear:' + id);
-  }
-  return result;
+/** Serialized metadata, in the form `snapshot` writes. */
+export function encodeEquipment(items: Equipment[]) {
+  return json({ version: 1, items: sorted(items) });
+}
+export function encodeConfigurations(configurations: Configuration[]) {
+  return json({
+    version: 1,
+    configurations: sorted(configurations).map(({ id, name, itemIds }) => ({
+      id,
+      name,
+      itemIds: [...itemIds].sort(),
+    })),
+  });
+}
+export function encodeManifest(id: string, attachments: readonly string[]) {
+  const paths = [...attachments].sort();
+  check(paths.every((path) => attachment.test(path)));
+  return json({ format: 'subsurface-mobile', version: 1, id, files: mapping, attachments: paths });
 }
 
 export function archive(files: Snapshot) {

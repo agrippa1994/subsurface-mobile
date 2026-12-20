@@ -1,3 +1,4 @@
+import { splitTags } from '../gear';
 // AI-generated (Claude)
 // What the MCP tools reply with: the module's dives, sites and statistics in
 // units a person or a model reads without a lookup table - metres, minutes,
@@ -124,7 +125,8 @@ export function diveRow(dive: DiveSummary): Json {
     buddy: dive.buddy || null,
     diveguide: dive.diveguide || null,
     suit: dive.suit || null,
-    tags: dive.tags,
+    tags: splitTags(dive.tags).ordinary,
+    equipmentIds: splitTags(dive.tags).gear,
     rating: dive.rating,
     visibility: dive.visibility,
     mode: label(DIVE_MODES, dive.divemode),

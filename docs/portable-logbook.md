@@ -43,8 +43,53 @@ share this layout. A minimal manifest.json looks like this.
 
 A dive records each item as a gear:<uuid> tag. Applying a configuration copies
 its item IDs into the tag list. Later template edits leave earlier dives alone.
-Unknown item IDs survive ordinary tag edits and SSRF round trips. No equipment
-editor, attachment collector or scheduled backups are included.
+Unknown item IDs survive ordinary tag edits and SSRF round trips.
+## Equipment
+
+Tools → Equipment manages inventory, configurations and reviewed assignment.
+The optional equipment fields extend version 1. Minimal id/name records remain
+valid. Older builds with strict id/name-only readers cannot import the extended
+records. Upgrade peers before exchanging an edited book.
+
+- Status defaults to owned. Rented, borrowed, retired, sold and archived items
+  retain their IDs and history. Archive is reversible. Configurations keep
+  their original references until explicitly edited.
+- Purchase price and service costs use one currency per item. Cost per dive
+  includes both, with missing amounts treated as zero. Plans and invalid dives
+  are excluded. Dates use YYYY-MM-DD in UTC. The dive interval counts dives
+  strictly after the most recent service day. The independent next-service
+  date must be updated manually. Either threshold shows a due indicator in
+  inventory. There are no scheduled notifications or scheduled backups.
+- Choose Photos or Files for equipment images. The editor decodes each new
+  photo with a 2560-pixel target on each axis and saves a JPEG copy at 88%
+  quality. Receipts from Files keep their original PDF or image format.
+  Rebuild native clients to install the image picker and encoder. Picks over
+  32 MiB are refused before anything is read. Removing a photo or receipt
+  from an item deletes its payload on save.
+- Inventory edits never rewrite logbook.ssrf or existing payloads. New
+  payloads are copied in first, then the manifest (old and new paths), then
+  equipment.json, configurations.json and the final manifest, each replaced
+  through a `<name>.next` file; payloads nothing refers to are deleted last.
+  Every step leaves a valid book, and startup finishes or discards a cut
+  `.next`. Saves refuse a draft made against older metadata. Inventory edits
+  are outside dive undo.
+- Add equipment in the dive editor, copy the previous dive’s gear, or apply a
+  configuration. Defaults fill only empty fields on item or template selection,
+  and only when the added items agree; competing values (two suits, say) are
+  reported and left for the diver to enter.
+- `gear:<uuid>` references compare case-insensitively. New references are
+  written in lower case; existing spellings are kept, and a duplicate of one
+  item collapses to its first occurrence when the dive's gear is edited.
+  Weight and cylinder descriptions require manual completion. Existing gas,
+  pressure and computer records stay untouched.
+- For historical assignments search descriptions, select dives individually
+  and check computer IDs on review. Descriptions never establish identity.
+  Bulk additions use one undo entry per dive. If a dive in the batch fails,
+  the dives already changed are undone, so the batch applies fully or not at
+  all, and success is reported only after the file is written. A review made
+  before another logbook was opened, or before a reviewed dive's time or gear
+  changed, is refused.
+
 
 ## Migration and recovery
 

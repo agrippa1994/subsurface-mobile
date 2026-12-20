@@ -83,12 +83,12 @@ against air, for salt or fresh water.
 - **No account, no analytics, no crash reporting.** Problems go to a log on the device
   that you can read, share or clear.
 - **Back up with git.** Optional sync keeps the logbook in your own repository over SSH.
-- **Ask an AI about your diving.** An optional, read-only MCP server lets an assistant
-  on your network read the logbook. It is off by default, has no password, and turns
-  off again on the next launch.
+- **Ask an AI about your diving.** The [optional MCP server](docs/mcp.md) lets an
+  assistant read your logbook and, with editing enabled, manage gear and edit dives.
+  It has no password. Each server session starts with editing off.
 - **Free software.** GPL-2.0, like the Subsurface core it is built on.
 
-Dive data only leaves the device when you export it, or use SSI or git sync. The
+Dive data only leaves the device when you export it, or use SSI, MCP or git sync. The
 maps load their tiles from Apple Maps on iOS and OpenFreeMap on Android.
 
 ## At home on your phone

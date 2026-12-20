@@ -22,7 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Subsurface',
   slug: 'subsurface-mobile',
-  version: '1.18.0',
+  version: '1.19.0',
   // The app declares every orientation so a tablet can use any, and a phone's
   // dive profile can go full screen when the device is turned
   // (src/hooks/use-landscape.ts). A phone's other screens are held in portrait at
@@ -164,6 +164,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'expo-asset',
     'expo-font',
     'expo-image',
+    ['expo-image-picker', { cameraPermission: false, microphonePermission: false }],
     'expo-status-bar',
     'expo-sharing',
     'expo-web-browser',

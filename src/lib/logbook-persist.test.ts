@@ -85,3 +85,46 @@ it('retains the write across repeated failures until it reaches disk', async () 
   await flush();
   expect(saveToXML).toHaveBeenCalledTimes(3);
 });
+
+// A development refresh re-evaluates this module while the native log, and
+// anything not yet saved from it, lives on. A fresh copy must not forget it.
+describe('a module refresh', () => {
+  async function refreshed() {
+    vi.resetModules();
+    return import('./logbook-persist');
+  }
+
+  it('keeps the open logbook and saves nothing when nothing was pending', async () => {
+    const before = await import('./logbook-persist');
+    const { session } = before.logbookRevision();
+    const after = await refreshed();
+    expect(after.persistTarget()).toBe('/logbook.ssrf');
+    expect(after.logbookRevision().session).toBe(session);
+    expect(after.hasPendingChanges()).toBe(false);
+    await after.flush();
+    expect(saveToXML).not.toHaveBeenCalled();
+  });
+
+  it('keeps a failed save pending and writes it to the same logbook', async () => {
+    saveToXML.mockImplementationOnce(() => {
+      throw new Error('disk full');
+    });
+    schedulePersist();
+    await expect(flush()).rejects.toThrow('disk full');
+    const after = await refreshed();
+    expect(after.hasPendingChanges()).toBe(true);
+    await after.flush();
+    expect(saveToXML).toHaveBeenLastCalledWith('/logbook.ssrf');
+    expect(after.hasPendingChanges()).toBe(false);
+  });
+
+  it('keeps the dives removed from the open logbook', async () => {
+    (await import('./logbook-persist')).recordRemovedDives([7]);
+    const after = await refreshed();
+    expect(after.logbookRevision().removedIds).toEqual(new Set([7]));
+    // Opening another logbook is a new identity: its ids start over.
+    after.setPersistTarget('/other.ssrf');
+    expect(after.logbookRevision().removedIds.size).toBe(0);
+    expect(after.currentSession()).not.toBeNull();
+  });
+});

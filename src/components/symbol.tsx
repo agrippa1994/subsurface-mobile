@@ -23,6 +23,7 @@ export const MATERIAL_SYMBOLS: Partial<Record<SFSymbol, AndroidSymbol>> = {
   'arrow.up': 'arrow_upward',
   'arrow.down.to.line': 'vertical_align_bottom',
   'arrow.uturn.backward': 'undo',
+  'bag.fill': 'luggage',
   'arrow.uturn.forward': 'redo',
   checkmark: 'check',
   'chart.bar': 'bar_chart',

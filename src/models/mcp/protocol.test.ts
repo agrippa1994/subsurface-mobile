@@ -9,6 +9,14 @@ import { createMcpHandler, PROTOCOL_VERSIONS } from './protocol';
 import { MCP_TOOLS, type McpLogbook } from './tools';
 
 const stub: McpLogbook = {
+  canWrite: () => false,
+  equipment: () => ({ items: [], configurations: [] }),
+  saveItem: async () => {
+    throw Error('unexpected write');
+  },
+  editDives: async () => {
+    throw Error('unexpected write');
+  },
   listDives: () => [],
   getDive: () => {
     throw new Error('No dive with id 1');
@@ -80,7 +88,7 @@ describe('MCP over HTTP', () => {
     expect(reply.body).toBeUndefined();
   });
 
-  it('lists every tool as read-only with an object schema', async () => {
+  it('distinguishes mutating tools from queries', async () => {
     const reply = await rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
     const tools = reply.json.result.tools as {
       name: string;
@@ -90,7 +98,11 @@ describe('MCP over HTTP', () => {
     expect(tools.map((tool) => tool.name)).toEqual(MCP_TOOLS.map((tool) => tool.name));
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe('object');
-      expect(tool.annotations.readOnlyHint).toBe(true);
+      expect(tool.annotations.readOnlyHint).toBe(
+        !['create_equipment', 'update_equipment', 'assign_equipment', 'edit_dive'].includes(
+          tool.name,
+        ),
+      );
     }
   });
 
@@ -213,4 +225,15 @@ describe('MCP over HTTP', () => {
     );
     expect(sameOrigin.status).toBe(200);
   });
+});
+
+it('refuses writes while read-only', async () => {
+  const reply = await rpc({
+    jsonrpc: '2.0',
+    id: 10,
+    method: 'tools/call',
+    params: { name: 'create_equipment', arguments: { name: 'Wing' } },
+  });
+  expect(reply.json.result.isError).toBe(true);
+  expect(reply.json.result.content[0].text).toContain('Editing is disabled');
 });
