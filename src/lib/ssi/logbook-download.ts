@@ -6,7 +6,7 @@
 
 import { File, Paths } from 'expo-file-system';
 
-import { toNativePath } from '@/lib/logbook-file';
+import { toNativePath } from '@/lib/native-path';
 import type { SsiSiteLookups } from '@/models/ssi/site-lookups';
 import {
   convertSsiLogbookToSsrf,

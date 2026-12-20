@@ -95,6 +95,7 @@ class GitSyncModule : Module() {
           args.string("authorName"),
           args.string("authorEmail"),
           args["skipIfUnchanged"] as? Boolean ?: false,
+          (args["additional"] as? List<*>)?.filterIsInstance<String>()?.toTypedArray() ?: emptyArray(),
         )
         mapOf("commit" to reply[0], "created" to (reply[1] == "true"))
       }
@@ -184,7 +185,7 @@ class GitSyncModule : Module() {
     )
     @JvmStatic external fun nativeCommitFile(
       path: String, file: String, pathInRepo: String, branch: String, parents: Array<String>, message: String,
-      authorName: String, authorEmail: String, skipIfUnchanged: Boolean,
+      authorName: String, authorEmail: String, skipIfUnchanged: Boolean, additional: Array<String>,
     ): Array<String>
     @JvmStatic external fun nativeSetBranch(path: String, branch: String, commit: String)
     @JvmStatic external fun nativeExtractFile(path: String, commit: String, pathInRepo: String, destination: String): Boolean

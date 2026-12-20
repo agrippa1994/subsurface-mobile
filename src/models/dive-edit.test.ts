@@ -175,3 +175,9 @@ describe('tags', () => {
     expect(parseTagInput('boat, deep,,night ')).toEqual(['boat', 'deep', 'night']);
   });
 });
+
+it('keeps unresolved gear references through user tag edits',()=>{
+ const ref='gear:12345678-1234-4123-a123-123456789abc';
+ const d=dive({tags:['old',ref]});
+ expect(buildDivePatch(d,{...diveDraftFrom(d),tags:['new']})).toEqual({tags:['new',ref]});
+});

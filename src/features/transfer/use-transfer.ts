@@ -12,7 +12,7 @@ import { Alert } from 'react-native';
 
 import { recordProblem } from '@/lib/diagnostics';
 import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { toNativePath } from '@/lib/logbook-file';
+import { isBackup, toNativePath } from '@/lib/logbook-file';
 import { copyContentUri } from '../../../modules/ssrf-core/src';
 import { describeError } from '@/models/errors';
 import {
@@ -41,6 +41,7 @@ export type Transfer = {
   openLogbook: () => void;
   /** Writes the logbook to a temp file and hands it to the share sheet. */
   shareLogbook: () => void;
+  shareBackup: () => void;
   /**
    * Handles a file the OS gave the app ("Open in...", AirDrop, a tapped
    * attachment): asks what to do with it, then merges or opens it.
@@ -110,59 +111,74 @@ export function useTransfer(): Transfer {
     return picked.canceled ? null : toNativePath(picked.assets[0].uri);
   }, []);
 
-  const importFile = useCallback(() => {
-    void pick().then((path) => (path === null ? undefined : merge(path)));
-  }, [merge, pick]);
+  const choose = useCallback(
+    (opening: boolean) => {
+      void pick()
+        .then((path) => {
+          if (path === null) {
+            return;
+          }
+          const backup = isBackup(path);
+          if (!opening && !backup) return void merge(path);
+          // Opening throws the current logbook away, and is the one thing here that
+          // does not undo - so it asks first, every time.
+          warned();
+          Alert.alert(
+            t('transferScreen.openTitle'),
+            backup ? t('ui.restoreMessage') : t('transferScreen.openMessage'),
+            [
+              { text: t('ui.cancel'), style: 'cancel' },
+              ...(backup ? [] : [{ text: t('ui.import'), onPress: () => void merge(path) }]),
+              {
+                text: t('transferScreen.open'),
+                style: 'destructive',
+                onPress: () => void replace(path),
+              },
+            ],
+          );
+        })
+        .catch((error) => Alert.alert(t('transferScreen.openFailed'), describeFailure(error)));
+    },
+    [merge, pick, replace],
+  );
+  const importFile = useCallback(() => choose(false), [choose]);
+  const openLogbook = useCallback(() => choose(true), [choose]);
 
-  const openLogbook = useCallback(() => {
-    void pick().then((path) => {
-      if (path === null) {
-        return;
-      }
-      // Opening throws the current logbook away, and is the one thing here that
-      // does not undo - so it asks first, every time.
-      warned();
-      Alert.alert(
-        t('transferScreen.openTitle'),
-        t('transferScreen.openMessage'),
-        [
-          { text: t('ui.cancel'), style: 'cancel' },
-          { text: t('ui.import'), onPress: () => void merge(path) },
-          { text: t('transferScreen.open'), style: 'destructive', onPress: () => void replace(path) },
-        ],
-      );
-    });
-  }, [merge, pick, replace]);
-
-  const shareLogbook = useCallback(() => {
-    void (async () => {
-      setSharing(true);
-      try {
-        // Exported under a dated name rather than "logbook.ssrf": the name is
-        // what the receiving app shows, and it is the copy being shared, not
-        // the working file.
-        const target = new File(Paths.cache, exportFileName());
-        if (target.exists) {
-          target.delete();
+  const share = useCallback(
+    (backup: boolean) => {
+      void (async () => {
+        setSharing(true);
+        try {
+          // Exported under a dated name rather than "logbook.ssrf": the name is
+          // what the receiving app shows, and it is the copy being shared, not
+          // the working file.
+          const target = new File(
+            Paths.cache,
+            backup ? exportFileName().replace(/\.ssrf$/, '.zip') : exportFileName(),
+          );
+          if (target.exists) {
+            target.delete();
+          }
+          await exportTo.mutateAsync(toNativePath(target.uri));
+          if (!(await Sharing.isAvailableAsync())) {
+            Alert.alert(t('transferScreen.exportSaved'), target.uri);
+            return;
+          }
+          await Sharing.shareAsync(target.uri, {
+            UTI: backup ? 'public.zip-archive' : 'org.subsurface.ssrf',
+            mimeType: backup ? 'application/zip' : 'application/xml',
+            dialogTitle: t('transferScreen.share'),
+          });
+        } catch (error) {
+          operationFailed();
+          Alert.alert(t('transferScreen.exportFailed'), describeFailure(error));
+        } finally {
+          setSharing(false);
         }
-        await exportTo.mutateAsync(toNativePath(target.uri));
-        if (!(await Sharing.isAvailableAsync())) {
-          Alert.alert(t('transferScreen.exportSaved'), target.uri);
-          return;
-        }
-        await Sharing.shareAsync(target.uri, {
-          UTI: 'org.subsurface.ssrf',
-          mimeType: 'application/xml',
-          dialogTitle: t('transferScreen.share'),
-        });
-      } catch (error) {
-        operationFailed();
-        Alert.alert(t('transferScreen.exportFailed'), describeFailure(error));
-      } finally {
-        setSharing(false);
-      }
-    })();
-  }, [exportTo]);
+      })();
+    },
+    [exportTo],
+  );
 
   const handleIncoming = useCallback(
     async (incoming: string): Promise<Delivery> => {
@@ -175,19 +191,33 @@ export function useTransfer(): Transfer {
           const parent = file.parentDirectory;
           const root = new Directory(Paths.cache, 'incoming');
           // Older clients put every copy directly in the shared incoming directory.
-          temporary = parent.parentDirectory.uri === root.uri && /^[a-f0-9-]{36}$/.test(parent.name)
-            ? parent : file;
-        } else if (path.startsWith(toNativePath(Paths.document.uri).replace(/\/$/, '') + '/Inbox/')) {
+          temporary =
+            parent.parentDirectory.uri === root.uri && /^[a-f0-9-]{36}$/.test(parent.name)
+              ? parent
+              : file;
+        } else if (
+          path.startsWith(toNativePath(Paths.document.uri).replace(/\/$/, '') + '/Inbox/')
+        ) {
           temporary = new File(incoming);
         }
         const name = path.slice(path.lastIndexOf('/') + 1);
-        if (!isLogbookName(name)) return await merge(path);
+        const backup = isBackup(path);
+        if (!isLogbookName(name) && !backup) return await merge(path);
         const choice = await new Promise<'open' | 'merge' | 'cancel'>((resolve) => {
-          Alert.alert(name, t('transferScreen.incoming'), [
-            { text: t('ui.cancel'), style: 'cancel', onPress: () => resolve('cancel') },
-            { text: t('transferScreen.open'), style: 'destructive', onPress: () => resolve('open') },
-            { text: t('ui.import'), onPress: () => resolve('merge') },
-          ], { onDismiss: () => resolve('cancel') });
+          Alert.alert(
+            name,
+            backup ? t('ui.restoreMessage') : t('transferScreen.incoming'),
+            [
+              { text: t('ui.cancel'), style: 'cancel', onPress: () => resolve('cancel') },
+              {
+                text: t('transferScreen.open'),
+                style: 'destructive',
+                onPress: () => resolve('open'),
+              },
+              ...(backup ? [] : [{ text: t('ui.import'), onPress: () => resolve('merge') }]),
+            ],
+            { onDismiss: () => resolve('cancel') },
+          );
         });
         if (choice === 'cancel') return 'cancelled';
         return await (choice === 'open' ? replace(path) : merge(path));
@@ -206,5 +236,12 @@ export function useTransfer(): Transfer {
     [merge, replace],
   );
 
-  return { busy, importFile, openLogbook, shareLogbook, handleIncoming };
+  return {
+    busy,
+    importFile,
+    openLogbook,
+    shareLogbook: () => share(false),
+    shareBackup: () => share(true),
+    handleIncoming,
+  };
 }

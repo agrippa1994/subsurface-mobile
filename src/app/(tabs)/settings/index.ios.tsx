@@ -152,7 +152,12 @@ export default function SettingsScreen() {
             onPress={screen.transfer.shareLogbook}
           />
           <Button
-            label={t('ui.openALogbook')}
+            label={t('ui.exportBackup')}
+            modifiers={[disabled(screen.transfer.busy)]}
+            onPress={screen.transfer.shareBackup}
+          />
+          <Button
+            label={t('ui.openBookOrBackup')}
             role="destructive"
             modifiers={[disabled(screen.transfer.busy)]}
             onPress={screen.transfer.openLogbook}

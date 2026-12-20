@@ -402,6 +402,7 @@ static NSString *resolveRef(git_repository *repo, NSString *ref, NSError **error
 
 + (NSDictionary *)commitFile:(NSString *)file
                       asPath:(NSString *)pathInRepo
+                      additional:(NSArray<NSString *> *)additional
                       branch:(NSString *)branch
                      parents:(NSArray<NSString *> *)parentIds
                      message:(NSString *)message
@@ -457,8 +458,29 @@ static NSString *resolveRef(git_repository *repo, NSString *ref, NSError **error
       .filemode = GIT_FILEMODE_BLOB,
       .path = pathInRepo.UTF8String,
     };
+    if (additional.count % 2) {
+      if (error) *error = makeError(GitSyncErrorFailed, @"Invalid file list", nil);
+      goto done;
+    }
+    NSUInteger count = 1 + additional.count / 2;
+    NSMutableData *storage = [NSMutableData dataWithLength:count * sizeof(git_tree_update)];
+    git_tree_update *updates = storage.mutableBytes;
+    updates[0] = update;
+    for (NSUInteger i = 1; i < count; ++i) {
+      NSString *source = additional[2*i-1];
+      updates[i].path = additional[2*i-2].UTF8String;
+      if (!source.length) {
+        updates[i].action = GIT_TREE_UPDATE_REMOVE;
+        continue;
+      }
+      NSData *data = [NSData dataWithContentsOfFile:source options:0 error:error];
+      if (!data || !ok(git_blob_create_from_buffer(&updates[i].id, repo, data.bytes, data.length),
+                       @"Could not store logbook file", error)) goto done;
+      updates[i].action = GIT_TREE_UPDATE_UPSERT;
+      updates[i].filemode = GIT_FILEMODE_BLOB;
+    }
     git_oid treeId;
-    if (!ok(git_tree_create_updated(&treeId, repo, baseTree, 1, &update), @"Could not build the tree", error) ||
+    if (!ok(git_tree_create_updated(&treeId, repo, baseTree, count, updates), @"Could not build the tree", error) ||
         !ok(git_tree_lookup(&tree, repo, &treeId), @"Could not read the tree", error)) {
       goto done;
     }

@@ -77,7 +77,8 @@ export type SyncDeps = {
     flush(): Promise<string>;
     /** Merges a logbook file into the loaded one and writes the result. */
     mergeFrom(path: string): Promise<void>;
-    install(source: string, advance: () => Promise<void>): Promise<void>;
+    install(source: string, advance: () => Promise<void>, legacyUpgrade?: boolean): Promise<void>;
+    canUpgradeLegacy?(local: string, remote: string, path: string): Promise<boolean>;
     /** True when the loaded logbook has no dives and no sites. */
     isEmpty(): Promise<boolean>;
   };
@@ -155,11 +156,11 @@ export async function runSync(
   let outcome: SyncOutcome;
   let logbookChanged = false;
 
-  const takeServerLogbook = async (from: string): Promise<boolean> => {
+  const takeServerLogbook = async (from: string, legacyUpgrade = false): Promise<boolean> => {
     const temp = deps.tempPath();
     try {
       if (!(await git.extractFile(from, pathInRepo, temp))) return false;
-      await logbook.install(temp, () => git.setBranch(branch, from));
+      await logbook.install(temp, () => git.setBranch(branch, from), legacyUpgrade);
       return true;
     } finally {
       deps.removeFile(temp);
@@ -183,6 +184,18 @@ export async function runSync(
     // Nothing anywhere yet: this device starts the history.
     head = (await commit([], messages.update, false)).commit;
     outcome = 'sent';
+  } else if (
+    remoteHead &&
+    before.local !== remoteHead &&
+    (await logbook.canUpgradeLegacy?.(before.local, remoteHead, pathInRepo)) &&
+    (await git.aheadBehind(before.local, remoteHead)).ahead === 0 &&
+    (await takeServerLogbook(remoteHead, true))
+  ) {
+    // Committing generated sidecars first would fork an unchanged legacy
+    // checkout and invent a second identity for the same book.
+    logbookChanged = true;
+    head = remoteHead;
+    outcome = 'received';
   } else {
     const local = (await commit([before.local], messages.update, true)).commit;
     const relation =

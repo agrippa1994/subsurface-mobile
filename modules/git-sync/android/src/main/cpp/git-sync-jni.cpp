@@ -448,7 +448,7 @@ JNIEXPORT void JNICALL Java_expo_modules_gitsync_GitSyncModule_nativePush(JNIEnv
 // [commit id, "true" | "false" (created)].
 JNIEXPORT jobjectArray JNICALL Java_expo_modules_gitsync_GitSyncModule_nativeCommitFile(
 	JNIEnv *env, jclass, jstring path, jstring file_, jstring path_in_repo_, jstring branch_, jobjectArray parent_ids,
-	jstring message_, jstring author_name, jstring author_email, jboolean skip_if_unchanged)
+	jstring message_, jstring author_name, jstring author_email, jboolean skip_if_unchanged, jobjectArray additional)
 {
 	init_once();
 	return guarded(env, static_cast<jobjectArray>(nullptr), [&] {
@@ -486,9 +486,35 @@ JNIEXPORT jobjectArray JNICALL Java_expo_modules_gitsync_GitSyncModule_nativeCom
 		update.id = blob;
 		update.filemode = GIT_FILEMODE_BLOB;
 		update.path = path_in_repo.c_str();
+		const auto n = env->GetArrayLength(additional);
+		if (n % 2) throw BridgeError{ Failed, "Invalid file list", {}, {}, {} };
+		std::vector<std::string> paths(n / 2);
+		std::vector<git_tree_update> updates(1 + paths.size());
+		updates[0] = update;
+		for (jsize i = 0; i < n; i += 2) {
+			auto name = static_cast<jstring>(env->GetObjectArrayElement(additional, i));
+			auto source = static_cast<jstring>(env->GetObjectArrayElement(additional, i + 1));
+			paths[i/2] = to_string(env, name);
+			auto local = to_string(env, source);
+			env->DeleteLocalRef(name);
+			env->DeleteLocalRef(source);
+			auto &entry = updates[1 + i/2];
+			entry.path = paths[i/2].c_str();
+			if (local.empty()) {
+				entry.action = GIT_TREE_UPDATE_REMOVE;
+				continue;
+			}
+			content.clear();
+			if (!read_file(local, content))
+				throw BridgeError{ Failed, "Cannot read logbook file", {}, {}, {} };
+			entry.action = GIT_TREE_UPDATE_UPSERT;
+			entry.filemode = GIT_FILEMODE_BLOB;
+			check(git_blob_create_from_buffer(&entry.id, repo.get(), content.data(), content.size()),
+			      "Could not store logbook file");
+		}
 		git_oid tree_id;
 		Tree tree;
-		check(git_tree_create_updated(&tree_id, repo.get(), base_tree.get(), 1, &update),
+		check(git_tree_create_updated(&tree_id, repo.get(), base_tree.get(), updates.size(), updates.data()),
 		      "Could not build the tree");
 		check(git_tree_lookup(tree.out(), repo.get(), &tree_id), "Could not read the tree");
 

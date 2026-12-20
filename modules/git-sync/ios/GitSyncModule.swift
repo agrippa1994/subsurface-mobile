@@ -59,6 +59,7 @@ public class GitSyncModule: Module {
         try GitSyncBridge.commitFile(
           args["file"] as? String ?? "",
           asPath: args["pathInRepo"] as? String ?? "",
+          additional: args["additional"] as? [String] ?? [],
           branch: args["branch"] as? String ?? "",
           parents: args["parents"] as? [String] ?? [],
           message: args["message"] as? String ?? "",
