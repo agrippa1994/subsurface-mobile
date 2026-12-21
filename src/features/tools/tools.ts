@@ -17,7 +17,7 @@ export type Tool = {
 
 /** A tool whose words are looked up when read. */
 function tool(
-  key: 'equipment' | 'planner' | 'gas' | 'nitrox' | 'surfaceGf',
+  key: 'packing' | 'equipment' | 'planner' | 'gas' | 'nitrox' | 'surfaceGf',
   rest: Omit<Tool, 'key' | 'title' | 'summary'> & { key: string },
 ): Tool {
   return {
@@ -33,6 +33,7 @@ function tool(
 
 export const TOOLS: readonly Tool[] = [
   tool('equipment', { key: 'equipment', systemImage: 'bag.fill', href: '/tools/equipment' }),
+  tool('packing', { key: 'packing', systemImage: 'checklist', href: '/tools/packing' }),
   tool('planner', {
     key: 'planner',
     systemImage: 'list.bullet.clipboard',
@@ -56,6 +57,12 @@ export const TOOLS: readonly Tool[] = [
 ];
 
 export const toolGroups = [
-  { title: 'gear.inventory', tools: TOOLS.filter((tool) => tool.key === 'equipment') },
-  { title: 'ui.planning', tools: TOOLS.filter((tool) => tool.key !== 'equipment') },
+  {
+    title: 'gear.inventory',
+    tools: TOOLS.filter((tool) => ['equipment', 'packing'].includes(tool.key)),
+  },
+  {
+    title: 'ui.planning',
+    tools: TOOLS.filter((tool) => !['equipment', 'packing'].includes(tool.key)),
+  },
 ] as const;

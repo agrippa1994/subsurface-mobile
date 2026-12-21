@@ -37,7 +37,7 @@ import {
   listDiveSites,
 } from '../../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
-import { equipmentBook, saveEquipment, toNativePath } from '@/lib/logbook-file';
+import { equipmentBook, saveEquipment, savePacking, toNativePath } from '@/lib/logbook-file';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
 import { MCP_DEFAULT_PORT } from '@/models/mcp/address';
@@ -105,6 +105,17 @@ function requestBook(epoch: number, session: number): McpLogbook {
     },
     canWrite,
     equipment: equipmentBook,
+    packing: {
+      read: equipmentBook,
+      newId: () => uuid.v4(),
+      async save(expected, packing) {
+        check();
+        const book = equipmentBook();
+        if (book.revision !== expected) throw Error('Logbook changed. Refresh and retry.');
+        await savePacking(book, packing, check);
+        await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      },
+    },
     readAttachment,
     async uploadAttachment(args) {
       if (state.status !== 'running') throw Error('MCP server stopped');

@@ -188,6 +188,7 @@ export type EquipmentBook = {
   id: string;
   attachments: string[];
   items: Equipment[];
+  packing: import('./packing').Packing[];
   configurations: Configuration[];
 };
 
@@ -195,15 +196,23 @@ const METADATA = ['manifest.json', 'equipment.json', 'configurations.json'] as c
 
 /** Equipment metadata, decoded and validated. Payloads are never read. */
 export function equipmentBook(): EquipmentBook {
-  const [m, equipment, configurations] = METADATA.map((name) => new File(active(), name).bytesSync());
+  return readEquipment().book;
+}
+function readEquipment() {
+  const [m, equipment, configurations] = METADATA.map((name) =>
+    new File(active(), name).bytesSync(),
+  );
   const { id, paths } = manifest(m);
-  return {
-    revision: [m, equipment, configurations].map((bytes) => strFromU8(bytes)).join('\0'),
+  const revisionFor = (bytes: Uint8Array) =>
+    [m, equipment, bytes].map((value) => strFromU8(value)).join('\0');
+  const book: EquipmentBook = {
+    revision: revisionFor(configurations),
     id,
     attachments: paths.filter((path) => path.startsWith('attachments/')),
     items: decodeEquipment(equipment, paths),
-    configurations: decodeConfigurations(configurations),
+    ...decodeConfigurations(configurations),
   };
+  return { book, revisionFor };
 }
 
 const OWNED_ATTACHMENT = /^attachments\/(equipment|receipts)\//;
@@ -239,7 +248,7 @@ export function saveEquipment(
     const union = [...current.attachments, ...additions];
     // Validate everything, sizes included, before the first byte is written.
     const equipment = encodeEquipment(next.items);
-    const configurations = encodeConfigurations(next.configurations);
+    const configurations = encodeConfigurations(next.configurations, current.packing);
     const finalManifest = encodeManifest(current.id, final);
     const unionManifest = encodeManifest(current.id, union);
     decodeEquipment(equipment, manifest(finalManifest).paths);
@@ -250,7 +259,11 @@ export function saveEquipment(
       const source = added[path] ?? new File(active(), path);
       if (source.exists) total += source.size ?? 0;
     }
-    total += equipment.length + configurations.length - sizeOf('equipment.json') - sizeOf('configurations.json');
+    total +=
+      equipment.length +
+      configurations.length -
+      sizeOf('equipment.json') -
+      sizeOf('configurations.json');
     if (total > limit) throw new Error('Backup size limit');
 
     const copied: File[] = [];
@@ -303,4 +316,28 @@ function recoverMetadata() {
     if (file.exists) next.delete();
     else next.moveSync(file);
   }
+}
+
+// Checking an item must never rewrite the inventory or collect attachments.
+export function savePacking(
+  base: EquipmentBook,
+  packing: import('./packing').Packing[],
+  beforeWrite?: () => void,
+) {
+  return storageQueue(async () => {
+    beforeWrite?.();
+    const { book: current, revisionFor } = readEquipment();
+    if (current.revision !== base.revision) throw Error('Logbook changed');
+    const bytes = encodeConfigurations(current.configurations, packing);
+    const decoded = decodeConfigurations(bytes);
+    const total = [
+      'manifest.json',
+      'equipment.json',
+      'logbook.ssrf',
+      ...current.attachments,
+    ].reduce((n, path) => n + sizeOf(path), bytes.length);
+    if (total > limit) throw Error('Backup size limit');
+    replaceFile('configurations.json', bytes);
+    return { ...current, ...decoded, revision: revisionFor(bytes) };
+  });
 }

@@ -26,6 +26,7 @@ import {
 } from '../dive-basics';
 
 import { defineTool, field, integer, type McpLogbook, type McpTool } from './tool';
+import { packingTools } from './packing-tools';
 import { equipmentTools } from './equipment-tools';
 export { READ_ONLY, type McpLogbook, type McpTool, type ToolOutput } from './tool';
 
@@ -367,6 +368,7 @@ export const MCP_TOOLS: readonly McpTool[] = [
   getStatistics,
   listDiveSites,
   exportDiveCsv,
+  ...packingTools,
   ...equipmentTools,
   editDive,
 ];

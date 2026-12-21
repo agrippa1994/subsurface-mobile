@@ -111,6 +111,8 @@ describe('MCP over HTTP', () => {
       'get_statistics',
       'list_dive_sites',
       'export_dive_csv',
+      'list_packing',
+      'edit_packing',
       'list_equipment',
       'create_equipment',
       'update_equipment',
@@ -132,6 +134,7 @@ describe('MCP over HTTP', () => {
       expect(tool.inputSchema.type).toBe('object');
       expect(tool.annotations.readOnlyHint).toBe(
         ![
+          'edit_packing',
           'create_equipment',
           'update_equipment',
           'add_equipment_service',
@@ -276,4 +279,74 @@ it('refuses writes while read-only', async () => {
   });
   expect(reply.json.result.isError).toBe(true);
   expect(reply.json.result.content[0].text).toContain('Editing is disabled');
+});
+
+it('gates packing edits and rejects stale progress updates', async () => {
+  const { packingTools } = await import('./packing-tools');
+  const read = packingTools.find((t) => t.name === 'list_packing')!;
+  const edit = packingTools.find((t) => t.name === 'edit_packing')!;
+  let packing: import('@/lib/packing').Packing[] = [];
+  let revision = 'v';
+  const book = {
+    ...stub,
+    canWrite: () => true,
+    packing: {
+      read: () => ({ revision, packing, items: [], configurations: [] }),
+      newId: () => 'trip',
+      async save(_: string, next: typeof packing) {
+        packing = next;
+        revision += '+';
+      },
+    },
+  };
+  const token = async () => ((await read.call({}, book)) as { revision: string }).revision;
+  const args = { action: 'trip', name: 'Sea', text: '• Boots', revision: await token() };
+  const denied = await rpc({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'tools/call',
+    params: { name: 'edit_packing', arguments: args },
+  });
+  expect(denied.json.result.content[0].text).toContain('Editing is disabled');
+  await edit.call(args, book);
+  const check = { action: 'check', id: 'trip', index: 0, packed: true, revision: args.revision };
+  await expect(edit.call(check, book)).rejects.toThrow('Refresh');
+  await edit.call({ ...check, revision: await token() }, book);
+  expect(packing[0].lines[0].packed).toBe(true);
+});
+
+it('uses the same packing order and linked upgrade as the app and rejects unrelated fields', async () => {
+  const {
+    packingTools: [read, edit],
+  } = await import('./packing-tools');
+  const { paste, applyPacking, propose } = await import('@/lib/packing');
+  const line = { ...paste('Mask', 'Carry-on')[0], packed: true };
+  const trip = { id: 'sea', name: 'Sea', template: false, lines: [line] };
+  const lists = [{ ...trip, id: 'other' }, trip];
+  let stored = lists;
+  const book = {
+    ...stub,
+    packing: {
+      read: () => ({
+        revision: 'v',
+        packing: lists,
+        items: [{ id: 'm', name: 'Mask' }],
+        configurations: [],
+      }),
+      newId: () => 'unused',
+      async save(_: string, next: typeof lists) {
+        stored = next;
+      },
+    },
+  };
+  const { revision } = (await read.call({}, book)) as { revision: string };
+  const args = { action: 'edit', id: 'sea', gear: ['m'], revision };
+  await expect(edit.call({ ...args, index: 0 }, book)).rejects.toThrow('Unexpected');
+  await expect(read.call({}, stub)).rejects.toThrow('unavailable');
+  await edit.call(args, book);
+  const preview = propose(trip.lines, [{ ...paste('Mask')[0], gear: 'm' }]);
+  expect(stored).toEqual(
+    applyPacking(lists, { kind: 'save', list: { ...trip, lines: preview.lines } }),
+  );
+  expect(stored[1].lines[0]).toEqual({ ...line, gear: 'm' });
 });

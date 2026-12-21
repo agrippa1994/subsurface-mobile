@@ -17,6 +17,7 @@ import {
   exportBackup,
   equipmentBook,
   saveEquipment,
+  savePacking,
   isBackup,
   readBackup,
   ensureLogbook,
@@ -201,4 +202,27 @@ it('finishes or discards a metadata replacement cut short', async () => {
   ensureLogbook();
   expect(existsSync(join(dir, 'equipment.json.next'))).toBe(false);
   expect(equipmentBook().items).toEqual([{ id, name: 'Promoted' }]);
+});
+
+it('protects packing writes and retains trips through inventory edits', async () => {
+  migrate();
+  const book = equipmentBook();
+  const packing = [
+    {
+      id: book.id,
+      name: 'Sea',
+      template: false,
+      lines: [{ label: 'Boots', gear: book.id, section: 'Suit', packed: true }],
+    },
+  ];
+  await expect(
+    savePacking(book, packing, () => {
+      throw Error('locked');
+    }),
+  ).rejects.toThrow('locked');
+  const committed = await savePacking(book, packing);
+  expect(committed).toEqual(equipmentBook());
+  await expect(savePacking(book, [])).rejects.toThrow('changed');
+  await saveEquipment(equipmentBook(), { items: [], configurations: [] });
+  expect(equipmentBook().packing).toEqual(packing);
 });

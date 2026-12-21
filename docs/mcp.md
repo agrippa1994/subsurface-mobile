@@ -93,3 +93,19 @@ renumber. The tool schema gives units and bounds. Only supplied fields change.
 The tags array replaces ordinary tags only. Profile dimensions and duration
 are editable only on manual dives. Gas, weights, media and computer records
 are outside this tool. Equipment inventory changes are outside dive undo.
+
+## Packing lists
+
+Use list_packing for the ordered templates, trips, line indices (zero based),
+packed counts and revision. Use list_equipment for inventory and configuration
+IDs. Every edit_packing call requires editing permission and the revision from
+a fresh list_packing read. Refresh after every write. If the revision changed,
+review the current rows before retrying.
+
+- Use action template or trip with name and optional templates, configurations
+  and gear arrays of IDs, multiline text and section. Only selected sources
+  are copied. For example, pass {"action":"trip","name":"Adria","templates":["BASE_ID","NEOPRENE_ID"],"text":"Passport\nTickets","revision":"REV"} with actual IDs and revision.
+- Use edit with id to rename or append the same sources. Use remove with id
+  and index to remove a row. To replace a row, remove it and append its replacement.
+- Use check with id, index and packed true or false. Use reset with id and
+  confirm true to clear a trip. Use duplicate with id and name for a fresh copy.
