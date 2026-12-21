@@ -9,7 +9,11 @@ import { uuid } from 'expo';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { HeaderAction } from '@/components/header-action';
-import { FormSection as Section, FormField as Field, FormButtonRow as Row } from '@/components/form';
+import {
+  FormSection as Section,
+  FormField as Field,
+  FormButtonRow as Row,
+} from '@/components/form';
 import { t } from '@/i18n';
 import { saveEquipment, type EquipmentBook } from '@/lib/logbook-file';
 import type { Configuration } from '@/lib/portable';
@@ -28,7 +32,7 @@ export function ItemChoices({
 }) {
   const router = useRouter();
   return (
-    <Section title={t('gear.title')}>
+    <Section title={`${t('gear.title')} · ${selected.length} / ${book.items.length}`}>
       {book.items.map((item) => (
         <Entry
           key={item.id}

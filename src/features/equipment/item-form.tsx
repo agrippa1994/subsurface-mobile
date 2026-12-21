@@ -224,6 +224,8 @@ export function ItemForm({
       <Section>
         <Field
           label={t('gear.name')}
+          autoFocus={mode === 'create'}
+          returnKeyType="done"
           value={item.name}
           onChangeText={(name) => setItem({ ...item, name })}
         />
@@ -245,7 +247,10 @@ export function ItemForm({
       <Section title={t('gear.section.details')}>
         <OptionField
           value={item.status ?? 'owned'}
-          options={statuses.map((status) => ({ value: status, label: statusLabel({ ...item, status }) }))}
+          options={statuses.map((status) => ({
+            value: status,
+            label: statusLabel({ ...item, status }),
+          }))}
           onChange={(status) => setItem({ ...item, status })}
         />
         <AttributeFields
@@ -254,6 +259,7 @@ export function ItemForm({
           change={setItem}
         />
       </Section>
+      <ServiceFields item={item} change={setItem} />
       <Section title={t('gear.section.purchase')}>
         <AttributeFields keys={['purchase', 'price', 'currency']} item={item} change={setItem} />
         {receiptPaths(item).map((path, i) => (
@@ -270,7 +276,6 @@ export function ItemForm({
       <Section title={t('gear.section.notes')}>
         <AttributeFields keys={['notes']} item={item} change={setItem} />
       </Section>
-      <ServiceFields item={item} change={setItem} />
       <Section footer={defaultsOpen ? t('gear.section.defaultsFooter') : undefined}>
         <Row
           label={t('gear.section.defaults')}
@@ -284,4 +289,3 @@ export function ItemForm({
     </>
   );
 }
-

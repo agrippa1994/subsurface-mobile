@@ -16,7 +16,10 @@ export type Tool = {
 };
 
 /** A tool whose words are looked up when read. */
-function tool(key: 'equipment' | 'planner' | 'gas' | 'nitrox' | 'surfaceGf', rest: Omit<Tool, 'key' | 'title' | 'summary'> & { key: string }): Tool {
+function tool(
+  key: 'equipment' | 'planner' | 'gas' | 'nitrox' | 'surfaceGf',
+  rest: Omit<Tool, 'key' | 'title' | 'summary'> & { key: string },
+): Tool {
   return {
     ...rest,
     get title() {
@@ -51,3 +54,8 @@ export const TOOLS: readonly Tool[] = [
     href: '/tools/surface-gf',
   }),
 ];
+
+export const toolGroups = [
+  { title: 'gear.inventory', tools: TOOLS.filter((tool) => tool.key === 'equipment') },
+  { title: 'ui.planning', tools: TOOLS.filter((tool) => tool.key !== 'equipment') },
+] as const;

@@ -3,11 +3,12 @@
 // assignment.
 
 import { useState } from 'react';
-import { Text } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { SymbolView } from '@/components/symbol';
 import { HeaderAction } from '@/components/header-action';
-import { OptionField, FormSection as Section, FormButtonRow as Row } from '@/components/form';
+import { FormSection as Section, FormButtonRow as Row } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import type { EquipmentBook } from '@/lib/logbook-file';
@@ -29,7 +30,9 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
   }));
   const dueCount = rows.filter((r) => !r.inactive && r.due).length;
   const visible = rows
-    .filter((r) => (group === 'archive' ? r.inactive : !r.inactive && (group === 'active' || r.due)))
+    .filter((r) =>
+      group === 'archive' ? r.inactive : !r.inactive && (group === 'active' || r.due),
+    )
     .sort((a, b) => a.item.name.localeCompare(b.item.name));
   const names = new Map(book.items.map((i) => [i.id, i.name]));
   const create = () => router.push(equipmentHref({ kind: 'create' }));
@@ -38,15 +41,41 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
     <>
       <HeaderAction icon="plus" label={t('gear.add')} onPress={create} />
       {book.items.length > 0 && (
-        <OptionField
-          value={group}
-          options={[
-            { value: 'active', label: t('gear.filter.active') },
-            { value: 'due', label: t('gear.filter.due', { count: dueCount }) },
-            { value: 'archive', label: t('gear.filter.archive') },
-          ]}
-          onChange={setGroup}
-        />
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {(['active', 'due', 'archive'] as const).map((key) => {
+            const selected = key === group;
+            const count =
+              key === 'due'
+                ? dueCount
+                : rows.filter((r) => r.inactive === (key === 'archive')).length;
+            const color =
+              key === 'due' && count ? theme.warning : selected ? theme.accent : theme.text;
+            return (
+              <Pressable
+                key={key}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => setGroup(key)}
+                style={({ pressed }) => ({
+                  flex: 1,
+                  alignItems: 'center',
+                  paddingVertical: 12,
+                  gap: 4,
+                  borderRadius: 16,
+                  backgroundColor: selected ? theme.backgroundSelected : theme.backgroundElement,
+                  borderWidth: 1,
+                  borderColor: selected ? theme.accent : 'transparent',
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Text style={{ color, fontSize: 24, fontWeight: '700' }}>{count}</Text>
+                <Text style={{ color, fontSize: 13, textAlign: 'center' }}>
+                  {key === 'due' ? t('gear.serviceDue') : t(`gear.filter.${key}`)}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       )}
       <Section title={t('gear.inventory')}>
         {visible.map(({ item, due }) => (
@@ -61,13 +90,27 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
           />
         ))}
         {!visible.length && (
-          <Text style={{ color: theme.textSecondary, fontSize: 16 }}>
-            {t(`gear.empty.${group}`)}
-          </Text>
+          <View style={{ alignItems: 'center', padding: 16, gap: 12 }}>
+            <SymbolView
+              name={group === 'due' ? 'checkmark.circle.fill' : 'bag.fill'}
+              size={42}
+              tintColor={theme.accent}
+            />
+            <Text
+              style={{
+                color: theme.textSecondary,
+                fontSize: 16,
+                lineHeight: 22,
+                textAlign: 'center',
+              }}
+            >
+              {t(`gear.empty.${group}`)}
+            </Text>
+          </View>
         )}
         {group === 'active' && <Row label={t('gear.add')} onPress={create} />}
       </Section>
-      <Section title={t('gear.configurations')}>
+      <Section title={`${t('gear.configurations')} · ${book.configurations.length}`}>
         {book.configurations.map((c) => (
           <Entry
             key={c.id}

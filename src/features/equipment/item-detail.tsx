@@ -56,6 +56,11 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
           {item.name}
         </Text>
         <Text style={{ color: theme.textSecondary, fontSize: 16 }}>{describe(item)}</Text>
+        {u.due && (
+          <Text style={{ color: theme.warning, fontWeight: '600', fontSize: 16 }}>
+            {t('gear.serviceDue')}
+          </Text>
+        )}
       </View>
       <Photos item={item} />
       <Section title={t('gear.section.usage')}>
@@ -75,11 +80,6 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
         )}
       </Section>
       <Section title={t('gear.section.service')}>
-        {u.due && (
-          <Text style={{ color: theme.warning, fontWeight: '600', fontSize: 16 }}>
-            {t('gear.serviceDue')}
-          </Text>
-        )}
         <Fact label={t('gear.service.next')} value={dateLabel(item.due)} />
         <Fact label={t('gear.service.interval')} value={item.interval} />
         {history.map((s, j) => (
