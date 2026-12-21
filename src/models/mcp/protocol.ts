@@ -109,6 +109,7 @@ export function createMcpHandler(
       throw new RpcError(INVALID_PARAMS, '"arguments" must be an object');
     }
     try {
+      logbook.assertSession();
       if (tool.write && !logbook.canWrite())
         throw new Error('Editing is disabled. Enable Allow edits in MCP server settings.');
       const output = await tool.call(args as Record<string, unknown>, logbook);

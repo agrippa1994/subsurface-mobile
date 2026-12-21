@@ -16,6 +16,8 @@ import {
   resolveDefaults,
   type DefaultField,
 } from '@/models/gear';
+import { Entry, describe, photoPaths } from './ui';
+import { GearAction } from './action';
 import { useGear } from './data';
 
 export function GearPicker({
@@ -59,7 +61,7 @@ export function GearPicker({
   return (
     <FormSection title={t('gear.title')}>
       {previous.some((id) => !selected.has(id)) && (
-        <Row
+        <GearAction
           label={t('gear.picker.previous')}
           onPress={() => add([...new Set([...ids, ...previous])])}
         />
@@ -73,10 +75,13 @@ export function GearPicker({
         />
       ))}
       {data.items.filter(visible).map((item) => (
-        <Row
+        <Entry
           key={item.id}
-          label={item.name}
-          value={selected.has(item.id) ? '✓' : '+'}
+          name={item.name}
+          photo={photoPaths(item)[0]}
+          icon="bag.fill"
+          detail={describe(item)}
+          selected={selected.has(item.id)}
           onPress={() =>
             selected.has(item.id)
               ? change(ids.filter((id) => id !== item.id))

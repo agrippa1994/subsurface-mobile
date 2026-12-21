@@ -12,7 +12,6 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { HeaderAction } from '@/components/header-action';
 import {
-  OptionField,
   FormSection as Section,
   FormField as Field,
   FormButtonRow as Row,
@@ -22,8 +21,11 @@ import { pickAttachment, type Source } from '@/lib/equipment-photo';
 import { saveEquipment, type EquipmentBook } from '@/lib/logbook-file';
 import { queryKeys } from '@/lib/query-keys';
 import { statuses, type Attribute, type Equipment, type Service } from '@/lib/portable';
-import { day } from '@/models/equipment';
+import { localDay } from '@/models/equipment';
 import { Photos, choose, receiptPaths, showError, statusLabel } from './ui';
+import { StatusField } from './status-field';
+import { EquipmentDate } from './equipment-date';
+import { GearAction } from './action';
 
 /** Larger picks are refused before anything is read or copied. */
 const MAX_ATTACHMENT_BYTES = 32 * 1024 * 1024;
@@ -37,11 +39,11 @@ const FIELD: Record<
   manufacturer: {},
   model: {},
   serial: { capitalize: 'characters' },
-  purchase: { keyboard: 'numbers-and-punctuation' },
+  purchase: {},
   price: { keyboard: 'decimal-pad' },
   currency: { capitalize: 'characters' },
   notes: { multiline: true },
-  due: { keyboard: 'numbers-and-punctuation' },
+  due: {},
   interval: { keyboard: 'number-pad' },
   suit: {},
   weight: {},
@@ -59,17 +61,35 @@ function AttributeFields({
   item: Equipment;
   change: (item: Equipment) => void;
 }) {
-  return keys.map((key) => (
-    <Field
-      key={key}
-      label={t(`gear.field.${key}`)}
-      multiline={FIELD[key].multiline}
-      keyboardType={FIELD[key].keyboard ?? 'default'}
-      autoCapitalize={FIELD[key].capitalize ?? 'sentences'}
-      value={item[key] ?? ''}
-      onChangeText={(v) => change({ ...item, [key]: key === 'price' ? decimal(v) : v })}
-    />
-  ));
+  return keys.map((key) => {
+    if (key === 'purchase' || key === 'due') {
+      return (
+        <EquipmentDate
+          optional
+          key={key}
+          label={t(`gear.field.${key}`)}
+          value={item[key] ?? ''}
+          onChange={(date) => {
+            const next = { ...item };
+            if (date) next[key] = date;
+            else delete next[key];
+            change(next);
+          }}
+        />
+      );
+    }
+    return (
+      <Field
+        key={key}
+        label={t(`gear.field.${key}`)}
+        multiline={FIELD[key].multiline}
+        keyboardType={FIELD[key].keyboard ?? 'default'}
+        autoCapitalize={FIELD[key].capitalize ?? 'sentences'}
+        value={item[key] ?? ''}
+        onChangeText={(v) => change({ ...item, [key]: key === 'price' ? decimal(v) : v })}
+      />
+    );
+  });
 }
 
 /** Reminders and history: on the full editor and on its own service screen. */
@@ -88,11 +108,10 @@ function ServiceFields({ item, change }: { item: Equipment; change: (item: Equip
       <Section title={t('gear.section.history')}>
         {services.map((s, index) => (
           <View key={index} style={{ gap: 12 }}>
-            <Field
+            <EquipmentDate
               label={t('gear.service.date')}
-              keyboardType="numbers-and-punctuation"
               value={s.date}
-              onChangeText={(date) => update(index, { date })}
+              onChange={(date) => update(index, { date })}
             />
             <Field
               label={t('gear.service.cost')}
@@ -106,19 +125,20 @@ function ServiceFields({ item, change }: { item: Equipment; change: (item: Equip
               value={s.notes}
               onChangeText={(notes) => update(index, { notes })}
             />
-            <Row
+            <GearAction
               destructive
               label={t('gear.service.remove')}
               onPress={() => change({ ...item, services: services.filter((_, i) => i !== index) })}
             />
           </View>
         ))}
-        <Row
+        <GearAction
+          add
           label={t('gear.service.record')}
           onPress={() =>
             change({
               ...item,
-              services: [...services, { date: day(Date.now() / 1000), cost: '', notes: '' }],
+              services: [...services, { date: localDay(), cost: '', notes: '' }],
             })
           }
         />
@@ -224,6 +244,8 @@ export function ItemForm({
       <Section>
         <Field
           label={t('gear.name')}
+          autoFocus={mode === 'create'}
+          returnKeyType="done"
           value={item.name}
           onChangeText={(name) => setItem({ ...item, name })}
         />
@@ -231,7 +253,8 @@ export function ItemForm({
         {busy ? (
           <ActivityIndicator />
         ) : (
-          <Row
+          <GearAction
+            add
             label={t('gear.photo.add')}
             onPress={() =>
               choose(t('gear.photo.add'), [
@@ -243,9 +266,12 @@ export function ItemForm({
         )}
       </Section>
       <Section title={t('gear.section.details')}>
-        <OptionField
+        <StatusField
           value={item.status ?? 'owned'}
-          options={statuses.map((status) => ({ value: status, label: statusLabel({ ...item, status }) }))}
+          options={statuses.map((status) => ({
+            value: status,
+            label: statusLabel({ ...item, status }),
+          }))}
           onChange={(status) => setItem({ ...item, status })}
         />
         <AttributeFields
@@ -254,6 +280,7 @@ export function ItemForm({
           change={setItem}
         />
       </Section>
+      <ServiceFields item={item} change={setItem} />
       <Section title={t('gear.section.purchase')}>
         <AttributeFields keys={['purchase', 'price', 'currency']} item={item} change={setItem} />
         {receiptPaths(item).map((path, i) => (
@@ -265,12 +292,11 @@ export function ItemForm({
             onPress={() => (added[path] ? detach(path) : undefined)}
           />
         ))}
-        <Row label={t('gear.receipt.add')} onPress={() => attach('receipt')} />
+        <GearAction add label={t('gear.receipt.add')} onPress={() => attach('receipt')} />
       </Section>
       <Section title={t('gear.section.notes')}>
         <AttributeFields keys={['notes']} item={item} change={setItem} />
       </Section>
-      <ServiceFields item={item} change={setItem} />
       <Section footer={defaultsOpen ? t('gear.section.defaultsFooter') : undefined}>
         <Row
           label={t('gear.section.defaults')}
@@ -284,4 +310,3 @@ export function ItemForm({
     </>
   );
 }
-

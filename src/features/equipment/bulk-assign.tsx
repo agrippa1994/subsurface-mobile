@@ -8,7 +8,11 @@ import { useMemo, useState } from 'react';
 import { Alert, FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
-import { FormSection as Section, FormField as Field, FormButtonRow as Row } from '@/components/form';
+import {
+  FormSection as Section,
+  FormField as Field,
+  FormButtonRow as Row,
+} from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import type { EquipmentBook } from '@/lib/logbook-file';
@@ -20,6 +24,7 @@ import { useAssignGear } from '@/queries/logbook-mutations';
 import { getDive } from '../../../modules/ssrf-core/src';
 import { ItemChoices } from './configuration-form';
 import { Entry, Page, diveDateLabel, showError } from './ui';
+import { GearAction } from './action';
 
 const title = (d: DiveSummary) => `#${d.number} · ${diveDateLabel(d.when)} ${d.siteName}`.trim();
 
@@ -119,7 +124,8 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
           ))}
         </Section>
         <Section>
-          <Row
+          <GearAction
+            primary
             label={t('gear.assign.confirm', { count: review.dives.length })}
             onPress={() => {
               if (!assign.isPending)
@@ -135,7 +141,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
                 );
             }}
           />
-          <Row label={t('gear.assign.change')} onPress={() => setReview(null)} />
+          <GearAction label={t('gear.assign.change')} onPress={() => setReview(null)} />
         </Section>
       </Page>
     );
@@ -164,7 +170,11 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
       />
       <Section title={t('gear.assign.selectDives')}>
         <Field label={t('gear.assign.search')} value={search} onChangeText={setSearch} />
-        <Row label={t('gear.assign.review', { count: selected.size })} onPress={startReview} />
+        <GearAction
+          primary
+          label={t('gear.assign.review', { count: selected.size })}
+          onPress={startReview}
+        />
       </Section>
     </View>
   );

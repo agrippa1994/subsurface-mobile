@@ -133,7 +133,7 @@ const ui: typeof en = {
   keptOnThisPhoneAsA: 'Wird auf diesem Telefon als Einstellung gespeichert, nicht im Logbuch.',
   lastSync: 'Letzte Synchronisierung',
   allowMcpEdits: 'Änderungen für diese Sitzung erlauben',
-  letsAnAiAssistantOnA: 'Jeder, der diesen Server erreicht, kann dein Logbuch ohne Passwort lesen. Wenn du Änderungen erlaubst, können auch Tauchgänge und Ausrüstung bearbeitet werden. Nur in vertrauenswürdigen Netzwerken verwenden. Beim Stoppen oder Wiederverbinden werden Änderungen deaktiviert.',
+  letsAnAiAssistantOnA: 'Jeder, der diesen Server erreicht, kann dein Logbuch einschließlich Ausrüstungsfotos und Belegen ohne Passwort lesen. Wenn du Änderungen erlaubst, können auch Tauchgänge und Ausrüstung bearbeitet werden. Nur in vertrauenswürdigen Netzwerken verwenden. Beim Stoppen oder Wiederverbinden werden Änderungen deaktiviert.',
   loadingSsiSiteDetails: 'SSI-Tauchplatzdetails werden geladen',
   loadingDives: 'Tauchgänge werden geladen',
   location: 'Ort',

@@ -39,11 +39,12 @@ export function Page({ children }: { children: React.ReactNode }) {
   const theme = useTheme();
   return (
     <ScrollView
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       contentInsetAdjustmentBehavior="automatic"
       style={{ backgroundColor: theme.background }}
-      contentContainerStyle={{ padding: 16, gap: 18, paddingBottom: 100 }}
+      contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 100 }}
     >
       {children}
     </ScrollView>
@@ -56,7 +57,11 @@ export function statusLabel(item: Equipment): string {
 
 /** Category, make and model, and status: the line under an item's name. */
 export function describe(item: Equipment): string {
-  return [item.category, [item.manufacturer, item.model].filter(Boolean).join(' '), statusLabel(item)]
+  return [
+    item.category,
+    [item.manufacturer, item.model].filter(Boolean).join(' '),
+    statusLabel(item),
+  ]
     .filter(Boolean)
     .join(' · ');
 }
@@ -115,7 +120,7 @@ export function Entry({
         flexDirection: 'row',
         gap: 12,
         alignItems: 'center',
-        minHeight: 44,
+        minHeight: 52,
         opacity: pressed ? 0.55 : 1,
       })}
     >
@@ -126,19 +131,33 @@ export function Entry({
           style={{
             width: 46,
             height: 46,
-            backgroundColor: t.background,
+            backgroundColor: selected ? t.accent : t.background,
             borderRadius: 12,
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <SymbolView name={icon} size={23} tintColor={t.accent} />
+          <SymbolView name={icon} size={23} tintColor={selected ? t.background : t.accent} />
         </View>
       ) : null}
       <View style={{ flex: 1, gap: 3 }}>
         <Text style={{ fontWeight: '600', color: t.text, fontSize: 17 }}>{name}</Text>
         {detail ? <Text style={{ color: t.textSecondary, fontSize: 14 }}>{detail}</Text> : null}
-        {warning ? <Text style={{ color: t.warning, fontWeight: '600' }}>{warning}</Text> : null}
+        {warning ? (
+          <Text
+            style={{
+              color: t.warning,
+              fontWeight: '600',
+              alignSelf: 'flex-start',
+              backgroundColor: t.background,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 8,
+            }}
+          >
+            {warning}
+          </Text>
+        ) : null}
       </View>
       <SymbolView
         name={
@@ -225,10 +244,10 @@ export function Metrics({ stats }: { stats: [string, string][] }) {
   return (
     <View style={{ flexDirection: 'row', gap: 8 }}>
       {stats.map(([value, label]) => (
-        <View key={label} style={{ flex: 1, gap: 4 }}>
+        <View key={label} style={{ flex: 1, gap: 4, alignItems: 'center' }}>
           <Text
             style={{
-              color: t.text,
+              color: t.accent,
               fontSize: 23,
               fontWeight: '600',
               fontVariant: ['tabular-nums'],
@@ -236,7 +255,7 @@ export function Metrics({ stats }: { stats: [string, string][] }) {
           >
             {value}
           </Text>
-          <Text style={{ fontSize: 13, color: t.textSecondary }}>{label}</Text>
+          <Text style={{ fontSize: 13, textAlign: 'center', color: t.textSecondary }}>{label}</Text>
         </View>
       ))}
     </View>
