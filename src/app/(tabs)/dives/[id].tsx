@@ -10,7 +10,9 @@
 // canvas, and a SwiftUI list cannot host one. It still draws the grouped-list
 // look - section titles over rounded cards of separated rows - so it sits
 // next to the native screens without looking off.
-import { equipmentHref, useGear } from '@/features/equipment/data';
+import { equipmentHref, useGear, useGearIndex } from '@/features/equipment/data';
+import { money } from '@/features/equipment/money';
+import { diveEquipmentCosts } from '@/models/equipment';
 import { splitTags } from '@/models/gear';
 import { HeaderAction } from '@/components/header-action';
 import { SymbolView, type SymbolViewProps } from '@/components/symbol';
@@ -802,6 +804,7 @@ function ActionRow({
   symbol,
   label,
   detail,
+  trailing,
   chevron = false,
   disabled = false,
   ...pressable
@@ -809,6 +812,7 @@ function ActionRow({
   symbol: SymbolName;
   label: string;
   detail?: string;
+  trailing?: string;
   chevron?: boolean;
   disabled?: boolean;
 } & Omit<React.ComponentProps<typeof Pressable>, 'children' | 'style'>) {
@@ -834,6 +838,7 @@ function ActionRow({
           <Text style={[styles.detail, { color: theme.textSecondary }]}>{detail}</Text>
         ) : null}
       </View>
+      {trailing ? <Text style={{ color: theme.text }}>{trailing}</Text> : null}
       {chevron ? (
         <SymbolView name="chevron.right" size={13} tintColor={theme.textSecondary} />
       ) : null}
@@ -842,13 +847,16 @@ function ActionRow({
 }
 
 function EquipmentSection({ ids }: { ids: string[] }) {
+  const { data: dives } = useDives();
+  const index = useGearIndex(dives);
   const { data, isPending } = useGear();
   if (isPending) return null;
 
+  const { rows, totals } = diveEquipmentCosts(ids, data?.items ?? [], index);
+
   return (
     <Section title={t('gear.title')}>
-      {ids.map((id) => {
-        const item = data?.items.find((entry) => entry.id === id);
+      {rows.map(({ id, item, cost, currency }) => {
         if (!item) {
           return (
             <Row
@@ -865,13 +873,23 @@ function EquipmentSection({ ids }: { ids: string[] }) {
         return (
           <Link
             key={id}
-            href={equipmentHref({ kind: 'detail', id })}
+            push
+            href={equipmentHref({ kind: 'detail', id: item.id })}
             asChild
           >
-            <ActionRow symbol="bag.fill" label={item.name} detail={detail} chevron />
+            <ActionRow
+              symbol="bag.fill"
+              label={item.name}
+              detail={detail}
+              trailing={money(cost, currency) ?? '—'}
+              chevron
+            />
           </Link>
         );
       })}
+      {Array.from(totals, ([currency, total]) => (
+        <Row key={currency} label={t('gear.usage.totalPerDive')} value={money(total, currency)} />
+      ))}
     </Section>
   );
 }

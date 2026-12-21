@@ -62,10 +62,11 @@ export function parseDestination(params: { mode?: string; id?: string }): Destin
 }
 
 export function equipmentHref(destination: Exclude<Destination, { kind: 'invalid' }>): Href {
-  if (destination.kind === 'inventory') return '/tools/equipment';
+  const pathname = './equipment';
+  if (destination.kind === 'inventory') return pathname;
   const mode = (Object.keys(MODES) as (keyof typeof MODES)[]).find(
     (key) => MODES[key] === destination.kind,
   )!;
   const id = 'id' in destination ? destination.id : undefined;
-  return { pathname: '/tools/equipment', params: { mode, ...(id ? { id } : {}) } };
+  return { pathname, params: { mode, ...(id ? { id } : {}) } };
 }
