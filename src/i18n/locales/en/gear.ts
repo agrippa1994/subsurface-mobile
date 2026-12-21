@@ -96,6 +96,7 @@ export default {
     since: 'Since service',
     first: 'First dive',
     last: 'Last dive',
+    totalPerDive: 'Total per dive',
     costPerDive: 'Cost per dive',
   },
   details: {

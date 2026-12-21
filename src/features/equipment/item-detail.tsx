@@ -13,6 +13,7 @@ import type { Equipment } from '@/lib/portable';
 import { usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
 import { equipmentHref } from './data';
+import { money } from './money';
 import {
   Entry,
   Fact,
@@ -26,11 +27,6 @@ import {
   showError,
 } from './ui';
 import { GearAction } from './action';
-
-const money = (amount: string | number | null | undefined, currency?: string) =>
-  amount === null || amount === undefined || amount === ''
-    ? undefined
-    : [typeof amount === 'number' ? amount.toFixed(2) : amount, currency].filter(Boolean).join(' ');
 
 function hours(seconds: number) {
   return Math.floor(seconds / 3600) + ':' + String(Math.floor(seconds / 60) % 60).padStart(2, '0');

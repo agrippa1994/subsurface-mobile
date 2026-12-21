@@ -97,6 +97,7 @@ const gear: typeof en = {
     since: 'Seit Wartung',
     first: 'Erster Tauchgang',
     last: 'Letzter Tauchgang',
+    totalPerDive: 'Gesamt pro Tauchgang',
     costPerDive: 'Kosten pro Tauchgang',
   },
   details: {

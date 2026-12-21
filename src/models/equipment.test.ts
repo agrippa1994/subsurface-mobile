@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 import { it, expect } from 'vitest';
 import type { DiveSummary } from '@/models';
-import { localDay, usage } from './equipment';
+import { diveEquipmentCosts, localDay, usage } from './equipment';
 import { snapshot } from '@/lib/portable';
 import { applyConfiguration, indexGear } from './gear';
 
@@ -58,4 +58,35 @@ it.each([
   const date = new Date(instant);
   date.getTimezoneOffset = () => offset;
   expect(localDay(date)).toBe(expected);
+});
+
+it('groups per-dive costs by normalized currency and retains missing equipment in order', () => {
+  const ids = ['wing', 'mask', 'missing', 'fins', 'boots', 'hood'];
+  const items = [
+    { ...item, id: 'wing', currency: ' eur ' },
+    { id: 'mask', name: 'Mask', price: '10', currency: 'EUR' },
+    { id: 'fins', name: 'Fins', price: '25', currency: 'usd' },
+    { id: 'boots', name: 'Boots', price: '8', currency: ' ' },
+    { id: 'hood', name: 'Hood', price: '4', currency: ' £ ' },
+  ];
+  const dive = { when: 1700000000, durationSec: 900 } as DiveSummary;
+  const index = new Map(ids.map((key) => [key, key === 'wing' ? [dive, dive] : [dive]]));
+  const { rows, totals } = diveEquipmentCosts(ids, items, index);
+  expect(rows.map((row) => row.id)).toEqual(ids);
+  expect(rows.map((row) => row.cost)).toEqual([60, 10, null, 25, 8, 4]);
+  expect(rows[2].item).toBeUndefined();
+  expect(Object.fromEntries(totals)).toEqual({ EUR: 70, USD: 25, '': 8, '£': 4 });
+});
+
+it('distinguishes explicit zero prices and service costs from missing costs and usage', () => {
+  const index = new Map([[id, [{ when: 1700000000, durationSec: 900 } as DiveSummary]]]);
+  const free = { id, name: 'Gift', price: '0', currency: 'eur' };
+  const blank = { ...free, price: '' };
+  const service = { date: '2026-01-02', cost: '0.00', notes: '' };
+  expect(usage(free, index).costPerDive).toBe(0);
+  expect(usage({ ...blank, services: [service] }, index).costPerDive).toBe(0);
+  expect(usage({ ...blank, services: [{ ...service, cost: '' }] }, index).costPerDive).toBeNull();
+  expect(usage(free, new Map()).costPerDive).toBeNull();
+  expect(diveEquipmentCosts([id], [free], index).totals.get('EUR')).toBe(0);
+  expect(diveEquipmentCosts([id], [blank], index).totals.size).toBe(0);
 });
