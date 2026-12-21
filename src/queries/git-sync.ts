@@ -16,7 +16,6 @@ import {
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { strFromU8 } from 'fflate';
 import * as Device from 'expo-device';
 import { File, Paths } from 'expo-file-system';
 
@@ -43,7 +42,7 @@ import {
   type Remote,
 } from '../../modules/git-sync/src';
 import { additionalFiles, compatible, gitManifest, remoteSnapshot } from '@/lib/git/managed';
-import { limit, type Snapshot } from '@/lib/portable';
+import { emptyMetadata, limit, type Snapshot } from '@/lib/portable';
 import { readSnapshot, restore, stage, storageQueue, toNativePath } from '@/lib/logbook-file';
 import { holdingHistory } from '@/lib/logbook-history';
 import { flush, schedulePersist } from '@/lib/logbook-persist';
@@ -318,14 +317,6 @@ function removeSyncFile(path: string) {
 
 function emptyBook(files: Snapshot) {
   return listDives().length === 0 && listDiveSites().length === 0 && emptyMetadata(files);
-}
-
-function emptyMetadata(files: Snapshot) {
-  return (
-    Object.keys(files).length === 4 &&
-    !JSON.parse(strFromU8(files['equipment.json'])).items.length &&
-    !JSON.parse(strFromU8(files['configurations.json'])).configurations.length
-  );
 }
 
 export function syncDeps(client: QueryClient): SyncDeps {

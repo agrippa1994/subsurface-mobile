@@ -15,8 +15,7 @@ import { inputSchema, parseArgs, ToolArgumentError, type Args, type Params } fro
 type Awaitable<T> = T | Promise<T>;
 
 export type UploadResult =
-  | { uploadId: string; nextOffset: number }
-  | { equipmentId: string; path: string; size: number };
+  { uploadId: string; nextOffset: number } | { equipmentId: string; path: string; size: number };
 export type AttachmentRead = {
   path: string;
   size: number;
@@ -43,6 +42,16 @@ export type McpLogbook = {
     id: string,
     path: string,
   ): Promise<{ equipmentId: string; path: string; deleted: boolean }>;
+  packing?: {
+    read(): {
+      revision: string;
+      packing: import('@/lib/packing').Packing[];
+      items: Equipment[];
+      configurations: Configuration[];
+    };
+    newId(): string;
+    save(revision: string, packing: import('@/lib/packing').Packing[]): Promise<void>;
+  };
   equipment(): { items: Equipment[]; configurations: Configuration[] };
   saveItem(fields: Partial<Equipment>, id?: string): Promise<Equipment>;
   editDives(changes: { id: number; patch: DivePatch }[]): Promise<Dive[]>;

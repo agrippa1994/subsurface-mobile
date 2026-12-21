@@ -1,3 +1,4 @@
+import type { Packing } from './packing';
 // AI-generated (Codex)
 import { strFromU8, strToU8, zipSync } from 'fflate';
 
@@ -147,10 +148,13 @@ export function manifest(bytes: Uint8Array) {
   return { id: m.id as string, paths };
 }
 
-function rows(bytes: Uint8Array, key: 'items' | 'configurations'): Identity[] {
+function rows(bytes: Uint8Array, key: 'items' | 'configurations') {
   check(bytes && bytes.length <= 8 * 1024 * 1024);
   const data = JSON.parse(strFromU8(bytes));
-  fields(data, ['version', key]);
+  if (key === 'configurations' && 'packing' in data) {
+    fields(data, ['version', key, 'packing']);
+    validatePacking(data.packing);
+  } else fields(data, ['version', key]);
   check(data.version === 1 && Array.isArray(data[key]));
   const ids = new Set<string>();
   for (const row of data[key]) {
@@ -163,19 +167,20 @@ function rows(bytes: Uint8Array, key: 'items' | 'configurations'): Identity[] {
     );
     ids.add(row.id);
   }
-  return data[key];
+  return { rows: data[key] as Identity[], packing: (data.packing ?? []) as Packing[] };
 }
 
 /** equipment.json, checked against the attachment paths the manifest declares. */
 export function decodeEquipment(bytes: Uint8Array, paths: readonly string[]): Equipment[] {
-  const items = rows(bytes, 'items') as Equipment[];
+  const items = rows(bytes, 'items').rows as Equipment[];
   for (const item of items) validateEquipment(item, paths);
   return items;
 }
 
 /** configurations.json. Item ids may name items this logbook no longer has. */
-export function decodeConfigurations(bytes: Uint8Array): Configuration[] {
-  const configs = rows(bytes, 'configurations') as Configuration[];
+export function decodeConfigurations(bytes: Uint8Array) {
+  const { rows: entries, packing } = rows(bytes, 'configurations');
+  const configs = entries as Configuration[];
   for (const row of configs) {
     fields(row, ['id', 'name', 'itemIds']);
     check(
@@ -184,7 +189,7 @@ export function decodeConfigurations(bytes: Uint8Array): Configuration[] {
         new Set(row.itemIds).size === row.itemIds.length,
     );
   }
-  return configs;
+  return { configurations: configs, packing };
 }
 
 export function validate(files: Snapshot) {
@@ -203,9 +208,10 @@ export function validate(files: Snapshot) {
 export function encodeEquipment(items: Equipment[]) {
   return json({ version: 1, items: sorted(items) });
 }
-export function encodeConfigurations(configurations: Configuration[]) {
+export function encodeConfigurations(configurations: Configuration[], packing: Packing[] = []) {
   return json({
     version: 1,
+    ...(packing.length ? { packing } : {}),
     configurations: sorted(configurations).map(({ id, name, itemIds }) => ({
       id,
       name,
@@ -304,4 +310,43 @@ export function unarchive(bytes: Uint8Array): Snapshot {
   }
   validate(files);
   return files;
+}
+
+export function validatePacking(lists: Packing[]) {
+  check(Array.isArray(lists));
+  const ids = new Set<string>();
+  const validId = (v: string) => typeof v === 'string' && uuid.test(v);
+  for (const list of lists) {
+    fields(list, ['id', 'name', 'template', 'lines']);
+    check(
+      validId(list.id) &&
+        !ids.has(list.id) &&
+        typeof list.name === 'string' &&
+        list.name.trim() &&
+        typeof list.template === 'boolean' &&
+        Array.isArray(list.lines),
+    );
+    ids.add(list.id);
+    for (const l of list.lines) {
+      fields(l, ['label', 'section', 'packed', ...('gear' in l ? ['gear'] : [])]);
+      check(
+        typeof l.label === 'string' &&
+          l.label.trim() &&
+          typeof l.section === 'string' &&
+          typeof l.packed === 'boolean' &&
+          !(list.template && l.packed) &&
+          (!('gear' in l) || validId(l.gear!)),
+      );
+    }
+  }
+}
+
+export function emptyMetadata(files: Snapshot) {
+  if (Object.keys(files).length !== 4) return false;
+  const { configurations, packing } = decodeConfigurations(files['configurations.json']);
+  return (
+    !configurations.length &&
+    !packing.length &&
+    !decodeEquipment(files['equipment.json'], []).length
+  );
 }

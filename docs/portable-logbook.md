@@ -143,3 +143,29 @@ The test builds the Objective-C bridge against host libgit2 and uses disposable
 bare repositories, the native SSRF host and filesystem-backed device directories.
 It skips on other platforms or when libgit2 headers are unavailable. Local
 transport bypasses SSH authentication. No user repositories or keys are used.
+
+## Packing lists
+
+In Tools → Packing lists, create a template and paste one item per line. Common
+bullets, checkbox marks and numbered prefixes are removed. A section applies
+to the next batch. Use Paste from clipboard for a whole list, or type lines and tap Add to list.
+Choose Start a trip on a template, or open New trip. Select templates,
+configurations or gear in the picker. Review the merged count and tap Add to list. For example, add Base and Neoprene and leave Dry Suit unselected.
+Remove any unwanted rows in the preview. Save includes pending pasted text.
+
+Trips store snapshots. Checking, editing or resetting one never changes its
+sources. Duplicate starts an unchecked copy. Reset and deletion ask first.
+Hide packed only changes the current view. The More actions menu contains
+Edit, Duplicate, Reset and Delete.
+
+Version 1 configurations.json accepts an optional packing array, omitted when
+empty. Each entry has a UUID id, name, template boolean and ordered lines.
+Lines have label, section, packed and optionally a gear UUID. The saved label
+survives inventory changes and missing IDs. Templates always store packed as
+false. Identical gear IDs merge, distinct IDs survive shared names, and a
+single matching gear ID links an existing text row in place, keeping its
+check state and section. Resolve ambiguous links or colliding names before saving.
+Clipboard and typed additions share the same pending batch. Picking a template
+leaves that batch editable. Back navigation asks before discarding changes. ZIP and Git carry
+the same metadata. Older clients with strict schemas cannot read books with
+this extension. Standalone SSRF files do not carry packing data.

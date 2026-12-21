@@ -1,0 +1,65 @@
+appId: ${APP_ID}
+name: Compose, discard, pack, reopen and duplicate a trip
+---
+# English test build with a loaded logbook. Keep developer overlays off the header.
+- launchApp
+- tapOn: "Tools"
+- tapOn: "Packing lists.*"
+- evalScript: ${output.run = Date.now().toString()}
+- tapOn: ".*New template"
+- tapOn: "Template name"
+- inputText: "Base ${output.run}"
+- tapOn: "Paste items, one per line.*"
+- inputText: "- Mask"
+- pressKey: Enter
+- inputText: "[ ] Fins"
+- tapOn: "Save"
+- assertVisible: "Base ${output.run}, 2 Items"
+- tapOn: ".*New trip"
+- tapOn: "Trip name"
+- inputText: "Sea ${output.run}"
+- hideKeyboard
+- tapOn: "Templates, .*"
+- tapOn: "Search"
+- inputText: "${output.run}"
+- hideKeyboard
+- tapOn: "Base ${output.run}, 2"
+- tapOn: "Cancel"
+- assertVisible: ".*Preview · 0.*"
+- tapOn: "Templates, .*"
+- tapOn: "Search"
+- inputText: "${output.run}"
+- hideKeyboard
+- tapOn: "Base ${output.run}, 2"
+- tapOn: "Add to list"
+- copyTextFrom: "Mask"
+- tapOn: "Paste items, one per line.*"
+- pasteText
+- pressKey: Enter
+- inputText: "- Gloves"
+# Deliberately leave the keyboard open when saving.
+- tapOn: "Save"
+- assertVisible: "0 / 3 packed"
+- tapOn: "Mask"
+- assertVisible: "1 / 3 packed"
+- tapOn: "Add items"
+- tapOn: "Paste items, one per line.*"
+- inputText: "Unwanted"
+- hideKeyboard
+- back
+- tapOn: "(?i)discard"
+- assertNotVisible: "Unwanted"
+- back
+- tapOn: "Sea ${output.run}, 1 / 3 packed"
+- assertVisible: "1 / 3 packed"
+- tapOn: "More actions"
+- tapOn: "Duplicate"
+- tapOn: "Save"
+- assertVisible: "0 / 3 packed"
+- back
+- back
+- assertVisible: "Sea ${output.run}, 1 / 3 packed"
+- tapOn: "Base ${output.run}, 2 Items"
+- assertVisible: "Mask"
+- assertVisible: "Fins"
+- assertNotVisible: "Gloves"
