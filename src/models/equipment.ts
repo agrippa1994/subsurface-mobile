@@ -9,6 +9,11 @@ import type { GearIndex } from './gear';
 
 export const day = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
+// Device instants use local dates. Stored dives already encode wall time as UTC.
+export function localDay(date = new Date()) {
+  return day(date.getTime() / 1000 - date.getTimezoneOffset() * 60);
+}
+
 export type Usage = {
   /** Newest first. */
   linked: readonly DiveSummary[];
@@ -18,7 +23,7 @@ export type Usage = {
   due: boolean;
 };
 
-export function usage(item: Equipment, index: GearIndex, today = day(Date.now() / 1000)): Usage {
+export function usage(item: Equipment, index: GearIndex, today = localDay()): Usage {
   const linked = index.get(item.id.toLowerCase()) ?? [];
   const services = item.services ?? [];
   const last = services

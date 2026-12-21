@@ -7,32 +7,12 @@
 // ./args. The data source is the `McpLogbook` interface rather than the module
 // itself, so the vitest suite drives the same tools through the host binary.
 
-import type {
-  CsvExportOptions,
-  CsvFormat,
-  Dive,
-  DivePatch,
-  DiveSite,
-  DiveSummary,
-  GradientFactors,
-  StatsFilter,
-  StatsSummary,
-} from '../index';
-import { inputSchema, parseArgs, ToolArgumentError, type Args, type Params } from './args';
-import {
-  BREAKDOWNS,
-  diveOut,
-  diveRow,
-  siteOut,
-  statsOut,
-  type Breakdown,
-  type Json,
-} from './format';
+import type { CsvFormat, DivePatch, DiveSummary, StatsFilter } from '../index';
+import { ToolArgumentError, type Args, type Params } from './args';
+import { BREAKDOWNS, diveOut, diveRow, siteOut, statsOut, type Breakdown } from './format';
 
-import { statuses, type Equipment, type Configuration } from '@/lib/portable';
 import { normalizeTags } from '../dive-edit';
-import { usage } from '../equipment';
-import { indexGear, isGearTag, planAssignment, type AssignMode } from '../gear';
+import { isGearTag } from '../gear';
 import {
   MAX_WHEN,
   MIN_DEPTH_MM,
@@ -45,63 +25,9 @@ import {
   isManualDive,
 } from '../dive-basics';
 
-type Awaitable<T> = T | Promise<T>;
-
-/** What the tools read from. In the app, the ssrf-core module. */
-export type McpLogbook = {
-  canWrite(): boolean;
-  equipment(): { items: Equipment[]; configurations: Configuration[] };
-  saveItem(fields: Partial<Equipment>, id?: string): Promise<Equipment>;
-  editDives(changes: { id: number; patch: DivePatch }[]): Promise<Dive[]>;
-  listDives(): Awaitable<DiveSummary[]>;
-  getDive(id: number): Awaitable<Dive>;
-  listDiveSites(): Awaitable<DiveSite[]>;
-  getStatistics(filter?: StatsFilter): Awaitable<StatsSummary>;
-  /** The file `exportDiveCSV` writes, as text. */
-  exportDiveCsv(id: number, options: CsvExportOptions): Awaitable<string>;
-  /** The gradient factors the app plots with, the default for the computed profile. */
-  gradientFactors(): GradientFactors;
-};
-
-/** Structured data (sent as JSON and `structuredContent`), or plain text (the CSV exports). */
-export type ToolOutput = Json | string;
-
-export type McpTool = {
-  name: string;
-  title: string;
-  description: string;
-  write?: boolean;
-  inputSchema: Record<string, unknown>;
-  /** Checks `args` against the tool's parameters and runs it. */
-  call(args: Record<string, unknown>, logbook: McpLogbook): Promise<ToolOutput>;
-};
-
-/** Default annotations for queries. */
-export const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
-
-function defineTool<const P extends Params>(spec: {
-  name: string;
-  title: string;
-  description: string;
-  params: P;
-  write?: boolean;
-  required?: (keyof P)[];
-  run(args: Args<P>, logbook: McpLogbook): Awaitable<ToolOutput>;
-}): McpTool {
-  return {
-    name: spec.name,
-    title: spec.title,
-    description: spec.description,
-    write: spec.write,
-    inputSchema: { ...inputSchema(spec.params), required: spec.required ?? [] },
-    call: async (args, logbook) => {
-      const parsed = parseArgs(spec.params, args);
-      for (const key of spec.required ?? [])
-        if (parsed[key] === undefined) throw new ToolArgumentError('Missing ' + String(key));
-      return spec.run(parsed, logbook);
-    },
-  };
-}
+import { defineTool, field, integer, type McpLogbook, type McpTool } from './tool';
+import { equipmentTools } from './equipment-tools';
+export { READ_ONLY, type McpLogbook, type McpTool, type ToolOutput } from './tool';
 
 // --- Shared parameters -----------------------------------------------------
 
@@ -364,133 +290,6 @@ const exportDiveCsv = defineTool({
   },
 });
 
-const field = (description: string) => ({ type: 'string', description }) as const;
-const integer = (description: string, minimum = 0, maximum = 2147483647) =>
-  ({ type: 'integer', description, minimum, maximum }) as const;
-const itemFields = {
-  name: field('Equipment display name'),
-  status: { type: 'string', choices: statuses, description: 'Ownership or lifecycle status' },
-  category: field('Equipment category'),
-  manufacturer: field('Manufacturer'),
-  model: field('Model'),
-  serial: field('Serial number'),
-  purchase: field('Purchase date YYYY-MM-DD'),
-  price: field('Nonnegative decimal purchase amount, e.g. 125.50'),
-  currency: field('Currency code'),
-  notes: field('Equipment notes'),
-  due: field('Next service date YYYY-MM-DD'),
-  interval: field('Positive dive count between services'),
-  suit: field('Default suit description'),
-  weight: field('Default weight description'),
-  cylinder: field('Default cylinder description'),
-} as const;
-const listEquipment = defineTool({
-  name: 'list_equipment',
-  title: 'List equipment',
-  description:
-    'All equipment including archived items, service history, usage, and named configurations. Use item UUIDs for assignments.',
-  params: {},
-  async run(_, book) {
-    const index = indexGear(await book.listDives());
-    const { items, configurations } = book.equipment();
-    return {
-      items: items.map((item) => {
-        const { linked, ...stats } = usage(item, index);
-        return {
-          status: 'owned',
-          ...item,
-          usage: { ...stats, diveCount: linked.length, diveIds: linked.map((d) => d.id) },
-        };
-      }),
-      configurations,
-    };
-  },
-});
-function checkItem(fields: Partial<Equipment>) {
-  if (!Object.keys(fields).length)
-    throw new ToolArgumentError('Provide equipment fields to change');
-  if (fields.name !== undefined && !fields.name.trim())
-    throw new ToolArgumentError('Name cannot be blank');
-}
-const createEquipment = defineTool({
-  name: 'create_equipment',
-  title: 'Create equipment',
-  write: true,
-  description: 'Create a new inventory item with a generated UUID. Defaults to owned.',
-  params: itemFields,
-  required: ['name'],
-  async run(fields, book) {
-    checkItem(fields);
-    return { item: await book.saveItem(fields) };
-  },
-});
-const updateEquipment = defineTool({
-  name: 'update_equipment',
-  title: 'Update equipment',
-  write: true,
-  description:
-    'Patch an existing item by UUID. Omitted fields, service records and attachments stay unchanged. Clear optional text with an empty string.',
-  params: { id: field('Equipment UUID from list_equipment'), ...itemFields },
-  required: ['id'],
-  async run({ id, ...fields }, book) {
-    checkItem(fields);
-    if (!id) throw new ToolArgumentError('Missing equipment UUID');
-    return { item: await book.saveItem(fields, id) };
-  },
-});
-function knownEquipment(items: Equipment[], ids: string[]) {
-  const known = new Set(items.map((i) => i.id));
-  for (const id of ids)
-    if (!known.has(id)) throw new ToolArgumentError('Unknown equipment ID: ' + id);
-  return known;
-}
-const equipmentIds = {
-  type: 'strings',
-  description: 'Equipment UUIDs from list_equipment',
-} as const;
-const assignEquipment = defineTool({
-  name: 'assign_equipment',
-  title: 'Assign equipment to dives',
-  write: true,
-  description:
-    'Add equipment to one or more dives by process-local ID. Optionally copy a configuration. Remove or replace only known gear. Never changes ordinary tags or recorded gas data.',
-  params: {
-    diveIds: { type: 'integers', description: 'Dive IDs from list_dives' },
-    equipmentIds,
-    configurationId: field('Configuration UUID to copy'),
-    mode: {
-      type: 'string',
-      choices: ['add', 'remove', 'replace'],
-      description: 'Defaults to add. Replace with [] to clear known equipment.',
-    },
-  },
-  required: ['diveIds'],
-  async run({ diveIds, equipmentIds, configurationId, mode = 'add' }, book) {
-    if (!diveIds?.length) throw new ToolArgumentError('Choose at least one dive');
-    const { items, configurations } = book.equipment();
-    const config = configurations.find((c) => c.id === configurationId);
-    if (configurationId !== undefined && !config)
-      throw new ToolArgumentError('Unknown configuration');
-    const ids = [
-      ...new Set([...(equipmentIds ?? []), ...(config?.itemIds ?? [])].map((i) => i.toLowerCase())),
-    ];
-    if (!ids.length && (mode !== 'replace' || equipmentIds === undefined))
-      throw new ToolArgumentError('Supply equipmentIds or a configuration');
-    const known = knownEquipment(items, ids);
-    const dives = new Map((await book.listDives()).map((d) => [d.id, d]));
-    const targets = diveIds.map((id) => {
-      const dive = dives.get(id);
-      if (!dive) throw new ToolArgumentError('Unknown dive ID: ' + id);
-      return dive;
-    });
-    const changes = planAssignment(targets, ids, mode as AssignMode, known);
-    return {
-      updated: changes.length,
-      // A retry may have no tag differences but still need to flush a failed save.
-      dives: (await book.editDives(changes)).map(diveRow),
-    };
-  },
-});
 const editDive = defineTool({
   name: 'edit_dive',
   title: 'Edit a dive',
@@ -568,9 +367,6 @@ export const MCP_TOOLS: readonly McpTool[] = [
   getStatistics,
   listDiveSites,
   exportDiveCsv,
-  listEquipment,
-  createEquipment,
-  updateEquipment,
-  assignEquipment,
+  ...equipmentTools,
   editDive,
 ];

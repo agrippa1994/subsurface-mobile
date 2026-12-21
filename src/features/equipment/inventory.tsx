@@ -8,7 +8,7 @@ import { useRouter } from 'expo-router';
 
 import { SymbolView } from '@/components/symbol';
 import { HeaderAction } from '@/components/header-action';
-import { FormSection as Section, FormButtonRow as Row } from '@/components/form';
+import { FormSection as Section } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import type { EquipmentBook } from '@/lib/logbook-file';
@@ -16,6 +16,7 @@ import { isInactive, usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
 import { equipmentHref } from './data';
 import { Entry, describe, photoPaths } from './ui';
+import { GearAction } from './action';
 
 type Group = 'active' | 'due' | 'archive';
 
@@ -108,7 +109,7 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
             </Text>
           </View>
         )}
-        {group === 'active' && <Row label={t('gear.add')} onPress={create} />}
+        {group === 'active' && <GearAction primary add label={t('gear.add')} onPress={create} />}
       </Section>
       <Section title={`${t('gear.configurations')} · ${book.configurations.length}`}>
         {book.configurations.map((c) => (
@@ -120,7 +121,8 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
             onPress={() => router.push(equipmentHref({ kind: 'configuration', id: c.id }))}
           />
         ))}
-        <Row
+        <GearAction
+          add
           label={t('gear.newConfiguration')}
           onPress={() => router.push(equipmentHref({ kind: 'configuration' }))}
         />

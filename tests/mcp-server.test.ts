@@ -29,7 +29,11 @@ beforeAll(async () => {
   const dir = tempDir('mcp-');
   const items: Equipment[] = [];
   const logbook: McpLogbook = {
+    assertSession() {},
     canWrite: () => true,
+    uploadAttachment: () => { throw Error('Unexpected attachment operation'); },
+    readAttachment: () => { throw Error('Unexpected attachment operation'); },
+    removeAttachment: () => { throw Error('Unexpected attachment operation'); },
     equipment: () => ({ items, configurations: [] }),
     async saveItem(fields, id) {
       if (id) {

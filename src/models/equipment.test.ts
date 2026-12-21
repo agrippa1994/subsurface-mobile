@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 import { it, expect } from 'vitest';
 import type { DiveSummary } from '@/models';
-import { usage } from './equipment';
+import { localDay, usage } from './equipment';
 import { snapshot } from '@/lib/portable';
 import { applyConfiguration, indexGear } from './gear';
 
@@ -17,7 +17,12 @@ it('tracks use after template changes and excludes plans and invalid dives', () 
   const template = { id, name: 'Travel', itemIds: [id] };
   const tags = applyConfiguration(['reef'], template);
   template.itemIds = [];
-  const dive = { id: 1, tags, when: Date.parse('2026-01-03') / 1000, durationSec: 900 } as DiveSummary;
+  const dive = {
+    id: 1,
+    tags,
+    when: Date.parse('2026-01-03') / 1000,
+    durationSec: 900,
+  } as DiveSummary;
   const dives = [
     dive,
     { ...dive, id: 2, planned: true },
@@ -42,4 +47,15 @@ it('rejects invalid dates, undeclared media and negative prices', () => {
     { price: '-5' },
   ])
     expect(() => snapshot(id, new Uint8Array([1]), [{ ...item, ...patch }])).toThrow();
+});
+
+it.each([
+  ['2026-01-01T23:30:00Z', -60, '2026-01-02'],
+  ['2026-01-02T03:30:00Z', 300, '2026-01-01'],
+  ['2026-03-29T00:59:59Z', -60, '2026-03-29'],
+  ['2026-03-29T01:00:00Z', -120, '2026-03-29'],
+] as const)('uses the device calendar day at %s with offset %i', (instant, offset, expected) => {
+  const date = new Date(instant);
+  date.getTimezoneOffset = () => offset;
+  expect(localDay(date)).toBe(expected);
 });

@@ -131,7 +131,7 @@ export default {
   keptOnThisPhoneAsA: 'Kept on this phone as a preference, not in the logbook.',
   lastSync: 'Last sync',
   allowMcpEdits: 'Allow edits this session',
-  letsAnAiAssistantOnA: 'Anyone who can reach this server can read your logbook without a password. Allow edits also lets them change dives and equipment. Use only on a trusted network. Editing turns off when the server stops or reconnects.',
+  letsAnAiAssistantOnA: 'Anyone who can reach this server can read your logbook, including equipment photos and receipts, without a password. Allow edits also lets them change dives and equipment. Use only on a trusted network. Editing turns off when the server stops or reconnects.',
   loadingSsiSiteDetails: 'Loading SSI site details',
   loadingDives: 'Loading dives',
   location: 'Location',

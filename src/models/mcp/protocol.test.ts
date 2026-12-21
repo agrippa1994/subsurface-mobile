@@ -6,10 +6,20 @@ import { describe, expect, it } from 'vitest';
 
 import type { HttpRequest } from '../../../modules/http-server/src/HttpServer.types';
 import { createMcpHandler, PROTOCOL_VERSIONS } from './protocol';
-import { MCP_TOOLS, type McpLogbook } from './tools';
+import type { McpLogbook } from './tools';
 
 const stub: McpLogbook = {
+  assertSession() {},
   canWrite: () => false,
+  uploadAttachment: () => {
+    throw Error('Unexpected attachment operation');
+  },
+  readAttachment: () => {
+    throw Error('Unexpected attachment operation');
+  },
+  removeAttachment: () => {
+    throw Error('Unexpected attachment operation');
+  },
   equipment: () => ({ items: [], configurations: [] }),
   saveItem: async () => {
     throw Error('unexpected write');
@@ -95,13 +105,43 @@ describe('MCP over HTTP', () => {
       inputSchema: { type: string };
       annotations: { readOnlyHint: boolean };
     }[];
-    expect(tools.map((tool) => tool.name)).toEqual(MCP_TOOLS.map((tool) => tool.name));
+    expect(tools.map((tool) => tool.name)).toEqual([
+      'list_dives',
+      'get_dive',
+      'get_statistics',
+      'list_dive_sites',
+      'export_dive_csv',
+      'list_equipment',
+      'create_equipment',
+      'update_equipment',
+      'add_equipment_service',
+      'update_equipment_service',
+      'delete_equipment_service',
+      'add_equipment_attachment',
+      'get_equipment_attachment',
+      'delete_equipment_attachment',
+      'assign_equipment',
+      'edit_dive',
+    ]);
+    for (const name of ['update_equipment_service', 'delete_equipment_service']) {
+      expect(tools.find((tool) => tool.name === name)?.inputSchema).toMatchObject({
+        required: ['equipmentId', 'serviceIndex', 'expectedDate', 'serviceRevision'],
+      });
+    }
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe('object');
       expect(tool.annotations.readOnlyHint).toBe(
-        !['create_equipment', 'update_equipment', 'assign_equipment', 'edit_dive'].includes(
-          tool.name,
-        ),
+        ![
+          'create_equipment',
+          'update_equipment',
+          'add_equipment_service',
+          'update_equipment_service',
+          'delete_equipment_service',
+          'add_equipment_attachment',
+          'delete_equipment_attachment',
+          'assign_equipment',
+          'edit_dive',
+        ].includes(tool.name),
       );
     }
   });

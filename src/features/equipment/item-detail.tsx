@@ -25,6 +25,7 @@ import {
   receiptPaths,
   showError,
 } from './ui';
+import { GearAction } from './action';
 
 const money = (amount: string | number | null | undefined, currency?: string) =>
   amount === null || amount === undefined || amount === ''
@@ -91,7 +92,7 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
             {!!s.notes && <Text style={{ color: theme.text }}>{s.notes}</Text>}
           </View>
         ))}
-        <Row
+        <GearAction
           label={t('gear.service.manage')}
           onPress={() => router.push(equipmentHref({ kind: 'service', id: item.id }))}
         />

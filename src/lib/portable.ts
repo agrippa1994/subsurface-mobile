@@ -30,14 +30,14 @@ export type Equipment = Identity & {
 } & Partial<Record<Attribute, string>>;
 /** A named set of items, copied onto dives as individual references. */
 export type Configuration = Identity & { itemIds: string[] };
-function dateOk(s: string) {
+export function dateOk(s: string) {
   return (
     /^\d{4}-\d{2}-\d{2}$/.test(s) &&
     Number.isFinite(Date.parse(s)) &&
     new Date(s).toISOString().startsWith(s)
   );
 }
-function money(s: string) {
+export function money(s: string) {
   return !s || (/^\d+(?:\.\d+)?$/.test(s) && Number.isFinite(Number(s)));
 }
 function validateEquipment(row: Equipment, paths: readonly string[]) {

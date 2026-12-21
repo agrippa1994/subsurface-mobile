@@ -21,13 +21,15 @@ export function useTheme() {
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const palette = useMaterialColors();
   return useMemo(
-    () => ({
+    (): Record<keyof typeof Colors.light, string> => ({
       text: opaque(palette.onSurface),
       background: opaque(palette.surface),
       backgroundElement: opaque(palette.surfaceContainer),
       backgroundSelected: opaque(palette.secondaryContainer),
       textSecondary: opaque(palette.onSurfaceVariant),
       accent: opaque(palette.primary),
+      action: opaque(palette.primary),
+      onAction: opaque(palette.onPrimary),
       warning: Colors[scheme].warning,
       danger: opaque(palette.error),
       separator: opaque(palette.outlineVariant),

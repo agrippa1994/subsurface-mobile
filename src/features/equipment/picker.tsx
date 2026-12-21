@@ -17,6 +17,7 @@ import {
   type DefaultField,
 } from '@/models/gear';
 import { Entry, describe, photoPaths } from './ui';
+import { GearAction } from './action';
 import { useGear } from './data';
 
 export function GearPicker({
@@ -60,7 +61,7 @@ export function GearPicker({
   return (
     <FormSection title={t('gear.title')}>
       {previous.some((id) => !selected.has(id)) && (
-        <Row
+        <GearAction
           label={t('gear.picker.previous')}
           onPress={() => add([...new Set([...ids, ...previous])])}
         />

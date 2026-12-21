@@ -9,17 +9,14 @@ import { uuid } from 'expo';
 import { useQueryClient } from '@tanstack/react-query';
 
 import { HeaderAction } from '@/components/header-action';
-import {
-  FormSection as Section,
-  FormField as Field,
-  FormButtonRow as Row,
-} from '@/components/form';
+import { FormSection as Section, FormField as Field } from '@/components/form';
 import { t } from '@/i18n';
 import { saveEquipment, type EquipmentBook } from '@/lib/logbook-file';
 import type { Configuration } from '@/lib/portable';
 import { queryKeys } from '@/lib/query-keys';
 import { equipmentHref } from './data';
 import { Entry, describe, photoPaths, showError } from './ui';
+import { GearAction } from './action';
 
 export function ItemChoices({
   book,
@@ -45,7 +42,12 @@ export function ItemChoices({
         />
       ))}
       {!book.items.length && (
-        <Row label={t('gear.add')} onPress={() => router.push(equipmentHref({ kind: 'create' }))} />
+        <GearAction
+          primary
+          add
+          label={t('gear.add')}
+          onPress={() => router.push(equipmentHref({ kind: 'create' }))}
+        />
       )}
     </Section>
   );
@@ -111,7 +113,7 @@ export function ConfigurationForm({
       <ItemChoices book={base} selected={draft.itemIds} toggle={toggle} />
       {configuration && (
         <Section>
-          <Row
+          <GearAction
             destructive
             label={t('gear.deleteConfiguration')}
             onPress={() =>

@@ -1,4 +1,5 @@
 // AI-generated (Claude)
+import { withEquipmentImage } from './equipment-image';
 import { getDocumentAsync } from 'expo-document-picker';
 
 export type Source = 'photos' | 'files' | 'receipt';
@@ -22,18 +23,10 @@ export async function pickAttachment(source: Source) {
     }
     uri = asset.uri;
   }
-  // Decode before encoding. A library asset can be HEIC even when its filename says JPEG.
-  const { ImageManipulator, SaveFormat } = await import('expo-image-manipulator');
-  const context = ImageManipulator.manipulate(uri, { maxWidth: 2560, maxHeight: 2560 });
-  try {
-    const image = await context.renderAsync();
-    try {
-      const jpeg = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.88 });
-      return { uri: jpeg.uri, extension: '.jpg' };
-    } finally {
-      image.release();
-    }
-  } finally {
-    context.release();
-  }
+  // The original may be HEIC even when its filename says JPEG.
+  return withEquipmentImage(uri, async (image) => {
+    const { SaveFormat } = await import('expo-image-manipulator');
+    const jpeg = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.88 });
+    return { uri: jpeg.uri, extension: '.jpg' };
+  });
 }

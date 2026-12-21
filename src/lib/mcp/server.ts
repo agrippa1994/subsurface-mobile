@@ -13,6 +13,7 @@
 // takes the listening socket with it; the server is then `interrupted` - still
 // switched on - and listens again when the app comes back to the foreground.
 
+import { UploadSession, readAttachment, removeAttachment } from './attachments';
 import { uuid } from 'expo';
 import { serialQueue } from '@/lib/serial';
 import { commitDiveChanges, DiveWriteError } from '@/lib/dive-changes';
@@ -52,7 +53,13 @@ import { ensureLogbookLoaded } from '@/queries/logbook';
 export type McpServerState =
   | { status: 'off'; error: string | null }
   | { status: 'starting' }
-  | { status: 'running'; edits: boolean; port: number; stop: () => Promise<void> }
+  | {
+      status: 'running';
+      uploads: UploadSession;
+      edits: boolean;
+      port: number;
+      stop: () => Promise<void>;
+    }
   | { status: 'interrupted'; error: string | null };
 
 const requests = serialQueue();
@@ -60,6 +67,7 @@ let permissionEpoch = 0;
 export function setMcpEdits(edits: boolean) {
   if (state.status !== 'running') return;
   permissionEpoch++;
+  state.uploads.dispose();
   setState({ ...state, edits });
 }
 
@@ -92,8 +100,23 @@ function requestBook(epoch: number, session: number): McpLogbook {
     if (revision !== currentRevision()) throw Error('Logbook changed. Refresh and retry.');
   }
   return {
+    assertSession() {
+      if (currentSession() !== session) throw Error('Logbook changed. Refresh and retry.');
+    },
     canWrite,
     equipment: equipmentBook,
+    readAttachment,
+    async uploadAttachment(args) {
+      if (state.status !== 'running') throw Error('MCP server stopped');
+      const result = await state.uploads.append(args, check);
+      if ('path' in result) await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      return result;
+    },
+    async removeAttachment(id, path) {
+      const result = await removeAttachment(id, path, check);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      return result;
+    },
     async saveItem(fields, id) {
       check();
       const book = equipmentBook();
@@ -180,7 +203,10 @@ let attempt = 0;
 const listeners = new Set<() => void>();
 
 function setState(next: McpServerState): void {
-  if (next.status !== 'running') permissionEpoch++;
+  if (next.status !== 'running') {
+    permissionEpoch++;
+    if (state.status === 'running') state.uploads.dispose();
+  }
   state = next;
   listeners.forEach((listener) => listener());
 }
@@ -203,6 +229,7 @@ async function listen(): Promise<void> {
   try {
     // The fixed port keeps the URL the same between runs; when something else
     // holds it (or a socket of ours not yet released), any port beats none.
+    const uploads = new UploadSession();
     const server = await startServer(MCP_DEFAULT_PORT, handler, onStop).catch(() =>
       startServer(0, handler, onStop),
     );
@@ -210,7 +237,7 @@ async function listen(): Promise<void> {
       await server.stop();
       return;
     }
-    setState({ status: 'running', edits: false, port: server.port, stop: server.stop });
+    setState({ status: 'running', uploads, edits: false, port: server.port, stop: server.stop });
   } catch (error) {
     if (mine === attempt) {
       setState({ status: 'off', error: message(error) });

@@ -2,7 +2,8 @@
 import { setPersistTarget, schedulePersist, persistTarget } from '../logbook-persist';
 import { saveToXML, updateDive, listDives, undo } from '../../../modules/ssrf-core/src';
 import { it, expect, vi } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
+import { File } from 'expo-file-system';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { McpHandler } from '@/models/mcp/protocol';
@@ -15,7 +16,17 @@ vi.mock('expo-file-system', async () =>
   (await import('../../../tests/harness/filesystem')).filesystem(root),
 );
 vi.mock('expo-constants', () => ({ default: {} }));
-vi.mock('react-native', () => ({ AppState: { addEventListener: vi.fn() } }));
+const images = vi.hoisted(() => ({
+  size: vi.fn(async () => ({ width: 1, height: 1 })),
+  render: vi.fn(async () => ({ release() {} })),
+}));
+vi.mock('expo-image-manipulator', () => ({
+  ImageManipulator: { manipulate: () => ({ renderAsync: images.render, release() {} }) },
+}));
+vi.mock('react-native', () => ({
+  Image: { getSize: images.size },
+  AppState: { addEventListener: vi.fn() },
+}));
 vi.mock('@/lib/diagnostics', () => ({ recordProblem: vi.fn() }));
 // As the real load: the first request opens the working logbook.
 vi.mock('@/queries/logbook', () => ({
@@ -180,6 +191,262 @@ it('never runs a queued edit against a logbook opened after it was sent', async 
     expect((await call('assign_equipment', { diveIds: [42], equipmentIds: [id] })).isError).toBe(
       true,
     );
+  } finally {
+    cleanup();
+  }
+});
+
+it('records, edits and removes individual services without losing the reminder', async () => {
+  try {
+    const equipmentId = await serve('mcp-services-');
+    const date = '2026-12-21';
+    const add = { equipmentId, date };
+
+    const first = { date, cost: '', notes: '' };
+    const due = '2027-12-21';
+    expect((await call('add_equipment_service', add)).structuredContent.serviceIndex).toBe(0);
+    const second = { date, cost: '85.00', notes: 'Seals' };
+    const added = await call('add_equipment_service', { equipmentId, ...second, nextService: due });
+    const ref = {
+      equipmentId,
+      serviceIndex: 0,
+      expectedDate: date,
+      serviceRevision: added.structuredContent.serviceRevision,
+    };
+    expect(equipmentBook().items[0]).toMatchObject({ services: [first, second], due });
+    const target = { ...ref, serviceIndex: 1 };
+    const changed = await call('update_equipment_service', {
+      ...target,
+      notes: 'New seals',
+      date: '2026-12-22',
+    });
+    ref.serviceRevision = changed.structuredContent.serviceRevision;
+    const updated = { ...second, notes: 'New seals', date: '2026-12-22' };
+    expect(equipmentBook().items[0]).toMatchObject({ services: [first, updated], due });
+    expect((await call('delete_equipment_service', target)).isError).toBe(true);
+    expect((await call('delete_equipment_service', { ...ref, serviceIndex: 2 })).isError).toBe(
+      true,
+    );
+    expect((await call('update_equipment_service', ref)).isError).toBe(true);
+    for (const invalid of [{ date: '2026-02-29' }, { cost: '-1' }, { nextService: 'tomorrow' }]) {
+      expect((await call('add_equipment_service', { ...add, ...invalid })).isError).toBe(true);
+    }
+    expect(equipmentBook().items[0]).toMatchObject({ services: [first, updated], due });
+    await call('delete_equipment_service', ref);
+    expect(equipmentBook().items[0]).toMatchObject({ name: 'Wing', services: [updated], due });
+    setMcpEdits(false);
+    const current = { ...ref, expectedDate: updated.date };
+    expect((await call('add_equipment_service', add)).isError).toBe(true);
+    expect((await call('update_equipment_service', { ...current, cost: '0' })).isError).toBe(true);
+    expect((await call('delete_equipment_service', current)).isError).toBe(true);
+    expect(equipmentBook().items[0].services).toEqual([updated]);
+  } finally {
+    cleanup();
+  }
+});
+
+it('round trips equipment attachments, scopes paths to their item and gates writes', async () => {
+  try {
+    const equipmentId = await serve('mcp-files-');
+    const other = (await call('create_equipment', { name: 'Mask' })).structuredContent.item.id;
+    const data = png;
+    const photo = { equipmentId, kind: 'photo', data };
+    const added = await call('add_equipment_attachment', photo);
+    const path = added.structuredContent.path;
+    expect(path).toMatch(/^attachments\/equipment\/.+\.png$/);
+    const ref = { equipmentId, path };
+    expect(equipmentBook().attachments).toEqual([path]);
+    for (const bad of [
+      { ...ref, equipmentId: other },
+      { ...ref, path: '../logbook.ssrf' },
+    ]) {
+      expect((await call('get_equipment_attachment', bad)).isError).toBe(true);
+      expect((await call('delete_equipment_attachment', bad)).isError).toBe(true);
+    }
+    setMcpEdits(false);
+    expect((await call('add_equipment_attachment', photo)).isError).toBe(true);
+    expect((await call('delete_equipment_attachment', ref)).isError).toBe(true);
+    const read = await call('get_equipment_attachment', ref);
+    expect(read.structuredContent).toMatchObject({ data, nextOffset: null });
+    setMcpEdits(true);
+    await call('delete_equipment_attachment', ref);
+    expect(equipmentBook().attachments).toEqual([]);
+    expect(equipmentBook().items.find((i) => i.id === equipmentId)?.files).toEqual([]);
+    expect((await call('get_equipment_attachment', ref)).isError).toBe(true);
+  } finally {
+    cleanup();
+  }
+});
+
+it('stages chunks, checks signatures and invalidates incomplete uploads on revoke', async () => {
+  try {
+    const equipmentId = await serve('mcp-upload-');
+    const upload = (args: Record<string, unknown>) =>
+      call('add_equipment_attachment', { equipmentId, kind: 'receipt', ...args });
+    const pdf = pdfFixture();
+    const data = pdf.subarray(0, 8).toString('base64');
+    for (const invalid of [{ data: '!bad' }, { data: 'YWJj' }, { kind: 'photo', data }]) {
+      expect((await upload(invalid)).isError).toBe(true);
+    }
+    const start = async () => (await upload({ data, more: true })).structuredContent;
+    const stale = await start();
+    expect(staged()).toEqual([stale.uploadId]);
+    setMcpEdits(false);
+    expect(staged()).toEqual([]);
+    setMcpEdits(true);
+    expect((await upload({ data, uploadId: stale.uploadId, offset: 8 })).isError).toBe(true);
+    const { uploadId, nextOffset } = await start();
+    expect(nextOffset).toBe(8);
+    expect((await upload({ data, uploadId, offset: 7 })).isError).toBe(true);
+    expect(equipmentBook().attachments).toEqual([]);
+    const tail = pdf.subarray(8).toString('base64');
+    const { path } = (await upload({ data: tail, uploadId, offset: nextOffset })).structuredContent;
+    expect(path).toMatch(/^attachments\/receipts\/.+\.pdf$/);
+    const ref = { equipmentId, path };
+    const first = await call('get_equipment_attachment', { ...ref, length: 8 });
+    expect(first.structuredContent).toMatchObject({ data, nextOffset: 8 });
+    const last = await call('get_equipment_attachment', { ...ref, offset: 8 });
+    expect(last.structuredContent).toMatchObject({ data: tail, nextOffset: null });
+  } finally {
+    cleanup();
+  }
+});
+
+const png =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+const staging = () => join(root.path, 'mcp-equipment-uploads');
+const staged = () => readdirSync(staging());
+
+function pdfFixture() {
+  let pdf = '%PDF-1.7\n';
+  const offsets = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] /Resources << >> >>',
+  ].map((object, i) => {
+    const offset = pdf.length;
+    pdf += `${i + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const start = pdf.length;
+  pdf += 'xref\n0 4\n0000000000 65535 f \n';
+  for (const offset of offsets) pdf += String(offset).padStart(10, '0') + ' 00000 n \n';
+  return Buffer.from(pdf + `trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+}
+
+it('rejects repeated same-day deletes and intervening edits until refreshed', async () => {
+  try {
+    const equipmentId = await serve('mcp-history-');
+    const date = '2026-03-29';
+    for (const notes of ['A', 'B'])
+      await call('add_equipment_service', { equipmentId, date, notes });
+    vi.mocked(listDives).mockReturnValue([]);
+    const reference = async () => ({
+      equipmentId,
+      expectedDate: date,
+      serviceIndex: 0,
+      serviceRevision: (await call('list_equipment')).structuredContent.items[0].serviceRevision,
+    });
+    const ref = await reference();
+    const deleted = await call('delete_equipment_service', ref);
+    expect((await call('delete_equipment_service', ref)).isError).toBe(true);
+    const fresh = await reference();
+    expect(fresh.serviceRevision).toBe(deleted.structuredContent.serviceRevision);
+    await call('update_equipment_service', { ...fresh, notes: 'C' });
+    expect((await call('update_equipment_service', { ...fresh, notes: 'D' })).isError).toBe(true);
+    expect(equipmentBook().items[0].services).toEqual([{ date, notes: 'C', cost: '' }]);
+    await call('delete_equipment_service', await reference());
+    expect(equipmentBook().items[0].services).toEqual([]);
+  } finally {
+    cleanup();
+  }
+});
+
+it('rejects a queued download across sessions even with matching item and path', async () => {
+  try {
+    const equipmentId = await serve('mcp-read-session-');
+    const { path } = (
+      await call('add_equipment_attachment', { equipmentId, kind: 'photo', data: png })
+    ).structuredContent;
+    const queued = call('get_equipment_attachment', { equipmentId, path });
+    setPersistTarget('/another/book.ssrf');
+    writeFileSync(join(root.path, 'logbook', path), 'different bytes');
+    expect((await queued).isError).toBe(true);
+    expect(
+      (await call('get_equipment_attachment', { equipmentId, path })).structuredContent.data,
+    ).toBe(Buffer.from('different bytes').toString('base64'));
+  } finally {
+    cleanup();
+  }
+});
+
+it('preserves the pending upload on creation failure and removes abandoned files on restart', async () => {
+  try {
+    const equipmentId = await serve('mcp-cleanup-');
+    const start = () =>
+      call('add_equipment_attachment', { equipmentId, kind: 'photo', data: png, more: true });
+    const first = (await start()).structuredContent;
+    const create = vi.spyOn(File.prototype, 'create').mockImplementationOnce(() => {
+      throw Error('disk full');
+    });
+    try {
+      expect((await start()).isError).toBe(true);
+      expect(staged()).toEqual([first.uploadId]);
+    } finally {
+      create.mockRestore();
+    }
+    const second = (await start()).structuredContent;
+    expect(staged()).toEqual([second.uploadId]);
+    stopMcpServer();
+    expect(staged()).toEqual([]);
+    writeFileSync(join(staging(), 'abandoned'), 'partial receipt');
+    root.handler = undefined;
+    startMcpServer();
+    await vi.waitFor(() => expect(root.handler).toBeDefined());
+    expect(staged()).toEqual([]);
+  } finally {
+    cleanup();
+  }
+});
+
+it('rejects broken files and cleans staged bytes on decoder or final save failure', async () => {
+  try {
+    const equipmentId = await serve('mcp-invalid-');
+    const send = (data: string, extra = {}) =>
+      call('add_equipment_attachment', { equipmentId, kind: 'photo', data, ...extra });
+    const before = equipmentBook().revision;
+    for (const header of ['ffd8ff', '89504e470d0a1a0a', '255044462d312e370a2525454f46']) {
+      expect(
+        (await send(Buffer.from(header, 'hex').toString('base64'), { kind: 'receipt' })).isError,
+      ).toBe(true);
+    }
+    const image = Buffer.from(png, 'base64');
+    const start = async () => {
+      const { uploadId, nextOffset } = (
+        await send(image.subarray(0, 12).toString('base64'), { more: true })
+      ).structuredContent;
+      return { uploadId, offset: nextOffset };
+    };
+    expect((await send(image.subarray(12, -2).toString('base64'), await start())).isError).toBe(
+      true,
+    );
+    images.render.mockRejectedValueOnce(Error('Cannot decode'));
+    expect((await send(png)).isError).toBe(true);
+    const copy = vi.spyOn(File.prototype, 'copySync').mockImplementationOnce(() => {
+      throw Error('disk full');
+    });
+    try {
+      expect((await send(png)).isError).toBe(true);
+      expect(copy).toHaveBeenCalledOnce();
+    } finally {
+      copy.mockRestore();
+    }
+    expect(staged()).toEqual([]);
+    expect(equipmentBook().revision).toBe(before);
+    const complete = await send(image.subarray(12).toString('base64'), await start());
+    const ref = { equipmentId, path: complete.structuredContent.path };
+    expect((await call('get_equipment_attachment', ref)).structuredContent.data).toBe(png);
+    expect(staged()).toEqual([]);
   } finally {
     cleanup();
   }
