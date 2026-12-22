@@ -23,6 +23,8 @@ export const queryKeys = {
   logData: () => ['log', 'data'] as const,
 
   dives: () => ['log', 'data', 'dives'] as const,
+  /** The equipment, configurations and packing lists kept beside the log. */
+  equipment: () => ['log', 'data', 'equipment'] as const,
   sites: () => ['log', 'data', 'sites'] as const,
   trips: () => ['log', 'data', 'trips'] as const,
   mergePairs: () => ['log', 'data', 'merge-pairs'] as const,
@@ -43,6 +45,8 @@ export const queryKeys = {
   surfaceGf: (id: number | null, gf: GradientFactors, ambientMbar: number) =>
     ['log', 'data', 'surface-gf', id, gf.gfLow, gf.gfHigh, ambientMbar] as const,
   statistics: (filter?: StatsFilter) => ['log', 'data', 'statistics', filter ?? null] as const,
+  /** Every chart: their labels hold month names, which follow the device's region. */
+  statsCharts: () => ['log', 'data', 'stats-chart'] as const,
   /** One chart of the configurable statistics; the units pick its binners. */
   statsChart: (config: unknown, filter: StatsFilter | undefined, units: Units) =>
     ['log', 'data', 'stats-chart', config, filter ?? null, units] as const,
@@ -62,15 +66,20 @@ export const queryKeys = {
   ssiAccount: () => ['ssi', 'account'] as const,
   ssiSiteIndex: () => ['ssi', 'site-index'] as const,
   ssiSiteIndexInfo: () => ['ssi', 'site-index', 'info'] as const,
+  /** Reference data: what the codes in a site's details stand for. */
+  ssiSiteLookups: () => ['ssi', 'site-lookups'] as const,
+  ssiSiteDetail: (id: number) => ['ssi', 'site-detail', id] as const,
+  /** Root of what belongs to the signed-in diver, and goes with the account. */
+  ssiPersonal: () => ['ssi', 'personal'] as const,
   /**
    * What a sync needs out of the SSI logbook: the next free dive number and the
    * diver's buddy list. One key because it is one `get_divelog` call.
    */
-  ssiLogbook: () => ['ssi', 'logbook'] as const,
+  ssiLogbook: () => ['ssi', 'personal', 'logbook'] as const,
   /** The full SSI logbook, for the import screen. Large, so held only briefly. */
-  ssiDownload: () => ['ssi', 'download'] as const,
+  ssiDownload: () => ['ssi', 'personal', 'download'] as const,
   /** The diver's certification cards and the name on them. */
-  ssiCards: () => ['ssi', 'cards'] as const,
+  ssiCards: () => ['ssi', 'personal', 'cards'] as const,
   /** The Wallet signing certificate, as a summary; the key itself is never cached. */
   walletIdentity: () => ['wallet', 'identity'] as const,
 
@@ -83,5 +92,7 @@ export const queryKeys = {
   git: () => ['git'] as const,
   gitConfig: () => ['git', 'config'] as const,
   gitKey: () => ['git', 'key'] as const,
+  /** Every branch's status. */
   gitStatus: () => ['git', 'status'] as const,
+  gitBranchStatus: (branch: string) => ['git', 'status', branch] as const,
 };

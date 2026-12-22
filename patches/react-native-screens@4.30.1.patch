@@ -1,0 +1,17 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
+index 68b8d852b8433a05e02372356d00a10530ccb8c9..2b64124ca1e9b5ba63f8eaacbacdd3625c2030a6 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/ScreenStackHeaderConfig.kt
+@@ -236,6 +236,12 @@ class ScreenStackHeaderConfig(
+         if (stack == null) {
+             return
+         }
++        // As in `maybeUpdate()`, since a change of props calls this directly. Such a change can
++        // be mounted after the removal transition has started, which makes the toolbar keep its
++        // subviews as children when they are removed: adding them again below would throw.
++        if (screen?.isBeingRemoved == true) {
++            return
++        }
+         val isTop = stack.topScreen == parent
+ 
+         if (!isAttachedToWindow || !isTop || isDestroyed) {

@@ -1,116 +1,121 @@
 // AI-generated (Claude)
-// The gas calculator, portable fallback. iOS renders a native Form, see gas.ios.tsx.
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+// The gas calculator, iOS variant. It is the legacy calculator's table with a live
+// answer in place of its Calculate button; the depths are the core's, see
+// src/models/gas-calculator.ts and `gasInfo` in cpp/bindings/planner.cpp.
+import { Form, Host, LabeledContent, Picker, Section, Stepper, Text, Toggle } from '@expo/ui/swift-ui';
+import { foregroundStyle, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
-import { FormSection, OptionField } from '@/components/form';
-import { StepperRow } from '@/components/stepper-row';
-import { Spacing } from '@/constants/theme';
 import { useGasCalculatorScreen } from '@/features/tools/use-gas-calculator-screen';
 import { useTheme } from '@/hooks/use-theme';
 import { calculatorDisclaimer } from '@/models/disclaimer';
-import { WATER_OPTIONS } from '@/models/planner';
+import { WATER_OPTIONS, type Water } from '@/models/planner';
 import { t } from '@/i18n';
 
 export default function GasCalculatorScreen() {
   const screen = useGasCalculatorScreen();
   const theme = useTheme();
   const { input } = screen;
-  const color = (level: string) =>
-    level === 'beyond' ? theme.danger : level === 'contingency' ? theme.warning : theme.text;
+  const isPreset = screen.presets.some((preset) => preset.label === screen.mix);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-    >
-      <FormSection title={t('ui.gas')} footer={calculatorDisclaimer()}>
-        <OptionField
-          options={screen.presets.map((preset) => ({ value: preset.label, label: preset.label }))}
-          value={screen.mix}
-          onChange={screen.setPreset}
-        />
-        <StepperRow
-          label={`${t('toolsScreen.oxygen')}  ${input.o2Percent}%`}
-          value={input.o2Percent}
-          {...screen.o2Range}
-          onChange={screen.setO2}
-        />
-        <StepperRow
-          label={`${t('toolsScreen.helium')}  ${input.hePercent}%`}
-          value={input.hePercent}
-          {...screen.heRange}
-          onChange={screen.setHe}
-        />
-        <OptionField options={WATER_OPTIONS} value={input.water} onChange={screen.setWater} />
-        <View style={styles.row}>
-          <Text style={{ color: theme.text }}>{t('ui.oxygenIsNarcotic')}</Text>
-          <Switch
-            accessibilityLabel={t('ui.oxygenIsNarcotic')}
-            value={screen.o2Narcotic}
-            onValueChange={screen.setO2Narcotic}
+    <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+      <Form>
+        <Section title={t('ui.gas')} footer={<Text>{calculatorDisclaimer()}</Text>}>
+          <Picker
+            label={t('ui.mix')}
+            selection={isPreset ? screen.mix : 'Custom'}
+            onSelectionChange={(value: string) => screen.setPreset(value)}
+            modifiers={[pickerStyle('menu')]}
+          >
+            {[
+              ...(isPreset ? [] : [<Text key="Custom" modifiers={[tag('Custom')]}>{screen.mix}</Text>]),
+              ...screen.presets.map((preset) => (
+                <Text key={preset.label} modifiers={[tag(preset.label)]}>
+                  {preset.label}
+                </Text>
+              )),
+            ]}
+          </Picker>
+          <Stepper
+            label={`${t('toolsScreen.oxygen')}  ${input.o2Percent}%`}
+            value={input.o2Percent}
+            {...screen.o2Range}
+            onValueChange={screen.setO2}
           />
-        </View>
-        {screen.hypoxic ? (
-          <Text accessibilityRole="alert" style={{ color: theme.danger }}>
-            {screen.hypoxic}
-          </Text>
-        ) : null}
-      </FormSection>
-
-      {screen.error ? (
-        <FormSection title={t('ui.result')}>
-          <Text style={{ color: theme.text }}>{screen.error}</Text>
-        </FormSection>
-      ) : (
-        <FormSection
-          title={`pO₂ · MOD · ${screen.narcoticLabel}`}
-          footer={t('ui.modRoundedDownEndOrEad')}
-        >
-          {screen.rows.map((row) => (
-            <View
-              key={row.key}
-              style={styles.row}
-              accessible
-              accessibilityLabel={t('toolsScreen.gasRowSpoken', { po2: row.po2, mod: row.mod, label: screen.narcoticLabel, narcotic: row.narcotic })}
-            >
-              <Text style={{ color: color(row.level) }}>{row.po2}</Text>
-              <Text style={[styles.value, { color: color(row.level) }]}>
-                {`${row.mod}  ·  ${row.narcotic}`}
+          <Stepper
+            label={`${t('toolsScreen.helium')}  ${input.hePercent}%`}
+            value={input.hePercent}
+            {...screen.heRange}
+            onValueChange={screen.setHe}
+          />
+          <Picker
+            label={t('ui.water')}
+            selection={input.water}
+            onSelectionChange={(value: string) => screen.setWater(value as Water)}
+            modifiers={[pickerStyle('segmented')]}
+          >
+            {WATER_OPTIONS.map((option) => (
+              <Text key={option.value} modifiers={[tag(option.value)]}>
+                {option.label}
               </Text>
-            </View>
-          ))}
-        </FormSection>
-      )}
+            ))}
+          </Picker>
+          <Toggle label={t('ui.oxygenIsNarcotic')} isOn={screen.o2Narcotic} onIsOnChange={screen.setO2Narcotic} />
+          {screen.hypoxic ? (
+            <Text modifiers={[foregroundStyle(theme.danger)]}>{screen.hypoxic}</Text>
+          ) : null}
+        </Section>
 
-      <FormSection
-        title={t('ui.bestMix')}
-        footer={t('toolsScreen.bestMixFooter', { po2: screen.bottomPo2Text })}
-      >
-        <StepperRow
-          label={`${t('units.quantity.depth')}  ${screen.bestDepthLabel}`}
-          value={screen.bestDepth}
-          {...screen.bestDepthRange}
-          onChange={screen.setBestDepth}
-        />
-        {screen.bestMix ? (
-          <View style={styles.row}>
-            <Text style={{ color: theme.text }}>{t('ui.bestMix')}</Text>
-            <Text style={{ color: theme.textSecondary }}>{screen.bestMix}</Text>
-          </View>
-        ) : null}
-      </FormSection>
-    </ScrollView>
+        {screen.error ? (
+          <Section title={t('ui.result')}>
+            <Text>{screen.error}</Text>
+          </Section>
+        ) : (
+          <Section
+            title={`pO₂ · MOD · ${screen.narcoticLabel}`}
+            footer={
+              <Text>{t('ui.modRoundedDownEndOrEad')}</Text>
+            }
+          >
+            {screen.rows.map((row) => (
+              <LabeledContent
+                key={row.key}
+                label={row.po2}
+                modifiers={[
+                  foregroundStyle(
+                    row.level === 'beyond'
+                      ? theme.danger
+                      : row.level === 'contingency'
+                        ? theme.warning
+                        : { type: 'hierarchical', style: 'primary' },
+                  ),
+                ]}
+              >
+                <Text modifiers={[monospacedDigit()]}>{`${row.mod}  ·  ${row.narcotic}`}</Text>
+              </LabeledContent>
+            ))}
+          </Section>
+        )}
+
+        <Section
+          title={t('ui.bestMix')}
+          footer={
+            <Text>{t('toolsScreen.bestMixFooter', { po2: screen.bottomPo2Text })}</Text>
+          }
+        >
+          <Stepper
+            label={`${t('units.quantity.depth')}  ${screen.bestDepthLabel}`}
+            value={screen.bestDepth}
+            {...screen.bestDepthRange}
+            onValueChange={screen.setBestDepth}
+          />
+          {screen.bestMix ? (
+            <LabeledContent label={t('ui.bestMix')}>
+              <Text>{screen.bestMix}</Text>
+            </LabeledContent>
+          ) : null}
+        </Section>
+      </Form>
+    </Host>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.four },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  value: { fontVariant: ['tabular-nums'] },
-});

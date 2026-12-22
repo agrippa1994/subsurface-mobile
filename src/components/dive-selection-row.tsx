@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // What can be done with the dives marked in the list, as a row of text buttons
 // under it: on Android, whose toolbar draws no text, and in a tablet's sidebar,
-// which has no navigation bar for the iOS menu (dive-selection-bar.ios.tsx) to sit in.
+// which has no navigation bar for the iOS menu (dive-selection-bar.tsx) to sit in.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';

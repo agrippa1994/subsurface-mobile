@@ -1,0 +1,72 @@
+appId: ${APP_ID}
+name: Validate, add and archive a piece of equipment
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Tools"
+- tapOn: "Equipment"
+- tapOn:
+    text: "Add equipment"
+    index: 0
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible:
+          text: "Save"
+          enabled: false
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # The label of a disabled button does not say so. Pressing it must do nothing.
+      - tapOn: "Save"
+      - assertVisible: "New item"
+      - tapOn: "Name"
+- inputText: "Regulator"
+- tapOn: "Save"
+- assertVisible: "1, Active"
+# To several dives at once, which is one step to undo.
+- tapOn: ".*Assign to dives.*"
+- tapOn: ".*Regulator, Owned.*"
+- tapOn: "#1 · .*"
+- tapOn: "#2 · .*"
+- tapOn: "#3 · .*"
+- tapOn: "Review \\(3\\)"
+- tapOn: "Add to 3 dives"
+- tapOn: "Dives"
+- tapOn: ".*dive number 1,.*"
+- scrollUntilVisible:
+    element: ".*Regulator.*"
+- tapOn:
+    text: "Dives"
+    index: 0
+- tapOn: "Undo and redo"
+- tapOn: "Undo Edit 3 Dives"
+- tapOn: "Undo and redo"
+# Nothing is left to undo: iOS says so, Android leaves the entry out.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: "Undo"
+- assertNotVisible: "Undo .+ .+"
+- tapOn: "Redo Edit 3 Dives"
+- tapOn: "Tools"
+- tapOn: ".*Regulator, Owned.*"
+- runFlow: shared/edit.yaml
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Status, Owned"
+- tapOn: "Archived"
+- tapOn: "Save"
+- assertVisible: "Archived"
+- runFlow: shared/launch.yaml
+- tapOn: "Tools"
+- tapOn: "Equipment"
+- assertVisible: "0, Active"
+- tapOn: "1, Archive"
+- assertVisible: ".*Regulator, Archived.*"

@@ -17,8 +17,10 @@ const native = vi.hoisted(() => ({
 
 vi.mock('../../modules/ssrf-core/src', () => ({
   saveToXML: native.saveToXML,
-  undo: native.undo,
-  redo: native.redo,
+  background: {
+    undo: async () => native.undo(),
+    redo: async () => native.redo(),
+  },
   listDives: native.listDives,
   subscribeHistory: (listener: (state: unknown) => void) => {
     native.listener = listener;

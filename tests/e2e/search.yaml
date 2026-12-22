@@ -1,0 +1,18 @@
+appId: ${APP_ID}
+name: Narrow the dive list and come back from an empty search
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- runFlow: shared/search.yaml
+- inputText: "Reef Ben"
+- assertVisible: ".*dive number 3,.*"
+- assertNotVisible: ".*dive number 1,.*"
+- assertNotVisible: ".*dive number 2,.*"
+- eraseText
+- inputText: "Atlantis"
+- assertVisible: "No matching dives"
+- eraseText
+- inputText: "Silent"
+- tapOn: ".*dive number 1,.*"
+- assertVisible: "Max depth, 18.*"

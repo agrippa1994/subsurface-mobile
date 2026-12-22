@@ -1,0 +1,46 @@
+appId: ${APP_ID}
+name: Read a dive, edit it and find the edit after a restart
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: ".*dive number 1,.*"
+- assertVisible: "Max depth, 18.*"
+- assertVisible: "Duration, 40.*"
+- scrollUntilVisible:
+    element: "Buddy, Lake Lina"
+    timeout: 60000
+- runFlow: shared/edit.yaml
+- scrollUntilVisible:
+    element: "Rating 4 of 5"
+    centerElement: true
+- tapOn: "Rating 4 of 5"
+- scrollUntilVisible:
+    element: "Notes"
+    centerElement: true
+# After the section title, and on iOS the field's caption, which read the same.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Notes"
+          index: 2
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Notes"
+          index: 1
+- inputText: "Cold but clear"
+- tapOn: "Save"
+- runFlow: shared/launch.yaml
+- tapOn: ".*dive number 1,.*"
+- scrollUntilVisible:
+    element: "Rating, 4 of 5"
+- scrollUntilVisible:
+    element: "Buddy, Lake Lina"
+    timeout: 60000
+- scrollUntilVisible:
+    element: "Cold but clear"

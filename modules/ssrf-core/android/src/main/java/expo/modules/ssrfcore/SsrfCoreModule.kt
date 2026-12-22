@@ -5,6 +5,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import org.json.JSONObject
@@ -38,16 +39,12 @@ class SsrfCoreModule : Module() {
       nativeCall(method, argsJson)
     }
 
-    Function("add") { a: Int, b: Int ->
-      nativeAdd(a, b)
-    }
-
-    Function("smokeSerializeMinimalLog") {
-      nativeSmokeSerializeMinimalLog()
-    }
-
-    Function("smokeCountDivesInFile") { path: String ->
-      nativeSmokeCountDivesInFile(path)
+    // The same for what takes long: parsing a file, or the whole log again. The core
+    // locks itself, so a call above waits for one here. On a thread of its own, for the
+    // stack: libxslt recurses.
+    AsyncFunction("callAsync") { method: String, argsJson: String, promise: Promise ->
+      configureOnce()
+      Thread(null, { promise.resolve(nativeCall(method, argsJson)) }, "ssrf-core", 4L shl 20).start()
     }
 
     // Android only. A file opened with the app arrives as a content:// URL,
@@ -125,9 +122,6 @@ class SsrfCoreModule : Module() {
     }
 
     @JvmStatic external fun nativeCall(method: String, argsJson: String): String
-    @JvmStatic external fun nativeAdd(a: Int, b: Int): Int
-    @JvmStatic external fun nativeSmokeSerializeMinimalLog(): String?
-    @JvmStatic external fun nativeSmokeCountDivesInFile(path: String): Int
 
     @JvmStatic external fun nativeInstallGattDriver(driver: SsrfGattDriver)
     @JvmStatic external fun nativeBleAdapterState(state: Int)

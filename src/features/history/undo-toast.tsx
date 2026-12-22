@@ -23,7 +23,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { ToastLayer, ToastSurface, useToastColors } from '@/components/toast-surface';
 import { BottomTabInset, Spacing } from '@/constants/theme';
-import { useHistoryActions } from '@/features/history/use-history-actions';
+import { useHistoryActions } from '@/hooks/use-history-actions';
 import { subscribeLogbookHistory } from '@/lib/logbook-history';
 import { historyToast, type HistoryToast } from '@/models/logbook-history';
 

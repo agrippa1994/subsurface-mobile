@@ -20,7 +20,7 @@ import { t } from '@/i18n';
 import { pickAttachment, type Source } from '@/lib/equipment-photo';
 import { saveEquipment, type EquipmentBook } from '@/lib/logbook-file';
 import { queryKeys } from '@/lib/query-keys';
-import { statuses, type Attribute, type Equipment, type Service } from '@/lib/portable';
+import { statuses, type Attribute, type Equipment, type Service } from '@/models/portable';
 import { localDay } from '@/models/equipment';
 import { Photos, choose, receiptPaths, showError, statusLabel } from './ui';
 import { StatusField } from './status-field';

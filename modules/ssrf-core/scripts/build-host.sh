@@ -61,6 +61,9 @@ CXXFLAGS=(
 	# The core is built without Qt; SUBSURFACE_MOBILE keeps the desktop-only
 	# code paths (undo stack, printing, cloud) out of the vendored sources.
 	-DSUBSURFACE_MOBILE
+	# Compares every shortcut of the undo history with a full serialization, see
+	# verify() in cpp/bindings/history.cpp.
+	-DSSRF_VERIFY_HISTORY
 	-include "$MODULE_ROOT/cpp/shim/include/ssrf-stdlib-compat.h"
 	-Wall -Wno-unused-parameter -Wno-unused-variable
 	# Last, so the sanitizer build's -O1 overrides the -O0 above.

@@ -41,7 +41,7 @@ harness** that proves parity with the C++ core.
   across all chosen fixtures.
 - Round-trip is **stable** (a second save produces structurally identical output).
 - Any parity gap vs. desktop is either fixed in the shim (task 03) or documented as a known
-  limitation in PROGRESS.md.
+  limitation in PROGRESS-archive.md.
 
 ## Notes
 

@@ -55,7 +55,7 @@ Deliberately excluded: `cloudstorage`, `git-access`, `configuredivecomputer*` an
 `ostc*` (dive computer settings and firmware), `downloadfromdcthread`, `qt-ble`,
 `qtserialbluetooth` and `btdiscovery` (Qt; replaced, see below), `file.cpp`
 (multi-format/zip dispatch: the module dispatches on file *contents* in
-`cpp/bindings/api.cpp` instead, and it needs neither libzip nor the desktop's
+`cpp/bindings/import.cpp` instead, and it needs neither libzip nor the desktop's
 CSV/binary importers), image/video, and everything under
 `desktop-widgets/`, `qt-models/`, `mobile-widgets/`.
 
@@ -118,7 +118,7 @@ is a stub returning `DC_STATUS_UNSUPPORTED` in `ble-stream.cpp`: no download ask
 | `0009-merge-samples-absent-sensor` | `core/dive.cpp` | `merge_samples()` read before the start of the cylinder map for a slot holding `NO_SENSOR`, and could write the value read into the sample. Skips those slots, as `sensors_renumber()` does. A bug fix worth sending upstream. |
 
 | `0010-planner-wait-until-relative-to-the-stop` | `planner.cpp` | Not a Qt patch. `wait_until()`'s two-day limit is on the dive's clock rather than the stop's, so past 48 hours of runtime it returns a time before the clock, `plan()` turns that into a negative leap, and the recursion never ends: a stack overflow, on a 300 m VPM-B trimix plan. Measures from the start of the stop. Dives under two days plan the same (`tests/planner.test.ts` holds `testplan.cpp`'s runtimes). Report upstream. |
-| `0011-save-xml-expose-save-dives-buffer` | `save-xml.cpp` | Not a Qt patch. Removes `static` from `save_dives_buffer()` so that the undo history (`bindings/history.cpp`) can serialize the log to memory. A temporary file per edit would be disk writes for nothing, and a way for an edit to fail on a full disk. |
+| `0011-save-xml-expose-save-dives-buffer` | `save-xml.cpp` | Not a Qt patch. Removes `static` from `save_dives_buffer()` so that the undo history (`bindings/history.cpp`) can serialize the log to memory. A temporary file per edit would be disk writes for nothing, and a way for an edit to fail on a full disk. Adds `save_dives_hook`, through which the history writes the dives from the texts it has kept. |
 | `0012-save-xml-expose-transform-xslt` | `save-xml.cpp` | Not a Qt patch. Removes `static` from `transform_xslt()`, so `exportDiveCSV` can hand the CSV stylesheets one unit per quantity (see `xslt-0001` below). `export_dives_xslt()` passes only `units`. Applies after 0011. |
 
 A patch that stops applying fails the build. That is intended: it is the signal
@@ -269,20 +269,3 @@ inside `resources/xslt/`):
 | Patch | Stylesheets | Why |
 |-------|-------------|-----|
 | `xslt-0001-csv-units-per-quantity` | `xml2detailscsv.xslt`, `xml2summarycsv.xslt` | Adds `unitsDepth`, `unitsPressure`, `unitsVolume`, `unitsTemperature`, `unitsWeight`, each defaulting to `$units`, so a CSV can carry feet with bar. With only `units` passed the output is byte for byte upstream's (checked with xsltproc, both stylesheets, both values). The vitest harness reads this patched copy too. |
-
-## Smoke units
-
-`cpp/ssrfcore.cpp` exposes two, reachable from JS and from
-`tests/main.cpp` on the host:
-
-- `smoke_serialize_minimal_log()` — builds a one-dive divelog and serializes it
-  through `save-xml`.
-- `smoke_count_dives_in_file(path)` — parses a logbook via `parse_xml_buffer`
-  and returns the dive count.
-
-Status: all 89 logbooks in `subsurface/dives/` parse on the host, and
-`abitofeverything.ssrf` reports 18 dives. On the iOS simulator the home screen
-runs serialize → write → parse and reports "459 bytes out, 1 dive(s) back",
-which exercises save-xml, parse-xml and libxml2 on device. Parsing
-`abitofeverything.ssrf` *on device* additionally needs the file bundled as an
-app asset - not done, so that number is host-verified only.

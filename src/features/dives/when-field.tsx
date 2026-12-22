@@ -1,8 +1,9 @@
 // AI-generated (Claude)
-// The start of a dive, portable variant: steppers, as on the portable planner. iOS has
-// the native pickers, see when-field.ios.tsx.
-import { StepperRow } from '@/components/stepper-row';
-import { formatWhen } from '@/models/planner';
+// The start of a dive, iOS variant: the system's compact date and time pickers. The
+// form is React Native (see components/form.tsx), so the picker brings its own Host.
+import { DatePicker, Host } from '@expo/ui/swift-ui';
+
+import { whenFromDate, whenToDate } from '@/models/planner';
 import { t } from '@/i18n';
 
 export function WhenField({
@@ -13,23 +14,13 @@ export function WhenField({
   onChange: (when: number) => void;
 }) {
   return (
-    <>
-      <StepperRow
-        label={`${t('toolsScreen.day')}  ${formatWhen(value)}`}
-        value={value}
-        min={0}
-        max={Number.MAX_SAFE_INTEGER}
-        step={86400}
-        onChange={onChange}
+    <Host matchContents={{ vertical: true }} style={{ minHeight: 34 }}>
+      <DatePicker
+        title={t('ui.dateAndTime')}
+        selection={whenToDate(value)}
+        displayedComponents={['date', 'hourAndMinute']}
+        onDateChange={(date) => onChange(whenFromDate(date))}
       />
-      <StepperRow
-        label={t('ui.timeBy5Min')}
-        value={value}
-        min={0}
-        max={Number.MAX_SAFE_INTEGER}
-        step={300}
-        onChange={onChange}
-      />
-    </>
+    </Host>
   );
 }

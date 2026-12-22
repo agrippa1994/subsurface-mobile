@@ -35,6 +35,7 @@ import {
   fillMaxWidth,
   height,
   padding,
+  semantics,
   toggleable,
 } from '@expo/ui/jetpack-compose/modifiers';
 import { Children, useState, type ReactNode } from 'react';
@@ -134,7 +135,10 @@ export function M3ValueRow({
   color?: ColorValue;
 }) {
   return (
-    <ListItem colors={ROW_COLORS}>
+    // One phrase to TalkBack, as the row is to the eye.
+    <ListItem
+      colors={ROW_COLORS}
+      modifiers={[semantics({ contentDescription: `${label}, ${value}` })]}>
       <ListItem.HeadlineContent>
         <Text color={color}>{label}</Text>
       </ListItem.HeadlineContent>
@@ -376,7 +380,12 @@ export function M3MenuRow<T extends string | number | null>({
       onDismissRequest={() => setOpen(false)}
       modifiers={[fillMaxWidth()]}>
       <DropdownMenu.Trigger>
-        <ListItem colors={ROW_COLORS} modifiers={[clickable(() => setOpen(true))]}>
+        <ListItem
+          colors={ROW_COLORS}
+          modifiers={[
+            clickable(() => setOpen(true)),
+            semantics({ contentDescription: current ? `${label}, ${current}` : label }),
+          ]}>
           <ListItem.HeadlineContent>
             <Text>{label}</Text>
           </ListItem.HeadlineContent>

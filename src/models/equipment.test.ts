@@ -2,7 +2,7 @@
 import { it, expect } from 'vitest';
 import type { DiveSummary } from '@/models';
 import { diveEquipmentCosts, localDay, usage } from './equipment';
-import { snapshot } from '@/lib/portable';
+import { snapshot } from '@/models/portable';
 import { applyConfiguration, indexGear } from './gear';
 
 const id = '12345678-1234-4123-a123-123456789abc';

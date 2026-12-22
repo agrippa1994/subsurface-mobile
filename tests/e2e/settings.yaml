@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+name: Switch units and find them everywhere after a restart
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Settings"
+- tapOn: "Imperial"
+- tapOn: "Dives"
+- assertVisible: ".*dive number 1,.*maximum depth 59.*"
+- runFlow: shared/launch.yaml
+- assertVisible: ".*dive number 1,.*maximum depth 59.*"
+- tapOn: "Settings"
+- tapOn: "Metric"
+- tapOn: "Dives"
+- assertVisible: ".*dive number 1,.*maximum depth 18.*"

@@ -1,0 +1,9 @@
+appId: ${APP_ID}
+---
+# AI-generated (Claude)
+# Starts the app from cold and waits for the logbook. A simulator that has only
+# just booted can take most of a minute to get there.
+- launchApp
+- extendedWaitUntil:
+    visible: "Select|No dives yet|.*dive number .*"
+    timeout: 90000

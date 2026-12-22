@@ -1,13 +1,18 @@
 // AI-generated (Claude)
-// The trip picker's list, portable fallback. iOS renders a SwiftUI List instead,
-// see trip-picker-view.ios.tsx; both read the same presentation model.
-import { FlatList, Pressable, StyleSheet, Text, View, type ColorValue } from 'react-native';
+// The trip picker's list, iOS variant: a SwiftUI List in the sheet.
+import { Button, Host, HStack, Image, List, Section, Spacer, Text, VStack } from '@expo/ui/swift-ui';
+import {
+  accessibilityLabel,
+  font,
+  foregroundStyle,
+  lineLimit,
+  listStyle,
+} from '@expo/ui/swift-ui/modifiers';
+import { PlatformColor } from 'react-native';
 
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import type { Trip } from '@/models';
 import { emptyPickerText, tripSubtitle, tripTitle } from '@/models/trips';
 import { t } from '@/i18n';
+import type { Trip } from '@/models';
 
 export type TripPickerViewProps = {
   /** What is on offer, nearest first, after any search. */
@@ -22,6 +27,9 @@ export type TripPickerViewProps = {
   onRemove: () => void;
 };
 
+const LABEL = PlatformColor('label');
+const SECONDARY = { type: 'hierarchical', style: 'secondary' } as const;
+
 export function TripPickerView({
   trips,
   hasCandidates,
@@ -31,67 +39,47 @@ export function TripPickerView({
   onPickTrip,
   onRemove,
 }: TripPickerViewProps) {
-  const theme = useTheme();
-  const row = (title: string, subtitle: string | null, color: ColorValue, onPress: () => void) => (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.row,
-        { borderBottomColor: theme.separator },
-        pressed ? { backgroundColor: theme.backgroundSelected } : null,
-      ]}>
-      <Text style={[styles.title, { color }]} numberOfLines={1}>
-        {title}
-      </Text>
-      {subtitle ? (
-        <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={1}>
-          {subtitle}
-        </Text>
-      ) : null}
-    </Pressable>
-  );
+  const empty = trips.length === 0 ? emptyPickerText(hasCandidates, searching) : null;
   return (
-    <FlatList
-      style={{ backgroundColor: theme.background }}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-      data={trips}
-      keyExtractor={(trip) => String(trip.id)}
-      ListHeaderComponent={
-        <View>
-          {row(t('trips.action.new'), null, theme.accent, onNewTrip)}
-          {canRemove ? row(t('trips.action.remove'), null, theme.danger, onRemove) : null}
-        </View>
-      }
-      ListEmptyComponent={
-        <Text style={[styles.empty, { color: theme.textSecondary }]}>
-          {emptyPickerText(hasCandidates, searching)}
-        </Text>
-      }
-      renderItem={({ item }) =>
-        row(tripTitle(item.location), tripSubtitle(item), theme.text, () => onPickTrip(item))
-      }
-    />
+    <Host style={{ flex: 1 }}>
+      <List modifiers={[listStyle('insetGrouped')]}>
+        <Section>
+          <Button label={t('ui.newTrip')} systemImage="plus" onPress={onNewTrip} />
+          {canRemove ? (
+            <Button
+              label={t('ui.removeFromTrip')}
+              systemImage="minus.circle"
+              role="destructive"
+              onPress={onRemove}
+            />
+          ) : null}
+        </Section>
+        <Section title={empty ? undefined : t('charts.nearestFirst')}>
+          {empty ? (
+            <Text modifiers={[foregroundStyle(SECONDARY)]}>{empty}</Text>
+          ) : (
+            trips.map((trip) => (
+              <Button
+                key={trip.id}
+                onPress={() => onPickTrip(trip)}
+                modifiers={[accessibilityLabel(`${tripTitle(trip.location)}, ${tripSubtitle(trip)}`)]}>
+                <HStack modifiers={[foregroundStyle(LABEL)]}>
+                  <VStack spacing={3} alignment="leading">
+                    <Text modifiers={[font({ textStyle: 'body', weight: 'semibold' }), lineLimit(1)]}>
+                      {tripTitle(trip.location)}
+                    </Text>
+                    <Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(SECONDARY), lineLimit(1)]}>
+                      {tripSubtitle(trip)}
+                    </Text>
+                  </VStack>
+                  <Spacer />
+                  <Image systemName="plus.circle" size={20} color="#007AFF" />
+                </HStack>
+              </Button>
+            ))
+          )}
+        </Section>
+      </List>
+    </Host>
   );
 }
-
-const styles = StyleSheet.create({
-  row: {
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    gap: 2,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.three,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  subtitle: {
-    fontSize: 14,
-  },
-  empty: {
-    fontSize: 15,
-    padding: Spacing.three,
-  },
-});

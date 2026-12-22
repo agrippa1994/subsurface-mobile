@@ -1,0 +1,33 @@
+appId: ${APP_ID}
+name: Total the logbook and explore it as a chart
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Statistics"
+- assertVisible: "Dives, 3, 3 on nitrox"
+- assertVisible: "Total time, 1 h 55 min.*"
+- assertVisible: "Max depth, 24 m.*"
+- assertVisible: "Dives per month. May 2025: 1 dive. Jun 2025: 2 dives"
+- tapOn: "Coral Garden \\(2\\)"
+- assertVisible: "Dives, 2, 2 on nitrox"
+- assertVisible: "Total time, 1 h 15 min.*"
+- tapOn: "Explore your dives.*"
+- tapOn: "Where do I dive most\\?.*"
+- assertVisible: "Dives by Dive site. 1 group, 2 dives. Largest: Coral Garden, 2 dives."
+- tapOn: "Clear filter"
+- assertVisible: "Dives by Dive site. 2 groups, 3 dives. Largest: Coral Garden, 2 dives."
+# A screen that was open before the log changed must not come back with old totals.
+- runFlow: shared/launch.yaml
+- tapOn: "Statistics"
+- assertVisible: "Dives, 3, 3 on nitrox"
+- tapOn: "Dives"
+- tapOn: ".*dive number 1,.*"
+- runFlow: shared/edit.yaml
+- scrollUntilVisible:
+    element: "Delete dive"
+- scroll
+- tapOn: "Delete dive"
+- assertNotVisible: ".*dive number 1,.*"
+- tapOn: "Statistics"
+- assertVisible: "Dives, 2, 2 on nitrox"

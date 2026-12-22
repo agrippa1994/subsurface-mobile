@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Settings, Android variant: Compose list items, laid out as Android's own settings
-// are. The sections and what they say match index.ios.tsx; both read
+// are. The sections and what they say match index.tsx; both read
 // use-settings-screen.
 import { Fragment } from 'react';
 

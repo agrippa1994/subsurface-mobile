@@ -1,0 +1,71 @@
+appId: ${APP_ID}
+name: Validate, add, edit and delete a dive site
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Sites"
+- assertVisible: ".*Coral Garden.*"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Site options"
+- tapOn: "(?i)New dive site"
+- tapOn: "Save"
+- assertVisible: "A dive site needs a name."
+# iOS shows an example in the field and its name as a caption, Android the name in it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Blue Hole"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Name"
+- inputText: "Test Reef"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "47.376900, 8.541700"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Coordinates"
+- inputText: "nowhere"
+- assertVisible: "Not a position this can read."
+- eraseText
+- inputText: "27.5, 34.5"
+- assertNotVisible: "Not a position this can read."
+- tapOn: "Save"
+- assertVisible: "Test Reef.*27.5000N 34.5000E.*0 dives.*"
+- tapOn: ".*27.5000N.*"
+- runFlow: shared/edit.yaml
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Wall, 5 minutes by boat"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Description"
+- inputText: "Boat only"
+- tapOn: "Save"
+- assertVisible: "No dives at this site yet."
+- runFlow: shared/launch.yaml
+- tapOn: "Sites"
+- tapOn: ".*27.5000N.*"
+- runFlow: shared/edit.yaml
+# The site's own screen does not show its description.
+- assertVisible: "Boat only"
+- scrollUntilVisible:
+    element: "Delete site"
+- tapOn: "Delete site"
+- assertVisible: "Coral Garden.*"
+- assertNotVisible: "Test Reef.*"

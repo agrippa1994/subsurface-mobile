@@ -73,11 +73,6 @@ constexpr double CLEAN_EXCESS_FRACTION = 0.02;
 // Same step the profile takes between two plotted points (profile.cpp).
 constexpr int PROFILE_STEP_SEC = 20;
 
-[[noreturn]] void fail(const std::string &msg)
-{
-	throw api_error(msg);
-}
-
 int int_arg(const json &args, const char *key, int fallback, int min, int max)
 {
 	auto it = args.find(key);

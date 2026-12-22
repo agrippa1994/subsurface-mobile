@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Everything the nitrox calculator screen does, minus the rendering. Both
-// variants (index.ios.tsx's native Form and the portable fallback) share it.
+// variants (the native Form and nitrox.android.tsx) share it.
 //
 // The plan is recomputed synchronously on every input change: it is a few
 // hundred Buehlmann steps in C++, well under a frame, so there is nothing to
@@ -8,65 +8,52 @@
 
 import { useMemo, useState } from 'react';
 
-import type { NitroxPlan, Units } from '@/models';
 import { describeError } from '@/models/errors';
 import {
   depthFromValue,
+  depthLabel,
   depthRange,
   depthValue,
+  mixName,
+  nitroxFigures,
   NITROX_DEFAULTS,
   planInput,
   type NitroxInput,
   type Water,
 } from '@/models/nitrox';
 import { useGradientFactors, useUnits } from '@/queries/settings';
+import { t } from '@/i18n';
 
 import { nitroxPlan } from '../../../modules/ssrf-core/src';
 
-export type NitroxScreen = {
-  input: NitroxInput;
-  units: Units;
-  gfLow: number;
-  gfHigh: number;
-  /** The depth in the unit the stepper shows, and the stepper's bounds. */
-  depth: number;
-  depthUnit: string;
-  depthRange: { min: number; max: number; step: number };
-  plan: NitroxPlan | null;
-  error: string | null;
-  setO2Percent: (percent: number) => void;
-  setDepth: (value: number) => void;
-  setMaxPo2Mbar: (mbar: number) => void;
-  setWater: (water: Water) => void;
-};
-
-export function useNitroxScreen(): NitroxScreen {
+export function useNitroxScreen() {
   const [input, setInput] = useState<NitroxInput>(NITROX_DEFAULTS);
   const units = useUnits();
   const gf = useGradientFactors();
 
   const result = useMemo(() => {
     try {
-      return { plan: nitroxPlan(planInput(input, gf)), error: null };
+      return { figures: nitroxFigures(input, nitroxPlan(planInput(input, gf)), units), error: null };
     } catch (error) {
-      return { plan: null, error: describeError(error).message };
+      return { figures: null, error: describeError(error).message };
     }
-  }, [input, gf]);
+  }, [input, gf, units]);
 
   return {
     input,
-    units,
-    gfLow: gf.gfLow,
-    gfHigh: gf.gfHigh,
+    /** The depth in the unit the stepper shows, and the stepper's bounds. */
     depth: depthValue(input.depthMm, units),
-    depthUnit: units.depth === 'ft' ? 'ft' : 'm',
     depthRange: depthRange(units),
-    plan: result.plan,
-    error: result.error,
-    setO2Percent: (o2Percent) => setInput((prev) => ({ ...prev, o2Percent })),
-    setDepth: (value) =>
+    depthTitle: `${t('units.quantity.depth')}  ${depthLabel(input, units)}`,
+    mixTitle: `${t('toolsScreen.oxygen')}  ${input.o2Percent}%  (${mixName(input.o2Percent)})`,
+    /** Null when the core refused the input; `error` then says why. */
+    figures: result.figures,
+    error: result.error ?? t('toolsScreen.unavailable'),
+    ndlNote: t('toolsScreen.ndlFooter', gf),
+    setO2Percent: (o2Percent: number) => setInput((prev) => ({ ...prev, o2Percent })),
+    setDepth: (value: number) =>
       setInput((prev) => ({ ...prev, depthMm: depthFromValue(value, units) })),
-    setMaxPo2Mbar: (maxPo2Mbar) => setInput((prev) => ({ ...prev, maxPo2Mbar })),
-    setWater: (water) => setInput((prev) => ({ ...prev, water })),
+    setMaxPo2Mbar: (maxPo2Mbar: number) => setInput((prev) => ({ ...prev, maxPo2Mbar })),
+    setWater: (water: Water) => setInput((prev) => ({ ...prev, water })),
   };
 }

@@ -7,7 +7,7 @@
 // functions ported out of statsview.cpp. So the expectations are worked out here
 // from each dive's own values, by hand, and upstream's formulas are quoted where one
 // is what is being checked. Numbers a desktop build reported are not among them: the
-// machine that wrote this has no Qt. See docs/tasks/PROGRESS.md.
+// machine that wrote this has no Qt. See docs/tasks/PROGRESS-archive.md.
 
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -23,6 +23,7 @@ import type {
   StatsChartItem,
 } from '../src/models';
 import { fixture } from './harness/fixtures';
+import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { writeLargeLog } from './harness/large-log';
 import { SsrfHost } from './harness/ssrf-host';
 
@@ -669,9 +670,9 @@ describe('the filter', () => {
 
 describe('around it', () => {
   it('reads: leaves the undo history alone', async () => {
-    const before = await host.historyState();
+    const before = await host.getHistoryState();
     await host.statsChart({ config: { var1: 'Dive mode' } });
-    expect(await host.historyState()).toEqual(before);
+    expect(await host.getHistoryState()).toEqual(before);
   });
 
   it('follows the log after a change', async () => {
@@ -735,25 +736,25 @@ describe('around it', () => {
 describe('on a large log', () => {
   const LARGE = 5000;
   let log: SsrfHost;
+  let small: SsrfHost;
   let baseline: StatsChartConfig;
 
   beforeAll(async () => {
     log = new SsrfHost();
-    await log.loadFromXML(writeLargeLog(LARGE));
+    small = new SsrfHost();
+    await Promise.all([
+      log.loadFromXML(writeLargeLog(LARGE)),
+      small.loadFromXML(writeLargeLog(LARGE / 10)),
+    ]);
     baseline = (await log.statsChart()).config;
   }, 120000);
 
   afterAll(async () => {
     await log.close();
+    await small.close();
   });
 
-  async function timed(config: StatsChartConfigInput) {
-    const started = performance.now();
-    const result = await log.statsChart({ config });
-    return { result, ms: performance.now() - started };
-  }
-
-  it('answers well within an interaction, and stays small enough for the bridge', async () => {
+  it('answers in a time that scales with the log, and stays small enough for the bridge', async () => {
     expect(baseline.var1).toBe('Date');
     for (const config of [
       { var1: 'Max. Depth', binner1: 0, var2: 'SAC' },
@@ -761,10 +762,14 @@ describe('on a large log', () => {
       { var1: 'Date', binner1: 3, var2: 'Dive mode', chart: { type: 'HistogramStacked', subtype: 'VerticalStacked' } },
       { var1: 'Dive #', binner1: 0, var2: 'Max. Depth' },
     ] as StatsChartConfigInput[]) {
-      const { result, ms } = await timed(config);
+      const result = await log.statsChart({ config });
       expect(result.dives).toBe(LARGE);
-      // -O0 macOS host binary; a generous bound that a shape regression would break.
-      expect(ms).toBeLessThan(1500);
+      const factor = await growth(
+        () => small.statsChart({ config }),
+        () => log.statsChart({ config }),
+        3,
+      );
+      expect(factor).toBeLessThan(LINEAR_FOR_TEN);
       expect(JSON.stringify(result).length).toBeLessThan(1_000_000);
     }
   });

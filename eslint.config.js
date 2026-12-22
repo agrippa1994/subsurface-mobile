@@ -1,10 +1,48 @@
+// AI-generated (Claude)
 // https://docs.expo.dev/guides/using-eslint/
 const { defineConfig } = require('eslint/config');
-const expoConfig = require("eslint-config-expo/flat");
+const expoConfig = require('eslint-config-expo/flat');
+
+// Each layer of src/ may import from the ones before it and from itself. What two layers
+// need belongs in the lower one.
+//
+//   models      pure data and rules: no React, no files, no native module
+//   lib         the native module, files, the network, the stores around them
+//   queries     what the screens read and change, through React Query
+//   hooks       React glue without a look
+//   components  looks without a feature
+//   features    the screens
+//   app         routes: which screen, in which stack. A route imports no other route
+const LAYERS = [
+  ['i18n', 'constants'],
+  ['models'],
+  ['lib'],
+  ['queries'],
+  ['hooks'],
+  ['components', 'widgets'],
+  ['features'],
+  ['app'],
+];
+const zones = LAYERS.flatMap((layer, index) =>
+  layer.map((name) => ({
+    target: `./src/${name}/**/!(*.test).{ts,tsx}`,
+    from: LAYERS.slice(index + 1).flatMap((above) => above.map((other) => `./src/${other}/**`)),
+    message: 'See the layers in eslint.config.js.',
+  })),
+).filter((zone) => zone.from.length > 0);
 
 module.exports = defineConfig([
   expoConfig,
   {
-    ignores: ["dist/*"],
-  }
+    ignores: ['dist/*'],
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'import/no-restricted-paths': [
+        'error',
+        { zones: [...zones, { target: './src/app/**', from: './src/app/**' }] },
+      ],
+    },
+  },
 ]);

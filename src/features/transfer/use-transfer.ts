@@ -10,9 +10,10 @@ import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
+import { fromNativePath, toNativePath } from '@/lib/native-path';
 import { recordProblem } from '@/lib/diagnostics';
 import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { isBackup, toNativePath } from '@/lib/logbook-file';
+import { isBackup,  } from '@/lib/logbook-file';
 import { copyContentUri } from '../../../modules/ssrf-core/src';
 import { describeError } from '@/models/errors';
 import {
@@ -187,7 +188,7 @@ export function useTransfer(): Transfer {
         const copied = incoming.startsWith('content://');
         const path = copied ? await copyContentUri(incoming) : toNativePath(incoming);
         if (copied) {
-          const file = new File('file://' + path.split('/').map(encodeURIComponent).join('/'));
+          const file = new File(fromNativePath(path));
           const parent = file.parentDirectory;
           const root = new Directory(Paths.cache, 'incoming');
           // Older clients put every copy directly in the shared incoming directory.

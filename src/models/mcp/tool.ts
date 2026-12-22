@@ -8,7 +8,8 @@ import type {
   StatsFilter,
   StatsSummary,
 } from '../index';
-import type { Equipment, Configuration } from '@/lib/portable';
+import type { Equipment, Configuration } from '@/models/portable';
+import type { Packing } from '@/models/packing';
 import type { Json } from './format';
 import { inputSchema, parseArgs, ToolArgumentError, type Args, type Params } from './args';
 
@@ -45,12 +46,12 @@ export type McpLogbook = {
   packing?: {
     read(): {
       revision: string;
-      packing: import('@/lib/packing').Packing[];
+      packing: Packing[];
       items: Equipment[];
       configurations: Configuration[];
     };
     newId(): string;
-    save(revision: string, packing: import('@/lib/packing').Packing[]): Promise<void>;
+    save(revision: string, packing: Packing[]): Promise<void>;
   };
   equipment(): { items: Equipment[]; configurations: Configuration[] };
   saveItem(fields: Partial<Equipment>, id?: string): Promise<Equipment>;

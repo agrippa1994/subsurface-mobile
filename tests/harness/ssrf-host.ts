@@ -14,60 +14,22 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { createInterface, type Interface } from 'node:readline';
 
-import type {
-  CorePreferences,
-  Cylinder,
-  CsvExportOptions,
-  CsvExportResult,
-  DeleteDiveResult,
-  Dive,
-  DivePatch,
-  DiveSite,
-  DiveSiteInput,
-  DiveSummary,
-  GradientFactors,
-  HistoryState,
-  HistoryStepResult,
-  ImportResult,
-  LoadResult,
-  NewDiveInput,
-  NitroxPlan,
-  NitroxPlanInput,
-  GasInfo,
-  GasInfoInput,
-  PlanInput,
-  PlannerOptions,
-  PlannerSurface,
-  PlanResult,
-  SavePlanResult,
-  PlotInfo,
-  SaveResult,
-  StatsChartRequest,
-  StatsChartResult,
-  StatsFilter,
-  StatsSummary,
-  SurfaceGfInput,
-  SurfaceGfSeries,
-  RemoveFromTripResult,
-  Trip,
-  TripPatch,
-  UngroupResult,
-  MergePair,
-  MergePreview,
-  MergeResult,
-} from '../../src/models';
+import { createCore, type AsyncCore, type Carrier } from '../../modules/ssrf-core/src/api';
 import { SsrfCoreError } from '../../src/models';
 import { HOST_BINARY, XSLT_DIR } from './fixtures';
 
 type Envelope<T> =
-  | { ok: true; result: T; errors?: string[] }
-  | { ok: false; error: string; errors?: string[] };
+  { ok: true; result: T; errors?: string[] } | { ok: false; error: string; errors?: string[] };
+
+type HostCore = Omit<AsyncCore, 'configure'>;
 
 /**
- * A running host binary. Mirrors modules/ssrf-core/src/index.ts method by
- * method, except that every call is async - the reply comes back over a pipe
- * rather than over JSI.
+ * A running host binary, with the functions the app calls (modules/ssrf-core/src/api.ts)
+ * over a pipe instead of over JSI. So every one of them answers later.
  */
+// The functions are put on in the constructor, from the one place they are written.
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface SsrfHost extends HostCore {}
 export class SsrfHost {
   private readonly child: ChildProcessWithoutNullStreams;
   private readonly lines: Interface;
@@ -76,6 +38,12 @@ export class SsrfHost {
   private exited?: string;
 
   constructor(binary: string = HOST_BINARY) {
+    const carry = async (method: string, args: object = {}, read?: (reply: never) => unknown) => {
+      const reply = await this.call<never>(method, args);
+      return read ? read(reply) : reply;
+    };
+    const { configure: _, ...core } = createCore(carry as unknown as Carrier);
+    Object.assign(this, core);
     this.child = spawn(binary, ['repl'], { stdio: ['pipe', 'pipe', 'pipe'] });
     this.lines = createInterface({ input: this.child.stdout });
     this.lines.on('line', (line) => this.pending.shift()?.(line));
@@ -92,7 +60,7 @@ export class SsrfHost {
   }
 
   /** Runs one API method. Throws SsrfCoreError when the core reports failure. */
-  async call<T>(method: string, args: Record<string, unknown> = {}): Promise<T> {
+  async call<T>(method: string, args: object = {}): Promise<T> {
     if (this.exited) {
       throw new Error(this.exited);
     }
@@ -127,59 +95,6 @@ export class SsrfHost {
     });
   }
 
-  // --- The module API, one wrapper per method ------------------------------
-
-  undo(): Promise<HistoryStepResult> {
-    return this.call<HistoryStepResult>('undo');
-  }
-
-  redo(): Promise<HistoryStepResult> {
-    return this.call<HistoryStepResult>('redo');
-  }
-
-  historyState(): Promise<HistoryState> {
-    return this.call<HistoryState>('historyState');
-  }
-
-  clearHistory(): Promise<HistoryState> {
-    return this.call<HistoryState>('clearHistory');
-  }
-
-  loadFromXML(path: string): Promise<LoadResult> {
-    return this.call<LoadResult>('loadFromXML', { path });
-  }
-
-  saveToXML(path: string): Promise<SaveResult> {
-    return this.call<SaveResult>('saveToXML', { path });
-  }
-
-  exportDiveCSV(
-    id: number,
-    path: string,
-    { format, imperial = false, units, gf }: CsvExportOptions,
-  ): Promise<CsvExportResult> {
-    return this.call<CsvExportResult>('exportDiveCSV', {
-      id,
-      path,
-      format,
-      units: imperial ? 1 : 0,
-      ...(units ? { unitPrefs: units } : {}),
-      ...gf,
-    });
-  }
-
-  clear(): Promise<Record<string, never>> {
-    return this.call<Record<string, never>>('clear');
-  }
-
-  importSuunto(path: string): Promise<ImportResult> {
-    return this.call<ImportResult>('importSuunto', { path });
-  }
-
-  importFile(path: string): Promise<ImportResult> {
-    return this.call<ImportResult>('importFile', { path });
-  }
-
   /**
    * Points the core at the stylesheets. On device the native module does this
    * itself with the copy it bundles; here they come out of the submodule, so a
@@ -187,135 +102,5 @@ export class SsrfHost {
    */
   configure(xsltDir: string = XSLT_DIR): Promise<{ xsltDir: string }> {
     return this.call<{ xsltDir: string }>('configure', { xsltDir });
-  }
-
-  configurePreferences(preferences: CorePreferences): Promise<unknown> {
-    return this.call('configure', preferences);
-  }
-
-  defaultCylinder(): Promise<Cylinder | null> {
-    return this.call<Cylinder | null>('defaultCylinder');
-  }
-
-  listDives(): Promise<DiveSummary[]> {
-    return this.call<DiveSummary[]>('listDives');
-  }
-
-  ungroupDives(): Promise<UngroupResult> {
-    return this.call<UngroupResult>('ungroupDives');
-  }
-
-  listTrips(): Promise<Trip[]> {
-    return this.call<Trip[]>('listTrips');
-  }
-
-  createTrip(diveIds: number[], location?: string): Promise<Trip> {
-    return this.call<Trip>('createTrip', location === undefined ? { diveIds } : { diveIds, location });
-  }
-
-  addDivesToTrip(diveIds: number[], tripId: number): Promise<Trip> {
-    return this.call<Trip>('addDivesToTrip', { diveIds, tripId });
-  }
-
-  removeDivesFromTrip(diveIds: number[]): Promise<RemoveFromTripResult> {
-    return this.call<RemoveFromTripResult>('removeDivesFromTrip', { diveIds });
-  }
-
-  updateTrip(id: number, patch: TripPatch): Promise<Trip> {
-    return this.call<Trip>('updateTrip', { id, ...patch });
-  }
-
-  listMergePairs(): Promise<MergePair[]> {
-    return this.call<MergePair[]>('listMergePairs');
-  }
-
-  previewMerge(diveIds: number[]): Promise<MergePreview> {
-    return this.call<MergePreview>('previewMerge', { diveIds });
-  }
-
-  mergeDives(diveIds: number[]): Promise<MergeResult> {
-    return this.call<MergeResult>('mergeDives', { diveIds });
-  }
-
-  makeFirstDiveComputer(id: number, dcIndex: number): Promise<Dive> {
-    return this.call<Dive>('makeFirstDiveComputer', { id, dcIndex });
-  }
-
-  getDive(id: number): Promise<Dive> {
-    return this.call<Dive>('getDive', { id });
-  }
-
-  getProfile(id: number, dcIndex = 0, gf?: GradientFactors): Promise<PlotInfo> {
-    return this.call<PlotInfo>('getProfile', { id, dcIndex, ...gf });
-  }
-
-  getStatistics(filter?: StatsFilter): Promise<StatsSummary> {
-    return this.call<StatsSummary>('getStatistics', filter ? { filter } : {});
-  }
-
-  statsChart(request: StatsChartRequest = {}): Promise<StatsChartResult> {
-    return this.call<StatsChartResult>('statsChart', request);
-  }
-
-  surfaceGf(input: SurfaceGfInput): Promise<SurfaceGfSeries> {
-    return this.call<SurfaceGfSeries>('surfaceGf', input);
-  }
-
-  nitroxPlan(input: NitroxPlanInput): Promise<NitroxPlan> {
-    return this.call<NitroxPlan>('nitroxPlan', input);
-  }
-
-  planDive(input: PlanInput): Promise<PlanResult> {
-    return this.call<PlanResult>('planDive', input);
-  }
-
-  savePlan(input: PlanInput): Promise<SavePlanResult> {
-    return this.call<SavePlanResult>('savePlan', input);
-  }
-
-  gasInfo(input: GasInfoInput): Promise<GasInfo> {
-    return this.call<GasInfo>('gasInfo', input);
-  }
-
-  plannerOptions(): Promise<PlannerOptions> {
-    return this.call<PlannerOptions>('plannerOptions');
-  }
-
-  plannerSurface(
-    input: { altitudeMm: number } | { surfacePressureMbar: number },
-  ): Promise<PlannerSurface> {
-    return this.call<PlannerSurface>('plannerSurface', input);
-  }
-
-  listDiveSites(): Promise<DiveSite[]> {
-    return this.call<DiveSite[]>('listDiveSites');
-  }
-
-  upsertDiveSite(site: DiveSiteInput): Promise<{ uuid: number }> {
-    return this.call<{ uuid: number }>('upsertDiveSite', site as Record<string, unknown>);
-  }
-
-  deleteDiveSite(uuid: number): Promise<{ sites: number }> {
-    return this.call<{ sites: number }>('deleteDiveSite', { uuid });
-  }
-
-  addDive(input: NewDiveInput): Promise<Dive> {
-    return this.call<Dive>('addDive', input);
-  }
-
-  previewNewDive(input: NewDiveInput): Promise<Dive> {
-    return this.call<Dive>('previewNewDive', input);
-  }
-
-  updateDive(id: number, patch: DivePatch): Promise<Dive> {
-    return this.call<Dive>('updateDive', { id, patch });
-  }
-
-  deleteDive(id: number): Promise<DeleteDiveResult> {
-    return this.call<DeleteDiveResult>('deleteDive', { id });
-  }
-
-  previewDive(id: number, patch: DivePatch): Promise<Dive> {
-    return this.call<Dive>('previewDive', { id, patch });
   }
 }

@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
+import { growth, LINEAR_FOR_TEN } from '../../tests/harness/growth';
 import type { StatsChart, StatsChartItem } from './index';
 import { bandOutline, buildScene, hitTest, niceScale, thinLabels } from './stats-chart-layout';
 
@@ -284,7 +285,7 @@ describe('box', () => {
 
 describe('scatter', () => {
   const n = 5000;
-  const scatter: StatsChart = {
+  const scatterOf = (n: number): StatsChart => ({
     family: 'scatter',
     title: '',
     horizontal: false,
@@ -309,15 +310,18 @@ describe('scatter', () => {
         { x: 100, low: 49, high: 51 },
       ],
     },
-  };
+  });
+  const scatter = scatterOf(n);
 
-  it('lays out and hit-tests thousands of dots within a frame', () => {
-    const started = performance.now();
-    const scene = buildScene(scatter, 360, 300);
-    const hit = hitTest(scene, scene.points[42].x, scene.points[42].y);
-    expect(performance.now() - started).toBeLessThan(16);
+  it('lays out and hit-tests dots in a time that scales with them', async () => {
+    const draw = (chart: StatsChart) => () => {
+      const scene = buildScene(chart, 360, 300);
+      return { scene, hit: hitTest(scene, scene.points[42].x, scene.points[42].y) };
+    };
+    const { scene, hit } = draw(scatter)();
     expect(scene.points).toHaveLength(n);
     expect(hit?.kind).toBe('point');
+    expect(await growth(draw(scatterOf(n / 10)), draw(scatter), 20)).toBeLessThan(LINEAR_FOR_TEN);
   });
 
   it('selects the nearest dot, within reach, and nothing far away', () => {

@@ -1,6 +1,7 @@
 // AI-generated (Claude)
-import TripDetailScreen from '@/app/(tabs)/dives/trip/[id]';
+// A trip, in the Statistics stack: Back returns there.
+import { TripDetailScreen } from '@/features/dives/trip/trip-detail-screen';
 
-export default function StatisticsTripScreen() {
+export default function SrcAppStatisticsDiveTripIdRoute() {
   return <TripDetailScreen stackPath="/statistics/dive" />;
 }

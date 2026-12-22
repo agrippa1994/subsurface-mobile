@@ -843,7 +843,6 @@ json plot_discrete_scatter(const std::vector<dive *> &dives, const StatsVariable
 	json out = base_chart("scatter", title, false);
 	out["catAxis"] = category_axis(category.nameWithBinnerUnit(*categoryBinner));
 	out["valAxis"] = value_axis(value, minValue, maxValue);
-	out["xUnit"] = "";
 
 	json xs = json::array(), ys = json::array(), ids = json::array(), items = json::array();
 	double x = 0.0;

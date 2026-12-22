@@ -80,4 +80,4 @@ gas consumption: every figure is the core's.
       `src/models/*.test.ts`.
 - [x] vitest, lint and typecheck.
 
-See `PROGRESS.md` for what was run on a device.
+See `PROGRESS-archive.md` for what was run on a device.

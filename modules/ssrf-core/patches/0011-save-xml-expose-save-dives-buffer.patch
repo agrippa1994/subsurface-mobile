@@ -1,12 +1,44 @@
-Let the bindings serialize the log without going through a file.
+Let the bindings serialize the log without going through a file, dive by dive.
 The undo history (cpp/bindings/history.cpp) keeps logbook states as the XML that
 would be saved. save_dives() only writes to a path, and the buffer it writes from
 is static; a temporary file per edit would be disk writes for nothing, and a way
-for an edit to fail on a full disk. Removes `static`, and changes nothing else.
+for an edit to fail on a full disk. Removes that `static`.
 
---- a/core/save-xml.cpp	2026-11-06 18:07:37
-+++ b/core/save-xml.cpp	2026-11-06 18:07:37
-@@ -637,7 +637,7 @@
+Adds save_dives_hook, through which the history writes the dives itself: it has the
+text of those that have not changed, and a large log is all but nothing else. Without
+a hook the output is upstream's, and with one everything around the dives is.
+
+--- a/core/save-xml.cpp
++++ b/core/save-xml.cpp
+@@ -529,7 +529,18 @@
+ 	/* Error handling? */
+ 	return 0;
+ }
++
++// When set, writes every dive of the log in place of save_one_dive_to_mb().
++void (*save_dives_hook)(struct membuffer *b, const struct dive &dive) = nullptr;
+ 
++static void save_dive(struct membuffer *b, const struct dive &dive, bool anonymize)
++{
++	if (save_dives_hook)
++		save_dives_hook(b, dive);
++	else
++		save_one_dive_to_mb(b, dive, anonymize);
++}
++
+ static void save_trip(struct membuffer *b, dive_trip &trip, bool anonymize, bool select_only)
+ {
+ 	put_format(b, "<trip");
+@@ -546,7 +557,7 @@
+ 	 */
+ 	for (auto &dive: divelog.dives) {
+ 		if (dive->divetrip == &trip && (!select_only || dive->selected))
+-			save_one_dive_to_mb(b, *dive, anonymize);
++			save_dive(b, *dive, anonymize);
+ 	}
+ 
+ 	put_format(b, "</trip>\n");
+@@ -637,7 +648,7 @@
  	put_format(b, "</site>\n");
  }
  
@@ -14,4 +46,13 @@ for an edit to fail on a full disk. Removes `static`, and changes nothing else.
 +void save_dives_buffer(struct membuffer *b, bool select_only, bool anonymize)
  {
  	put_format(b, "<divelog program='subsurface' version='%d'>\n<settings>\n", dataformat_version);
+ 
+@@ -681,7 +692,7 @@
+ 
+ 		/* Bare dive without a trip? */
+ 		if (!trip) {
+-			save_one_dive_to_mb(b, *dive, anonymize);
++			save_dive(b, *dive, anonymize);
+ 			continue;
+ 		}
  

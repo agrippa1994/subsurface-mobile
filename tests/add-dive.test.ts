@@ -187,7 +187,7 @@ describe('adding a dive', () => {
 
   it('refuses figures the core could not keep, and adds nothing', async () => {
     const count = (await host.listDives()).length;
-    const depth = (await host.historyState()).undoDepth;
+    const depth = (await host.getHistoryState()).undoDepth;
     await expect(host.addDive({ ...DIVE, maxDepthMm: 0 })).rejects.toThrow(/maxDepthMm/);
     await expect(host.addDive({ ...DIVE, maxDepthMm: 500001 })).rejects.toThrow(/maxDepthMm/);
     await expect(host.addDive({ ...DIVE, durationSec: 0 })).rejects.toThrow(/durationSec/);
@@ -196,19 +196,19 @@ describe('adding a dive', () => {
     await expect(host.addDive({ ...DIVE, airTempMkelvin: 1000 })).rejects.toThrow(/airTemp/);
     await expect(host.addDive({ ...DIVE, siteUuid: 12345 })).rejects.toThrow(/site/);
     expect((await host.listDives()).length).toBe(count);
-    expect((await host.historyState()).undoDepth).toBe(depth);
+    expect((await host.getHistoryState()).undoDepth).toBe(depth);
   });
 
   it('previews without adding', async () => {
     const before = await saved();
-    const depth = (await host.historyState()).undoDepth;
+    const depth = (await host.getHistoryState()).undoDepth;
     const preview = await host.previewNewDive({
       ...DIVE,
       cylinders: [{ sizeMl: 11100, workingPressureMbar: 207000, startMbar: 200000, endMbar: 50000 }],
     });
     expect(preview.sac).toBeGreaterThan(0);
     expect(await saved()).toBe(before);
-    expect((await host.historyState()).undoDepth).toBe(depth);
+    expect((await host.getHistoryState()).undoDepth).toBe(depth);
   });
 
   describe('in the file', () => {
@@ -267,7 +267,7 @@ describe('adding a dive', () => {
       const count = (await host.listDives()).length;
       const dive = await host.addDive(DIVE);
       const after = await saved();
-      expect((await host.historyState()).undo?.kind).toBe('addDive');
+      expect((await host.getHistoryState()).undo?.kind).toBe('addDive');
 
       const undone = await host.undo();
       expect(undone.entry.kind).toBe('addDive');
@@ -363,7 +363,7 @@ describe('correcting a dive', () => {
       const dive = await host.addDive(DIVE);
       const before = await saved();
       await host.updateDive(dive.id, { maxDepthMm: 30000, durationSec: 1800 });
-      expect((await host.historyState()).undo?.kind).toBe('updateDive');
+      expect((await host.getHistoryState()).undo?.kind).toBe('updateDive');
       await host.undo();
       expect(await saved()).toBe(before);
     });

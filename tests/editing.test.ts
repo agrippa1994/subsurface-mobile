@@ -99,7 +99,7 @@ describe('dive edits persist', () => {
       ...parseCoordinates('12.345678, -45.678901')!,
     };
     expect(validateSiteDraft(draft)).toEqual({ ok: true });
-    const { uuid } = await opened.host.upsertDiveSite(buildSiteInput(draft));
+    const uuid = await opened.host.upsertDiveSite(buildSiteInput(draft));
     expect(uuid).toBeGreaterThan(0);
 
     const patch = buildDivePatch(dive, {
@@ -474,7 +474,7 @@ describe('dive site management', () => {
 
     // Create.
     const coords = parseCoordinates("N 47 22.614' E 8 32.502'")!;
-    const { uuid } = await opened.host.upsertDiveSite(
+    const uuid = await opened.host.upsertDiveSite(
       buildSiteInput({
         uuid: 0,
         name: 'Lake Zurich',

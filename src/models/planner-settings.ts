@@ -4,7 +4,7 @@
 //
 // Kept in the core's own units, so a unit switch loses nothing. The screens are
 // drawn from PLANNER_SETTING_SECTIONS below, one table for the SwiftUI form and the
-// portable one, so a setting is added in one place.
+// Compose one, so a setting is added in one place.
 
 import type { PlanSettingsInput } from './index';
 import { PlanDecoMode } from './index';

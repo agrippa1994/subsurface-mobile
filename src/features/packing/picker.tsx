@@ -3,7 +3,7 @@ import { View, Text, Modal, Platform, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GearAction } from '@/features/equipment/action';
 import type { EquipmentBook } from '@/lib/logbook-file';
-import { compose, propose, type Line } from '@/lib/packing';
+import { compose, propose, type Line } from '@/models/packing';
 import { tr, usePackingUi } from './ui';
 export type Source = 'templates' | 'configs' | 'gear';
 export function SourcePicker({

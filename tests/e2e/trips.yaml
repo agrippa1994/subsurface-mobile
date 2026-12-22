@@ -1,0 +1,47 @@
+appId: ${APP_ID}
+name: Group two dives into a trip, name it and ungroup it
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- runFlow: shared/select.yaml
+- tapOn: ".*dive number 2,.*"
+- tapOn: ".*dive number 3,.*"
+- assertVisible: "2 selected"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Trip actions for the selected dives"
+- tapOn: "New Trip"
+- assertVisible: "Dives, 2"
+- assertVisible: "Total time, 1 h 15 min"
+- assertVisible: "Deepest, 24 m"
+- runFlow: shared/edit.yaml
+# On iOS the field has a caption, and the screen below still counts.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Coral Garden"
+          index: 1
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Coral Garden"
+- eraseText
+- inputText: "Red Sea"
+- tapOn: "Save"
+- assertVisible: "Red Sea"
+- runFlow: shared/launch.yaml
+- assertVisible: "Red Sea, 2 dives.*"
+- tapOn: "Red Sea"
+# To the end: the tab bar floats over the last rows until then.
+- scroll
+- tapOn: "Ungroup Trip"
+- assertVisible: "Not in a trip"
+- assertVisible: ".*dive number 2,.*"
+- assertVisible: ".*dive number 3,.*"
+- assertNotVisible: "Red Sea"

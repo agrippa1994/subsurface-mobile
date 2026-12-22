@@ -20,7 +20,7 @@ import { t } from '@/i18n';
  *
  * `sourceIndex` is the weightsystem's position in the dive's current list, or
  * null for one the user has just added - which is what lets the bindings
- * (api.cpp, `apply_weightsystems`) read a row missing from the list as
+ * (dive-edit.cpp, `apply_weightsystems`) read a row missing from the list as
  * "delete this weight".
  */
 export type WeightDraft = {

@@ -6,7 +6,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { Dive } from '@/models';
 
 const native = vi.hoisted(() => ({
-  history: 0,
   dives: [] as { id: number; when: number; tags: string[]; notes?: string }[],
   fail: new Set<number>(),
 }));
@@ -14,16 +13,14 @@ const saveToXML = vi.fn();
 vi.mock('../../modules/ssrf-core/src', () => ({
   saveToXML: (path: string) => saveToXML(path),
   listDives: () => native.dives,
-  getHistoryState: () => ({ revision: native.history }),
-  undo: vi.fn(() => {
-    native.history++;
-  }),
-  updateDive: vi.fn((id: number, patch: { tags: string[] }) => {
-    if (native.fail.has(id)) throw new Error('core refused');
-    native.history++;
-    const dive = native.dives.find((d) => d.id === id)!;
-    dive.tags = patch.tags;
-    return dive;
+  // All or none, as the module does it (tests/undo-redo.test.ts).
+  updateDives: vi.fn((rows: { id: number; patch: { tags: string[] } }[]) => {
+    if (rows.some(({ id }) => native.fail.has(id))) throw new Error('core refused');
+    return rows.map(({ id, patch }) => {
+      const dive = native.dives.find((d) => d.id === id)!;
+      dive.tags = patch.tags;
+      return dive;
+    });
   }),
 }));
 
@@ -44,23 +41,24 @@ beforeEach(async () => {
   persist.setPersistTarget('/logbook.ssrf');
   await persist.flush().catch(() => undefined);
   saveToXML.mockReset();
-  vi.mocked(core.undo).mockClear();
-  vi.mocked(core.updateDive).mockClear();
+  vi.mocked(core.updateDives).mockClear();
 });
 
 it('changes every reviewed dive and writes before it resolves', async () => {
   const done = await assignReviewed(reviewOf(native.dives), [a]);
   expect(done.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
+  expect(core.updateDives).toHaveBeenCalledOnce();
   expect(saveToXML).toHaveBeenCalledOnce();
   expect(native.dives.every((d) => d.tags.includes('gear:' + a))).toBe(true);
 });
 
-it('undoes the dives before a failing one and reports nothing changed', async () => {
+it('reports nothing changed, and saves nothing, when a dive is refused', async () => {
   native.fail.add(2);
   const error = await assignReviewed(reviewOf(native.dives), [a]).catch((e: unknown) => e);
   expect(error).toBeInstanceOf(DiveWriteError);
-  expect((error as InstanceType<typeof DiveWriteError>).kind).toBe('rolled-back');
-  expect(core.undo).toHaveBeenCalledOnce();
+  expect((error as InstanceType<typeof DiveWriteError>).kind).toBe('refused');
+  expect(native.dives.every((d) => d.tags.length === 0)).toBe(true);
+  expect(saveToXML).not.toHaveBeenCalled();
 });
 
 it('names the changed dives when the disk write fails, and a retry saves them', async () => {
@@ -84,7 +82,7 @@ it('refuses a review made in another logbook or of dives that changed since', as
   persist.setPersistTarget('/other.ssrf');
   await expect(assignReviewed(reviewOf([]), [a])).resolves.toEqual([]);
   await expect(assignReviewed(review, [a])).rejects.toThrow(/changed/);
-  expect(core.updateDive).not.toHaveBeenCalledWith(1, expect.anything());
+  expect(core.updateDives).not.toHaveBeenCalled();
 });
 
 it('accepts a review across a harmless refetch', async () => {

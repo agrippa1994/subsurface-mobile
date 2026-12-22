@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+---
+# AI-generated (Claude)
+# One screen back. Only Android has a system button for it.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "BackButton"

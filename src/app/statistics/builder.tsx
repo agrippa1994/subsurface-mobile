@@ -1,146 +1,123 @@
 // AI-generated (Claude)
-// The chart builder, portable variant: rows that open the app's list picker. iOS has a
-// native form, see builder.ios.tsx. Both draw the fields of use-builder.ts.
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+// The chart builder, iOS variant: a native form in a sheet, with the chart live behind
+// it. Short lists are menu pickers. The variables are too many for one, so they are a
+// menu with sections; a Picker's menu takes no sections from here.
+import {
+  Button,
+  Form,
+  Host,
+  HStack,
+  Image,
+  Menu,
+  Picker,
+  Section,
+  Spacer,
+  Text,
+  Toggle,
+} from '@expo/ui/swift-ui';
+import { foregroundStyle, font, lineLimit, tag } from '@expo/ui/swift-ui/modifiers';
 
-import { FormSection } from '@/components/form';
+import { useRouter } from 'expo-router';
+
 import { HeaderAction } from '@/components/header-action';
-import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
-import { ChoicePicker, type Choice } from '@/features/dive-computer/choice-picker';
-import { useBuilder, type BuilderField, type VariableField } from '@/features/statistics/use-builder';
+import {
+  useBuilder,
+  type BuilderField,
+  type VariableField,
+} from '@/features/statistics/use-builder';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { variableLabel } from '@/models/stats-chart';
 
-type Open = { title: string; selected: string; choices: Choice<string | null>[]; onChoose: (value: string | null) => void };
+function VariableRow({ field }: { field: VariableField }) {
+  const theme = useTheme();
+  return (
+    <HStack>
+      <Text>{field.label}</Text>
+      <Spacer />
+      <Menu
+        label={
+          <HStack spacing={4}>
+            <Text modifiers={[lineLimit(1), foregroundStyle(theme.accent)]}>{variableLabel(field.selected)}</Text>
+            <Image
+              systemName="chevron.up.chevron.down"
+              modifiers={[font({ size: 13 }), foregroundStyle(theme.accent)]}
+            />
+          </HStack>
+        }
+      >
+        {field.noneLabel ? (
+          <Button
+            label={field.noneLabel}
+            systemImage={field.selected === field.noneLabel ? 'checkmark' : undefined}
+            onPress={() => field.onChoose(null)}
+          />
+        ) : null}
+        {field.groups.map((group) => (
+          <Section key={group.title} title={group.title}>
+            {group.variables.map((variable) => (
+              <Button
+                key={variable.name}
+                label={variableLabel(variable.name)}
+                systemImage={field.selected === variable.name ? 'checkmark' : undefined}
+                onPress={() => field.onChoose(variable.name)}
+              />
+            ))}
+          </Section>
+        ))}
+      </Menu>
+    </HStack>
+  );
+}
+
+function ChoiceRow({ field }: { field: BuilderField }) {
+  return (
+    <Picker label={field.label} selection={field.selected} onSelectionChange={field.onChoose}>
+      {field.choices.map((choice) => (
+        <Text key={choice.key} modifiers={[tag(choice.key)]}>
+          {choice.label}
+        </Text>
+      ))}
+    </Picker>
+  );
+}
 
 export default function BuilderScreen() {
   const builder = useBuilder();
   const router = useRouter();
-  const theme = useTheme();
-  const [open, setOpen] = useState<Open | null>(null);
-
-  const row = (key: string, label: string, value: string, onPress: () => void) => (
-    <Pressable
-      key={key}
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${value}`}
-      onPress={onPress}
-      style={styles.row}>
-      <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
-      <Text style={[styles.value, { color: theme.textSecondary }]} numberOfLines={1}>
-        {value}
-      </Text>
-      <SymbolView name="chevron.right" size={12} tintColor={theme.textSecondary} />
-    </Pressable>
-  );
-
-  const variableRow = (field: VariableField) =>
-    row(field.key, field.label, variableLabel(field.selected), () =>
-      setOpen({
-        title: field.label,
-        selected: field.selected,
-        choices: [
-          ...(field.noneLabel ? [{ key: field.noneLabel, label: field.noneLabel, value: null }] : []),
-          ...field.groups.flatMap((group) =>
-            group.variables.map((variable) => ({
-              key: variable.name,
-              label: variableLabel(variable.name),
-              detail: group.title,
-              value: variable.name,
-            })),
-          ),
-        ],
-        onChoose: field.onChoose,
-      }),
-    );
-
-  const choiceRow = (field: BuilderField) =>
-    row(
-      field.key,
-      field.label,
-      field.choices.find((choice) => choice.key === field.selected)?.label ?? '',
-      () =>
-        setOpen({
-          title: field.label,
-          selected: field.selected,
-          choices: field.choices.map((choice) => ({ key: choice.key, label: choice.label, value: choice.key })),
-          onChoose: (value) => {
-            if (value !== null) {
-              field.onChoose(value);
-            }
-          },
-        }),
-    );
-
   return (
     <>
       <HeaderAction label={t('ui.done')} done onPress={() => router.back()} />
-      <ScrollView
-        style={{ backgroundColor: theme.background }}
-        contentContainerStyle={styles.content}
-        contentInsetAdjustmentBehavior="automatic">
-        <FormSection title={t('ui.whatToShow')} footer={builder.description}>
-          {builder.first ? variableRow(builder.first) : null}
-          {builder.fields.map(choiceRow)}
-          {builder.second ? variableRow(builder.second) : null}
-          {builder.measures.map(choiceRow)}
-        </FormSection>
-        <FormSection title={t('ui.howToShowIt')}>
-          {builder.display.map(choiceRow)}
-          {builder.features.map((feature) => (
-            <View key={feature.key} style={styles.row}>
-              <Text style={[styles.label, { color: theme.text }]}>{feature.label}</Text>
-              <Switch
-                accessibilityLabel={feature.label}
-                value={feature.on}
-                onValueChange={(on) => builder.setFeature(feature.key, on)}
+      <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+        <Form>
+          <Section title={t('ui.whatToShow')} footer={<Text>{builder.description}</Text>}>
+            {builder.first ? <VariableRow field={builder.first} /> : null}
+            {builder.fields.map((field) => (
+              <ChoiceRow key={field.key} field={field} />
+            ))}
+            {builder.second ? <VariableRow field={builder.second} /> : null}
+            {builder.measures.map((field) => (
+              <ChoiceRow key={field.key} field={field} />
+            ))}
+          </Section>
+          <Section
+            title={t('ui.howToShowIt')}
+            footer={<Text>{t('ui.theChartCountsTheDivesThe')}</Text>}
+          >
+            {builder.display.map((field) => (
+              <ChoiceRow key={field.key} field={field} />
+            ))}
+            {builder.features.map((feature) => (
+              <Toggle
+                key={feature.key}
+                label={feature.label}
+                isOn={feature.on}
+                onIsOnChange={(on) => builder.setFeature(feature.key, on)}
               />
-            </View>
-          ))}
-        </FormSection>
-        <Text style={[styles.note, { color: theme.textSecondary }]}>
-          {t('ui.theChartCountsTheDivesThe')}
-        </Text>
-      </ScrollView>
-      <ChoicePicker
-        visible={open !== null}
-        title={open?.title ?? ''}
-        choices={open?.choices ?? []}
-        selectedKey={open?.selected}
-        onSelect={(value) => {
-          open?.onChoose(value);
-          setOpen(null);
-        }}
-        onClose={() => setOpen(null)}
-      />
+            ))}
+          </Section>
+        </Form>
+      </Host>
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.three,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    minHeight: 44,
-  },
-  label: {
-    fontSize: 16,
-    flex: 1,
-  },
-  value: {
-    fontSize: 16,
-    flexShrink: 1,
-  },
-  note: {
-    fontSize: 13,
-  },
-});

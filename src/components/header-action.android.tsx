@@ -15,7 +15,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 
 import { M3Icon } from '@/components/material/icon';
-import { useHistoryMenu } from '@/features/history/use-history-actions';
+import { useHistoryMenu } from '@/hooks/use-history-actions';
 
 import type { HeaderActionProps, HeaderMenuItem } from './header-action';
 import { t } from '@/i18n';

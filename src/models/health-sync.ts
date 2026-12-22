@@ -386,10 +386,35 @@ export function healthSamples(
   return { depth, waterTemperature, heartRate };
 }
 
+/** What the sync compares of a dive's series, without holding on to the series. */
+export type SeriesFingerprint = {
+  hash: string;
+  /** Which series there are, in the bits of `requiredComponents`. */
+  components: number;
+};
+
 /** Hash the actual exported series, including timestamps and corrected readings. */
+export function seriesFingerprint(samples: ReturnType<typeof healthSamples>): SeriesFingerprint {
+  return {
+    hash: fnv1a(JSON.stringify(samples)),
+    components:
+      (samples.depth.length ? 1 : 0) |
+      (samples.waterTemperature.length ? 2 : 0) |
+      (samples.heartRate.length ? 4 : 0),
+  };
+}
+
+export function fullHash(info: HealthDiveInfo, series: SeriesFingerprint): string {
+  return info.hash + '-' + series.hash;
+}
+
+export function requiredComponents(info: HealthDiveInfo, series: SeriesFingerprint): number {
+  return series.components | (info.location ? 8 : 0);
+}
+
 export function withSamples(
   info: HealthDiveInfo,
   samples: ReturnType<typeof healthSamples>,
 ): HealthDive {
-  return { ...info, ...samples, hash: info.hash + '-' + fnv1a(JSON.stringify(samples)) };
+  return { ...info, ...samples, hash: fullHash(info, seriesFingerprint(samples)) };
 }

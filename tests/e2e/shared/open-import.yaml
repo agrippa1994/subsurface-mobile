@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+---
+# AI-generated (Claude)
+# Hands the file to the app, as another app would. Android asks which app is to open it,
+# if there is another that could.
+- openLink: ${IMPORT}
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      # Maestro leaves the app behind when it hands over a file URL.
+      - launchApp:
+          stopApp: false
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - extendedWaitUntil:
+          visible: "Just once|import #1.ssrf"
+          timeout: 10000
+      - runFlow:
+          when:
+            visible: "Just once"
+          commands:
+            # Chosen already, if it was the last one to be used.
+            - tapOn:
+                text: "Subsurface"
+                optional: true
+            - tapOn: "Just once"

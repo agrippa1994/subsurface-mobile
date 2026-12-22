@@ -47,3 +47,25 @@ export function planSync(
 export function shortId(commit: string): string {
   return commit.slice(0, 7);
 }
+
+export type SyncMode = 'sync' | 'pull';
+
+export type SyncOutcome =
+  /** Nothing new on either side. */
+  | 'up-to-date'
+  /** Only this device had changes; they were pushed (or, pulling, committed). */
+  | 'sent'
+  /** Only the server had changes; the logbook now is the server's. */
+  | 'received'
+  /** Both had changes; the server's were merged in. */
+  | 'merged';
+
+export type SyncResult = {
+  outcome: SyncOutcome;
+  /** Whether the logbook on screen changed, so the caller refreshes it. */
+  logbookChanged: boolean;
+  pushed: boolean;
+  /** Commits on this device the server does not have yet (pull only). */
+  unpushed: boolean;
+  head: string;
+};

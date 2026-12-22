@@ -1,4 +1,4 @@
-import type { Equipment } from '../src/lib/portable';
+import type { Equipment } from '@/models/portable';
 // AI-generated (Claude)
 // The MCP server's tools, driven through the real C++ bindings: the same
 // handler the app runs (src/models/mcp), with the host binary standing in for
@@ -45,11 +45,7 @@ beforeAll(async () => {
       items.push(item);
       return item;
     },
-    async editDives(changes) {
-      const updated = [];
-      for (const { id, patch } of changes) updated.push(await host.updateDive(id, patch));
-      return updated;
-    },
+    editDives: (changes) => host.updateDives(changes),
     listDives: () => host.listDives(),
     getDive: (id) => host.getDive(id),
     listDiveSites: () => host.listDiveSites(),

@@ -454,7 +454,7 @@ export function toStatsFilter(input: StatsFilterInput): StatsFilter | undefined 
     filter.toWhen = Date.UTC(input.year + 1, 0, 1) / 1000 - 1;
   }
   if (input.recentMonths) {
-    // The core works out where the period starts (api.cpp, months_before), on the
+    // The core works out where the period starts (logbook-stats.cpp, months_before), on the
     // wall clock the dives are logged in, as the legacy summary did.
     filter.recentMonths = input.recentMonths;
   }

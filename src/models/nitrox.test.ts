@@ -8,6 +8,7 @@ import {
   formatMod,
   formatNdl,
   mixName,
+  nitroxFigures,
   NITROX_DEFAULTS,
   ndlComparison,
   nitroxWarning,
@@ -77,5 +78,22 @@ describe('nitrox presentation', () => {
     expect(nitroxWarning(NITROX_DEFAULTS, PLAN)).toBeNull();
     expect(nitroxWarning({ ...NITROX_DEFAULTS, depthMm: 35000 }, PLAN)?.level).toBe('caution');
     expect(nitroxWarning({ ...NITROX_DEFAULTS, depthMm: 40000 }, PLAN)?.level).toBe('danger');
+  });
+
+  it('lists the reply in the units of the screen', () => {
+    const metric = nitroxFigures(NITROX_DEFAULTS, PLAN, METRIC_UNITS);
+    expect(metric.limits).toEqual([
+      { label: 'MOD at 1.40 bar', value: '33 m' },
+      { label: 'MOD at 1.60 bar', value: '39 m' },
+      { label: 'pO2 at 18 m', value: '0.91 bar' },
+      { label: 'Best mix for 18 m', value: 'EAN49' },
+    ]);
+    expect(metric.ndls).toEqual([
+      { label: 'EAN32', value: '102 min' },
+      { label: 'Air', value: '58 min' },
+    ]);
+    const imperial = nitroxFigures(NITROX_DEFAULTS, PLAN, IMPERIAL_UNITS);
+    expect(imperial.limits[0].value).toBe('109 ft');
+    expect(imperial.limitsNote).toContain('whole foot');
   });
 });

@@ -32,7 +32,7 @@ export function isManualDive(dive: Pick<DiveSummary, 'dcModel'>): boolean {
   return dive.dcModel === MANUAL_DC_MODEL;
 }
 
-// The bindings' limits (api.cpp), said here first so that they can be said in words.
+// The bindings' limits (dive-edit.cpp), said here first so that they can be said in words.
 export const MIN_DEPTH_MM = 1000;
 export const MAX_DEPTH_MM = 500000;
 export const MAX_DURATION_SEC = 24 * 3600;

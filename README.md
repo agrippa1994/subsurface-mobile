@@ -130,6 +130,12 @@ TS / React Native (Expo Router, @expo/ui, react-native-skia) over a native
 `ssrf-core` module that owns the in-memory `divelog` and serializes to SSRF XML.
 The SSRF file is the source of truth — no separate database.
 
+The app runs on iOS and Android, not on the web. A file with two versions is `x.tsx`
+for iOS and `x.android.tsx` for Android. Each layer of `src/` imports only from those
+before it, which ESLint checks (`eslint.config.js`): `i18n` and `constants`, `models`,
+`lib`, `queries`, `hooks`, `components` and `widgets`, `features`, `app`. Files in
+`app/` are routes and hold no screen that another route needs.
+
 The upstream C++ core is vendored via the `subsurface/` git submodule, pinned to
 a fixed commit and consumed read-only. See
 `modules/ssrf-core/cpp/CORE_MANIFEST.md` for the vendored file list and pin.
@@ -199,18 +205,59 @@ The logbook regression tests run in CI with Vitest. Run them separately with
 files and check repeated imports, personal edits, profile samples, statistics,
 deletion and undo.
 
-For the mobile UI check, use a dedicated English-language iPhone simulator
-with an empty logbook and a standalone build that opens directly to Dives.
-With Maestro installed and the simulator booted, run
+The flows in `tests/e2e/*.yaml` drive the app itself with
+[Maestro](https://maestro.dev). One command builds a standalone app and runs them, here on iOS:
 
 ```sh
-maestro test -e APP_ID=codes.mani.subsurface-react tests/e2e/manual-dive.yaml
+bun run e2e:ios                        # prebuild, build, run every flow
+bun run e2e:ios --skip-build           # run against the last build
+bun run e2e:ios --skip-build sites     # one flow
 ```
 
-Use the installed build's bundle ID. The flow checks validation and discard,
-then creates, edits and deletes a dive, relaunching after each save. It stops
-if the logbook is already populated. An interrupted run can leave a test dive
-behind. This device check runs separately from CI.
+Each flow starts from a fresh install, with an empty logbook or, when it is tagged
+`seed`, with `tests/e2e/fixtures/logbook.ssrf`. That wipes the app's data, so the
+script only ever uses simulators of its own ("Subsurface E2E 1" and "2"), which it
+creates the first time. `E2E_WORKERS` sets how many run at once.
+
+| Flow | Covers |
+| --- | --- |
+| `manual-dive` | form validation, discarding, adding, correcting and deleting a dive |
+| `dive-edit` | the detail screen, editing a downloaded dive |
+| `search` | narrowing the list, no match |
+| `long-list` | scrolling 60 trips to the oldest dive |
+| `bulk-edit` | selecting, previewing, cancelling and applying a change to several dives |
+| `trips` | grouping, renaming and ungrouping |
+| `merge-undo` | merging neighbours, undo, redo |
+| `sites` | validation, adding, editing and deleting a site |
+| `statistics` | totals, the site filter, a chart, totals after a dive was deleted |
+| `planner` | changing a plan, adding it to the log |
+| `calculators` | nitrox and gas calculator |
+| `equipment` | adding an item, assigning it to several dives, undo, archiving |
+| `packing` | templates, a trip's list, packing progress |
+| `settings` | switching units |
+| `health` | Apple Health: permission, writing, an edit, removing |
+| `import` | a file handed over by another app: cancel, import, open; on Android also after the system killed the app |
+
+Not covered: Bluetooth download, git sync, SSI, Photos and the widgets.
+They need a device, an account or a system permission. Their logic is tested with Vitest.
+
+The same flows run on Android, except `health`:
+
+```sh
+bun run e2e:android                    # prebuild, build, run every flow
+bun run e2e:android --skip-build sites # one flow, against the last build
+```
+
+This script has an emulator of its own too ("Subsurface_E2E", port 5580), which it creates
+the first time and shuts down at the end; `--keep` leaves it running. It needs the SDK's
+command line tools and the system image `system-images;android-36;google_apis;arm64-v8a`
+(`x86_64` on an Intel Mac).
+
+A step that differs between the platforms is a file in `tests/e2e/shared`, or says so with
+`when: platform`. The tag `ios` or `android` keeps a flow to one of them.
+
+The flows need a simulator or an emulator and do not run in CI: run them before a release.
+CI builds the Android app on every pull request, but no flow runs against it.
 
 ```sh
 bun run test          # vitest: models + golden tests against the real C++ bindings
@@ -249,7 +296,7 @@ strict, ESLint + Prettier, every new source file starts with
 `// AI-generated (Claude)`, no emojis, never edit anything under `subsurface/`.
 
 Implementation is tracked task-by-task in [docs/tasks/](docs/tasks/) —
-see [PROGRESS.md](docs/tasks/PROGRESS.md).
+see [PROGRESS.md](docs/tasks/PROGRESS.md), and [PROGRESS-archive.md](docs/tasks/PROGRESS-archive.md) for older notes.
 
 ### Translations
 

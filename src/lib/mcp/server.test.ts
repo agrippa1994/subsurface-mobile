@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 import { setPersistTarget, schedulePersist, persistTarget } from '../logbook-persist';
-import { saveToXML, updateDive, listDives, undo } from '../../../modules/ssrf-core/src';
+import { saveToXML, updateDives, listDives } from '../../../modules/ssrf-core/src';
 import { it, expect, vi } from 'vitest';
 import { mkdtempSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
 import { File } from 'expo-file-system';
@@ -29,7 +29,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('@/lib/diagnostics', () => ({ recordProblem: vi.fn() }));
 // As the real load: the first request opens the working logbook.
-vi.mock('@/queries/logbook', () => ({
+vi.mock('@/lib/logbook-load', () => ({
   ensureLogbookLoaded: async () => {
     const path = join(root.path, 'logbook', 'logbook.ssrf');
     if (persistTarget() === null) setPersistTarget(path);
@@ -42,15 +42,12 @@ vi.mock('../../../modules/http-server/src', () => ({
     return { port, stop: async () => {} };
   },
 }));
-const history = vi.hoisted(() => ({ revision: 0 }));
 vi.mock('../../../modules/ssrf-core/src', () => ({
   listDives: vi.fn(() => []),
   getDive: vi.fn(),
   listDiveSites: () => [],
   getStatistics: vi.fn(),
-  updateDive: vi.fn(),
-  undo: vi.fn(),
-  getHistoryState: () => ({ revision: history.revision }),
+  updateDives: vi.fn(),
   saveToXML: vi.fn(),
 }));
 
@@ -105,8 +102,7 @@ it('guards the live adapter, persists inventory and revokes queued writes on sto
 async function serve(prefix: string) {
   root.path = mkdtempSync(join(tmpdir(), prefix));
   root.handler = undefined;
-  vi.mocked(updateDive).mockReset();
-  vi.mocked(undo).mockReset();
+  vi.mocked(updateDives).mockReset();
   vi.mocked(saveToXML).mockReset();
   setPersistTarget(null);
   ensureLogbook();
@@ -140,26 +136,29 @@ it('flushes a failed save on retry even when every assignment already exists', a
     expect(failed.content[0].text).toMatch(/saving failed/);
     expect((await call('assign_equipment', args)).structuredContent.updated).toBe(0);
     expect(saveToXML).toHaveBeenCalledTimes(2);
-    expect(updateDive).not.toHaveBeenCalled();
+    expect(updateDives).not.toHaveBeenCalled();
   } finally {
     cleanup();
   }
 });
 
-it('undoes the dives already changed when one in the middle fails', async () => {
+it('sends an assignment as one batch, and says nothing changed when it is refused', async () => {
   try {
-    const id = await serve('mcp-rollback-');
+    const id = await serve('mcp-batch-');
     vi.mocked(listDives).mockReturnValue([diveWith(1), diveWith(2), diveWith(3)]);
-    vi.mocked(updateDive).mockImplementation((dive) => {
-      if (dive === 2) throw Error('core refused');
-      history.revision++;
-      return diveWith(dive);
+    vi.mocked(updateDives).mockImplementationOnce(() => {
+      throw Error('core refused');
     });
-    const result = await call('assign_equipment', { diveIds: [1, 2, 3], equipmentIds: [id] });
+    const args = { diveIds: [1, 2, 3], equipmentIds: [id] };
+    const result = await call('assign_equipment', args);
     expect(result.isError).toBe(true);
     expect(result.content[0].text).toMatch(/No dives were changed/);
-    expect(updateDive).toHaveBeenCalledTimes(2);
-    expect(undo).toHaveBeenCalledTimes(1);
+    expect(saveToXML).not.toHaveBeenCalled();
+
+    vi.mocked(updateDives).mockImplementationOnce((rows) => rows.map((row) => diveWith(row.id)));
+    expect((await call('assign_equipment', args)).structuredContent.updated).toBe(3);
+    expect(vi.mocked(updateDives).mock.calls[1][0].map((row) => row.id)).toEqual([1, 2, 3]);
+    expect(saveToXML).toHaveBeenCalledOnce();
   } finally {
     cleanup();
   }
@@ -185,7 +184,7 @@ it('never runs a queued edit against a logbook opened after it was sent', async 
     expect((await holder).isError).toBe(true);
     const result = await queued;
     expect(result.isError).toBe(true);
-    expect(updateDive).not.toHaveBeenCalled();
+    expect(updateDives).not.toHaveBeenCalled();
     expect(equipmentBook().items.map((i) => i.name)).toEqual(['Wing']);
     // Opening another book also revoked the permission to edit.
     expect((await call('assign_equipment', { diveIds: [42], equipmentIds: [id] })).isError).toBe(

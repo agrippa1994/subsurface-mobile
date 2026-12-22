@@ -6,7 +6,7 @@ import {
   applyPacking,
   copyList,
   type PackingCommand,
-} from '@/lib/packing';
+} from '@/models/packing';
 import { ToolArgumentError } from './args';
 import { defineTool, field, integer, type McpLogbook } from './tool';
 

@@ -15,52 +15,8 @@
 
 import type { CommitFileArgs, Heads, Remote } from '../../../modules/git-sync/src';
 import type { GitSyncConfig } from '../../models/git/sync-config';
+import type { SyncMode, SyncOutcome, SyncResult } from '@/models/git/sync-plan';
 import { planSync } from '../../models/git/sync-plan';
-
-// Keep the backup until both native installation and branch advancement
-// succeed. If rollback itself fails, leave the original bytes recoverable.
-export async function installRemoteLog<T>(
-  source: string,
-  advance: () => Promise<void>,
-  io: {
-    backup(): string;
-    replace(path: string): T;
-    revision(): number;
-    publish(log: T): Promise<void>;
-    remove(path: string): void;
-  },
-) {
-  const previous = io.backup();
-  let retain = false;
-  try {
-    const installed = io.replace(source);
-    const revision = io.revision();
-    try {
-      await advance();
-    } catch (error) {
-      retain = true;
-      if (revision === io.revision()) {
-        let restored: T;
-        try {
-          restored = io.replace(previous);
-        } catch (rollbackError) {
-          // The native replacement is atomic. The installed log is still live.
-          await io.publish(installed);
-          throw rollbackError;
-        }
-        await io.publish(restored);
-        retain = false;
-      } else {
-        // Preserve edits that landed while the branch update was in flight.
-        await io.publish(installed);
-      }
-      throw error;
-    }
-    await io.publish(installed);
-  } finally {
-    if (!retain) io.remove(previous);
-  }
-}
 
 export type SyncDeps = {
   git: {
@@ -85,28 +41,6 @@ export type SyncDeps = {
   /** A path to extract the server's logbook to. */
   tempPath(): string;
   removeFile(path: string): void;
-};
-
-export type SyncMode = 'sync' | 'pull';
-
-export type SyncOutcome =
-  /** Nothing new on either side. */
-  | 'up-to-date'
-  /** Only this device had changes; they were pushed (or, pulling, committed). */
-  | 'sent'
-  /** Only the server had changes; the logbook now is the server's. */
-  | 'received'
-  /** Both had changes; the server's were merged in. */
-  | 'merged';
-
-export type SyncResult = {
-  outcome: SyncOutcome;
-  /** Whether the logbook on screen changed, so the caller refreshes it. */
-  logbookChanged: boolean;
-  pushed: boolean;
-  /** Commits on this device the server does not have yet (pull only). */
-  unpushed: boolean;
-  head: string;
 };
 
 export type CommitMessages = { update: string; merge: string };

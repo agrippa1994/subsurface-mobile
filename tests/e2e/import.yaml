@@ -1,0 +1,39 @@
+appId: ${APP_ID}
+name: Import a logbook handed over by another app, then open it instead
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- runFlow: shared/open-import.yaml
+- assertVisible: "import #1.ssrf"
+- tapOn: "Cancel"
+- assertVisible: ".*dive number 3,.*"
+- assertNotVisible: "Harbour Wreck.*"
+- runFlow: shared/open-import.yaml
+- tapOn: "Import"
+- assertVisible: "Harbour Wreck.*maximum depth 30 m.*"
+- assertVisible: ".*dive number 3,.*"
+# Once more: a dive already in the log is matched, not added.
+- runFlow: shared/open-import.yaml
+- tapOn: "Import"
+- assertVisible: "1 dive already in the logbook. The logbook now holds 4 dives."
+- tapOn: "OK"
+# Opening replaces the whole logbook, on disk too.
+- runFlow: shared/open-import.yaml
+- tapOn: "Open"
+- assertVisible: "1 dive, 1 dive site."
+- tapOn: "OK"
+- runFlow: shared/launch.yaml
+- assertVisible: "Harbour Wreck.*maximum depth 30 m.*"
+- assertNotVisible: ".*dive number 3,.*"
+# Android kills apps in the background and starts them again with the file.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - pressKey: Home
+      - killApp
+      - runFlow: shared/open-import.yaml
+      - assertVisible: "import #1.ssrf"
+      - tapOn: "Cancel"
+      - assertVisible: "Harbour Wreck.*maximum depth 30 m.*"

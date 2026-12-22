@@ -44,7 +44,7 @@ import { MCP_DEFAULT_PORT } from '@/models/mcp/address';
 import { createMcpHandler } from '@/models/mcp/protocol';
 import type { McpLogbook } from '@/models/mcp/tools';
 import { DEFAULT_SETTINGS, type Settings } from '@/models/settings';
-import { ensureLogbookLoaded } from '@/queries/logbook';
+import { ensureLogbookLoaded } from '@/lib/logbook-load';
 
 /**
  * The switch is on in every state but `off`. `error` on `off` is why a start
@@ -82,6 +82,11 @@ function admit() {
   return currentSession() === null ? session + 1 : session;
 }
 
+/** The screens re-read the log after a client changed it. */
+function refresh() {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+}
+
 function requestBook(epoch: number, session: number): McpLogbook {
   let revision = currentRevision();
   const canWrite = () =>
@@ -113,19 +118,19 @@ function requestBook(epoch: number, session: number): McpLogbook {
         const book = equipmentBook();
         if (book.revision !== expected) throw Error('Logbook changed. Refresh and retry.');
         await savePacking(book, packing, check);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+        await refresh();
       },
     },
     readAttachment,
     async uploadAttachment(args) {
       if (state.status !== 'running') throw Error('MCP server stopped');
       const result = await state.uploads.append(args, check);
-      if ('path' in result) await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      if ('path' in result) await refresh();
       return result;
     },
     async removeAttachment(id, path) {
       const result = await removeAttachment(id, path, check);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      await refresh();
       return result;
     },
     async saveItem(fields, id) {
@@ -141,7 +146,7 @@ function requestBook(epoch: number, session: number): McpLogbook {
         {},
         check,
       );
-      await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      await refresh();
       return item;
     },
     async editDives(changes) {
@@ -152,7 +157,7 @@ function requestBook(epoch: number, session: number): McpLogbook {
         throw error instanceof DiveWriteError ? describeWriteError(error) : error;
       } finally {
         revision = currentRevision();
-        await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+        await refresh();
       }
     },
     listDives,
@@ -183,12 +188,10 @@ function requestBook(epoch: number, session: number): McpLogbook {
 
 /** What an MCP client is told, so it knows whether to retry. */
 function describeWriteError(error: DiveWriteError) {
-  if (error.kind === 'rolled-back') return Error(error.message + '. No dives were changed.');
-  const ids = error.ids.join(', ');
   return Error(
-    error.kind === 'not-saved'
-      ? `Changed dives ${ids} in the app, but saving failed: ${error.message}. Retry to save.`
-      : `Failed partway and could not undo: ${error.message}. Dives ${ids} may be changed.`,
+    error.kind === 'refused'
+      ? `${error.message}. No dives were changed.`
+      : `Changed dives ${error.ids.join(', ')} in the app, but saving failed: ${error.message}. Retry to save.`,
   );
 }
 

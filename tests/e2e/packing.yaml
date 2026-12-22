@@ -1,8 +1,10 @@
 appId: ${APP_ID}
 name: Compose, discard, pack, reopen and duplicate a trip
+tags: [seed]
 ---
+# AI-generated (Claude)
 # English test build with a loaded logbook. Keep developer overlays off the header.
-- launchApp
+- runFlow: shared/launch.yaml
 - tapOn: "Tools"
 - tapOn: "Packing lists.*"
 - evalScript: ${output.run = Date.now().toString()}
@@ -18,18 +20,18 @@ name: Compose, discard, pack, reopen and duplicate a trip
 - tapOn: ".*New trip"
 - tapOn: "Trip name"
 - inputText: "Sea ${output.run}"
-- hideKeyboard
+- pressKey: Enter
 - tapOn: "Templates, .*"
 - tapOn: "Search"
 - inputText: "${output.run}"
-- hideKeyboard
+- pressKey: Enter
 - tapOn: "Base ${output.run}, 2"
 - tapOn: "Cancel"
 - assertVisible: ".*Preview · 0.*"
 - tapOn: "Templates, .*"
 - tapOn: "Search"
 - inputText: "${output.run}"
-- hideKeyboard
+- pressKey: Enter
 - tapOn: "Base ${output.run}, 2"
 - tapOn: "Add to list"
 - copyTextFrom: "Mask"
@@ -45,19 +47,24 @@ name: Compose, discard, pack, reopen and duplicate a trip
 - tapOn: "Add items"
 - tapOn: "Paste items, one per line.*"
 - inputText: "Unwanted"
-- hideKeyboard
-- back
+# The system back button would only close the keyboard.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow: shared/back.yaml
 - tapOn: "(?i)discard"
 - assertNotVisible: "Unwanted"
-- back
+- runFlow: shared/back.yaml
 - tapOn: "Sea ${output.run}, 1 / 3 packed"
 - assertVisible: "1 / 3 packed"
 - tapOn: "More actions"
 - tapOn: "Duplicate"
 - tapOn: "Save"
 - assertVisible: "0 / 3 packed"
-- back
-- back
+- runFlow: shared/back.yaml
+- runFlow: shared/back.yaml
 - assertVisible: "Sea ${output.run}, 1 / 3 packed"
 - tapOn: "Base ${output.run}, 2 Items"
 - assertVisible: "Mask"

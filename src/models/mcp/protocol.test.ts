@@ -285,7 +285,7 @@ it('gates packing edits and rejects stale progress updates', async () => {
   const { packingTools } = await import('./packing-tools');
   const read = packingTools.find((t) => t.name === 'list_packing')!;
   const edit = packingTools.find((t) => t.name === 'edit_packing')!;
-  let packing: import('@/lib/packing').Packing[] = [];
+  let packing: import('@/models/packing').Packing[] = [];
   let revision = 'v';
   const book = {
     ...stub,
@@ -319,7 +319,7 @@ it('uses the same packing order and linked upgrade as the app and rejects unrela
   const {
     packingTools: [read, edit],
   } = await import('./packing-tools');
-  const { paste, applyPacking, propose } = await import('@/lib/packing');
+  const { paste, applyPacking, propose } = await import('@/models/packing');
   const line = { ...paste('Mask', 'Carry-on')[0], packed: true };
   const trip = { id: 'sea', name: 'Sea', template: false, lines: [line] };
   const lists = [{ ...trip, id: 'other' }, trip];

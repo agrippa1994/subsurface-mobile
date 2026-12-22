@@ -25,7 +25,11 @@ export function createQueryClient(): QueryClient {
         // the error the user needs to see.
         retry: false,
         refetchOnWindowFocus: false,
-        refetchOnMount: false,
+        // An invalidation re-reads only what is on screen at that moment. Everything
+        // else is marked stale and has to be read again when a screen next asks for
+        // it; with this off, a closed screen would open on the old log forever. It
+        // costs nothing otherwise: without an invalidation nothing here is stale.
+        refetchOnMount: true,
         refetchOnReconnect: false,
       },
       mutations: {

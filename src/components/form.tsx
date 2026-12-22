@@ -66,6 +66,7 @@ export const FormField = forwardRef<TextInputInstance, FormFieldProps>(function 
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <TextInput
         ref={ref}
+        accessibilityLabel={label}
         style={[
           styles.input,
           { color: theme.text },

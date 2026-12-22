@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The form pieces the editors are built from, on Android: Compose outlined text
 // fields, filter chips and icon buttons, with no card behind them, as Material forms
-// have it. The portable variant explains the layout; form.tsx. The editors stay React
+// have it. The iOS variant explains the layout; form.tsx. The editors stay React
 // Native around these, since they hold charts, maps and autocomplete.
 import { Host } from '@/components/material/host';
 import {

@@ -4,7 +4,7 @@
 // Derived, never stored, so it always agrees with the logbook.
 
 import type { DiveSummary } from './index';
-import type { Equipment } from '@/lib/portable';
+import type { Equipment } from '@/models/portable';
 import type { GearIndex } from './gear';
 
 export const day = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);

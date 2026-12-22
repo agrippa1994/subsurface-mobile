@@ -1,13 +1,12 @@
 // AI-generated (Claude)
-// Loading / empty / error placeholder, portable fallback.
+// Loading / empty / error placeholder, iOS variant.
 //
-// iOS gets the system ContentUnavailableView instead - see status-view.ios.tsx.
-// This variant is what web renders; Android has status-view.android.tsx.
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-
-import { SymbolView, type SFSymbol } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+// Uses the system ContentUnavailableView so an empty logbook looks the way an
+// empty list looks everywhere else on the platform, including its typography
+// and its behaviour under Dynamic Type.
+import { Button, ContentUnavailableView, Host, ProgressView, VStack } from '@expo/ui/swift-ui';
+import { buttonStyle, padding } from '@expo/ui/swift-ui/modifiers';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
 export type StatusViewProps = {
   kind: 'loading' | 'empty' | 'error';
@@ -22,6 +21,7 @@ export type StatusViewProps = {
   onSecondaryAction?: () => void;
 };
 
+
 export function StatusView({
   kind,
   title,
@@ -32,51 +32,38 @@ export function StatusView({
   secondaryActionLabel,
   onSecondaryAction,
 }: StatusViewProps) {
-  const theme = useTheme();
+  const fallbackSymbol: SFSymbol = kind === 'error' ? 'exclamationmark.triangle' : 'water.waves';
 
   return (
-    <View style={[styles.container, { backgroundColor: theme.background }]}>
-      {kind === 'loading' ? <ActivityIndicator color={theme.accent} /> : null}
-      {kind !== 'loading' && systemImage ? (
-        <SymbolView name={systemImage} size={48} tintColor={theme.textSecondary} fallback={null} />
-      ) : null}
-      <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
-      {description ? (
-        <Text style={[styles.description, { color: theme.textSecondary }]}>{description}</Text>
-      ) : null}
-      {actionLabel && onAction ? (
-        <Pressable onPress={onAction} accessibilityRole="button">
-          <Text style={styles.action}>{actionLabel}</Text>
-        </Pressable>
-      ) : null}
-      {secondaryActionLabel && onSecondaryAction ? (
-        <Pressable onPress={onSecondaryAction} accessibilityRole="button">
-          <Text style={styles.action}>{secondaryActionLabel}</Text>
-        </Pressable>
-      ) : null}
-    </View>
+    <Host style={{ flex: 1 }}>
+      <VStack spacing={16}>
+        {kind === 'loading' ? (
+          <ProgressView />
+        ) : (
+          <ContentUnavailableView
+            title={title}
+            description={description}
+            systemImage={(systemImage as SFSymbol) ?? fallbackSymbol}
+          />
+        )}
+        {actionLabel && onAction ? (
+          <Button
+            label={actionLabel}
+            onPress={onAction}
+            modifiers={[
+              buttonStyle('glassProminent'),
+              padding({ bottom: secondaryActionLabel ? 0 : 24 }),
+            ]}
+          />
+        ) : null}
+        {secondaryActionLabel && onSecondaryAction ? (
+          <Button
+            label={secondaryActionLabel}
+            onPress={onSecondaryAction}
+            modifiers={[buttonStyle('glass'), padding({ bottom: 24 })]}
+          />
+        ) : null}
+      </VStack>
+    </Host>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.three,
-    padding: Spacing.four,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  description: {
-    fontSize: 15,
-    textAlign: 'center',
-  },
-  action: {
-    fontSize: 17,
-    color: '#0A84FF',
-  },
-});

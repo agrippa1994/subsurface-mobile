@@ -3,8 +3,8 @@
 //
 // One entry point rather than one native function per API call: the platform
 // glue (Objective-C++/Swift on iOS, JNI on Android) then never has to change
-// again, and every method is added in exactly two places - the dispatch table
-// in api.cpp and the typed wrapper in src/index.ts.
+// again. A method is added to the dispatch table in api.cpp, and in TypeScript
+// to src/methods.ts (what it answers) and src/api.ts (the function).
 //
 // Both directions are JSON. See cpp/API.md for the method list and the key
 // mapping.

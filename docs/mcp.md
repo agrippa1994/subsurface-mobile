@@ -81,8 +81,8 @@ Assignments copy item
 IDs. The default mode adds gear. Remove subtracts the listed IDs. Replace
 sets the known gear list, including clearing it with an explicit empty array.
 Ordinary tags and unresolved references survive. Review the dive IDs before
-submitting. Bulk changes use one undo entry per dive. If one dive fails, the
-earlier ones are undone and the error says no dives changed. If only the file
+submitting. A bulk change is one undo entry. If one dive is refused, none
+changes and the error says so. If only the file
 write fails, the error lists the changed dive IDs; retrying the same call saves
 them. A request is bound to the logbook open when it arrived: one still queued
 when another book is opened is refused, and opening another book turns Allow

@@ -124,9 +124,11 @@ export function useUpdateSettings() {
       const current = client.getQueryData<Settings>(queryKeys.settings()) ?? readSettings();
       const settings: Settings = { ...current, ...patch };
       writeSettings(settings, patch.appleHealth !== undefined);
+      // Here rather than in onSuccess, which runs later: a second change made in the
+      // meantime would start from the old settings and undo this one.
+      client.setQueryData(queryKeys.settings(), settings);
       return settings;
     },
-    onSuccess: (settings) => client.setQueryData(queryKeys.settings(), settings),
   });
 }
 
@@ -205,11 +207,7 @@ function applyDefaultCylinder(name: string): void {
   } catch {
     // A type the core no longer knows (an older table) leaves none set: the
     // same as choosing none, and new dives start blank rather than failing.
-    try {
-      configurePreferences({ defaultCylinder: '' });
-    } catch {
-      // No native module (web).
-    }
+    configurePreferences({ defaultCylinder: '' });
   }
 }
 

@@ -163,14 +163,14 @@ it('promotes across dives in one reversible save without reviving removed links 
     await host.updateDive(b.id, {
       media: { remove: local, add: [{ filename: local, offsetSec: 79 }] },
     });
-    const before = await host.historyState();
+    const before = await host.getHistoryState();
     const promote = () =>
       host.call<number>('promotePhotoLinks', {
         links: { [local]: filename, [removed]: photoURI({ local: 'removed', cloud: 'gone' }) },
       });
     expect(await promote()).toBe(2);
     expect(await promote()).toBe(0);
-    expect((await host.historyState()).undoDepth).toBe(before.undoDepth + 1);
+    expect((await host.getHistoryState()).undoDepth).toBe(before.undoDepth + 1);
     expect((await host.undo()).entry.kind).toBe('promotePhotoLinks');
     expect((await host.getDive(b.id)).pictures).toEqual([{ filename: local, offsetSec: 79 }]);
     await host.redo();
@@ -290,7 +290,7 @@ it('matches the whole log, reviews overlaps, and commits one reversible batch', 
     await expect(batch([groups[0], { ...groups[1], id: 999999 }])).rejects.toThrow();
     expect((await host.getDive(b.id)).pictures).toEqual([]);
     await batch(groups);
-    expect((await host.historyState()).undoDepth).toBe(1);
+    expect((await host.getHistoryState()).undoDepth).toBe(1);
     await expect(batch(groups)).rejects.toThrow();
     expect((await host.undo()).entry.kind).toBe('linkDiveMedia');
     expect((await host.getDive(a.id)).pictures).toEqual([]);

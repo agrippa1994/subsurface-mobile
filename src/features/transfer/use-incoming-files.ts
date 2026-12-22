@@ -25,6 +25,19 @@ export function isFileUrl(url: string): boolean {
 }
 
 /**
+ * The file URL that came in before anything here was listening, once. Android delivers it
+ * so when it had killed the app in the background: the app starts again as it was first
+ * started, and is handed the file at once. `getInitialURL` only knows that first start.
+ */
+function takeEarlyFile(): string | null {
+  const url = Linking.getLinkingURL();
+  if (url === null || !isFileUrl(url)) return null;
+  // Or a later mount would offer it again.
+  Linking.clearInitialURL();
+  return url;
+}
+
+/**
  * Watches for incoming files and offers to import each one. Mounted once, at
  * the root of the app.
  */
@@ -44,12 +57,20 @@ export function useIncomingFiles(handle: (uri: string) => Promise<Delivery>): vo
       void deliveries.current.offer(url, latest.current).catch(error => recordProblem('Incoming file', error));
     };
 
+    const subscription = Linking.addEventListener('url', (event) => {
+      takeEarlyFile();
+      offer(event.url);
+    });
+    const early = takeEarlyFile();
+    if (early !== null) {
+      initial.current = true;
+      offer(early);
+    }
     void Linking.getInitialURL().then((url) => {
       if (cancelled || initial.current) return;
       initial.current = true;
       offer(url);
     });
-    const subscription = Linking.addEventListener('url', (event) => offer(event.url));
     return () => {
       cancelled = true;
       subscription.remove();

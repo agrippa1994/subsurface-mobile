@@ -157,7 +157,7 @@ describe('a stress session of edits, imports and saves', () => {
         latUdeg: 47_000_000 + round,
         lonUdeg: 8_000_000 + round,
       });
-      expect(uuid.uuid).not.toBe(0);
+      expect(uuid).not.toBe(0);
 
       // Every third round pulls a real import through the same file.
       if (round % 3 === 0) {

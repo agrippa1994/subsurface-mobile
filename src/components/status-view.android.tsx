@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Loading / empty / error placeholder on Android, in Compose: the icon, the text and a
-// filled button for the way forward. The portable variant is status-view.tsx.
+// filled button for the way forward. The iOS variant is status-view.tsx.
 import { Host } from '@/components/material/host';
 import {
   Box,

@@ -34,7 +34,10 @@ export async function uploadAndTag(
       throw new Error(t('errors.logbookChanged'));
   };
   await upload(checkLogbook);
-  client.removeQueries({ queryKey: queryKeys.ssiLogbook() });
+  // The number is taken now, and the logbook has one dive more. Not waited for: the
+  // dive still has to be tagged, and a slow answer from SSI must not hold that up.
+  void client.resetQueries({ queryKey: queryKeys.ssiLogbook() });
+  void client.invalidateQueries({ queryKey: queryKeys.ssiDownload() });
   const retryLocal = async () => {
     checkLogbook();
     const current = getDive(id);

@@ -1,18 +1,19 @@
 // AI-generated (Claude)
 #include "api.h"
-#include "bulk-edit.h"
 
-#include "api-errors.h"
-#include "base64.h"
+#include "args.h"
+#include "bulk-edit.h"
+#include "dive-edit.h"
 #include "download.h"
 #include "history.h"
+#include "import.h"
+#include "logbook-stats.h"
 #include "marshal.h"
-#include "planner.h"
+#include "merge.h"
 #include "pictures.h"
-#include "stats-chart.h"
+#include "planner.h"
 #include "surface-gf.h"
-#include "suunto-xml.h"
-#include "zip-reader.h"
+#include "trips.h"
 
 #include "core/deco.h"
 #include "core/dive.h"
@@ -23,17 +24,17 @@
 #include "core/divesitetable.h"
 #include "core/equipment.h"
 #include "core/errorhelper.h"
+#include "core/event.h"
 #include "core/gas.h"
 #include "core/membuffer.h"
 #include "core/parse.h"
 #include "core/pref.h"
 #include "core/profile.h"
 #include "core/qthelper.h"
+#include "core/sample.h"
 #include "core/save-profiledata.h"
 #include "selection.h"
-#include "core/statistics.h"
 #include "core/subsurface-time.h"
-#include "core/tanksensormapping.h"
 #include "core/tag.h"
 #include "core/trip.h"
 #include "core/units.h"
@@ -41,26 +42,15 @@
 
 #include "ssrf-core-lock.h"
 
-#include <sqlite3.h>
-
 #include <algorithm>
-#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <optional>
-#include <set>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
-// core/file.h declares the format importers inside `#if !defined
-// (SUBSURFACE_MOBILE)`, and this build defines that macro to keep the
-// desktop-only code paths out of the core. The Suunto JSON importer is
-// nevertheless compiled here (see core-subset.mjs), so its prototype is
-// repeated rather than the guard weakened.
-extern int suunto_json_import(const std::string &buffer, const std::string &fit_buffer, struct divelog *log);
 extern void set_data_directory(const std::string &path);
 // cpp/shim/gettext.cpp: the region's short month names for the core's own labels.
 extern void set_month_names(const std::vector<std::string> &names);
@@ -123,124 +113,6 @@ std::string joined_errors()
 		out += e;
 	}
 	return out;
-}
-
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
-
-[[noreturn]] void fail(const std::string &msg)
-{
-	throw api_error(msg);
-}
-
-std::string get_string(const json &args, const char *key, const char *fallback = "")
-{
-	auto it = args.find(key);
-	if (it == args.end() || it->is_null())
-		return fallback;
-	if (!it->is_string())
-		fail(std::string("argument '") + key + "' must be a string");
-	return it->get<std::string>();
-}
-
-int64_t get_int(const json &args, const char *key, int64_t fallback)
-{
-	auto it = args.find(key);
-	if (it == args.end() || it->is_null())
-		return fallback;
-	if (!it->is_number())
-		fail(std::string("argument '") + key + "' must be a number");
-	return it->get<int64_t>();
-}
-
-int64_t require_int(const json &args, const char *key)
-{
-	auto it = args.find(key);
-	if (it == args.end() || !it->is_number())
-		fail(std::string("missing required numeric argument '") + key + "'");
-	return it->get<int64_t>();
-}
-
-std::string temp_dir()
-{
-	const char *tmp = getenv("TMPDIR");
-	return tmp && *tmp ? std::string(tmp) : std::string("/tmp");
-}
-
-std::string read_file(const std::string &path)
-{
-	FILE *f = fopen(path.c_str(), "rb");
-	if (!f)
-		fail("cannot open " + path);
-	std::string contents;
-	char buffer[64 * 1024];
-	size_t got;
-	while ((got = fread(buffer, 1, sizeof(buffer), f)) > 0)
-		contents.append(buffer, got);
-	fclose(f);
-	return contents;
-}
-
-void write_file(const std::string &path, const std::string &contents)
-{
-	FILE *f = fopen(path.c_str(), "wb");
-	if (!f)
-		fail("cannot write " + path);
-	size_t written = fwrite(contents.data(), 1, contents.size(), f);
-	int err = fclose(f);
-	if (written != contents.size() || err)
-		fail("short write to " + path);
-}
-
-// Accepts either { "path": ... } or { "base64": ... }; the latter is how an
-// ArrayBuffer crosses the JSI boundary. Returns the bytes plus a name to report
-// in parse errors.
-std::pair<std::string, std::string> read_source(const json &args)
-{
-	std::string path = get_string(args, "path");
-	if (!path.empty())
-		return { read_file(path), path };
-	auto it = args.find("base64");
-	if (it == args.end() || !it->is_string())
-		fail("expected either 'path' or 'base64'");
-	return { base64_decode(it->get<std::string>()), "<buffer>" };
-}
-
-bool contains_ci(const std::string &haystack, const std::string &needle)
-{
-	if (needle.empty())
-		return true;
-	auto it = std::search(haystack.begin(), haystack.end(), needle.begin(), needle.end(),
-			      [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
-	return it != haystack.end();
-}
-
-// ---------------------------------------------------------------------------
-// Lookups
-// ---------------------------------------------------------------------------
-
-// Never call divelog.dives.get_by_uniq_id() with an id that might not exist:
-// in a DEBUG build (core/divelist.cpp:757-765) it reports the id and then calls
-// exit(1), which takes the whole app down. Ids are process-local and are
-// reassigned on every load, so a screen holding a stale one is normal - it has
-// to come back as an error, not as a terminated process. The lookup is the same
-// linear scan the core does, so nothing is lost by doing it here.
-struct dive &require_dive(int id)
-{
-	auto it = std::find_if(divelog.dives.begin(), divelog.dives.end(),
-			       [id](const auto &d) { return d->id == id; });
-	if (it == divelog.dives.end())
-		fail("no dive with id " + std::to_string(id));
-	return **it;
-}
-
-struct dive_site &require_site(uint32_t uuid)
-{
-	struct dive_site *ds = divelog.sites.get_by_uuid(uuid);
-	if (!ds)
-		fail("no dive site with uuid " + std::to_string(uuid));
-	return *ds;
 }
 
 // ---------------------------------------------------------------------------
@@ -321,10 +193,15 @@ json save_to_xml(const json &args, const std::string *original = nullptr, bool r
 	// a crash mid-write can never truncate the logbook. rename(2) is atomic
 	// within a filesystem and the temp file is deliberately a sibling.
 	std::string tmp = path + ".tmp";
-	auto restored = replacing ? std::optional<std::string>{} : history_restored_xml();
-	if (original || restored) {
+	// While replacing, the history is still of the log that was there before.
+	std::vector<std::shared_ptr<const std::string>> parts;
+	if (original)
+		parts.push_back(std::make_shared<const std::string>(*original));
+	else if (!replacing)
+		parts = history_log_text();
+	if (!parts.empty()) {
 		try {
-			write_file(tmp, original ? *original : *restored);
+			write_file(tmp, parts);
 		} catch (...) {
 			remove(tmp.c_str());
 			throw;
@@ -363,383 +240,6 @@ json replace_logbook(const json &args)
 		amount_selected = static_cast<int>(selection.size());
 		throw;
 	}
-}
-
-// ungroupDives: takes every dive out of its trip and empties the trip table.
-//
-// This exists for logbooks written by a build that still autogrouped (see
-// disable_autogroup): those trips are in the file now, and nothing tells them
-// apart from a trip the user made in desktop Subsurface - `dive_trip::autogen`
-// is in-memory only, neither saved by save-xml.cpp nor read back by the parser.
-// So the app cannot clean up on its own; the user asks for it, and gets all of
-// it. `notrip` is deliberately left alone: with autogrouping off, nothing would
-// regroup these dives anyway, and setting it would write tripflag='NOTRIP' into
-// a file that desktop Subsurface then honours forever.
-json ungroup_dives()
-{
-	for (auto &d : divelog.dives)
-		unregister_dive_from_trip(d.get());
-	divelog.trips.clear();
-
-	return json{
-		{ "dives", static_cast<int>(divelog.dives.size()) },
-		{ "trips", 0 },
-	};
-}
-
-// --- Trips -----------------------------------------------------------------
-//
-// The undo commands the desktop and the legacy mobile app go through
-// (commands/command_divelist.cpp, command_edit_trip.cpp) are Qt and not part of
-// this build, so these methods repeat what those commands do to the core, built
-// from the same core functions: the behaviour stays the core's, only the undo
-// bookkeeping and the Qt signals are left out.
-
-dive_trip &require_trip(int id)
-{
-	dive_trip *trip = divelog.trips.get_by_uniq_id(id);
-	if (!trip)
-		fail("no trip with id " + std::to_string(id));
-	return *trip;
-}
-
-// The dives named by args.diveIds, in the order of the dive table (oldest
-// first). Resolved in full before the caller changes anything, so a stale id
-// fails the call without a part of the selection having moved.
-std::vector<struct dive *> require_dives(const json &args)
-{
-	if (!args.contains("diveIds") || !args["diveIds"].is_array() || args["diveIds"].empty())
-		fail("missing required argument 'diveIds'");
-	std::vector<struct dive *> dives;
-	for (const auto &id : args["diveIds"]) {
-		if (!id.is_number_integer())
-			fail("'diveIds' must hold integers");
-		struct dive *d = &require_dive(id.get<int>());
-		if (std::find(dives.begin(), dives.end(), d) == dives.end())
-			dives.push_back(d);
-	}
-	std::sort(dives.begin(), dives.end(),
-		  [](const struct dive *a, const struct dive *b) { return comp_dives(*a, *b) < 0; });
-	return dives;
-}
-
-// moveDiveToTrip() of command_divelist.cpp: out of the old trip, which goes away
-// with its last dive (location and notes included), and into the new one. The
-// table is sorted by each trip's first dive and pull() searches it binarily, so
-// it is sorted first - as in divelog::delete_single_dive().
-void move_dive_to_trip(struct dive &d, dive_trip *to)
-{
-	if (d.divetrip == to)
-		return;
-	dive_trip *from = unregister_dive_from_trip(&d);
-	if (to)
-		to->add_dive(&d);
-	d.invalidate_cache();
-	if (from && from->dives.empty()) {
-		divelog.trips.sort();
-		divelog.trips.pull(from);
-	}
-}
-
-// A trip without dives is left out: nothing in the app can reach one, the file
-// does not keep it (save-xml.cpp writes trips from the dive table) and the core
-// removes a trip the moment it loses its last dive. One can only come from a
-// file with an empty <trip> element.
-json list_trips()
-{
-	json out = json::array();
-	for (const auto &trip : divelog.trips) {
-		if (!trip->dives.empty())
-			out.push_back(trip_to_json(*trip));
-	}
-	return out;
-}
-
-// CreateTrip of command_divelist.cpp: named by create_trip_from_dive() after the
-// site of the first dive, unless the caller already knows better. Not `autogen`:
-// the user made this one.
-json create_trip(const json &args)
-{
-	std::vector<struct dive *> dives = require_dives(args);
-	std::unique_ptr<dive_trip> created = create_trip_from_dive(dives.front());
-	if (args.contains("location"))
-		created->location = get_string(args, "location");
-	dive_trip *trip = divelog.trips.put(std::move(created)).ptr;
-	for (struct dive *d : dives)
-		move_dive_to_trip(*d, trip);
-	// A trip's place in the table follows its first dive, which has only now
-	// been decided.
-	divelog.trips.sort();
-	return trip_to_json(*trip);
-}
-
-// AddDivesToTrip of command_divelist.cpp. A dive that is in another trip moves.
-json add_dives_to_trip(const json &args)
-{
-	dive_trip &trip = require_trip(static_cast<int>(require_int(args, "tripId")));
-	for (struct dive *d : require_dives(args))
-		move_dive_to_trip(*d, &trip);
-	divelog.trips.sort();
-	return trip_to_json(trip);
-}
-
-// RemoveDivesFromTrip of command_divelist.cpp, `notrip` included: the user took
-// this dive out, so desktop Subsurface must not group it again if autogrouping
-// is on there. That is the difference to ungroup_dives(), which cleans up after
-// the app itself and has no such intent to record.
-json remove_dives_from_trip(const json &args)
-{
-	for (struct dive *d : require_dives(args)) {
-		if (!d->divetrip)
-			continue;
-		d->notrip = true;
-		move_dive_to_trip(*d, nullptr);
-	}
-	divelog.trips.sort();
-	return json{ { "trips", static_cast<int>(divelog.trips.size()) } };
-}
-
-// EditTripLocation and EditTripNotes of command_edit_trip.cpp. Absent fields are
-// left alone, the same partial-update rule the dive patch follows.
-json update_trip(const json &args)
-{
-	dive_trip &trip = require_trip(static_cast<int>(require_int(args, "id")));
-	if (args.contains("location"))
-		trip.location = get_string(args, "location");
-	if (args.contains("notes"))
-		trip.notes = get_string(args, "notes");
-	return trip_to_json(trip);
-}
-
-// --- Merging ---------------------------------------------------------------
-//
-// dive_table::merge_dives() only builds the merged dive. What goes around it is
-// the MergeDives command of commands/command_divelist.cpp, which is Qt and not
-// part of this build: it is repeated here with the undo bookkeeping and the
-// signals left out, in the same order. The rule of what may be merged is that of
-// QMLManager::canMerge() in the legacy mobile app.
-
-// "Don't merge dives if there's more than half an hour between them."
-constexpr int MERGE_MAX_GAP_SECONDS = 30 * 60;
-
-bool may_merge(const struct dive &earlier, const struct dive &later)
-{
-	return earlier.endtime() + MERGE_MAX_GAP_SECONDS >= later.when;
-}
-
-// Seconds on the surface between two dives of the table; 0 when they overlap.
-int surface_gap(const struct dive &earlier, const struct dive &later)
-{
-	return std::max(0, static_cast<int>(later.when - earlier.endtime()));
-}
-
-// Merging renumbers the cylinders through a table the size of the dive's cylinder
-// list, without checking (event_renumber() and dc_tank_sensor_mappings_renumber()
-// in core/dive.cpp). A gas change or a sensor mapping naming a cylinder the dive
-// does not have reads past that table, and the dive then points at an arbitrary
-// cylinder. The parser lets such a file through, so these dives are not merged.
-bool cylinder_references_valid(const struct dive &d)
-{
-	int cylinders = static_cast<int>(d.cylinders.size());
-	for (const struct divecomputer &dc : d.dcs) {
-		for (const struct event &ev : dc.events) {
-			if (ev.is_gaschange() && ev.gas.index >= cylinders)
-				return false;
-		}
-		for (const struct tank_sensor_mapping &mapping : dc.tank_sensor_mappings) {
-			if (mapping.sensor_id != NO_SENSOR &&
-			    (mapping.cylinder_index < 0 || mapping.cylinder_index >= cylinders))
-				return false;
-		}
-	}
-	return true;
-}
-
-// The pairs of neighbours in the dive table that may be merged, oldest first.
-json list_merge_pairs()
-{
-	json out = json::array();
-	for (size_t i = 1; i < divelog.dives.size(); ++i) {
-		const struct dive &earlier = *divelog.dives[i - 1];
-		const struct dive &later = *divelog.dives[i];
-		if (may_merge(earlier, later) && cylinder_references_valid(earlier) &&
-		    cylinder_references_valid(later))
-			out.push_back(json{
-				{ "earlierId", earlier.id },
-				{ "laterId", later.id },
-				{ "surfaceIntervalSec", surface_gap(earlier, later) },
-			});
-	}
-	return out;
-}
-
-// The dives named by args.diveIds, oldest first, once they are known to be
-// neighbours in the table within reach of each other.
-std::vector<struct dive *> require_mergeable(const json &args)
-{
-	std::vector<struct dive *> dives = require_dives(args);
-	if (dives.size() < 2)
-		fail("merging takes at least two dives");
-	for (const struct dive *d : dives) {
-		if (!cylinder_references_valid(*d))
-			fail("a dive that names a cylinder it does not have cannot be merged");
-	}
-	size_t first = divelog.dives.get_idx(dives[0]);
-	for (size_t i = 1; i < dives.size(); ++i) {
-		if (divelog.dives[first + i].get() != dives[i])
-			fail("only neighbouring dives can be merged");
-		if (!may_merge(*dives[i - 1], *dives[i]))
-			fail("dives more than 30 minutes apart cannot be merged");
-	}
-	return dives;
-}
-
-struct prepared_merge {
-	std::unique_ptr<struct dive> dive;
-	std::optional<location_t> set_location;
-	std::vector<std::pair<struct dive *, int>> renumber;
-};
-
-// The constructor of the MergeDives command. Changes nothing in the log.
-prepared_merge prepare_merge(const std::vector<struct dive *> &dives)
-{
-	auto [merged, set_location] = divelog.dives.merge_dives(dives);
-
-	merge_pictures(*merged, dives);
-
-	// The merged dive gets the number of the first dive with a non-zero number.
-	for (const struct dive *d : dives) {
-		if (d->number) {
-			merged->number = d->number;
-			break;
-		}
-	}
-
-	// fixup_dive() only fills in a sample pressure that is unset, and merging copied
-	// the first dive's. Without this the tank would read that dive's end pressure,
-	// and the SAC with it, until the next load works out the merged samples.
-	for (cylinder_t &cyl : merged->cylinders) {
-		cyl.sample_start = 0_bar;
-		cyl.sample_end = 0_bar;
-	}
-	divelog.dives.fixup_dive(*merged);
-
-	// The following dives close the gap only if both ends are numbered in order.
-	// So 1 3 6 7 8 with 1 and 3 merged is 1 4 5 6: missing numbers stay missing.
-	// A run out of order stops it: then all bets are off about what the user meant.
-	std::vector<std::pair<struct dive *, int>> renumber;
-	int first = dives.front()->number;
-	int last = dives.back()->number;
-	if (first && last && first < last) {
-		int diff = last - first;
-		int previous = first;
-		size_t next = divelog.dives.get_idx(dives.front()) + dives.size();
-		for (size_t i = next; i < divelog.dives.size(); ++i) {
-			int number = divelog.dives[i]->number - diff;
-			if (number <= previous)
-				break;
-			renumber.emplace_back(divelog.dives[i].get(), number);
-			previous = number;
-		}
-	}
-	return { std::move(merged), std::move(set_location), std::move(renumber) };
-}
-
-// What mergeDives would leave behind, for the question asked before it. A read:
-// the merged dive is thrown away, never entered into a trip or a site.
-json preview_merge(const json &args)
-{
-	std::vector<struct dive *> dives = require_mergeable(args);
-	prepared_merge merge = prepare_merge(dives);
-	int gap = 0;
-	for (size_t i = 1; i < dives.size(); ++i)
-		gap += surface_gap(*dives[i - 1], *dives[i]);
-	return json{
-		{ "dive", dive_to_json(*merge.dive) },
-		{ "surfaceIntervalSec", gap },
-		{ "renumberedDives", static_cast<int>(merge.renumber.size()) },
-	};
-}
-
-// redoit() of the MergeDives command. The merged dive enters its trip before the
-// source dives leave, so a trip they all belonged to is never empty on the way.
-// A site left without dives stays: desktop Subsurface keeps it too, and it is in
-// the file. The sources' other trips go away with their last dive.
-json merge_dives(const json &args)
-{
-	std::vector<struct dive *> dives = require_mergeable(args);
-	prepared_merge merge = prepare_merge(dives);
-
-	for (auto &[renumbered, number] : merge.renumber) {
-		renumbered->number = number;
-		renumbered->invalidate_cache();
-	}
-
-	// merge_dives() names the trip and the site but enters the dive in neither.
-	dive_trip *trip = merge.dive->divetrip;
-	dive_site *site = merge.dive->dive_site;
-	merge.dive->divetrip = nullptr;
-	merge.dive->dive_site = nullptr;
-	if (trip)
-		trip->add_dive(merge.dive.get());
-	if (site)
-		site->add_dive(merge.dive.get());
-	struct dive *merged = divelog.dives.register_dive(std::move(merge.dive));
-
-	for (struct dive *d : dives)
-		divelog.delete_single_dive(static_cast<int>(divelog.dives.get_idx(d)));
-	divelog.trips.sort();
-
-	if (merge.set_location && site)
-		site->location = *merge.set_location;
-
-	return json{
-		{ "id", merged->id },
-		{ "dives", static_cast<int>(divelog.dives.size()) },
-		{ "trips", static_cast<int>(divelog.trips.size()) },
-	};
-}
-
-// --- Dive computers --------------------------------------------------------
-//
-// MoveDiveComputerToFront of commands/command_divelist.cpp (desktop's "Make
-// first dive computer"), with the undo bookkeeping and the signals left out:
-// clone_make_first_dc() builds a copy with the computer moved to the front, and
-// the copy replaces the dive in the table, in the old dive's trip and site
-// (DiveComputerBase). The copy enters the trip before the old dive leaves it, so
-// a trip of one dive does not go away on the way.
-//
-// One difference: the core hands the copy a new id, as two dives with one id
-// would confuse its lookups. Once the old dive is gone the copy takes its id
-// back, so to the screens and cached queries it is the same dive, as it is to
-// the file (ids are not saved). register_dive() invalidates the copy's caches.
-json make_first_dive_computer(const json &args)
-{
-	struct dive &d = require_dive(static_cast<int>(require_int(args, "id")));
-	int index = static_cast<int>(require_int(args, "dcIndex"));
-	int count = d.number_of_computers();
-	if (index < 0 || index >= count)
-		fail("dive computer " + std::to_string(index) + " out of range, the dive has " +
-		     std::to_string(count));
-	if (index == 0)
-		return dive_to_json(d);
-
-	int id = d.id;
-	std::unique_ptr<struct dive> copy = clone_make_first_dc(d, index);
-	copy->selected = false;
-	copy->divetrip = nullptr;
-	copy->dive_site = nullptr;
-	if (d.divetrip)
-		d.divetrip->add_dive(copy.get());
-	if (d.dive_site)
-		d.dive_site->add_dive(copy.get());
-	struct dive *replacement = divelog.dives.register_dive(std::move(copy));
-
-	divelog.delete_single_dive(static_cast<int>(divelog.dives.get_idx(&d)));
-	replacement->id = id;
-	divelog.trips.sort();
-
-	return dive_to_json(*replacement);
 }
 
 json list_dives()
@@ -895,6 +395,39 @@ json get_profile(const json &args)
 	return out;
 }
 
+// One hash per dive of what the depth, temperature and heart rate of its profile are
+// plotted from, so that a caller can tell which profiles are worth computing again:
+// populate_plot_entries() and calculate_max_limits_new() (core/profile.cpp) read them
+// off the samples, and draw a point at every event. All computers count, since they all
+// set where the plot ends. Deco, and all a profile knows of other dives, is not in it.
+json list_sample_hashes()
+{
+	json out = json::array();
+	for (const auto &d : divelog.dives) {
+		uint64_t hash = 0xcbf29ce484222325; // FNV-1a, a value at a time
+		auto add = [&hash](int64_t value) {
+			hash = (hash ^ static_cast<uint64_t>(value)) * 0x100000001b3;
+			hash ^= hash >> 32;
+		};
+		for (const struct divecomputer &dc : d->dcs) {
+			add(dc.samples.size());
+			for (const struct sample &s : dc.samples) {
+				add(s.time.seconds);
+				add(s.depth.mm);
+				add(s.temperature.mkelvin);
+				add(s.heartbeat);
+			}
+			add(dc.events.size());
+			for (const struct event &ev : dc.events)
+				add(ev.time.seconds);
+		}
+		char text[17];
+		snprintf(text, sizeof(text), "%016llx", static_cast<unsigned long long>(hash));
+		out.push_back(json{ { "id", d->id }, { "hash", text } });
+	}
+	return out;
+}
+
 json list_dive_sites()
 {
 	json out = json::array();
@@ -963,659 +496,6 @@ json delete_dive(const json &args)
 		{ "dives", static_cast<int>(divelog.dives.size()) },
 		{ "trips", static_cast<int>(divelog.trips.size()) },
 	};
-}
-
-// utc_mktime() (core/time.cpp) gives 0 for any year past 2029, so a later date
-// would be saved and then lost when the file is read back.
-// Legacy's cap in checkDepth, for the profile's sake. The floor is above the core's
-// SURFACE_THRESHOLD, under which a sample is not counted as being under water.
-constexpr int MIN_MANUAL_DEPTH_MM = 1000;
-constexpr int MAX_MANUAL_DEPTH_MM = 500000;
-constexpr int MAX_MANUAL_DURATION_SEC = 24 * 3600;
-constexpr int64_t MIN_TEMPERATURE_MKELVIN = 173150; // -100 C
-constexpr int64_t MAX_TEMPERATURE_MKELVIN = 373150; // 100 C
-
-// Overwrites exactly the fields the entry mentions, leaving the rest of the
-// cylinder as it was - the same partial-update rule the dive patch follows.
-void apply_cylinder_patch(cylinder_t &cyl, const json &entry)
-{
-	if (entry.contains("description"))
-		cyl.type.description = get_string(entry, "description");
-	if (entry.contains("sizeMl"))
-		cyl.type.size.mliter = static_cast<int>(get_int(entry, "sizeMl", 0));
-	if (entry.contains("workingPressureMbar"))
-		cyl.type.workingpressure.mbar = static_cast<int>(get_int(entry, "workingPressureMbar", 0));
-	// Raw permille, sentinel and all: 0/0 is how the core spells air, and
-	// resolving it here would turn "air" into a literal 20.9% nitrox in the
-	// saved file.
-	if (entry.contains("o2Permille"))
-		cyl.gasmix.o2.permille = static_cast<int>(get_int(entry, "o2Permille", 0));
-	if (entry.contains("hePermille"))
-		cyl.gasmix.he.permille = static_cast<int>(get_int(entry, "hePermille", 0));
-	if (entry.contains("startMbar"))
-		cyl.start.mbar = static_cast<int>(get_int(entry, "startMbar", 0));
-	if (entry.contains("endMbar"))
-		cyl.end.mbar = static_cast<int>(get_int(entry, "endMbar", 0));
-	if (entry.contains("use")) {
-		int64_t use = get_int(entry, "use", OC_GAS);
-		if (use < 0 || use >= NUM_GAS_USE)
-			fail("cylinder 'use' out of range");
-		cyl.cylinder_use = static_cast<enum cylinderuse>(use);
-	}
-}
-
-// True when the entry describes a cylinder the dive already has.
-bool has_source_index(const json &entry)
-{
-	auto it = entry.find("sourceIndex");
-	return it != entry.end() && !it->is_null();
-}
-
-/*
- * `cylinders` is the whole resulting list, not a delta: an entry carrying
- * `sourceIndex` keeps the dive's existing cylinder at that index, an entry
- * without one is new. Entries must stay in source order and the new ones must
- * come last, so the only structural change a patch can express is removal plus
- * appending - which is exactly what the editor offers, and what keeps the
- * sample sensors and gas-switch events remappable.
- */
-void apply_cylinders(struct dive &d, const json &list)
-{
-	if (!list.is_array())
-		fail("'cylinders' must be an array");
-
-	int previous = -1;
-	bool seen_new = false;
-	std::vector<bool> kept(d.cylinders.size(), false);
-	for (const json &entry : list) {
-		if (!entry.is_object())
-			fail("each entry of 'cylinders' must be an object");
-		if (!has_source_index(entry)) {
-			seen_new = true;
-			continue;
-		}
-		if (seen_new)
-			fail("new cylinders must come after the existing ones");
-		int idx = static_cast<int>(get_int(entry, "sourceIndex", -1));
-		if (idx < 0 || idx >= static_cast<int>(d.cylinders.size()))
-			fail("cylinder sourceIndex " + std::to_string(idx) + " out of range");
-		if (idx <= previous)
-			fail("cylinders may not be reordered");
-		previous = idx;
-		kept[idx] = true;
-	}
-
-	// A cylinder the samples or the gas-switch events still refer to has no
-	// sensible replacement, and dropping it would leave those events pointing
-	// at "unknown gas". Refuse rather than quietly degrade the dive.
-	for (int idx = 0; idx < static_cast<int>(kept.size()); ++idx) {
-		if (!kept[idx] && d.is_cylinder_used(idx))
-			fail("cylinder " + std::to_string(idx) + " is used by the dive and cannot be removed");
-	}
-
-	// Back to front, so the indices still to be visited stay valid.
-	// remove_cylinder() only erases; it is cylinder_renumber() that moves the
-	// tank-sensor mappings and the gas-switch indices along with it, which is
-	// why the core's own edit commands always run the pair together.
-	for (int idx = static_cast<int>(kept.size()) - 1; idx >= 0; --idx) {
-		if (kept[idx])
-			continue;
-		std::vector<int> mapping =
-			get_cylinder_map_for_remove(static_cast<int>(d.cylinders.size()), idx);
-		remove_cylinder(&d, idx);
-		cylinder_renumber(d, mapping.data());
-	}
-
-	// What is left is the kept cylinders in order, so the entries line up with
-	// them one by one and the new ones append past the end.
-	size_t at = 0;
-	for (const json &entry : list) {
-		if (has_source_index(entry)) {
-			apply_cylinder_patch(d.cylinders[at], entry);
-			++at;
-		} else {
-			cylinder_t cyl;
-			cyl.manually_added = true;
-			apply_cylinder_patch(cyl, entry);
-			d.cylinders.push_back(std::move(cyl));
-		}
-	}
-}
-
-// Overwrites exactly the fields the entry mentions, like apply_cylinder_patch.
-void apply_weightsystem_patch(weightsystem_t &ws, const json &entry)
-{
-	if (entry.contains("description"))
-		ws.description = get_string(entry, "description");
-	if (entry.contains("weightGrams")) {
-		ws.weight.grams = static_cast<int>(get_int(entry, "weightGrams", 0));
-		// auto_filled means "we derived this weight from the type, so a later
-		// change to the type may overwrite it". A weight the diver has now
-		// typed is no longer that. An entry that only carries a sourceIndex
-		// touches nothing and must leave the flag alone.
-		ws.auto_filled = false;
-	}
-}
-
-/*
- * `weightsystems` is the whole resulting list, on the same terms as
- * `cylinders`: an entry with `sourceIndex` keeps the existing weightsystem at
- * that index, one without is new, and anything left out is removed.
- *
- * Simpler than the cylinder case, because nothing else in a dive refers to a
- * weightsystem: no samples, no events, so no used-check and no renumbering. The
- * source order rule is kept anyway so both editors can share one patch shape.
- */
-void apply_weightsystems(struct dive &d, const json &list)
-{
-	if (!list.is_array())
-		fail("'weightsystems' must be an array");
-
-	int previous = -1;
-	bool seen_new = false;
-	std::vector<bool> kept(d.weightsystems.size(), false);
-	for (const json &entry : list) {
-		if (!entry.is_object())
-			fail("each entry of 'weightsystems' must be an object");
-		if (!has_source_index(entry)) {
-			seen_new = true;
-			continue;
-		}
-		if (seen_new)
-			fail("new weightsystems must come after the existing ones");
-		int idx = static_cast<int>(get_int(entry, "sourceIndex", -1));
-		if (idx < 0 || idx >= static_cast<int>(d.weightsystems.size()))
-			fail("weightsystem sourceIndex " + std::to_string(idx) + " out of range");
-		if (idx <= previous)
-			fail("weightsystems may not be reordered");
-		previous = idx;
-		kept[idx] = true;
-	}
-
-	// Back to front, so the indices still to be visited stay valid.
-	for (int idx = static_cast<int>(kept.size()) - 1; idx >= 0; --idx) {
-		if (!kept[idx])
-			d.weightsystems.remove(idx);
-	}
-
-	// What is left is the kept weightsystems in order, so the entries line up
-	// with them one by one and the new ones append past the end.
-	size_t at = 0;
-	for (const json &entry : list) {
-		if (has_source_index(entry)) {
-			apply_weightsystem_patch(d.weightsystems[at], entry);
-			++at;
-		} else {
-			weightsystem_t ws;
-			apply_weightsystem_patch(ws, entry);
-			// So the core's own weight-type table learns a description this
-			// diver types, the same way parsing a file teaches it one.
-			add_weightsystem_description(ws);
-			d.weightsystems.push_back(std::move(ws));
-		}
-	}
-}
-
-// When a dive took place, its temperatures and, for a manually added dive, the
-// figures its profile is drawn from. Legacy's checkDate, checkDuration and
-// checkDepth (mobile-widgets/qmlmanager.cpp) and desktop's EditDepth and
-// EditDuration (commands/command_edit.cpp), with the one difference that a change
-// the core would ignore is refused here rather than logged: on a downloaded dive,
-// depth and duration come from the samples.
-void apply_dive_basics(struct dive &d, const json &patch)
-{
-	bool changed = false;
-
-	if (patch.contains("when")) {
-		int64_t when = get_int(patch, "when", 0);
-		if (when < MIN_DIVE_WHEN || when >= MAX_DIVE_WHEN)
-			fail("'when' must be a date from 1970 to the end of 2029");
-		d.when = d.dcs[0].when = when;
-		changed = true;
-	}
-
-	auto temperature = [&](const char *key, temperature_t &value) {
-		if (!patch.contains(key))
-			return;
-		int64_t mkelvin = get_int(patch, key, 0);
-		if (mkelvin != 0 && (mkelvin < MIN_TEMPERATURE_MKELVIN || mkelvin > MAX_TEMPERATURE_MKELVIN))
-			fail(std::string("'") + key + "' is out of range");
-		value.mkelvin = static_cast<uint32_t>(mkelvin);
-		changed = true;
-	};
-	temperature("airTempMkelvin", d.airtemp);
-	temperature("waterTempMkelvin", d.watertemp);
-
-	bool new_depth = patch.contains("maxDepthMm"), new_duration = patch.contains("durationSec");
-	if (new_depth || new_duration || patch.contains("meanDepthMm")) {
-		struct divecomputer &dc = d.dcs[0];
-		if (!is_dc_manually_added_dive(&dc))
-			fail("depth and duration can only be changed on a manually added dive: on this one they come from its samples");
-
-		int depth = dc.maxdepth.mm, seconds = dc.duration.seconds;
-		if (new_depth)
-			depth = static_cast<int>(get_int(patch, "maxDepthMm", 0));
-		if (new_duration)
-			seconds = static_cast<int>(get_int(patch, "durationSec", 0));
-		if (depth < MIN_MANUAL_DEPTH_MM || depth > MAX_MANUAL_DEPTH_MM)
-			fail("'maxDepthMm' must be from 1 m to 500 m");
-		if (seconds < 1 || seconds > MAX_MANUAL_DURATION_SEC)
-			fail("'durationSec' must be from 1 second to 24 hours");
-
-		// What the core does when depth or duration change: the old average belongs
-		// to the old profile. An average given with them is what the new one aims for.
-		int mean = new_depth || new_duration ? 0 : dc.meandepth.mm;
-		if (patch.contains("meanDepthMm"))
-			mean = static_cast<int>(get_int(patch, "meanDepthMm", 0));
-		if (mean < 0 || mean >= depth)
-			fail("'meanDepthMm' must be less than the maximum depth");
-
-		dc.duration.seconds = seconds;
-		dc.maxdepth.mm = depth;
-		dc.meandepth.mm = mean;
-		dc.samples.clear();
-		fake_dc(&dc);
-
-		// As in AddDive: fixup_dive() takes the maximum and the duration from the
-		// samples just made, and it only ever raises a maximum it finds set. CNS and
-		// the maximum CNS are of the profile that was replaced.
-		dc.maxdepth = 0_m;
-		d.maxdepth = 0_m;
-		d.meandepth = 0_m;
-		d.cns = 0;
-		changed = true;
-	}
-
-	if (changed) {
-		// Rebuilt from the samples and the water temperature; the old water
-		// temperature would otherwise stay in the range until the next load.
-		d.mintemp = temperature_t();
-		d.maxtemp = temperature_t();
-		divelog.dives.fixup_dive(d);
-	}
-}
-
-// The part of a dive patch that does not touch the divelog itself, so that it
-// can also be applied to a throwaway copy of a dive (see preview_dive()).
-// Registering the dive with a site is deliberately not here: that mutates the
-// site table, which a preview must not do.
-void apply_dive_patch(struct dive &d, const json &patch)
-{
-	if (patch.contains("media"))
-		d.pictures = patched_pictures(d, patch.at("media"));
-	if (patch.contains("notes"))
-		d.notes = get_string(patch, "notes");
-	if (patch.contains("buddy"))
-		d.buddy = get_string(patch, "buddy");
-	if (patch.contains("diveguide"))
-		d.diveguide = get_string(patch, "diveguide");
-	if (patch.contains("suit"))
-		d.suit = get_string(patch, "suit");
-	if (patch.contains("rating"))
-		d.rating = static_cast<int>(get_int(patch, "rating", d.rating));
-	if (patch.contains("visibility"))
-		d.visibility = static_cast<int>(get_int(patch, "visibility", d.visibility));
-	if (patch.contains("number"))
-		d.number = static_cast<int>(get_int(patch, "number", d.number));
-	if (patch.contains("invalid"))
-		d.invalid = patch["invalid"].get<bool>();
-
-	if (patch.contains("tags")) {
-		if (!patch["tags"].is_array())
-			fail("'tags' must be an array of strings");
-		d.tags.clear();
-		for (const json &tag : patch["tags"])
-			taglist_add_tag(d.tags, tag.get<std::string>());
-		taglist_cleanup(d.tags);
-	}
-
-	if (patch.contains("cylinders")) {
-		apply_cylinders(d, patch["cylinders"]);
-		// SAC, OTU and CNS are derived from the cylinders and their start/end
-		// pressures, so a cylinder edit that left them alone would show the
-		// figures of the dive as it was before. This is the same recomputation
-		// the desktop app's dive-list model does after an equipment edit.
-		divelog.dives.update_cylinder_related_info(d);
-	}
-
-	// No recomputation here: nothing derived from a dive depends on the weight
-	// the diver carried. `total_weight()` is summed on demand.
-	if (patch.contains("weightsystems"))
-		apply_weightsystems(d, patch["weightsystems"]);
-
-	// After the cylinders, since fixing the dive up works out its SAC.
-	apply_dive_basics(d, patch);
-
-	// The full-text cache indexes notes/buddy/tags, so it is stale now.
-	d.invalidate_cache();
-}
-
-// Reads the patch argument shared by updateDive and previewDive.
-const json &require_patch(const json &args)
-{
-	auto it = args.find("patch");
-	if (it == args.end() || !it->is_object())
-		fail("missing required object argument 'patch'");
-	return *it;
-}
-
-json update_dive(const json &args)
-{
-	struct dive &d = require_dive(static_cast<int>(require_int(args, "id")));
-	const json &patch = require_patch(args);
-
-	timestamp_t was = d.when;
-	apply_dive_patch(d, patch);
-
-	if (patch.contains("siteUuid")) {
-		uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0));
-		unregister_dive_from_dive_site(&d);
-		if (uuid)
-			require_site(uuid).add_dive(&d);
-	}
-
-	// As Command::EditDive: a new date moves the dive within the tables and nothing
-	// more. It stays in its trip wherever the date falls, and keeps its number.
-	if (d.when != was) {
-		if (d.divetrip)
-			d.divetrip->sort_dives();
-		divelog.dives.sort();
-		divelog.trips.sort();
-	}
-
-	return dive_to_json(d);
-}
-
-// A dive as the diver describes it, not yet in the log: Command::AddDive and
-// dive_table::default_dive() with the diver's figures. The core's default cylinder
-// is left out: with no pressures it gives no SAC, and only says "unknown".
-std::unique_ptr<struct dive> new_manual_dive(const json &args)
-{
-	require_int(args, "when");
-	require_int(args, "durationSec");
-	require_int(args, "maxDepthMm");
-	auto d = std::make_unique<struct dive>();
-	make_manually_added_dive_dc(&d->dcs[0]);
-	apply_dive_patch(*d, args);
-	return d;
-}
-
-json add_dive(const json &args)
-{
-	// Looked up first, so that a site no longer there adds nothing.
-	uint32_t uuid = static_cast<uint32_t>(get_int(args, "siteUuid", 0));
-	struct dive_site *site = uuid ? &require_site(uuid) : nullptr;
-
-	std::unique_ptr<struct dive> d = new_manual_dive(args);
-	// The core's rule: the next number at the end of the log, none in the middle.
-	// Autogrouping is off (see disable_autogroup), so the dive joins no trip, not
-	// even one whose dates it falls between.
-	if (!args.contains("number")) {
-		const size_t index = divelog.dives.get_insertion_index(d.get());
-		if (index > INT_MAX)
-			fail("Dive insertion index out of range");
-		d->number = divelog.dives.get_dive_nr_at_idx(static_cast<int>(index));
-	}
-	struct dive *added = divelog.dives.register_dive(std::move(d));
-	if (site)
-		site->add_dive(added);
-	return dive_to_json(*added);
-}
-
-// What add_dive would add, for the SAC on the form. The log is untouched.
-json preview_new_dive(const json &args)
-{
-	return dive_to_json(*new_manual_dive(args));
-}
-
-/*
- * What the dive would look like with `patch` applied, without applying it.
- *
- * The editor needs this for one thing the user can watch change while typing:
- * the SAC rate, which follows from the cylinder sizes and the start/end
- * pressures through gas compressibility (`cylinder_t::gas_volume`) and the
- * dive's mean depth. Recomputing that in TypeScript would be a second
- * implementation of core physics that could disagree with the file; running the
- * core over a copy of the dive cannot.
- *
- * `siteUuid` is ignored here - a preview must not touch the site table.
- */
-json preview_dive(const json &args)
-{
-	const struct dive &original = require_dive(static_cast<int>(require_int(args, "id")));
-	struct dive copy = original;
-	apply_dive_patch(copy, require_patch(args));
-	// Unconditionally, unlike update_dive: a preview of a pressure change is
-	// the one thing this method exists for, and the copy is thrown away.
-	divelog.dives.update_cylinder_related_info(copy);
-	return dive_to_json(copy);
-}
-
-// The start of the legacy dive summary's periods (DiveSummaryModel::calc in
-// qt-models/divesummarymodel.cpp): now, on the wall clock dives are stored in,
-// less `months` calendar months - QDateTime::addMonths(), which keeps the day
-// of the month and clamps it to the target month's length. `now` is that wall
-// clock in core seconds; 0 means the device's current time.
-timestamp_t months_before(int months, timestamp_t now)
-{
-	if (!now)
-		now = time(nullptr) + gettimezoneoffset();
-	struct tm tm;
-	utc_mkdate(now, &tm);
-	int month = tm.tm_mon - months;
-	int year = tm.tm_year;
-	while (month < 0) {
-		month += 12;
-		--year;
-	}
-	static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-	bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-	int last_day = days[month] + (month == 1 && leap ? 1 : 0);
-	tm.tm_year = year;
-	tm.tm_mon = month;
-	tm.tm_mday = std::min(tm.tm_mday, last_day);
-	return utc_mktime(&tm);
-}
-
-// Marks the dives matching `filter` as selected, since that is the input the
-// core's statistics code takes (it reads dive->selected). An absent or empty
-// filter selects every valid dive.
-//
-// `recentMonths` (1, 3, 6 or 12 in the app) is the legacy summary's period:
-// the dives after months_before(recentMonths, nowWhen), strictly, as there.
-int apply_stats_filter(const json &filter)
-{
-	int recent_months = static_cast<int>(get_int(filter, "recentMonths", 0));
-	if (recent_months < 0 || recent_months > 1200)
-		fail("argument 'recentMonths' must be between 0 and 1200");
-	timestamp_t recent_start = recent_months ? months_before(recent_months, get_int(filter, "nowWhen", 0)) : 0;
-	int64_t from = get_int(filter, "fromWhen", 0);
-	int64_t to = get_int(filter, "toWhen", 0);
-	uint32_t site = static_cast<uint32_t>(get_int(filter, "siteUuid", 0));
-	int trip = static_cast<int>(get_int(filter, "tripId", 0));
-	int64_t minDepth = get_int(filter, "minDepthMm", 0);
-	int64_t maxDepth = get_int(filter, "maxDepthMm", 0);
-	std::string tag = get_string(filter, "tag");
-	std::string buddy = get_string(filter, "buddy");
-	bool includeInvalid = filter.value("includeInvalid", false);
-	bool excludePlanned = filter.value("excludePlanned", false);
-
-	int selected = 0;
-	for (const auto &dp : divelog.dives) {
-		struct dive &d = *dp;
-		bool match = true;
-		if (!includeInvalid && d.invalid)
-			match = false;
-		if (excludePlanned && d.is_planned())
-			match = false;
-		if (from && d.when < from)
-			match = false;
-		if (recent_months && d.when <= recent_start)
-			match = false;
-		if (to && d.when > to)
-			match = false;
-		if (site && (!d.dive_site || d.dive_site->uuid != site))
-			match = false;
-		if (trip && (!d.divetrip || d.divetrip->id != trip))
-			match = false;
-		if (minDepth && d.maxdepth.mm < minDepth)
-			match = false;
-		if (maxDepth && d.maxdepth.mm > maxDepth)
-			match = false;
-		if (!buddy.empty() && !contains_ci(d.buddy, buddy) && !contains_ci(d.diveguide, buddy))
-			match = false;
-		if (!tag.empty()) {
-			bool found = false;
-			for (const divetag *t : d.tags)
-				found = found || (t && contains_ci(t->name, tag));
-			if (!found)
-				match = false;
-		}
-		d.selected = match;
-		if (match)
-			selected++;
-	}
-	return selected;
-}
-
-// Buckets the core does not compute, aggregated here rather than in JS so all
-// statistics come out of C++ (the same reason calculate_stats_summary() does
-// the rest):
-//
-//  - "timeline": one entry per calendar month that has dives, carrying the
-//    year. The core's stats_monthly does group by (year, month) but its
-//    `period` only holds the month, so a chart across years cannot label it.
-//  - "byDuration": a duration histogram, which the core has no equivalent of.
-//    10-minute buckets, mirroring desktop's default duration binner; the last
-//    bucket is open-ended.
-//  - "siteCount": distinct dive sites among the matched dives.
-//
-// All of these run over the same selection the core's statistics read, i.e.
-// after apply_stats_filter(), and skip invalid dives exactly as it does.
-const int STATS_DURATION_BUCKET_MIN = 10;
-const int STATS_MAX_DURATION_MIN = 180;
-
-json extra_statistics()
-{
-	const int nr_buckets = STATS_MAX_DURATION_MIN / STATS_DURATION_BUCKET_MIN + 1;
-	std::vector<int> duration_dives(nr_buckets, 0);
-	std::vector<int64_t> duration_time(nr_buckets, 0);
-
-	json timeline = json::array();
-	int prev_year = 0, prev_month = 0;
-
-	std::vector<uint32_t> sites;
-
-	// The legacy summary's other rows (divesummarymodel.cpp, calculateDive):
-	// first and last dive, dives on a mix richer than air, and dives deeper than
-	// 39 m. Planned dives count here as they do in the core's statistics; the
-	// filter leaves them out on request.
-	timestamp_t first_when = 0, last_when = 0;
-	int nitrox_dives = 0, deep_dives = 0;
-
-	for (const auto &dp : divelog.dives) {
-		const struct dive &d = *dp;
-		if (!d.selected || d.invalid)
-			continue;
-
-		if (!first_when || d.when < first_when)
-			first_when = d.when;
-		if (d.when > last_when)
-			last_when = d.when;
-		if (std::any_of(d.cylinders.begin(), d.cylinders.end(),
-				[](const cylinder_t &cyl) { return cyl.gasmix.o2.permille > 210; }))
-			nitrox_dives++;
-		if (d.maxdepth.mm > 39000)
-			deep_dives++;
-
-		int idx = d.duration.seconds / 60 / STATS_DURATION_BUCKET_MIN;
-		idx = std::clamp(idx, 0, nr_buckets - 1);
-		duration_dives[idx]++;
-		duration_time[idx] += d.duration.seconds;
-
-		struct tm tm;
-		utc_mkdate(d.when, &tm);
-		if (timeline.empty() || tm.tm_year != prev_year || tm.tm_mon + 1 != prev_month) {
-			prev_year = tm.tm_year;
-			prev_month = tm.tm_mon + 1;
-			timeline.push_back(json{
-				{ "year", prev_year },
-				{ "month", prev_month },
-				{ "dives", 0 },
-				{ "totalTimeSec", 0 },
-				{ "maxDepthMm", 0 },
-			});
-		}
-		json &entry = timeline.back();
-		entry["dives"] = entry["dives"].get<int>() + 1;
-		entry["totalTimeSec"] = entry["totalTimeSec"].get<int64_t>() + d.duration.seconds;
-		entry["maxDepthMm"] = std::max(entry["maxDepthMm"].get<int>(), d.maxdepth.mm);
-
-		if (d.dive_site && std::find(sites.begin(), sites.end(), d.dive_site->uuid) == sites.end())
-			sites.push_back(d.dive_site->uuid);
-	}
-
-	json by_duration = json::array();
-	for (int i = 0; i < nr_buckets; ++i) {
-		bool last = i == nr_buckets - 1;
-		by_duration.push_back(json{
-			{ "fromMin", i * STATS_DURATION_BUCKET_MIN },
-			{ "toMin", last ? json(nullptr) : json((i + 1) * STATS_DURATION_BUCKET_MIN) },
-			{ "dives", duration_dives[i] },
-			{ "totalTimeSec", duration_time[i] },
-		});
-	}
-
-	return json{
-		{ "timeline", timeline },
-		{ "byDuration", by_duration },
-		{ "siteCount", static_cast<int>(sites.size()) },
-		{ "firstWhen", first_when },
-		{ "lastWhen", last_when },
-		{ "nitroxDives", nitrox_dives },
-		{ "deepDives", deep_dives },
-		{ "periodStartWhen", 0 },
-	};
-}
-
-json get_statistics(const json &args)
-{
-	json filter = json::object();
-	auto it = args.find("filter");
-	if (it != args.end() && it->is_object())
-		filter = *it;
-
-	// Note: this leaves the selection set to the filter result. The only other
-	// reader of dive->selected is exportDiveCSV, which sets it itself, and the
-	// next getStatistics() overwrites it, so there is no state to unwind.
-	int selected = apply_stats_filter(filter);
-
-	json out = stats_summary_to_json(calculate_stats_summary(true));
-	out["total"] = stats_to_json(calculate_stats_selected());
-	out["matched"] = selected;
-	out.update(extra_statistics());
-	// Where a recent period starts, so the screen can say "since 9 Aug 2026".
-	int recent_months = static_cast<int>(get_int(filter, "recentMonths", 0));
-	if (recent_months)
-		out["periodStartWhen"] = months_before(recent_months, get_int(filter, "nowWhen", 0));
-	return out;
-}
-
-// One chart of the configurable statistics, over the same dives getStatistics reads.
-json get_stats_chart(const json &args)
-{
-	json filter = json::object();
-	auto it = args.find("filter");
-	if (it != args.end() && it->is_object())
-		filter = *it;
-	apply_stats_filter(filter);
-
-	std::vector<struct dive *> dives;
-	for (const auto &dp : divelog.dives) {
-		if (dp->selected)
-			dives.push_back(dp.get());
-	}
-	return stats_chart(args, dives);
 }
 
 // Bounds the nitrox calculator accepts. The depth range is the one a
@@ -1779,222 +659,6 @@ json export_dive_csv(const json &args)
 	return json{ { "path", path }, { "format", format } };
 }
 
-// Parses a Suunto DM4/DM5 sqlite database into `log`. `path` must name a real
-// file: the importers read the profile blobs through sqlite, which cannot work
-// off a buffer.
-void parse_suunto_db_into(const std::string &path, const std::string &contents,
-			  const std::string &name, struct divelog &log)
-{
-	sqlite3 *handle = nullptr;
-	if (sqlite3_open(path.c_str(), &handle)) {
-		if (handle)
-			sqlite3_close(handle);
-		fail("not a readable Suunto database: " + name);
-	}
-
-	// Same schema probes the desktop app uses in core/file.cpp: DM5 stores the
-	// profile in SampleBlob, DM4 in ProfileBlob.
-	static const char dm5_test[] =
-		"select count(*) from sqlite_master where type='table' and name='Dive' and sql like '%SampleBlob%'";
-	static const char dm4_test[] =
-		"select count(*) from sqlite_master where type='table' and name='Dive' and sql like '%ProfileBlob%'";
-	// The probe aborts the statement (non-zero return) when the count comes back
-	// as '0', so SQLITE_OK means "this schema matched" - same trick as upstream.
-	auto schema_matches = [handle](const char *sql) {
-		auto probe = [](void *, int, char **data, char **) -> int { return *data[0] == '0'; };
-		return sqlite3_exec(handle, sql, probe, nullptr, nullptr) == SQLITE_OK;
-	};
-
-	int rc;
-	if (schema_matches(dm5_test)) {
-		rc = parse_dm5_buffer(handle, path.c_str(), contents.data(), static_cast<int>(contents.size()), &log);
-	} else if (schema_matches(dm4_test)) {
-		rc = parse_dm4_buffer(handle, path.c_str(), contents.data(), static_cast<int>(contents.size()), &log);
-	} else {
-		sqlite3_close(handle);
-		fail("unrecognized database schema (expected Suunto DM4 or DM5): " + name);
-	}
-	sqlite3_close(handle);
-	if (rc)
-		fail("failed to import " + name);
-}
-
-// Merges an already parsed import log into the module's divelog and reports the
-// same counts the UI shows. `imported` is what the parser produced; a dive the
-// core recognized as one it already has is merged in place, so it does not move
-// the total - which is what makes "import the same file twice" a no-op.
-json merge_import_log(struct divelog &log, int imported, int failed, int flags = import_flags::merge_all_trips)
-{
-	// SAC, OTU and CNS are computed, not parsed: a logbook file carries them
-	// because whoever wrote it had computed them, but a freshly imported dive
-	// has nothing until someone does. Desktop Subsurface computes them in its
-	// dive-list model; this module has no such model, so it does it here, on
-	// the dives being imported and on nothing else.
-	for (auto &d : log.dives)
-		divelog.dives.update_cylinder_related_info(*d);
-
-	size_t before = divelog.dives.size();
-	// Both logs: add_imported_dives autogroups the import log on the way in,
-	// process_loaded_dives below autogroups the merged one.
-	log.autogroup = false;
-	disable_autogroup();
-	// Consumes `log`. The default, merge_all_trips, matches the mobile app's
-	// import path.
-	divelog.add_imported_dives(log, flags);
-	int added = static_cast<int>(divelog.dives.size() - before);
-
-	// The core autogroups the *imported* dives among themselves, so an import
-	// can leave dives outside a trip that a fresh load of the same log would
-	// group. Running the post-load processing here settles the log to exactly
-	// what reopening the file gives - which is the state the app must show,
-	// since the file it just wrote is the source of truth.
-	divelog.process_loaded_dives();
-
-	return json{
-		{ "added", added },
-		{ "merged", imported - added },
-		{ "failed", failed },
-		{ "dives", static_cast<int>(divelog.dives.size()) },
-		{ "sites", static_cast<int>(divelog.sites.size()) },
-	};
-}
-
-// Stages a buffer into a temp file when the caller passed bytes rather than a
-// path, and removes it again on the way out - sqlite needs a real file.
-struct staged_file {
-	std::string path;
-	bool owned = false;
-
-	staged_file(const json &args, const std::string &contents, const char *suffix)
-	{
-		path = get_string(args, "path");
-		if (!path.empty())
-			return;
-		owned = true;
-		path = temp_dir() + "/ssrf-import" + suffix;
-		write_file(path, contents);
-	}
-	~staged_file()
-	{
-		if (owned)
-			remove(path.c_str());
-	}
-};
-
-json import_suunto(const json &args)
-{
-	auto [contents, name] = read_source(args);
-	if (contents.empty())
-		fail("empty Suunto database: " + name);
-
-	struct divelog log;
-	{
-		staged_file file(args, contents, "-suunto.db");
-		parse_suunto_db_into(file.path, contents, name, log);
-	}
-	return merge_import_log(log, static_cast<int>(log.dives.size()), 0);
-}
-
-// ---------------------------------------------------------------------------
-// importFile: one entry point for every format the app accepts
-// ---------------------------------------------------------------------------
-
-bool looks_like_json(const std::string &bytes)
-{
-	for (char c : bytes) {
-		if (isspace(static_cast<unsigned char>(c)))
-			continue;
-		return c == '{';
-	}
-	return false;
-}
-
-bool looks_like_sqlite(const std::string &bytes)
-{
-	static const char magic[] = "SQLite format 3";
-	return bytes.compare(0, sizeof(magic) - 1, magic) == 0;
-}
-
-// Parses one XML document into `log`. This is the same call loadFromXML makes,
-// which is what gives an import every format the core's XSLT table covers
-// (Suunto DM4/SDM, UDDF, MacDive, ...) as well as plain SSRF.
-//
-// The one thing the core leaves undone is the sample blobs of a Suunto DM4 XML
-// export - see cpp/bindings/suunto-xml.h.
-void parse_xml_into(const std::string &contents, const std::string &name, struct divelog &log)
-{
-	size_t before = log.dives.size();
-	struct xml_params params;
-	if (parse_xml_buffer(name.c_str(), contents.c_str(), static_cast<int>(contents.size()), &log, &params))
-		fail("failed to parse " + name);
-	decode_suunto_dm4_profile(contents, log, before);
-}
-
-// A Suunto .sde (and a divelogs.de .dld) is a zip of XML documents, one per
-// dive. Every entry is parsed into the same log, so the whole archive arrives as
-// one import. An entry that fails to parse is counted rather than fatal: a
-// single bad dive in an export of hundreds must not lose the rest.
-int parse_zip_into(const std::string &contents, const std::string &name, struct divelog &log)
-{
-	std::vector<zip_entry> entries = zip_read_all(contents);
-	if (entries.empty())
-		fail("archive contains no files: " + name);
-
-	int failed = 0;
-	int parsed = 0;
-	for (const zip_entry &entry : entries) {
-		// Upstream skips the picture directory of a .dld the same way.
-		if (entry.name.find("pictures/") != std::string::npos)
-			continue;
-		size_t before = log.dives.size();
-		struct xml_params params;
-		if (parse_xml_buffer((name + "/" + entry.name).c_str(), entry.contents.c_str(),
-				     static_cast<int>(entry.contents.size()), &log, &params)) {
-			failed++;
-			continue;
-		}
-		parsed++;
-		// A .sde is one DM4 XML document per dive, so the blobs are here too.
-		decode_suunto_dm4_profile(entry.contents, log, before);
-	}
-	if (!parsed && failed)
-		fail("no file in " + name + " could be parsed");
-	return failed;
-}
-
-json import_file(const json &args)
-{
-	auto [contents, name] = read_source(args);
-	if (contents.empty())
-		fail("empty file: " + name);
-
-	struct divelog log;
-	int failed = 0;
-	if (looks_like_json(contents)) {
-		// The JSON the Suunto app exports (Nautic, Ocean, EON, D5). The
-		// importer reports 0 both for "not a dive" (a running activity, say)
-		// and for a document it could not read; the core message it left
-		// behind travels back in the envelope's `errors`.
-		if (suunto_json_import(contents, std::string(), &log) <= 0)
-			fail("no Suunto dive found in " + name);
-	} else if (looks_like_sqlite(contents)) {
-		staged_file file(args, contents, "-suunto.db");
-		parse_suunto_db_into(file.path, contents, name, log);
-	} else if (looks_like_zip(contents)) {
-		failed = parse_zip_into(contents, name, log);
-	} else {
-		parse_xml_into(contents, name, log);
-	}
-
-	int imported = static_cast<int>(log.dives.size());
-	if (!imported && !failed)
-		fail("no dives found in " + name);
-	return merge_import_log(log, imported, failed);
-}
-
-// Paths the core needs from the app: the directory holding the XSLT
-// stylesheets, which is how every non-SSRF XML format is read (the desktop app
-// gets them from Qt resources - see cpp/shim/qthelper.cpp).
 // The core's default cylinder (`prefs.default_cylinder`), by its name in the
 // tank table. fill_default_cylinder() looks it up in `tank_info_table`, which
 // holds the built-in types plus the log's own once a log has been loaded; a name
@@ -2025,6 +689,9 @@ json default_cylinder_json()
 	return new_cylinder_to_json(create_new_cylinder(&d));
 }
 
+// Paths the core needs from the app: the directory holding the XSLT
+// stylesheets, which is how every non-SSRF XML format is read (the desktop app
+// gets them from Qt resources - see cpp/shim/qthelper.cpp).
 //
 // And the app's preferences the core reads itself: `monthNames`, the twelve short
 // month names of the device's region, January first, for the month labels the
@@ -2087,6 +754,8 @@ json dispatch(const std::string &method, const json &args)
 		return get_dive(args);
 	if (method == "getProfile")
 		return get_profile(args);
+	if (method == "listSampleHashes")
+		return list_sample_hashes();
 	if (method == "getStatistics")
 		return get_statistics(args);
 	if (method == "statsChart")
@@ -2153,6 +822,8 @@ json dispatch(const std::string &method, const json &args)
 		return bulk_edit(args);
 	if (method == "updateDive")
 		return update_dive(args);
+	if (method == "updateDives")
+		return update_dives(args);
 	if (method == "addDive")
 		return add_dive(args);
 	if (method == "previewNewDive")

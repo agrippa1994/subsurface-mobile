@@ -1,6 +1,6 @@
 import { Text, Pressable, ScrollView, View } from 'react-native';
 import { SymbolView } from '@/components/symbol';
-import type { Packing } from '@/lib/packing';
+import type { Packing } from '@/models/packing';
 import { tr, usePackingUi } from './ui';
 export function Overview({ lists }: { lists: Packing[] }) {
   const { theme, open, gap, horizontal, link, small, textStyle, meter } = usePackingUi();

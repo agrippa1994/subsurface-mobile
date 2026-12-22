@@ -1,7 +1,8 @@
 # AI-generated (Claude)
-# Runs the TypeScript checks and the vitest suite.
+# Runs the TypeScript checks and the vitest suite, and builds the Android app. The iOS app
+# is not built here: its build and the e2e flows run on a developer's Mac, see README.
 #
-# macOS, because the golden tests drive the real C++ bindings: the suite builds
+# macOS for the tests, because the golden tests drive the real C++ bindings: the suite builds
 # modules/ssrf-core for the host (see modules/ssrf-core/scripts/build-host.sh),
 # which needs the Xcode command line tools for the SDK's libxml2/libxslt/sqlite3.
 
@@ -11,6 +12,15 @@ on:
   push:
     branches: [main]
   pull_request:
+
+permissions:
+  contents: read
+
+# A new push to a pull request makes the run of the last one pointless. On main every
+# commit keeps its own.
+concurrency:
+  group: test-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   test:
@@ -38,3 +48,39 @@ jobs:
       - run: bun run lint
 
       - run: bun run test
+
+  # Nothing else compiles the Kotlin, the JNI glue and the core with the NDK, or bundles
+  # the .android.tsx files. A Release build, for that bundle and for R8, signed with the
+  # debug key. One ABI: the other differs only in the prebuilt libraries it links.
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: bun install --frozen-lockfile
+
+      - run: npx expo prebuild --platform android
+
+      - name: Build
+        working-directory: android
+        run: ./gradlew :app:assembleRelease -PreactNativeArchitectures=x86_64 --console=plain

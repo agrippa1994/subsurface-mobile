@@ -15,11 +15,18 @@ call(method: string, argsJson: string) -> string
   `cpp/bindings/api.cpp`.
 - `ios/SsrfCoreModule.swift` exposes it as an Expo synchronous `Function`, which
   Expo dispatches over JSI - no bridge serialization.
-- `src/index.ts` wraps each method in a typed function.
+- `src/methods.ts` says what each method answers, and `src/api.ts` wraps each in a
+  typed function. `src/index.ts` carries the calls.
 
-Adding a method therefore touches exactly two files: the dispatch table in
-`api.cpp` and the wrapper in `src/index.ts`. The Objective-C++/Swift glue (and
-later the JNI glue) never changes again.
+Adding a method therefore touches three files: the dispatch table in `api.cpp`,
+`src/methods.ts` and `src/api.ts`. The Objective-C++/Swift and JNI glue never
+changes. `tests/contract.test.ts` fails when the C++ and the TypeScript side name
+different methods, or when a reply has other fields than its type.
+
+`callAsync` takes the same arguments and gives the same reply, on a thread of its
+own. `background` in `src/index.ts` uses it for the calls that parse a file or the
+whole log: load, import, accepting a download, undo and redo, `primeHistory`, and replacing the
+logbook. The core does one thing at a time, so a `call` made meanwhile waits.
 
 Both directions are JSON, marshalled with `nlohmann/json` (see
 `cpp/third_party/README.md`). The reply is always an envelope:
@@ -98,6 +105,8 @@ rendered metric or imperial.
 | `previewNewDive` | `NewDiveInput` | `Dive` |
 | `bulkEdit` | `{ rows: BulkRow[] }` | number of edited dives |
 | `updateDive` | `{ id, patch }` | `Dive` |
+| `updateDives` | `{ rows: { id, patch }[] }` | `Dive[]`, in input order |
+| `listSampleHashes` | `{}` | `{ id, hash }[]` |
 | `deleteDive` | `{ id }` | `{ dives, trips }` |
 | `previewDive` | `{ id, patch }` | `Dive` |
 | `ungroupDives` | `{}` | `{ dives, trips }` |
@@ -389,6 +398,12 @@ directly and avoids the copy.
   typed is no longer one derived from the type; an entry carrying only
   `sourceIndex` leaves the flag alone. New entries are passed to
   `add_weightsystem_description()` so `ws_info_table` learns the type.
+- **`updateDives`** is `updateDive` for several distinct dives, all or none: every
+  patch is tried on a copy first. One history entry, filed as `updateDive` for one
+  dive and as `bulkEdit` for more.
+- **`listSampleHashes`** covers the samples (time, depth, temperature, heart rate)
+  and event times of all of a dive's computers: equal hashes, equal plotted series.
+  It leaves out pressures, gases, deco and residual tissue loading.
 - **`previewDive`** is `updateDive` against a throwaway copy of the dive: it
   returns what the dive *would* look like and mutates nothing. It exists for the
   editor's live SAC readout, which depends on gas compressibility
@@ -558,6 +573,7 @@ call becomes an entry in the history, so a new mutation has undo with no code he
 | --- | --- | --- |
 | `undo` | none | `{ entry, idsKept, state }`; fails when there is nothing to undo |
 | `redo` | none | as `undo` |
+| `primeHistory` | none | `{}`; writes the log out for the history now, which the first change after a load does otherwise |
 | `historyState` | none | `{ canUndo, canRedo, undo, redo, undoDepth, redoDepth, bytes, revision, lastAction }` |
 | `clearHistory` | none | the state |
 

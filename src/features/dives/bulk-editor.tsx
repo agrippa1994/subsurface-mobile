@@ -17,7 +17,7 @@ import { BulkForm } from './bulk-form';
 import { GearAction as Action } from '@/features/equipment/action';
 import { useGear } from '@/features/equipment/data';
 import { useTheme } from '@/hooks/use-theme';
-import { currentLanguage, t } from '@/i18n';
+import { t } from '@/i18n';
 import { LogbookLockedError } from '../../../modules/ssrf-core/src';
 import type { DiveSummary } from '@/models';
 import { BulkError, filteredIds, type Draft } from '@/models/bulk-edit';
@@ -27,6 +27,7 @@ import {
   type BulkSession,
   type BulkReview,
 } from '@/models/bulk-review';
+import { formatDiveDateTime } from '@/models/date-format';
 import { useSites } from '@/queries/logbook';
 import { useBulkEdit } from '@/queries/logbook-mutations';
 
@@ -142,11 +143,6 @@ export function BulkEditor({ all, selected, session, close, done }: EditorProps)
   }
   function preview() {
     try {
-      const date = new Intl.DateTimeFormat(currentLanguage(), {
-        timeZone: 'UTC',
-        dateStyle: 'medium',
-        timeStyle: 'short',
-      });
       const next = reviewBulk(
         all,
         selected,
@@ -154,7 +150,7 @@ export function BulkEditor({ all, selected, session, close, done }: EditorProps)
         session,
         siteLabels,
         gearLabels,
-        (seconds) => date.format(seconds * 1000),
+        formatDiveDateTime,
         book?.revision,
       );
       Keyboard.dismiss();

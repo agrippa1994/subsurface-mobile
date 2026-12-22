@@ -25,13 +25,12 @@ import {
 } from '@tanstack/react-query';
 
 import {
+  background,
   addDivesToTrip,
   createTrip,
-  dcDownloadAccept,
   deleteDive,
   deleteDiveSite,
   exportDiveCSV,
-  importFile,
   withLogbookReplacement,
   makeFirstDiveComputer,
   mergeDives,
@@ -61,7 +60,8 @@ import type {
 } from '@/models';
 import { File } from 'expo-file-system';
 import { uuid } from 'expo';
-import { snapshot } from '@/lib/portable';
+import { fromNativePath } from '@/lib/native-path';
+import { snapshot } from '@/models/portable';
 import { t } from '@/i18n';
 import {
   ensureLogbook,
@@ -83,7 +83,7 @@ import {
 } from '@/lib/logbook-persist';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
-import { ensureLogbookLoaded, settleLogbook, type Logbook } from '@/queries/logbook';
+import { ensureLogbookLoaded, primeHistorySoon, settleLogbook, type Logbook } from '@/lib/logbook-load';
 
 // Call synchronously at the native boundary, before React Query or UI callbacks run.
 function changed<T>(result: T): T {
@@ -115,17 +115,54 @@ export function resetData(client: QueryClient): Promise<void> {
 export async function adoptLogbook(client: QueryClient, logbook: Logbook): Promise<void> {
   setPersistTarget(logbook.path);
   client.setQueryData(queryKeys.log(), logbook);
+  primeHistorySoon();
   await resetData(client);
 }
 
-export function useUpdateDive(): UseMutationResult<Dive, Error, { id: number; patch: DivePatch }> {
+/** A change to the loaded log: applied, marked for saving, and everything derived re-read. */
+function useEdit<Variables, Result>(
+  apply: (variables: Variables) => Result,
+): UseMutationResult<Result, Error, Variables> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, patch }) => changed(updateDive(id, patch)),
+    mutationFn: async (variables: Variables) => changed(apply(variables)),
+    onSuccess: () => invalidateData(client),
+  });
+}
+
+/**
+ * Brings dives in from outside the log and writes it straight away: not a change
+ * the user would expect to lose, so it does not wait for the debounce.
+ *
+ * It goes into whatever the module holds, so it must not start before the working
+ * logbook is in there. A file handed over at launch (share sheet, AirDrop, a tapped
+ * attachment) arrives while the initial load may still be in flight, and that load
+ * would then land *after* the merge: `loadFromXML` replaces the divelog, so the
+ * imported dives would be gone from the list - and gone from disk too, because the
+ * persist target is set by the same load and was still null when the import asked
+ * for a save.
+ *
+ * Dives can be renumbered, so this resets the derived subtree rather than
+ * invalidating it.
+ */
+function useMergeIn<Variables, Result>(
+  apply: (variables: Variables) => Result | Promise<Result>,
+): UseMutationResult<Result, Error, Variables> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (variables: Variables) => {
+      await ensureLogbookLoaded(client);
+      return changed(await apply(variables));
+    },
     onSuccess: async () => {
-      await invalidateData(client);
+      await resetData(client);
+      await flush();
     },
   });
+}
+
+export function useUpdateDive(): UseMutationResult<Dive, Error, { id: number; patch: DivePatch }> {
+  return useEdit(({ id, patch }) => updateDive(id, patch));
 }
 
 /**
@@ -218,23 +255,11 @@ export function useMakeFirstDiveComputer(): UseMutationResult<
 }
 
 export function useSaveSite(): UseMutationResult<number, Error, DiveSiteInput> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: DiveSiteInput) => changed(upsertDiveSite(input)),
-    onSuccess: async () => {
-      await invalidateData(client);
-    },
-  });
+  return useEdit(upsertDiveSite);
 }
 
 export function useDeleteSite(): UseMutationResult<void, Error, number> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (uuid: number) => changed(deleteDiveSite(uuid)),
-    onSuccess: async () => {
-      await invalidateData(client);
-    },
-  });
+  return useEdit(deleteDiveSite);
 }
 
 /** A new trip holding these dives; they leave any trip they were in. */
@@ -243,13 +268,7 @@ export function useCreateTrip(): UseMutationResult<
   Error,
   { diveIds: number[]; location?: string }
 > {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ diveIds, location }) => changed(createTrip(diveIds, location)),
-    onSuccess: async () => {
-      await invalidateData(client);
-    },
-  });
+  return useEdit(({ diveIds, location }) => createTrip(diveIds, location));
 }
 
 /** Moves dives into an existing trip. */
@@ -258,34 +277,16 @@ export function useAddDivesToTrip(): UseMutationResult<
   Error,
   { diveIds: number[]; tripId: number }
 > {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ diveIds, tripId }) => changed(addDivesToTrip(diveIds, tripId)),
-    onSuccess: async () => {
-      await invalidateData(client);
-    },
-  });
+  return useEdit(({ diveIds, tripId }) => addDivesToTrip(diveIds, tripId));
 }
 
 /** Takes dives out of their trips; a trip left without dives goes with them. */
 export function useRemoveDivesFromTrip(): UseMutationResult<RemoveFromTripResult, Error, number[]> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (diveIds) => changed(removeDivesFromTrip(diveIds)),
-    onSuccess: async () => {
-      await invalidateData(client);
-    },
-  });
+  return useEdit(removeDivesFromTrip);
 }
 
 export function useUpdateTrip(): UseMutationResult<Trip, Error, { id: number; patch: TripPatch }> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, patch }) => changed(updateTrip(id, patch)),
-    onSuccess: async () => {
-      await invalidateData(client);
-    },
-  });
+  return useEdit(({ id, patch }) => updateTrip(id, patch));
 }
 
 /**
@@ -305,72 +306,22 @@ export function useUngroupDives(): UseMutationResult<void, Error, void> {
   });
 }
 
-/**
- * Merges a file of any supported format into the loaded log and writes the
- * logbook straight away - an import is not a change the user would expect to
- * lose, so it does not wait for the mutation debounce.
- *
- * The merge renumbers dives, so this resets the derived subtree rather than
- * invalidating it.
- */
+/** Merges a file of any supported format into the loaded log. */
 export function useImportFile(): UseMutationResult<ImportResult, Error, string> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (path: string) => {
-      // The merge goes into whatever the module holds, so it must not start
-      // before the working logbook is in there. A file handed over at launch
-      // (share sheet, AirDrop, a tapped attachment) arrives while the initial
-      // load may still be in flight, and that load would then land *after* the
-      // merge: `loadFromXML` replaces the divelog, so the imported dives would
-      // be gone from the list - and gone from disk too, because the persist
-      // target is set by the same load and was still null when the import
-      // asked for a save.
-      await ensureLogbookLoaded(client);
-      return changed(importFile(path));
-    },
-    onSuccess: async () => {
-      await resetData(client);
-      await flush();
-    },
-  });
+  return useMergeIn((path: string) => background.importFile(path));
 }
 
 /**
  * Adds a plan to the log as a planned dive. The module plans it again from these
- * arguments, so what is saved cannot be older than what is on screen. It waits for
- * the logbook for the reason an import does, and the dive numbers can move.
+ * arguments, so what is saved cannot be older than what is on screen.
  */
 export function useSavePlan(): UseMutationResult<SavePlanResult, Error, PlanInput> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: PlanInput) => {
-      await ensureLogbookLoaded(client);
-      return changed(savePlan(input));
-    },
-    onSuccess: async () => {
-      await resetData(client);
-      await flush();
-    },
-  });
+  return useMergeIn(savePlan);
 }
 
-/**
- * Merges the dives picked from a download into the loaded log, and writes it, for
- * the same reasons as an import above.
- */
+/** Merges the dives picked from a download into the loaded log. */
 export function useAcceptDownload(): UseMutationResult<ImportResult, Error, number[]> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (indices: number[]) => {
-      // As an import: the merge must not land in a logbook still being loaded.
-      await ensureLogbookLoaded(client);
-      return changed(dcDownloadAccept(indices));
-    },
-    onSuccess: async () => {
-      await resetData(client);
-      await flush();
-    },
-  });
+  return useMergeIn(background.dcDownloadAccept);
 }
 
 /**
@@ -390,7 +341,7 @@ export function useReplaceLogbook(): UseMutationResult<Logbook, Error, string> {
         await flush();
         const target = ensureLogbook();
         const zip = isBackup(path) || /\.zip$/i.test(path);
-        const source = new File('file://' + path.split('/').map(encodeURIComponent).join('/'));
+        const source = new File(fromNativePath(path));
         const files = zip ? source : snapshot(uuid.v4(), source.bytesSync());
         return withLogbookReplacement(t('errors.syncRunning'), async (install) => {
           let book: Logbook;
@@ -417,7 +368,7 @@ export function useExportTo(): UseMutationResult<void, Error, string> {
         await ensureLogbookLoaded(client);
         // Anything still inside the debounce belongs in the export too.
         await flush();
-        if (path.endsWith('.zip')) await exportBackup(new File('file://' + encodeURI(path)));
+        if (path.endsWith('.zip')) await exportBackup(new File(fromNativePath(path)));
         else saveToXML(path);
       }),
   });

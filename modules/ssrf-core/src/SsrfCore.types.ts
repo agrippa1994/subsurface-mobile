@@ -42,15 +42,8 @@ export type CorePreferences = {
 export type SsrfCoreNativeModule = {
   // The whole core API. Returns the JSON envelope described in cpp/api.h.
   call(method: string, argsJson: string): string;
-
-  // Smoke test proving C++ executes over JSI (task 02).
-  add(a: number, b: number): number;
-
-  // Task 03 smoke units, backed by the vendored Subsurface core.
-  // Serializes a minimal in-memory divelog to Subsurface XML.
-  smokeSerializeMinimalLog(): string | null;
-  // Parses an SSRF/XML logbook and returns its dive count, -1 on failure.
-  smokeCountDivesInFile(path: string): number;
+  // The same, on a thread of its own.
+  callAsync(method: string, argsJson: string): Promise<string>;
 };
 
 // --- Enumerations, mirroring the core's enum values ------------------------
@@ -899,7 +892,7 @@ export type TripPatch = {
 /** What is left after removeDivesFromTrip(). */
 export type RemoveFromTripResult = { trips: number };
 
-/** Two neighbouring dives that mergeDives() takes. See api.cpp, may_merge(). */
+/** Two neighbouring dives that mergeDives() takes. See merge.cpp, may_merge(). */
 export type MergePair = {
   earlierId: number;
   laterId: number;

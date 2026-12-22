@@ -8,8 +8,9 @@ import { shareAsync } from 'expo-sharing';
 import { HeaderAction } from '@/components/header-action';
 import { FormSection as Section, FormButtonRow as Row } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDiveDate } from '@/models/date-format';
 import { t } from '@/i18n';
-import type { Equipment } from '@/lib/portable';
+import type { Equipment } from '@/models/portable';
 import { usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
 import { equipmentHref } from './data';
@@ -21,7 +22,6 @@ import {
   Photos,
   dateLabel,
   describe,
-  diveDateLabel,
   local,
   receiptPaths,
   showError,
@@ -69,9 +69,9 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
           ]}
         />
         {first && first !== last && (
-          <Fact label={t('gear.usage.first')} value={diveDateLabel(first.when)} />
+          <Fact label={t('gear.usage.first')} value={formatDiveDate(first.when)} />
         )}
-        {last && <Fact label={t('gear.usage.last')} value={diveDateLabel(last.when)} />}
+        {last && <Fact label={t('gear.usage.last')} value={formatDiveDate(last.when)} />}
         {hasCost && (
           <Fact label={t('gear.usage.costPerDive')} value={money(u.costPerDive, item.currency)} />
         )}
@@ -120,7 +120,7 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
               key={d.id}
               name={d.siteName || '#' + d.number}
               detail={
-                diveDateLabel(d.when) +
+                formatDiveDate(d.when) +
                 ' · ' +
                 t('gear.minutes', { count: Math.round(d.durationSec / 60) })
               }

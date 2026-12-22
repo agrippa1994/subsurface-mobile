@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: Merge two dives, undo it and redo it
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: ".*dive number 2,.*"
+- scrollUntilVisible:
+    element: ".*Merge with Next Dive.*"
+    centerElement: true
+- tapOn: ".*Merge with Next Dive.*"
+- assertVisible: "Merge these dives\\?"
+- tapOn:
+    text: "Merge"
+    rightOf: "Cancel"
+- tapOn:
+    text: "Dives"
+    index: 0
+- assertVisible: ".*dive number 2,.*maximum depth 24 m, duration 1 hour.*"
+- assertNotVisible: ".*dive number 3,.*"
+- tapOn: "Undo and redo"
+- tapOn: "Undo Merge.*"
+- assertVisible: ".*dive number 3,.*"
+- assertVisible: ".*dive number 2,.*duration 45 minutes"
+- tapOn: "Undo and redo"
+- tapOn: "Redo Merge.*"
+- assertNotVisible: ".*dive number 3,.*"
+# The merge is what is on disk, not only on screen.
+- runFlow: shared/launch.yaml
+- assertVisible: ".*dive number 2,.*"
+- assertNotVisible: ".*dive number 3,.*"

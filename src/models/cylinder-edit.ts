@@ -40,7 +40,7 @@ import { t } from '@/i18n';
  *
  * `sourceIndex` is the cylinder's position in the dive's current list, or null
  * for a cylinder the user has just added. The bindings use it to tell a kept
- * cylinder from a new one (api.cpp, `apply_cylinders`), which is what makes a
+ * cylinder from a new one (dive-edit.cpp, `apply_cylinders`), which is what makes a
  * row simply removed from the list mean "delete this cylinder".
  */
 export type CylinderDraft = {

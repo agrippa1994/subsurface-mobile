@@ -9,7 +9,7 @@ import {
   zipIndex,
   type Snapshot,
   type RangeReader,
-} from './portable';
+} from '@/models/portable';
 
 function requireValid(value: unknown): asserts value {
   if (!value) throw new Error('Invalid or oversized logbook ZIP');
@@ -29,8 +29,11 @@ async function copy(size: number, read: RangeReader, write: (data: Uint8Array) =
   return ~crc >>> 0;
 }
 
-// Only JSON is materialized in JS. The native parser validates the staged SSRF.
-function metadata(dir: Directory) {
+/**
+ * Checks a logbook laid out in `dir` and returns its paths, the manifest first. Only JSON
+ * is read into JS; whether the SSRF parses is for the native module to say.
+ */
+export function checkBook(dir: Directory) {
   const files: Snapshot = {};
   const m = new File(dir, 'manifest.json');
   requireValid(m.size <= 65536);
@@ -51,7 +54,7 @@ function metadata(dir: Directory) {
 }
 
 export async function writeZip(dir: Directory, dest: File) {
-  const paths = metadata(dir);
+  const paths = checkBook(dir);
   // Let fflate encode the headers for empty STORE entries. Patch each size,
   // CRC and offset as the real file contents are streamed between headers.
   const template = zipSync(Object.fromEntries(paths.map((p) => [p, new Uint8Array(0)])), {
@@ -133,7 +136,7 @@ export async function extractZip(source: File, dir: Directory) {
         out.close();
       }
     }
-    metadata(dir);
+    checkBook(dir);
   } finally {
     input.close();
   }

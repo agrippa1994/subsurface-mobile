@@ -5,11 +5,12 @@ import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
 import { fixture, HOST_BINARY, tempDir } from './harness/fixtures';
+import { readBook } from './harness/filesystem';
 import { SsrfHost } from './harness/ssrf-host';
 import { runSync } from '@/lib/git/sync';
-import { syncDeps } from '@/queries/git-sync';
-import { ensureLogbook, readSnapshot } from '@/lib/logbook-file';
-import { snapshot, validate } from '@/lib/portable';
+import { syncDeps } from '@/queries/git-sync-deps';
+import { ensureLogbook } from '@/lib/logbook-file';
+import { snapshot, validate } from '@/models/portable';
 import { DEFAULT_GIT_SYNC_CONFIG } from '@/models/git/sync-config';
 
 const root = vi.hoisted(() => ({ path: '', binary: '' }));
@@ -19,7 +20,7 @@ vi.mock('expo-file-system', async () => (await import('./harness/filesystem')).f
 vi.mock('@/lib/git/store', () => ({}));
 vi.mock('@/lib/logbook-history', () => ({}));
 vi.mock('@/lib/logbook-persist', () => ({ flush: async () => {} }));
-vi.mock('@/queries/logbook', () => ({
+vi.mock('@/lib/logbook-load', () => ({
   ensureLogbookLoaded: async () => ({ path: ensureLogbook() }),
 }));
 vi.mock('@/queries/logbook-mutations', () => ({ adoptLogbook: async () => {} }));
@@ -147,7 +148,7 @@ it.skipIf(!enabled).each(['logbook.ssrf', 'books/old.xml'])(
     };
     expect((await sync('one')).head).toBe(legacy);
     expect(readFileSync(ensureLogbook())).toEqual(original);
-    const id = validate(readSnapshot()).id;
+    const id = validate(readBook(join(root.path, 'logbook'))).id;
     const attachment = 'attachments/receipts/a.pdf';
     const item = '12345678-1234-4123-a123-123456789abc';
     const files = snapshot(
@@ -175,7 +176,7 @@ it.skipIf(!enabled).each(['logbook.ssrf', 'books/old.xml'])(
     );
     expect(readFileSync(file)).toEqual(original);
     expect((await sync('two')).head).toBe(migrated.head);
-    expect(readSnapshot()).toEqual({ ...files, 'logbook.ssrf': new Uint8Array(original) });
+    expect(readBook(join(root.path, 'logbook'))).toEqual({ ...files, 'logbook.ssrf': new Uint8Array(original) });
     expect((await sync('two')).outcome).toBe('up-to-date');
     const desktopCore = new SsrfHost();
     try {
@@ -191,8 +192,8 @@ it.skipIf(!enabled).each(['logbook.ssrf', 'books/old.xml'])(
     push();
     expect((await sync('one')).outcome).toBe('received');
     expect(readFileSync(ensureLogbook())).toEqual(edited);
-    expect(readSnapshot()[attachment]).toEqual(files[attachment]);
-    expect(validate(readSnapshot()).id).toBe(id);
+    expect(readBook(join(root.path, 'logbook'))[attachment]).toEqual(files[attachment]);
+    expect(validate(readBook(join(root.path, 'logbook'))).id).toBe(id);
     expect((await sync('one')).outcome).toBe('up-to-date');
     // A real ref lock makes libgit2 reject the fast-forward after staging.
     const lock = join(linked, 'repo.git/refs/heads/main.lock');
@@ -203,8 +204,8 @@ it.skipIf(!enabled).each(['logbook.ssrf', 'books/old.xml'])(
     rmSync(lock);
     expect((await sync('linked')).outcome).toBe('received');
     expect(readFileSync(ensureLogbook())).toEqual(edited);
-    expect(validate(readSnapshot()).id).toBe(id);
-    expect(readSnapshot()[attachment]).toEqual(files[attachment]);
+    expect(validate(readBook(join(root.path, 'logbook'))).id).toBe(id);
+    expect(readBook(join(root.path, 'logbook'))[attachment]).toEqual(files[attachment]);
     const head = git('rev-parse', 'HEAD');
     await expect(sync('changed')).rejects.toThrow(/identity/);
     expect(readFileSync(ensureLogbook())).toEqual(localEdit);
@@ -212,7 +213,7 @@ it.skipIf(!enabled).each(['logbook.ssrf', 'books/old.xml'])(
     rmSync(join(desktop, prefix, attachment));
     push();
     await expect(sync('linked')).rejects.toThrow(/Incomplete/);
-    expect(readSnapshot()[attachment]).toEqual(files[attachment]);
+    expect(readBook(join(root.path, 'logbook'))[attachment]).toEqual(files[attachment]);
     expect(git('--git-dir=' + join(linked, 'repo.git'), 'rev-parse', 'main')).toBe(head);
     git('--git-dir=' + url, 'fsck', '--strict');
   },

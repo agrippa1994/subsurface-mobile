@@ -1,33 +1,64 @@
 // AI-generated (Claude)
-// The dive planner, portable fallback (web). Android has planner.android.tsx. iOS renders a native Form
-// instead, see planner.ios.tsx; both take everything from use-planner-screen.
+// The dive planner, iOS variant. The result is pinned above a native Form, so a change
+// to the plan shows what it did without scrolling, and the controls never move. The
+// figures are the core's, see src/models/planner.ts and cpp/bindings/planner.cpp. In
+// landscape the plan and the result sit side by side.
+import {
+  Button,
+  DatePicker,
+  Form,
+  Gauge,
+  HStack,
+  Host,
+  Image,
+  LabeledContent,
+  Picker,
+  RNHostView,
+  Section,
+  Spacer,
+  Stepper,
+  Text,
+  Toggle,
+  VStack,
+} from '@expo/ui/swift-ui';
+import {
+  accessibilityLabel,
+  font,
+  foregroundStyle,
+  gaugeStyle,
+  monospacedDigit,
+  pickerStyle,
+  tag,
+  tint,
+} from '@expo/ui/swift-ui/modifiers';
 import { Stack } from 'expo-router';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { View } from 'react-native';
 
-import { FormButtonRow, FormSection, OptionField } from '@/components/form';
 import { HeaderActions } from '@/components/header-action';
 import { PlanSummaryBar } from '@/components/plan-summary-bar';
 import { ProfileChart } from '@/components/profile-chart';
-import { StepperRow } from '@/components/stepper-row';
-import { Spacing } from '@/constants/theme';
 import { usePlannerScreen } from '@/features/tools/use-planner-screen';
 import { useTheme } from '@/hooks/use-theme';
-import { PlanDecoMode } from '@/models';
+import { PlanDecoMode, type PlanDiveMode } from '@/models';
 import {
   cylinderSummary,
   DIVE_MODE_OPTIONS,
   formatMinutes,
-  formatWhen,
   gasName,
   planDisclaimer,
   SETPOINT_RANGE,
   TIME_RANGE,
   WATER_OPTIONS,
+  whenFromDate,
+  whenToDate,
+  type Water,
 } from '@/models/planner';
 import { DECO_MODE_OPTIONS } from '@/models/planner-settings';
 import { formatDepth } from '@/models/units';
 import { useProfileSeries } from '@/queries/settings';
 import { t } from '@/i18n';
+
+const SECONDARY = { type: 'hierarchical', style: 'secondary' } as const;
 
 export default function PlannerScreen() {
   const screen = usePlannerScreen();
@@ -35,30 +66,37 @@ export default function PlannerScreen() {
   const profileSeries = useProfileSeries();
   const theme = useTheme();
   const { draft, units, outcome, view, result, planner } = screen;
-  const levelColor = (level: 'ok' | 'caution' | 'danger') =>
-    level === 'danger' ? theme.danger : level === 'caution' ? theme.warning : theme.accent;
 
   const warningSection = (
     <>
       {outcome.kind !== 'planned' ? (
-        <FormSection title={t('ui.noPlan')}>
-          <Text accessibilityRole="alert" selectable style={{ color: theme.danger }}>
-            {outcome.message}
-          </Text>
-        </FormSection>
+        <Section title={t('ui.noPlan')}>
+          <HStack spacing={8} alignment="top">
+            <Image systemName="exclamationmark.triangle.fill" size={18} color={theme.danger} />
+            <Text modifiers={[foregroundStyle(theme.danger)]}>{outcome.message}</Text>
+          </HStack>
+        </Section>
       ) : null}
+
       {view && view.warnings.length > 0 ? (
-        <FormSection title={t('toolsScreen.warnings', { count: view.warnings.length })}>
+        <Section title={t('toolsScreen.warnings', { count: view.warnings.length })}>
           {view.warnings.map((warning) => (
-            <Text
-              key={warning.text}
-              selectable
-              style={{ color: warning.level === 'danger' ? theme.danger : theme.warning }}
-            >
-              {warning.text}
-            </Text>
+            <HStack key={warning.text} spacing={8} alignment="top">
+              <Image
+                systemName="exclamationmark.triangle.fill"
+                size={18}
+                color={warning.level === 'danger' ? theme.danger : theme.warning}
+              />
+              <Text
+                modifiers={[
+                  foregroundStyle(warning.level === 'danger' ? theme.danger : theme.warning),
+                ]}
+              >
+                {warning.text}
+              </Text>
+            </HStack>
           ))}
-        </FormSection>
+        </Section>
       ) : null}
     </>
   );
@@ -68,120 +106,158 @@ export default function PlannerScreen() {
       {draft.segments.map((segment, index) => {
         const cylinder = draft.cylinders.find((c) => c.key === segment.cylinderKey);
         return (
-          <FormSection
+          <Section
             key={segment.key}
             title={draft.segments.length > 1 ? t('toolsScreen.levelNumber', { number: index + 1 }) : t('toolsScreen.level')}
             footer={
-              index > 0
-                ? t('toolsScreen.includesTravel')
-                : planner.dropStone
-                  ? t('toolsScreen.includesDescent')
-                  : t('toolsScreen.wholeTime')
+              index === 0 ? (
+                <Text>
+                  {planner.dropStone
+                    ? t('toolsScreen.includesDescent')
+                    : t('toolsScreen.wholeTime')}
+                </Text>
+              ) : (
+                <Text>{t('toolsScreen.includesTravel')}</Text>
+              )
             }
           >
-            <StepperRow
+            <Stepper
               label={`${t('units.quantity.depth')}  ${screen.depthOf(segment)} ${screen.depthUnit}`}
               value={screen.depthOf(segment)}
-              {...screen.depthRange}
-              onChange={(value) => screen.setDepth(segment.key, value)}
+              min={screen.depthRange.min}
+              max={screen.depthRange.max}
+              step={screen.depthRange.step}
+              onValueChange={(value) => screen.setDepth(segment.key, value)}
             />
-            <StepperRow
+            <Stepper
               label={`${t('toolsScreen.time')}  ${segment.minutes} min`}
               value={segment.minutes}
-              {...TIME_RANGE}
-              onChange={(value) => screen.setMinutes(segment.key, value)}
+              min={TIME_RANGE.min}
+              max={TIME_RANGE.max}
+              step={TIME_RANGE.step}
+              onValueChange={(value) => screen.setMinutes(segment.key, value)}
             />
             {draft.cylinders.length > 1 ? (
-              <OptionField
-                options={draft.cylinders.map((option) => ({
-                  value: option.key,
-                  label: gasName(option.o2Percent, option.hePercent),
-                }))}
-                value={segment.cylinderKey}
-                onChange={(value) => screen.setSegmentGas(segment.key, value)}
-              />
+              <Picker
+                label={t('ui.gas')}
+                selection={segment.cylinderKey}
+                onSelectionChange={(value: string) => screen.setSegmentGas(segment.key, value)}
+                modifiers={[pickerStyle('menu')]}
+              >
+                {draft.cylinders.map((option) => (
+                  <Text key={option.key} modifiers={[tag(option.key)]}>
+                    {gasName(option.o2Percent, option.hePercent)}
+                  </Text>
+                ))}
+              </Picker>
             ) : null}
             {screen.isCcr && screen.isDiluent(cylinder) ? (
-              <StepperRow
+              <Stepper
                 label={`${t('toolsScreen.setpoint')}  ${((segment.setpointMbar || planner.defaultSetpointMbar) / 1000).toFixed(2)} bar`}
                 value={segment.setpointMbar || planner.defaultSetpointMbar}
-                {...SETPOINT_RANGE}
-                onChange={(value) => screen.setSetpoint(segment.key, value)}
+                min={SETPOINT_RANGE.min}
+                max={SETPOINT_RANGE.max}
+                step={SETPOINT_RANGE.step}
+                onValueChange={(value) => screen.setSetpoint(segment.key, value)}
               />
             ) : null}
             {screen.isPscr ? (
-              <View style={styles.row}>
-                <Text style={{ color: theme.text }}>{t('ui.onTheLoop')}</Text>
-                <Switch
-                  value={segment.onLoop}
-                  onValueChange={(value) => screen.setOnLoop(segment.key, value)}
-                />
-              </View>
+              <Toggle
+                label={t('ui.onTheLoop')}
+                isOn={segment.onLoop}
+                onIsOnChange={(value) => screen.setOnLoop(segment.key, value)}
+              />
             ) : null}
             {draft.segments.length > 1 ? (
-              <FormButtonRow
+              <Button
                 label={t('ui.removeLevel')}
-                destructive
+                role="destructive"
                 onPress={() => screen.removeLevel(segment.key)}
               />
             ) : null}
-          </FormSection>
+          </Section>
         );
       })}
-      <FormSection>
-        <FormButtonRow label={t('ui.addLevel')} onPress={screen.addLevel} />
-      </FormSection>
 
-      <FormSection title={t('ui.cylinders')}>
+      <Section>
+        <Button label={t('ui.addLevel')} systemImage="plus" onPress={screen.addLevel} />
+      </Section>
+
+      <Section title={t('ui.cylinders')}>
         {draft.cylinders.map((cylinder) => (
-          <FormButtonRow
-            key={cylinder.key}
-            label={gasName(cylinder.o2Percent, cylinder.hePercent)}
-            value={cylinderSummary(cylinder, units)}
-            onPress={() => screen.openCylinder(cylinder.key)}
-          />
+          <Button key={cylinder.key} onPress={() => screen.openCylinder(cylinder.key)}>
+            <HStack>
+              <VStack alignment="leading" spacing={2}>
+                <Text modifiers={[foregroundStyle(theme.text)]}>
+                  {gasName(cylinder.o2Percent, cylinder.hePercent)}
+                </Text>
+                <Text modifiers={[font({ textStyle: 'footnote' }), foregroundStyle(theme.textSecondary)]}>
+                  {cylinderSummary(cylinder, units)}
+                </Text>
+              </VStack>
+              <Spacer />
+              <Image systemName="chevron.right" size={12} color={theme.textSecondary} />
+            </HStack>
+          </Button>
         ))}
-        <FormButtonRow label={t('ui.addCylinder')} onPress={screen.addCylinderAndOpen} />
-      </FormSection>
+        <Button label={t('ui.addCylinder')} systemImage="plus" onPress={screen.addCylinderAndOpen} />
+      </Section>
 
-      <FormSection title={t('ui.dive')}>
-        <StepperRow
-          label={`${t('toolsScreen.day')}  ${formatWhen(draft.when)}`}
-          value={draft.when}
-          min={0}
-          max={Number.MAX_SAFE_INTEGER}
-          step={86400}
-          onChange={(when) => screen.setDraft((d) => ({ ...d, when }))}
+      <Section title={t('ui.dive')}>
+        <DatePicker
+          title={t('ui.start')}
+          selection={whenToDate(draft.when)}
+          displayedComponents={['date', 'hourAndMinute']}
+          onDateChange={(date) => screen.setDraft((d) => ({ ...d, when: whenFromDate(date) }))}
         />
-        <StepperRow
-          label={t('ui.timeBy15Min')}
-          value={draft.when}
-          min={0}
-          max={Number.MAX_SAFE_INTEGER}
-          step={900}
-          onChange={(when) => screen.setDraft((d) => ({ ...d, when }))}
-        />
-        <OptionField
-          options={DECO_MODE_OPTIONS}
-          value={planner.decoMode}
-          onChange={(decoMode) => screen.setPlanner({ decoMode })}
-        />
-        <OptionField options={DIVE_MODE_OPTIONS} value={draft.diveMode} onChange={screen.setMode} />
-        {(screen.isCcr || screen.isPscr) && planner.decoMode !== PlanDecoMode.Recreational ? (
-          <View style={styles.row}>
-            <Text style={{ color: theme.text }}>{t('ui.decoOnOpenCircuitBailout')}</Text>
-            <Switch
-              value={planner.doBailout}
-              onValueChange={(doBailout) => screen.setPlanner({ doBailout })}
+        <Picker
+          label={t('ui.decoModel')}
+          selection={planner.decoMode}
+          onSelectionChange={(value: number) => screen.setPlanner({ decoMode: value as PlanDecoMode })}
+          modifiers={[pickerStyle('menu')]}
+        >
+          {DECO_MODE_OPTIONS.map((option) => (
+            <Text key={option.value} modifiers={[tag(option.value)]}>
+              {option.label}
+            </Text>
+          ))}
+        </Picker>
+        <Picker
+          label={t('ui.diveMode')}
+          selection={draft.diveMode}
+          onSelectionChange={(value: number) => screen.setMode(value as PlanDiveMode)}
+          modifiers={[pickerStyle('menu')]}
+        >
+          {DIVE_MODE_OPTIONS.map((option) => (
+            <Text key={option.value} modifiers={[tag(option.value)]}>
+              {option.label}
+            </Text>
+          ))}
+        </Picker>
+        {screen.isCcr || screen.isPscr ? (
+          planner.decoMode !== PlanDecoMode.Recreational ? (
+            <Toggle
+              label={t('ui.decoOnOpenCircuitBailout')}
+              isOn={planner.doBailout}
+              onIsOnChange={(doBailout) => screen.setPlanner({ doBailout })}
             />
-          </View>
+          ) : null
         ) : null}
-        <OptionField
-          options={WATER_OPTIONS}
-          value={draft.water}
-          onChange={(water) => screen.setDraft((d) => ({ ...d, water }))}
-        />
-      </FormSection>
+        <Picker
+          label={t('ui.water')}
+          selection={draft.water}
+          onSelectionChange={(value: string) =>
+            screen.setDraft((d) => ({ ...d, water: value as Water }))
+          }
+          modifiers={[pickerStyle('segmented')]}
+        >
+          {WATER_OPTIONS.map((option) => (
+            <Text key={option.value} modifiers={[tag(option.value)]}>
+              {option.label}
+            </Text>
+          ))}
+        </Picker>
+      </Section>
 
     </>
   );
@@ -190,83 +266,84 @@ export default function PlannerScreen() {
     view && result ? (
       <>
         {view.stops.length > 0 ? (
-          <FormSection title={t('ui.stops')}>
+          <Section title={t('ui.stops')}>
             {view.stops.map((stop) => (
-              <View
+              <LabeledContent
                 key={`${stop.depthMm}-${stop.endSec}`}
-                style={styles.row}
-                accessible
-                accessibilityLabel={`${t('toolsScreen.stopOn', { depth: formatDepth(stop.depthMm, units), gas: stop.gas })}, ${formatMinutes(stop.durationSec)}`}
+                label={t('toolsScreen.stopOn', { depth: formatDepth(stop.depthMm, units), gas: stop.gas })}
               >
-                <Text style={{ color: theme.text }}>
-                  {t('toolsScreen.stopOn', { depth: formatDepth(stop.depthMm, units), gas: stop.gas })}
-                </Text>
-                <Text style={[styles.tabular, { color: theme.textSecondary }]}>
-                  {formatMinutes(stop.durationSec)}
-                </Text>
-              </View>
+                <Text modifiers={[monospacedDigit()]}>{formatMinutes(stop.durationSec)}</Text>
+              </LabeledContent>
             ))}
-          </FormSection>
+          </Section>
         ) : null}
-        <FormSection
+
+        <Section
           title={t('ui.gas')}
-          footer={screen.isCcr ? t('toolsScreen.closedLoop') : undefined}
+          footer={screen.isCcr ? <Text>{t('toolsScreen.closedLoop')}</Text> : undefined}
         >
           {view.gasRows.map((row) => (
-            <View key={row.key} accessible>
-              <View style={styles.row}>
-                <Text style={{ color: theme.text }}>
-                  {row.description ? `${row.name}, ${row.description}` : row.name}
-                </Text>
-                <Text style={[styles.tabular, { color: theme.textSecondary }]}>{row.usedText}</Text>
-              </View>
+            <VStack key={row.key} alignment="leading" spacing={4}>
+              <HStack>
+                <Text>{row.description ? `${row.name}, ${row.description}` : row.name}</Text>
+                <Spacer />
+                <Text modifiers={[monospacedDigit(), foregroundStyle(SECONDARY)]}>{row.usedText}</Text>
+              </HStack>
               {row.usedFraction !== null ? (
-                <View style={[styles.track, { backgroundColor: theme.backgroundSelected }]}>
-                  <View
-                    style={[
-                      styles.fill,
-                      {
-                        width: `${Math.min(100, row.usedFraction * 100)}%`,
-                        backgroundColor: levelColor(row.level),
-                      },
-                    ]}
-                  />
-                </View>
+                <Gauge
+                  value={Math.min(1, row.usedFraction)}
+                  modifiers={[
+                    gaugeStyle('linearCapacity'),
+                    tint(
+                      row.level === 'danger'
+                        ? theme.danger
+                        : row.level === 'caution'
+                          ? theme.warning
+                          : theme.accent,
+                    ),
+                    accessibilityLabel(`${row.name}: ${row.usedText}`),
+                  ]}
+                />
               ) : null}
               {[row.endText, row.decoText, row.minimumText, row.switchText]
                 .filter((line): line is string => line !== null)
                 .map((line) => (
-                  <Text key={line} style={[styles.small, { color: theme.textSecondary }]}>
+                  <Text key={line} modifiers={[font({ textStyle: 'footnote' }), foregroundStyle(SECONDARY)]}>
                     {line}
                   </Text>
                 ))}
-            </View>
+            </VStack>
           ))}
-          <View style={styles.row}>
-            <Text style={{ color: theme.text }}>CNS</Text>
-            <Text style={[styles.tabular, { color: theme.textSecondary }]}>{`${result.cns}%`}</Text>
-          </View>
-          <View style={styles.row}>
-            <Text style={{ color: theme.text }}>OTU</Text>
-            <Text style={[styles.tabular, { color: theme.textSecondary }]}>{result.otu}</Text>
-          </View>
-        </FormSection>
+          <LabeledContent label={t('ui.cns')}>
+            <Text modifiers={[monospacedDigit()]}>{`${result.cns}%`}</Text>
+          </LabeledContent>
+          <LabeledContent label={t('ui.otu')}>
+            <Text modifiers={[monospacedDigit()]}>{String(result.otu)}</Text>
+          </LabeledContent>
+        </Section>
+
         {view.plot && result.profile ? (
-          <FormSection title={t('ui.profile')} footer={view.interval ?? undefined}>
-            <ProfileChart key={result.runtimeSec} plot={view.plot} pi={result.profile} units={units} series={profileSeries} height={200} />
-          </FormSection>
+          <Section title={t('ui.profile')} footer={view.interval ? <Text>{view.interval}</Text> : undefined}>
+            <RNHostView matchContents>
+              <View style={{ width: screen.chartWidth }} accessibilityLabel={t('toolsScreen.planProfile', { runtime: view.headline.runtime, depth: formatDepth(result.maxDepthMm, units) })}>
+                {/* Keyed: its zoom is held in state, and must not outlive the time axis of an older plan. */}
+                <ProfileChart key={result.runtimeSec} plot={view.plot} pi={result.profile} units={units} series={profileSeries} height={200} />
+              </View>
+            </RNHostView>
+          </Section>
         ) : null}
-        <FormSection>
-          <FormButtonRow label={t('ui.fullPlanNotes')} onPress={screen.openNotes} />
-        </FormSection>
+
+        <Section>
+          <Button label={t('ui.fullPlanNotes')} systemImage="doc.text" onPress={screen.openNotes} />
+        </Section>
       </>
     ) : null;
 
   const ending = (
-    <FormSection footer={planDisclaimer()}>
-      <FormButtonRow label={t('ui.plannerSettings')} onPress={screen.openSettings} />
-      <FormButtonRow label={t('ui.startOver')} destructive onPress={screen.resetDraft} />
-    </FormSection>
+    <Section footer={<Text>{planDisclaimer()}</Text>}>
+      <Button label={t('ui.plannerSettings')} systemImage="gearshape" onPress={screen.openSettings} />
+      <Button label={t('ui.startOver')} role="destructive" onPress={screen.resetDraft} />
+    </Section>
   );
 
   return (
@@ -284,46 +361,34 @@ export default function PlannerScreen() {
         ]}
       />
       {screen.twoPanes ? (
-        <View style={[styles.panes, { backgroundColor: theme.background }]}>
-          <ScrollView style={styles.pane} contentContainerStyle={styles.content}>
-            {inputs}
-          </ScrollView>
-          <View style={styles.pane}>
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+            <Form>{inputs}</Form>
+          </Host>
+          <View style={{ flex: 1 }}>
             <PlanSummaryBar {...screen.summaryBar} />
-            <ScrollView contentContainerStyle={styles.content}>
-              {warningSection}
-              {detail}
-              {ending}
-            </ScrollView>
+            <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+              <Form>
+                {warningSection}
+                {detail}
+                {ending}
+              </Form>
+            </Host>
           </View>
         </View>
       ) : (
-        <View style={[styles.pane, { backgroundColor: theme.background }]}>
+        <View style={{ flex: 1 }}>
           <PlanSummaryBar {...screen.summaryBar} />
-          <ScrollView contentContainerStyle={styles.content}>
-            {inputs}
-            {warningSection}
-            {detail}
-            {ending}
-          </ScrollView>
+          <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+            <Form>
+              {inputs}
+              {warningSection}
+              {detail}
+              {ending}
+            </Form>
+          </Host>
         </View>
       )}
     </>
   );
 }
-
-const styles = StyleSheet.create({
-  panes: { flex: 1, flexDirection: 'row' },
-  pane: { flex: 1 },
-  content: { padding: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.four },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  tabular: { fontVariant: ['tabular-nums'] },
-  small: { fontSize: 13 },
-  track: { height: 6, borderRadius: 3, marginTop: Spacing.one, overflow: 'hidden' },
-  fill: { height: 6, borderRadius: 3 },
-});

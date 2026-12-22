@@ -4,7 +4,8 @@
 //
 // None of them asks first. They all undo, with a trip's location and notes coming
 // back with it, and the toast says what happened (see src/lib/logbook-history.ts).
-import { useMemo } from 'react';
+import { useRouter } from 'expo-router';
+import { useCallback, useMemo } from 'react';
 import { Alert } from 'react-native';
 
 import { operationFailed, selectionChanged } from '@/lib/haptics';
@@ -16,15 +17,17 @@ import {
   useCreateTrip,
   useRemoveDivesFromTrip,
 } from '@/queries/logbook-mutations';
+import type { TripAction } from '@/models/trips';
 import { t } from '@/i18n';
+
+import type { DiveStackPath } from './detail/stack-path';
 
 export type TripActions = {
   /** `onDone` gets the new trip. */
   createTrip: (dives: readonly DiveSummary[], onDone?: (trip: Trip) => void) => void;
   addToTrip: (dives: readonly DiveSummary[], tripId: number, onDone?: () => void) => void;
+  /** A trip that loses its last dive ends. */
   removeFromTrip: (dives: readonly DiveSummary[], onDone?: () => void) => void;
-  /** Takes all of a trip's dives out of it, which ends the trip. */
-  ungroupTrip: (trip: Trip, dives: readonly DiveSummary[], onDone?: () => void) => void;
 };
 
 /** Saved straight away: the screen behind may be closed the moment this returns. */
@@ -54,8 +57,37 @@ export function useTripActions(): TripActions {
         void apply(() => add.mutateAsync({ diveIds: ids(dives), tripId }), () => onDone?.()),
       removeFromTrip: (dives, onDone) =>
         void apply(() => remove.mutateAsync(ids(dives)), () => onDone?.()),
-      ungroupTrip: (_trip, dives, onDone) =>
-        void apply(() => remove.mutateAsync(ids(dives)), () => onDone?.()),
     };
   }, [add, create, remove]);
+}
+
+/** Does what one of `tripActionsFor`'s actions says, opening trips in the given stack. */
+export function useRunTripAction(
+  stackPath: DiveStackPath,
+): (dive: DiveSummary, action: TripAction) => void {
+  const router = useRouter();
+  const { createTrip, addToTrip, removeFromTrip } = useTripActions();
+
+  return useCallback(
+    (dive, action) => {
+      switch (action.kind) {
+        case 'open':
+          router.push(`${stackPath}/trip/${action.tripId}`);
+          break;
+        case 'pick':
+          router.push(`${stackPath}/trip/pick?diveIds=${dive.id}`);
+          break;
+        case 'add':
+          addToTrip([dive], action.tripId);
+          break;
+        case 'new':
+          createTrip([dive], (trip) => router.push(`${stackPath}/trip/${trip.id}`));
+          break;
+        case 'remove':
+          removeFromTrip([dive]);
+          break;
+      }
+    },
+    [addToTrip, createTrip, removeFromTrip, router, stackPath],
+  );
 }

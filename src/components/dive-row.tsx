@@ -2,10 +2,10 @@
 // One dive as a React Native row: the number badge, title over subtitle and
 // stars, depth over duration on the trailing edge.
 //
-// Shared by the portable dive list and by every screen that lists dives inside
+// Used by every screen that lists dives inside
 // a React Native layout (a site's dives), so a dive looks the same wherever it
 // is listed. The iOS dive list draws the same row in SwiftUI instead, see
-// dive-list-view.ios.tsx. What the texts say is decided by the presentation
+// dive-list-view.tsx. What the texts say is decided by the presentation
 // model (models/dive-list.ts), never here.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 

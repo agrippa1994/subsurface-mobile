@@ -10,7 +10,7 @@ import type { DiveSite } from './index';
 import { udegToDegrees } from './units';
 import { t } from '@/i18n';
 
-export type MapsPlatform = 'ios' | 'android' | 'web';
+export type MapsPlatform = 'ios' | 'android';
 
 /** The coordinate as both apps read it: plain decimal degrees, six places. */
 function degrees(udeg: number): string {
