@@ -19,6 +19,21 @@ export type Logbook = {
   lastLoad: LoadResult;
 };
 
+/** Past the launch, when nobody is likely to be waiting for the core. */
+const PRIME_AFTER_MS = 3000;
+let priming: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Has the undo history take in a log just loaded, before the first change has to wait for
+ * it. If it does not come to it, that change does it, so a failure is nobody's concern.
+ */
+export function primeHistorySoon(): void {
+  clearTimeout(priming);
+  priming = setTimeout(() => {
+    void (async () => background.primeHistory())().catch(() => undefined);
+  }, PRIME_AFTER_MS);
+}
+
 /**
  * The working logbook: created empty on first run, then parsed into the module.
  *
@@ -41,6 +56,7 @@ export function logbookQuery() {
       if (persistTarget() === path) await flush();
       const lastLoad = await background.loadFromXML(path);
       setPersistTarget(path);
+      primeHistorySoon();
       return { path, lastLoad };
     },
   });

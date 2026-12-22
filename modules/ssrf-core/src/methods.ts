@@ -90,6 +90,7 @@ export type CoreReplies = {
   previewDive: Dive;
   previewMerge: MergePreview;
   previewNewDive: Dive;
+  primeHistory: Nothing;
   promotePhotoLinks: number;
   redo: HistoryStepResult;
   removeDivesFromTrip: RemoveFromTripResult;

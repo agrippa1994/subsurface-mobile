@@ -135,6 +135,7 @@ export const {
   undo,
   redo,
   getHistoryState,
+  primeHistory,
   clearHistory,
   deleteDive,
   previewDive,
@@ -180,7 +181,7 @@ const later = (async (method: CoreMethod, args: object = {}, read?: (reply: neve
  */
 export const background: Pick<
   AsyncCore,
-  'loadFromXML' | 'importFile' | 'dcDownloadAccept' | 'undo' | 'redo'
+  'loadFromXML' | 'importFile' | 'dcDownloadAccept' | 'undo' | 'redo' | 'primeHistory'
 > = createCore(later) as unknown as AsyncCore;
 
 /** Native pushes: download progress, scan results, the state of the adapter. */

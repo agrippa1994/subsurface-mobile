@@ -83,7 +83,7 @@ import {
 } from '@/lib/logbook-persist';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
-import { ensureLogbookLoaded, settleLogbook, type Logbook } from '@/lib/logbook-load';
+import { ensureLogbookLoaded, primeHistorySoon, settleLogbook, type Logbook } from '@/lib/logbook-load';
 
 // Call synchronously at the native boundary, before React Query or UI callbacks run.
 function changed<T>(result: T): T {
@@ -115,6 +115,7 @@ export function resetData(client: QueryClient): Promise<void> {
 export async function adoptLogbook(client: QueryClient, logbook: Logbook): Promise<void> {
   setPersistTarget(logbook.path);
   client.setQueryData(queryKeys.log(), logbook);
+  primeHistorySoon();
   await resetData(client);
 }
 

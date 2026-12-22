@@ -355,6 +355,14 @@ export function createCore(call: Carrier, write: Carrier = call) {
       return call('historyState');
     },
 
+    /**
+     * Writes the log out for the history now, which the first change after a load would do
+     * otherwise. For a quiet moment: it takes as long as a third of the load.
+     */
+    primeHistory(): void {
+      return write('primeHistory', {}, nothing);
+    },
+
     /** Forgets the history, for changes that came from elsewhere (a git sync's merge). */
     clearHistory(): void {
       return write('clearHistory', {}, nothing);

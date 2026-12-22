@@ -55,7 +55,6 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
     336 ms to under 1 ms and its save from 331 ms to about 45 ms. Other changes serialize
     the log once instead of twice. The host build compares every such shortcut with a full
     serialization (`verify()` in cpp/bindings/history.cpp), so all tests check it.
-  - Still a full pass each: the first edit after a load, and a changed date.
   - A sync keeps the server's book on disk: git extracts, the file system copies and
     hashes. Only JSON is read into JS, where the logbook and every attachment were.
   - The smoke functions of tasks 02 and 03 are gone from the shipped native module.
@@ -80,9 +79,8 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
 
 - 2026-12-22 - **Undo without parsing the log, and Android checked.**
   - An undo or redo parses only the dives that differ, into the log that is there. At 1,000
-    dives it went from 1.3 s to 4 ms, and deleting a dive from 340 ms to under 1 ms. A step
-    that changes sites or trips, or the first dive of a trip, still takes the whole way.
-    The host build compares each such undo with a parse of the whole log (`verify_swap()`).
+    dives it went from 1.3 s to 4 ms, and deleting a dive from 340 ms to under 1 ms. The
+    host build compares each such undo with a parse of the whole log (`verify_swap()`).
   - A profile no screen shows is dropped from the query cache after five minutes.
   - Older notes of this file are in PROGRESS-archive.md.
 
@@ -101,3 +99,22 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   package is updated.
 
   **Not verified:** a physical device.
+
+- 2026-12-22 - **Every change to a large log is quick.** The undo history has the serializer
+  ask for each dive's text (`save_dives_hook`, patch 0011) and hands out what it has kept
+  for those a change does not touch (`touched_dives` in cpp/bindings/history.cpp). An undo
+  makes the sites and trips anew and moves the unchanged dives into them.
+
+  | 1,000 dives, on a Mac | before | after |
+  | --- | --- | --- |
+  | change a date, add a dive, edit a trip or a site | 340 ms | about 1 ms |
+  | undo a change to a site or a trip | 1.3 s | about 10 ms |
+
+  Three seconds after a load the history takes the log in, in the background
+  (`primeHistory`), for the first change not to wait 380 ms for it. The log's text is then
+  in memory from there on, not only from the first change. An import and a merge of dives
+  still serialize the whole log.
+
+  Fixed on the way: a dive in a trip that an undo put back showed a CNS that counted dives
+  of other trips, until the log was loaded again. The file was right. `tests/undo-samples.test.ts`
+  found it: every kind of change, undone and redone on every sample log.

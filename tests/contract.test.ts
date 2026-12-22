@@ -176,6 +176,7 @@ describe('the replies have the fields of their types', () => {
 
   it('editing, and undoing it', async () => {
     await host.clear();
+    await host.primeHistory();
     const start = 1_700_000_000;
     const dive = { durationSec: 1800, maxDepthMm: 18000 };
     await host.previewNewDive({ when: start, ...dive });

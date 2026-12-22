@@ -25,7 +25,7 @@ different methods, or when a reply has other fields than its type.
 
 `callAsync` takes the same arguments and gives the same reply, on a thread of its
 own. `background` in `src/index.ts` uses it for the calls that parse a file or the
-whole log: load, import, accepting a download, undo and redo, and replacing the
+whole log: load, import, accepting a download, undo and redo, `primeHistory`, and replacing the
 logbook. The core does one thing at a time, so a `call` made meanwhile waits.
 
 Both directions are JSON, marshalled with `nlohmann/json` (see
@@ -573,6 +573,7 @@ call becomes an entry in the history, so a new mutation has undo with no code he
 | --- | --- | --- |
 | `undo` | none | `{ entry, idsKept, state }`; fails when there is nothing to undo |
 | `redo` | none | as `undo` |
+| `primeHistory` | none | `{}`; writes the log out for the history now, which the first change after a load does otherwise |
 | `historyState` | none | `{ canUndo, canRedo, undo, redo, undoDepth, redoDepth, bytes, revision, lastAction }` |
 | `clearHistory` | none | the state |
 
