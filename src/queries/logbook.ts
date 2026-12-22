@@ -108,6 +108,12 @@ export function useDive(id: number): UseQueryResult<Dive> {
 }
 
 /**
+ * How long a profile stays once no screen shows it. It is the one answer worth dropping:
+ * up to half a megabyte each, and quick to compute again. Long enough to go back to.
+ */
+const PROFILE_GC_MS = 5 * 60 * 1000;
+
+/**
  * The plotted profile, computed with the gradient factors from Settings - a
  * change there recomputes rather than redraws, because the ceiling comes out of
  * the core.
@@ -117,6 +123,7 @@ export function useProfile(id: number, dcIndex = 0): UseQueryResult<PlotInfo> {
   return useQuery({
     queryKey: queryKeys.profile(id, dcIndex, gf),
     queryFn: () => getProfile(id, dcIndex, gf),
+    gcTime: PROFILE_GC_MS,
     enabled: useLogLoaded() && Number.isFinite(id),
   });
 }
@@ -170,6 +177,7 @@ export function usePrepareProfile(id: number): (dcIndex: number) => Promise<Plot
       client.fetchQuery({
         queryKey: queryKeys.profile(id, dcIndex, gf),
         queryFn: () => getProfile(id, dcIndex, gf),
+        gcTime: PROFILE_GC_MS,
       }),
     [client, gf, id],
   );

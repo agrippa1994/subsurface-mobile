@@ -5,5 +5,5 @@ appId: ${APP_ID}
 # just booted can take most of a minute to get there.
 - launchApp
 - extendedWaitUntil:
-    visible: "Select|No dives yet"
+    visible: "Select|No dives yet|.*dive number .*"
     timeout: 90000

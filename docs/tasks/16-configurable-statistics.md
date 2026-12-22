@@ -57,4 +57,4 @@ step further in, as questions to start from and a builder.
 - `tests/stats-chart-presets.test.ts`: every preset stays what it says, and has data.
 - Model tests for words, folding, label collisions and hit testing.
 - On a simulator of its own: overview, explore, chart of each family, builder, tap-through,
-  landscape, light and dark. See `PROGRESS.md` for what was and was not checked.
+  landscape, light and dark. See `PROGRESS-archive.md` for what was and was not checked.

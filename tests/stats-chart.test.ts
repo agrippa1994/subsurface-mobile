@@ -7,7 +7,7 @@
 // functions ported out of statsview.cpp. So the expectations are worked out here
 // from each dive's own values, by hand, and upstream's formulas are quoted where one
 // is what is being checked. Numbers a desktop build reported are not among them: the
-// machine that wrote this has no Qt. See docs/tasks/PROGRESS.md.
+// machine that wrote this has no Qt. See docs/tasks/PROGRESS-archive.md.
 
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';

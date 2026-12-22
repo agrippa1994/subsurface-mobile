@@ -3,7 +3,7 @@
 //
 // Wraps the dispatch in api.cpp rather than each mutation: a method this file does
 // not know is taken to change the log, so a new mutation has undo from its first
-// line. See history.cpp for how, and docs/tasks/PROGRESS.md for why.
+// line. See history.cpp for how, and docs/tasks/PROGRESS-archive.md for why.
 #pragma once
 
 #include <functional>

@@ -3,7 +3,7 @@
 // take the log back to. The file is the source of truth, so that is the comparison:
 // saved before the change and saved after its undo, byte for byte.
 
-import { mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -584,6 +584,39 @@ describe('undo and redo', () => {
       await host.call(method).catch(() => undefined);
       expect((await host.getHistoryState()).bytes, method).toBe(0);
     }
+  });
+
+  // The host build checks each undo against a parse of the whole log, so running them is
+  // the test (verify_swap() in cpp/bindings/history.cpp).
+  it('puts single dives of every kind of log back as a whole parse would', async () => {
+    const names = readdirSync(DIVES_DIR).filter((name) => /\.(xml|ssrf|db|SDE|uddf)$/.test(name));
+    let steps = 0;
+    for (const name of names) {
+      await host.clear();
+      if (!(await host.importFile(join(DIVES_DIR, name)).catch(() => undefined))) continue;
+      const list = (await dives()).slice(0, 4);
+      if (list.length === 0) continue;
+      await host.clearHistory();
+      const before = await saved();
+      for (const { id, when } of list) {
+        await host.updateDive(id, { notes: 'changed', rating: 2 });
+        // Some samples have dives without a date, which no edit can keep.
+        if (when > 86_400) await host.updateDive(id, { when: when + 60 });
+      }
+      await host.deleteDive(list[0].id);
+      const after = await saved();
+      const { undoDepth } = await host.getHistoryState();
+      for (let i = 0; i < undoDepth; i += 1) {
+        expect((await host.undo()).idsKept, name).toBe(true);
+      }
+      expect(await saved(), name).toBe(before);
+      for (let i = 0; i < undoDepth; i += 1) {
+        expect((await host.redo()).idsKept, name).toBe(true);
+      }
+      expect(await saved(), name).toBe(after);
+      steps += undoDepth;
+    }
+    expect(steps).toBeGreaterThan(100);
   });
 
   it('shares what states have in common, on a large log', async () => {

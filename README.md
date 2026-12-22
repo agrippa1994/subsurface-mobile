@@ -247,6 +247,9 @@ On Android, run a flow by hand against an emulator without a logbook you care ab
 maestro test -e APP_ID=<installed application id> tests/e2e/bulk-edit.yaml
 ```
 
+`bulk-edit`, `merge-undo` and `settings` pass there, with the fixture as the logbook and
+the device in British English. The other flows expect labels and menus of the iOS screens.
+
 The flows need a Mac with a simulator and do not run in CI: run them before a release.
 CI builds the Android app on every pull request, but no flow runs against it.
 
@@ -287,7 +290,7 @@ strict, ESLint + Prettier, every new source file starts with
 `// AI-generated (Claude)`, no emojis, never edit anything under `subsurface/`.
 
 Implementation is tracked task-by-task in [docs/tasks/](docs/tasks/) —
-see [PROGRESS.md](docs/tasks/PROGRESS.md).
+see [PROGRESS.md](docs/tasks/PROGRESS.md), and [PROGRESS-archive.md](docs/tasks/PROGRESS-archive.md) for older notes.
 
 ### Translations
 
