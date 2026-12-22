@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import type { CommitFileArgs, Remote } from '../../../modules/git-sync/src';
 import { DEFAULT_GIT_SYNC_CONFIG, type GitSyncConfig } from '../../models/git/sync-config';
-import { installRemoteLog, runSync, type SyncDeps } from './sync';
+import { runSync, type SyncDeps } from './sync';
 
 type Commit = { id: string; parents: string[]; files: Record<string, string> };
 
@@ -288,30 +288,4 @@ test('does not replace the working file when the staged log fails or the branch 
   await expect(runSync('pull', config, remote, messages, deps)).rejects.toThrow('parse failed');
   expect(world.local).toBeNull();
   expect(world.disk.size).toBe(1);
-});
-
-test.each(['parse', 'branch', 'rollback', 'success'])('installation handles %s', async stage => {
-  let disk = 'old';
-  let cache = 'old';
-  let backup: string | null = null;
-  let advanced = false;
-  const operation = installRemoteLog('new', async () => {
-    if (stage !== 'success') throw new Error('branch');
-    advanced = true;
-  }, {
-    backup: () => (backup = disk),
-    replace(value) {
-      if (stage === 'parse' || (value === 'old' && stage === 'rollback')) throw new Error(stage);
-      return (disk = value);
-    },
-    revision: () => 1,
-    publish: async value => { cache = value; },
-    remove: () => { backup = null; },
-  });
-  if (stage === 'success') await operation;
-  else await expect(operation).rejects.toThrow(stage);
-  expect(advanced).toBe(stage === 'success');
-  expect(backup).toBe(stage === 'rollback' ? 'old' : null);
-  expect(disk).toBe(cache);
-  expect(cache).toBe(stage === 'success' || stage === 'rollback' ? 'new' : 'old');
 });

@@ -355,8 +355,8 @@ describe('sites', () => {
   it('takes the first site, and leaves the second in the logbook', async () => {
     const { host, path } = await freshLogbook('site-two.ssrf', INTERVALS);
     const dives = await divesOldestFirst(host);
-    const north = (await host.upsertDiveSite({ name: 'North Wall' })).uuid;
-    const south = (await host.upsertDiveSite({ name: 'South Wall' })).uuid;
+    const north = await host.upsertDiveSite({ name: 'North Wall' });
+    const south = await host.upsertDiveSite({ name: 'South Wall' });
     await host.updateDive(dives[0].id, { siteUuid: north });
     await host.updateDive(dives[1].id, { siteUuid: south });
 
@@ -378,7 +378,7 @@ describe('sites', () => {
   it('takes the site of the other dive when the first has none', async () => {
     const { host } = await freshLogbook('site-one.ssrf', INTERVALS);
     const dives = await divesOldestFirst(host);
-    const site = (await host.upsertDiveSite({ name: 'South Wall' })).uuid;
+    const site = await host.upsertDiveSite({ name: 'South Wall' });
     await host.updateDive(dives[0].id, { siteUuid: 0 });
     await host.updateDive(dives[1].id, { siteUuid: site });
     const result = await host.mergeDives([dives[0].id, dives[1].id]);
@@ -388,10 +388,12 @@ describe('sites', () => {
   it('gives a site without GPS the location of the other dive', async () => {
     const { host, path } = await freshLogbook('site-gps.ssrf', INTERVALS);
     const dives = await divesOldestFirst(host);
-    const bare = (await host.upsertDiveSite({ name: 'Bare' })).uuid;
-    const placed = (
-      await host.upsertDiveSite({ name: 'Placed', latUdeg: 28_000_000, lonUdeg: 34_000_000 })
-    ).uuid;
+    const bare = await host.upsertDiveSite({ name: 'Bare' });
+    const placed = await host.upsertDiveSite({
+      name: 'Placed',
+      latUdeg: 28_000_000,
+      lonUdeg: 34_000_000,
+    });
     await host.updateDive(dives[0].id, { siteUuid: bare });
     await host.updateDive(dives[1].id, { siteUuid: placed });
 

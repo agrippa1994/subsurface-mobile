@@ -78,7 +78,7 @@ describe('defaults', () => {
 
 describe('labels', () => {
   it('names every stored field and status in both languages', async () => {
-    const { attributes, statuses } = await import('@/lib/portable');
+    const { attributes, statuses } = await import('@/models/portable');
     const en = (await import('@/i18n/locales/en/gear')).default;
     const de = (await import('@/i18n/locales/de/gear')).default;
     for (const bundle of [en, de]) {

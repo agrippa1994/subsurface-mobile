@@ -8,6 +8,7 @@
 #include "api-errors.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -22,6 +23,7 @@ int64_t require_int(const json &args, const char *key);
 std::string temp_dir();
 std::string read_file(const std::string &path);
 void write_file(const std::string &path, const std::string &contents);
+void write_file(const std::string &path, const std::vector<std::shared_ptr<const std::string>> &parts);
 std::pair<std::string, std::string> read_source(const json &args);
 
 struct dive &require_dive(int id);

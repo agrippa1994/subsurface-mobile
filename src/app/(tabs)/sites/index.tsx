@@ -15,7 +15,7 @@ import { MapSheet, type MapSheetHandle } from '@/components/map-sheet';
 import { SearchField } from '@/components/search-field';
 import { MAPS_AVAILABLE } from '@/components/site-map';
 import { SitesMap } from '@/components/sites-map';
-import { useHistoryMenu } from '@/features/history/use-history-actions';
+import { useHistoryMenu } from '@/hooks/use-history-actions';
 import { SsiSiteBrowser } from '@/features/ssi/ssi-site-browser';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';

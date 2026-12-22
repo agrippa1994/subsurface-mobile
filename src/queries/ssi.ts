@@ -23,10 +23,10 @@ import {
 import { uuid } from 'expo';
 import { useMemo } from 'react';
 
-import { ensureLogbookLoaded } from '@/queries/logbook';
+import { ensureLogbookLoaded } from '@/lib/logbook-load';
 import { resetData, useReplaceLogbook } from '@/queries/logbook-mutations';
 
-import { importFile, listDives, listDiveSites } from '../../modules/ssrf-core/src';
+import { background, listDives, listDiveSites } from '../../modules/ssrf-core/src';
 import { flush, schedulePersist } from '@/lib/logbook-persist';
 import { uploadAndTag, type SsiUploadResult } from '@/lib/ssi/upload';
 import { fetchSsiSiteDetail, fetchSsiSiteLookups } from '@/lib/ssi/site-detail';
@@ -302,7 +302,7 @@ export function useImportSelectedSsiDives(): UseMutationResult<
       if (result.dives > 0) {
         const file = writeSsiSsrfFile(result.xml, 'ssi-import.ssrf');
         try {
-          importFile(file.nativePath);
+          await background.importFile(file.nativePath);
           schedulePersist();
         } finally {
           file.remove();

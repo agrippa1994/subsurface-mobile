@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Everything the nitrox calculator screen does, minus the rendering. Both
-// variants (index.ios.tsx's native Form and the portable fallback) share it.
+// variants (the native Form and nitrox.android.tsx) share it.
 //
 // The plan is recomputed synchronously on every input change: it is a few
 // hundred Buehlmann steps in C++, well under a frame, so there is nothing to

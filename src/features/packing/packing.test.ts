@@ -1,6 +1,6 @@
 import { appendClipboard } from './clipboard';
 import { it, expect, vi } from 'vitest';
-import { paste, propose, copyList, applyPacking, type Packing } from '@/lib/packing';
+import { paste, propose, copyList, applyPacking, type Packing } from '@/models/packing';
 import { destination } from './destination';
 import { progressQueue } from './progress';
 

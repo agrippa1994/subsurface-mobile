@@ -10,7 +10,7 @@
 // know (an item from another phone, a deleted item), are always preserved.
 
 import type { DiveSummary } from './index';
-import type { Equipment } from '@/lib/portable';
+import type { Equipment } from '@/models/portable';
 
 const GEAR_TAG = /^gear:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
 

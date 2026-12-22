@@ -64,12 +64,19 @@ std::string read_file(const std::string &path)
 
 void write_file(const std::string &path, const std::string &contents)
 {
+	write_file(path, { std::make_shared<const std::string>(contents) });
+}
+
+void write_file(const std::string &path, const std::vector<std::shared_ptr<const std::string>> &parts)
+{
 	FILE *f = fopen(path.c_str(), "wb");
 	if (!f)
 		fail("cannot write " + path);
-	size_t written = fwrite(contents.data(), 1, contents.size(), f);
+	bool complete = true;
+	for (const auto &part : parts)
+		complete = complete && fwrite(part->data(), 1, part->size(), f) == part->size();
 	int err = fclose(f);
-	if (written != contents.size() || err)
+	if (!complete || err)
 		fail("short write to " + path);
 }
 

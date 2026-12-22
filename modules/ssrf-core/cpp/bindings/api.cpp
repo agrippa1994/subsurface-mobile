@@ -193,10 +193,15 @@ json save_to_xml(const json &args, const std::string *original = nullptr, bool r
 	// a crash mid-write can never truncate the logbook. rename(2) is atomic
 	// within a filesystem and the temp file is deliberately a sibling.
 	std::string tmp = path + ".tmp";
-	auto restored = replacing ? std::optional<std::string>{} : history_restored_xml();
-	if (original || restored) {
+	// While replacing, the history is still of the log that was there before.
+	std::vector<std::shared_ptr<const std::string>> parts;
+	if (original)
+		parts.push_back(std::make_shared<const std::string>(*original));
+	else if (!replacing)
+		parts = history_log_text();
+	if (!parts.empty()) {
 		try {
-			write_file(tmp, original ? *original : *restored);
+			write_file(tmp, parts);
 		} catch (...) {
 			remove(tmp.c_str());
 			throw;

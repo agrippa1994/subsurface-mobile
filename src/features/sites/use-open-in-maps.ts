@@ -8,8 +8,7 @@ import type { DiveSite } from '@/models';
 import { mapsLink, type MapsPlatform } from '@/models/maps-link';
 import { t } from '@/i18n';
 
-export const MAPS_PLATFORM: MapsPlatform =
-  Platform.OS === 'ios' ? 'ios' : Platform.OS === 'android' ? 'android' : 'web';
+export const MAPS_PLATFORM: MapsPlatform = Platform.OS === 'ios' ? 'ios' : 'android';
 
 export function useOpenInMaps(): (site: Pick<DiveSite, 'name' | 'hasGps' | 'latUdeg' | 'lonUdeg'>) => void {
   return useCallback((site) => {

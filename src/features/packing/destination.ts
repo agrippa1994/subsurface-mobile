@@ -1,4 +1,4 @@
-import type { Packing } from '@/lib/packing';
+import type { Packing } from '@/models/packing';
 export type EditorTarget =
   | { mode: 'template' }
   | { mode: 'trip'; source?: Packing }

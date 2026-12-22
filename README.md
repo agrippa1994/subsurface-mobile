@@ -130,6 +130,12 @@ TS / React Native (Expo Router, @expo/ui, react-native-skia) over a native
 `ssrf-core` module that owns the in-memory `divelog` and serializes to SSRF XML.
 The SSRF file is the source of truth — no separate database.
 
+The app runs on iOS and Android, not on the web. A file with two versions is `x.tsx`
+for iOS and `x.android.tsx` for Android. Each layer of `src/` imports only from those
+before it, which ESLint checks (`eslint.config.js`): `i18n` and `constants`, `models`,
+`lib`, `queries`, `hooks`, `components` and `widgets`, `features`, `app`. Files in
+`app/` are routes and hold no screen that another route needs.
+
 The upstream C++ core is vendored via the `subsurface/` git submodule, pinned to
 a fixed commit and consumed read-only. See
 `modules/ssrf-core/cpp/CORE_MANIFEST.md` for the vendored file list and pin.

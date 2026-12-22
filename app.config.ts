@@ -155,10 +155,6 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   locales: {
     de: './assets/locales/de.json',
   },
-  web: {
-    output: 'static',
-    favicon: './assets/images/favicon.png',
-  },
   plugins: [
     'expo-router',
     'expo-dev-client',

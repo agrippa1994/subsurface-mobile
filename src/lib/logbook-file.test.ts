@@ -21,11 +21,11 @@ import {
   isBackup,
   readBackup,
   ensureLogbook,
-  readSnapshot,
   restore,
   stage,
 } from './logbook-file';
-import { archive, snapshot, validate } from './portable';
+import { archive, snapshot, validate } from '@/models/portable';
+import { readBook } from '../../tests/harness/filesystem';
 
 const root = vi.hoisted(() => ({ path: '' }));
 vi.mock('expo', async () => ({ uuid: { v4: (await import('node:crypto')).randomUUID } }));
@@ -38,12 +38,12 @@ function migrate() {
   writeFileSync(join(root.path, 'logbook.ssrf'), 'original');
   writeFileSync(join(root.path, 'private-key'), 'secret');
   ensureLogbook();
-  return readSnapshot();
+  return readBook(join(root.path, 'logbook'));
 }
 it('migrates once, preserves bytes and excludes unrelated files', () => {
   const original = migrate();
   expect(readFileSync(ensureLogbook(), 'utf8')).toBe('original');
-  expect(validate(readSnapshot()).id).toBe(validate(original).id);
+  expect(validate(readBook(join(root.path, 'logbook'))).id).toBe(validate(original).id);
   expect(Object.keys(original)).toHaveLength(4);
 });
 it('rolls back a failed branch advance and recovers interrupted swaps on startup', async () => {
@@ -57,14 +57,14 @@ it('rolls back a failed branch advance and recovers interrupted swaps on startup
     }),
   ).rejects.toThrow('branch');
   expect(publish).toHaveBeenCalledWith('original');
-  expect(readSnapshot()).toEqual(original);
+  expect(readBook(join(root.path, 'logbook'))).toEqual(original);
   stage(next);
   renameSync(join(root.path, 'logbook'), join(root.path, 'logbook-previous'));
   renameSync(join(root.path, 'logbook-staging'), join(root.path, 'logbook'));
   ensureLogbook();
-  expect(readSnapshot()).toEqual(original);
+  expect(readBook(join(root.path, 'logbook'))).toEqual(original);
   await restore(next, install, publish);
-  expect(readSnapshot()).toEqual(next);
+  expect(readBook(join(root.path, 'logbook'))).toEqual(next);
 });
 
 it('recognizes a complete backup without taking over other ZIP imports', () => {
@@ -92,7 +92,7 @@ it('streams multiple chunks in both directions and rejects corruption before ins
   expect({ ...readBackup(zip.uri) }['attachments/receipts/a.pdf'].at(-1)).toBe(42);
   await restore(original, install, publish);
   await restore(zip, install, publish);
-  expect(readSnapshot()['attachments/receipts/a.pdf'].at(-1)).toBe(42);
+  expect(readBook(join(root.path, 'logbook'))['attachments/receipts/a.pdf'].at(-1)).toBe(42);
   const damaged = zip.bytesSync();
   damaged[700000] ^= 1;
   zip.writeSync(damaged);
@@ -125,12 +125,12 @@ it('saves inventory and attachments together and refuses stale drafts', async ()
   expect(saved.items).toEqual(items);
   expect(saved.configurations).toEqual(configurations);
   expect(saved.attachments).toEqual([path]);
-  expect(readSnapshot()['logbook.ssrf']).toEqual(original['logbook.ssrf']);
+  expect(readBook(join(root.path, 'logbook'))['logbook.ssrf']).toEqual(original['logbook.ssrf']);
   // The draft was made against the book before the first save.
   await expect(saveEquipment(book, { items: [], configurations: [] })).rejects.toThrow();
   const zip = new File(join(root.path, 'equipment.zip'));
   await exportBackup(zip);
-  expect(readBackup(zip.uri.replace('file://', ''))).toEqual(readSnapshot());
+  expect(readBackup(zip.uri.replace('file://', ''))).toEqual(readBook(join(root.path, 'logbook')));
 });
 it('changes metadata without rewriting the SSRF or existing payloads', async () => {
   migrate();
@@ -153,7 +153,7 @@ it('changes metadata without rewriting the SSRF or existing payloads', async () 
   await saveEquipment(equipmentBook(), { items: [{ id, name: 'Renamed' }], configurations: [] });
   expect(existsSync(payload)).toBe(false);
   expect(equipmentBook().attachments).toEqual([]);
-  expect(validate(readSnapshot()).paths).toHaveLength(4);
+  expect(validate(readBook(join(root.path, 'logbook'))).paths).toHaveLength(4);
 });
 it('refuses an oversized pick before copying anything', async () => {
   migrate();

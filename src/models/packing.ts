@@ -1,4 +1,4 @@
-import type { Configuration, Equipment } from './portable';
+import type { Configuration, Equipment } from '@/models/portable';
 
 export type Line = { label: string; section: string; gear?: string; packed: boolean };
 export type Packing = { id: string; name: string; template: boolean; lines: Line[] };

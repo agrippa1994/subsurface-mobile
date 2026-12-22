@@ -32,6 +32,9 @@ ios/Pods/
 # TypeScript
 *.tsbuildinfo
 
+# vitest reports
+/.vitest/
+
 # ssrf-core: vendored Subsurface core subset + host build output.
 # Reproduced by modules/ssrf-core/scripts/vendor-core.mjs; never edit by hand.
 modules/ssrf-core/cpp/generated/

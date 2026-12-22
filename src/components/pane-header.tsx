@@ -11,7 +11,7 @@ import type { HeaderActionProps } from '@/components/header-action';
 import { HeaderIconButton } from '@/components/header-icon-button';
 import { SearchField } from '@/components/search-field';
 import { Spacing } from '@/constants/theme';
-import { useHistoryMenu } from '@/features/history/use-history-actions';
+import { useHistoryMenu } from '@/hooks/use-history-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 

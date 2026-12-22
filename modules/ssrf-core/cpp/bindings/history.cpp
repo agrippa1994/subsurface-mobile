@@ -7,7 +7,9 @@
 // inverse per operation, on Qt, and is not in this build.
 //
 // Cost, on the repo's subsurface.xml (6.8 MB, 186 dives), macOS host at -O0:
-//   - one extra serialization per mutation, 47 ms;
+//   - an edit of known dives (edited_dives) serializes those dives, not the log. Any
+//     other mutation costs one serialization, 47 ms, and so does the first one after a
+//     load. The save that follows writes the state kept here, and serializes nothing;
 //   - restoring a state is a parse, about 375 ms;
 //   - memory is the log once plus what changed: a state is a list of shared chunks,
 //     cut at each dive, site and trip, and two states share every chunk that came
@@ -22,7 +24,9 @@
 #include "history.h"
 
 #include "api-errors.h"
+#include "args.h"
 
+#include "core/device.h"
 #include "core/dive.h"
 #include "core/divelist.h"
 #include "core/divelog.h"
@@ -38,6 +42,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <stdexcept>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -56,6 +61,9 @@ constexpr size_t MAX_ENTRIES = 50;
 // What the chunks may hold in all before the oldest entries go. At least one entry
 // always stays, so that a logbook above this can still undo its last change.
 constexpr size_t MAX_BYTES = 64 * 1024 * 1024;
+
+// save_one_dive_to_mb() ends every dive with this, and quotes it everywhere else.
+constexpr std::string_view DIVE_END = "</dive>\n";
 
 using chunk = std::shared_ptr<const std::string>;
 
@@ -92,6 +100,13 @@ size_t position = 0;
 // saved (tests/undo-redo.test.ts holds them to that), so it stays right until the
 // next change.
 std::optional<log_state> current;
+// Which chunk of `current` each dive is in, by id. Empty when that is not known.
+std::unordered_map<int, size_t> current_chunk_of;
+// What `current` saw of the core's global fingerprint table. It is written into the file
+// but is no part of the log: a download adds to it on its own thread, and a parse does,
+// whether or not anything comes of either. `current` is what a save would write only
+// while this still holds.
+uint64_t current_fingerprints = 0;
 // The state last restored, until the log next changes. What the core works out when
 // it parses can come out slightly differently from what it saved (a mean depth, say,
 // on a file it did not write), and a save after an undo must write the file that was
@@ -135,6 +150,34 @@ bool starts_chunk(std::string_view xml, size_t at)
 	return rest.starts_with("<dive ") || rest.starts_with("<site ") || rest.starts_with("<trip ");
 }
 
+uint64_t fingerprint_key()
+{
+	uint64_t hash = 0xcbf29ce484222325; // FNV-1a
+	auto add = [&hash](uint64_t value) { hash = (hash ^ value) * 0x100000001b3; };
+	add(fingerprints.size());
+	for (const fingerprint_record &fp : fingerprints) {
+		add(fp.model);
+		add(fp.serial);
+		add(fp.fdeviceid);
+		add(fp.fdiveid);
+		add(fp.fsize);
+		for (unsigned int i = 0; i < fp.fsize; ++i)
+			add(fp.raw_data[i]);
+	}
+	return hash;
+}
+
+std::vector<std::pair<dive_key, dive_ids>> capture_ids()
+{
+	std::vector<std::pair<dive_key, dive_ids>> ids;
+	ids.reserve(divelog.dives.size());
+	for (const auto &d : divelog.dives) {
+		ids.push_back({ dive_key{ d->when, d->number },
+				dive_ids{ d->id, d->divetrip ? d->divetrip->id : 0 } });
+	}
+	return ids;
+}
+
 log_state capture()
 {
 	membuffer buffer;
@@ -153,12 +196,122 @@ log_state capture()
 	}
 	state.chunks.push_back(intern(xml.substr(start)));
 
-	state.ids.reserve(divelog.dives.size());
-	for (const auto &d : divelog.dives) {
-		state.ids.push_back({ dive_key{ d->when, d->number },
-				      dive_ids{ d->id, d->divetrip ? d->divetrip->id : 0 } });
-	}
+	state.ids = capture_ids();
 	return state;
+}
+
+// The dives of a state in the order of its chunks: save_dives_buffer()'s, where a trip
+// comes with all its dives in the place of its first.
+std::unordered_map<int, size_t> index_dives(const log_state &state)
+{
+	std::vector<int> ids;
+	std::unordered_map<const dive_trip *, std::vector<int>> in_trip;
+	for (const auto &d : divelog.dives) {
+		if (d->divetrip)
+			in_trip[d->divetrip].push_back(d->id);
+	}
+	for (const auto &d : divelog.dives) {
+		if (!d->divetrip) {
+			ids.push_back(d->id);
+			continue;
+		}
+		std::vector<int> &trip = in_trip[d->divetrip];
+		ids.insert(ids.end(), trip.begin(), trip.end());
+		trip.clear();
+	}
+
+	std::unordered_map<int, size_t> index;
+	size_t next = 0;
+	for (size_t i = 0; i < state.chunks.size(); ++i) {
+		if (!state.chunks[i]->starts_with("<dive "))
+			continue;
+		if (next == ids.size())
+			return {};
+		index.emplace(ids[next++], i);
+	}
+	// A dive without a single attribute would open as "<dive>" and share a chunk.
+	return next == ids.size() ? index : std::unordered_map<int, size_t>{};
+}
+
+void set_current(log_state state)
+{
+	current = std::move(state);
+	current_chunk_of = index_dives(*current);
+	current_fingerprints = fingerprint_key();
+}
+
+void drop_current()
+{
+	current.reset();
+	current_chunk_of.clear();
+}
+
+// The dives a call may have changed, when the method can change nothing else in the file.
+// Nullopt for every other: then the whole log is compared.
+std::optional<std::vector<int>> edited_dives(const std::string &method, const json &args)
+{
+	std::vector<int> ids;
+	auto add = [&ids](const json &row, const char *patch) {
+		ids.push_back(static_cast<int>(require_int(row, "id")));
+		// A new date can move the dive among the others, and its trip with it.
+		return !patch || !row.contains(patch) || !row[patch].contains("when");
+	};
+	if (method == "updateDive") {
+		if (!add(args, "patch"))
+			return std::nullopt;
+	} else if (method == "updateDives" || method == "bulkEdit") {
+		for (const json &row : args.at("rows")) {
+			if (!add(row, "patch"))
+				return std::nullopt;
+		}
+	} else if (method == "linkDiveMedia") {
+		for (const json &row : args.at("groups"))
+			add(row, nullptr);
+	} else {
+		return std::nullopt;
+	}
+	return ids;
+}
+
+const struct dive *find_dive(int id);
+
+// `current` with the chunks of these dives written anew. Nullopt if that cannot be told
+// to be the whole difference.
+std::optional<log_state> recapture(const std::vector<int> &ids)
+{
+	if (current_chunk_of.empty() || current_fingerprints != fingerprint_key())
+		return std::nullopt;
+	log_state state;
+	state.chunks = current->chunks;
+	for (int id : ids) {
+		const struct dive *d = find_dive(id);
+		auto at = current_chunk_of.find(id);
+		if (!d || at == current_chunk_of.end())
+			return std::nullopt;
+		chunk &part = state.chunks[at->second];
+		// What follows the dive in its chunk is not its own: the end of its trip, or
+		// of the file.
+		size_t end = part->rfind(DIVE_END);
+		if (end == std::string::npos)
+			return std::nullopt;
+		membuffer buffer;
+		save_one_dive_to_mb(&buffer, *d, false);
+		std::string text(buffer.buffer, buffer.len);
+		text.append(*part, end + DIVE_END.size());
+		part = intern(text);
+	}
+	state.ids = capture_ids();
+	return state;
+}
+
+// Every shortcut above, held against what it stands in for. On in the host build, where
+// all the tests go through here (scripts/build-host.sh); an app build does without.
+void verify([[maybe_unused]] const log_state &state, [[maybe_unused]] const char *what)
+{
+#ifdef SSRF_VERIFY_HISTORY
+	if (capture().chunks != state.chunks)
+		throw std::logic_error(std::string("history: ") + what + " is not what the log saves as");
+#endif
 }
 
 void parse_into_log(const log_state &state)
@@ -226,7 +379,7 @@ void forget_everything()
 {
 	entries.clear();
 	position = 0;
-	current.reset();
+	drop_current();
 	restored.reset();
 	drop_unused_chunks();
 }
@@ -359,7 +512,7 @@ json step(bool back)
 	restored = back ? target.before : target.after;
 	// Not the target: the next change is compared with what this log saves as, or
 	// that rounding would count as part of it, and a change of nothing as a change.
-	current = capture();
+	set_current(capture());
 	json description = target.description;
 	position += back ? -1 : 1;
 	note(back ? "undo" : "redo");
@@ -419,7 +572,7 @@ json history_run(const std::string &method, const json &args, const history_disp
 
 	restored.reset();
 	if (!current)
-		current = capture();
+		set_current(capture());
 	json description = describe(method, args);
 
 	json result;
@@ -433,7 +586,15 @@ json history_run(const std::string &method, const json &args, const history_disp
 	// Compared even after a failure: a mutation that threw half way has still changed
 	// the log, and its undo is the way back. An edit that changes nothing, or a call
 	// that failed cleanly, leaves no entry.
-	log_state after = capture();
+	std::optional<log_state> spliced;
+	// One that threw may have done anything, or have arguments of any shape.
+	if (!failure) {
+		if (const auto edited = edited_dives(method, args))
+			spliced = recapture(*edited);
+	}
+	if (spliced)
+		verify(*spliced, "an edit");
+	log_state after = spliced ? std::move(*spliced) : capture();
 	if (after.chunks != current->chunks) {
 		description["divesAfter"] = static_cast<int>(divelog.dives.size());
 		description["tripsAfter"] = static_cast<int>(divelog.trips.size());
@@ -441,27 +602,27 @@ json history_run(const std::string &method, const json &args, const history_disp
 		entries.erase(entries.begin() + static_cast<std::ptrdiff_t>(position), entries.end());
 		entries.push_back(entry{ std::move(description), std::move(*current), after });
 		position = entries.size();
-		current = std::move(after);
-		trim();
 		note("change");
-	} else {
-		current = std::move(after);
-		drop_unused_chunks();
 	}
+	if (spliced)
+		current = std::move(after); // The same dives, in the same chunks.
+	else
+		set_current(std::move(after));
+	trim();
 
 	if (failure)
 		std::rethrow_exception(failure);
 	return result;
 }
 
-std::optional<std::string> history_restored_xml()
+std::vector<std::shared_ptr<const std::string>> history_log_text()
 {
-	if (!restored)
-		return std::nullopt;
-	std::string xml;
-	for (const chunk &part : restored->chunks)
-		xml += *part;
-	return xml;
+	if (restored)
+		return restored->chunks;
+	if (!current || current_fingerprints != fingerprint_key())
+		return {};
+	verify(*current, "the kept state");
+	return current->chunks;
 }
 
 std::optional<json> history_take_change()

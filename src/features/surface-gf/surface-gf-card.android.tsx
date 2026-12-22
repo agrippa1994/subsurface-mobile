@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The surface GF card on the Android dive list: a tonal Material card as an item
 // of the list's LazyColumn, with a Skia sparkline. Same states and texts as the
-// iOS card (surface-gf-card.ios.tsx); a tap opens the timeline.
+// iOS card (surface-gf-card.tsx); a tap opens the timeline.
 import { Card, Column, Row, RNHostView, Text, useMaterialColors } from '@expo/ui/jetpack-compose';
 import { clickable, fillMaxWidth, padding, semantics, weight } from '@expo/ui/jetpack-compose/modifiers';
 import { View } from 'react-native';

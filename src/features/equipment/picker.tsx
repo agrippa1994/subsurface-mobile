@@ -7,7 +7,7 @@ import { Alert, Text } from 'react-native';
 import { FormSection, FormButtonRow as Row } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
-import type { Equipment } from '@/lib/portable';
+import type { Equipment } from '@/models/portable';
 import { isInactive } from '@/models/equipment';
 import {
   applyConfiguration,

@@ -7,7 +7,7 @@ import { GearAction } from '@/features/equipment/action';
 import { queryKeys } from '@/lib/query-keys';
 import { showError } from '@/features/equipment/ui';
 import { savePacking, type EquipmentBook } from '@/lib/logbook-file';
-import { applyPacking, type Packing } from '@/lib/packing';
+import { applyPacking, type Packing } from '@/models/packing';
 import { progressQueue } from './progress';
 import { tr, usePackingUi } from './ui';
 export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {

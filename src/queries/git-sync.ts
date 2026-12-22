@@ -37,7 +37,8 @@ import {
   writeKey,
   type StoredKey,
 } from '@/lib/git/store';
-import { runSync, type SyncMode, type SyncResult } from '@/lib/git/sync';
+import { runSync } from '@/lib/git/sync';
+import type { SyncMode, SyncResult } from '@/models/git/sync-plan';
 import { decodeBase64 } from '@/models/git/base64';
 import { hostKeyId, parseRemoteUrl } from '@/models/git/remote-url';
 import { describePrivateKey, encodeEd25519Key } from '@/models/git/ssh-key';

@@ -1,5 +1,5 @@
 import forge from 'node-forge';
-import { dateOk, money, statuses, type Equipment } from '@/lib/portable';
+import { dateOk, money, statuses, type Equipment } from '@/models/portable';
 import { usage } from '../equipment';
 import { indexGear, planAssignment } from '../gear';
 import { ToolArgumentError, type Args } from './args';

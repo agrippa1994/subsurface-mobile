@@ -1648,3 +1648,32 @@ criteria** pass. If blocked, leave it unchecked and add a note.
   run locally. The performance tests compare a small log with a large one
   (tests/harness/growth.ts) instead of holding a time in milliseconds, which a busy
   runner missed. **Not verified:** the Android job on GitHub.
+
+- 2026-12-22 - **Edits and git sync on large logs.**
+  - An edit of known dives serializes those dives and puts them into the text the undo
+    history keeps of the log; a save writes that text. At 1,000 dives an edit went from
+    336 ms to under 1 ms and its save from 331 ms to about 45 ms. Other changes serialize
+    the log once instead of twice. The host build compares every such shortcut with a full
+    serialization (`verify()` in cpp/bindings/history.cpp), so all tests check it.
+  - Still a full pass each: the first edit after a load, a changed date, an undo.
+  - A sync keeps the server's book on disk: git extracts, the file system copies and
+    hashes. Only JSON is read into JS, where the logbook and every attachment were.
+  - The smoke functions of tasks 02 and 03 are gone from the shipped native module.
+
+  Verified in the simulator against a local SSH server: first push, taking a server change,
+  a 5 MB attachment, and a merge of edits on both sides.
+
+- 2026-12-22 - **Background core calls, one core API, layers, no web version.**
+  - Loading, importing, accepting a download, undo, redo and replacing the logbook run on a
+    thread of their own (`callAsync`, `background` in `modules/ssrf-core/src/index.ts`), one
+    after the other. They take as long as before, but the screen goes on moving. The core
+    still does one thing at a time: a call on the JS thread meanwhile waits.
+  - `src/methods.ts` and `src/api.ts` are the only TypeScript description of the core API;
+    the test harness runs the same functions. `tests/contract.test.ts` calls every method
+    and holds the reply against its type. It found one field nobody read (`xUnit`).
+  - The web version is gone, with its 23 fallback screens. The iOS version of a file is the
+    plain `x.tsx`; Android overrides it with `x.android.tsx`.
+  - ESLint enforces the order of the layers (see README, Architecture). Screens that more
+    than one route shows moved from `src/app` to `src/features`.
+  - `subsurface.xml` holds no real sites, people, dates or device ids any more. Earlier
+    versions of the file remain in the git history.

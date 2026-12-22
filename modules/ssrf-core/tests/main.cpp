@@ -3,14 +3,12 @@
 // Host-side driver for the C++ core. Built only by scripts/build-host.sh
 // (never by the podspec), so the app binary never contains it.
 //
-//   ssrf-smoke                     serialize a minimal divelog and print it
 //   ssrf-smoke <file.ssrf>...      parse each file and print its dive count
 //   ssrf-smoke call <method> [json] run one API method and print its JSON reply
 //   ssrf-smoke api <file.ssrf>     task 05 acceptance walk-through over one file
 //   ssrf-smoke repl                line protocol on stdin, one JSON reply per line
 
 #include "../cpp/bindings/api.h"
-#include "../cpp/ssrfcore.h"
 #include "fake-dive-computer.h"
 #include "selection.h"
 #include "core/dive.h"
@@ -47,30 +45,17 @@ json call_or_die(const char *method, const json &args)
 	return reply["result"];
 }
 
-int run_serialize_smoke()
-{
-	std::string xml = ssrf::smoke_serialize_minimal_log();
-	if (xml.empty()) {
-		fprintf(stderr, "FAIL: serialization produced no XML\n");
-		return 1;
-	}
-	printf("%s", xml.c_str());
-	fprintf(stderr, "OK: serialized %zu bytes\n", xml.size());
-	return 0;
-}
-
 int run_parse(int argc, char **argv)
 {
 	int bad = 0;
 	for (int i = 0; i < argc; i++) {
-		std::string error;
-		int dives = ssrf::smoke_count_dives_in_file(argv[i], error);
-		if (dives < 0) {
-			fprintf(stderr, "FAIL: %s: %s\n", argv[i], error.c_str());
+		json reply = json::parse(ssrf::call("loadFromXML", json{ { "path", argv[i] } }.dump()));
+		if (!reply["ok"].get<bool>()) {
+			fprintf(stderr, "FAIL: %s: %s\n", argv[i], reply["error"].get<std::string>().c_str());
 			bad++;
 			continue;
 		}
-		printf("%s: %d dives\n", argv[i], dives);
+		printf("%s: %d dives\n", argv[i], reply["result"]["dives"].get<int>());
 	}
 	return bad ? 1 : 0;
 }
@@ -198,8 +183,10 @@ int run_repl()
 
 int main(int argc, char **argv)
 {
-	if (argc < 2)
-		return run_serialize_smoke();
+	if (argc < 2) {
+		fprintf(stderr, "usage: ssrf-smoke <file.ssrf>... | call | api | repl\n");
+		return 1;
+	}
 
 	if (!strcmp(argv[1], "call")) {
 		if (argc < 4 || (argc - 2) % 2) {

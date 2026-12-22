@@ -13,7 +13,7 @@ import {
 import { File, Paths } from 'expo-file-system';
 import { SymbolView, type SFSymbol } from '@/components/symbol';
 import { useTheme } from '@/hooks/use-theme';
-import type { Equipment } from '@/lib/portable';
+import type { Equipment } from '@/models/portable';
 import { t } from '@/i18n';
 import { formatDiveDate } from '@/models/date-format';
 

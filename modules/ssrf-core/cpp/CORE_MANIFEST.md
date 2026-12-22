@@ -269,20 +269,3 @@ inside `resources/xslt/`):
 | Patch | Stylesheets | Why |
 |-------|-------------|-----|
 | `xslt-0001-csv-units-per-quantity` | `xml2detailscsv.xslt`, `xml2summarycsv.xslt` | Adds `unitsDepth`, `unitsPressure`, `unitsVolume`, `unitsTemperature`, `unitsWeight`, each defaulting to `$units`, so a CSV can carry feet with bar. With only `units` passed the output is byte for byte upstream's (checked with xsltproc, both stylesheets, both values). The vitest harness reads this patched copy too. |
-
-## Smoke units
-
-`cpp/ssrfcore.cpp` exposes two, reachable from JS and from
-`tests/main.cpp` on the host:
-
-- `smoke_serialize_minimal_log()` — builds a one-dive divelog and serializes it
-  through `save-xml`.
-- `smoke_count_dives_in_file(path)` — parses a logbook via `parse_xml_buffer`
-  and returns the dive count.
-
-Status: all 89 logbooks in `subsurface/dives/` parse on the host, and
-`abitofeverything.ssrf` reports 18 dives. On the iOS simulator the home screen
-runs serialize → write → parse and reports "459 bytes out, 1 dive(s) back",
-which exercises save-xml, parse-xml and libxml2 on device. Parsing
-`abitofeverything.ssrf` *on device* additionally needs the file bundled as an
-app asset - not done, so that number is host-verified only.

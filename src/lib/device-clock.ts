@@ -32,7 +32,7 @@ function apply(tag: string | undefined, uses24Hour: boolean | undefined, languag
     // The core's own month labels (statistics binners, trip titles) follow too.
     configurePreferences({ monthNames: shortMonthNames() });
   } catch {
-    // The native module missing (web) leaves the core's English names: harmless.
+    // Without the names the core keeps its English ones: harmless.
   }
   return true;
 }

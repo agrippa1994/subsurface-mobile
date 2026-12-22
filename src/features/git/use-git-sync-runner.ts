@@ -11,7 +11,7 @@ import { Alert } from 'react-native';
 
 import { GitSyncError } from '../../../modules/git-sync/src';
 import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import type { SyncMode } from '@/lib/git/sync';
+import type { SyncMode } from '@/models/git/sync-plan';
 import { describeSyncError, describeSyncResult } from '@/models/git/presentation';
 import { useGitSync, useTrustHostKey } from '@/queries/git-sync';
 import { t } from '@/i18n';

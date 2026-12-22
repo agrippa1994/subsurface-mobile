@@ -29,7 +29,7 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('@/lib/diagnostics', () => ({ recordProblem: vi.fn() }));
 // As the real load: the first request opens the working logbook.
-vi.mock('@/queries/logbook', () => ({
+vi.mock('@/lib/logbook-load', () => ({
   ensureLogbookLoaded: async () => {
     const path = join(root.path, 'logbook', 'logbook.ssrf');
     if (persistTarget() === null) setPersistTarget(path);

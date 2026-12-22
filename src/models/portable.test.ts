@@ -8,7 +8,7 @@ import {
   validate,
   archiveLimit,
   limit,
-} from './portable';
+} from '@/models/portable';
 
 const id = '12345678-1234-4123-a123-123456789abc';
 const item = '12345678-1234-4123-a123-123456789abd';

@@ -1,4 +1,4 @@
-import type { Packing } from './packing';
+import type { Packing } from '@/models/packing';
 // AI-generated (Codex)
 import { strFromU8, strToU8, zipSync } from 'fflate';
 
@@ -339,14 +339,4 @@ export function validatePacking(lists: Packing[]) {
       );
     }
   }
-}
-
-export function emptyMetadata(files: Snapshot) {
-  if (Object.keys(files).length !== 4) return false;
-  const { configurations, packing } = decodeConfigurations(files['configurations.json']);
-  return (
-    !configurations.length &&
-    !packing.length &&
-    !decodeEquipment(files['equipment.json'], []).length
-  );
 }

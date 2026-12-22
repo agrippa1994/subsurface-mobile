@@ -7,12 +7,13 @@
 // mutation. Documents survives app updates and is what iTunes/Files share when
 // that gets switched on.
 
-import { writeZip, extractZip } from './zip-file';
+import { checkBook, extractZip, writeZip } from './zip-file';
 import { strToU8, strFromU8 } from 'fflate';
 import { fromNativePath, toNativePath } from './native-path';
-import type { Packing } from './packing';
+import type { Packing } from '@/models/packing';
 import { uuid } from 'expo';
 import {
+  validate,
   decodeConfigurations,
   decodeEquipment,
   encodeConfigurations,
@@ -20,14 +21,13 @@ import {
   encodeManifest,
   manifest,
   snapshot,
-  validate,
   type Configuration,
   type Equipment,
   limit,
   archiveLimit,
   unarchive,
   type Snapshot,
-} from './portable';
+} from '@/models/portable';
 import { serialQueue } from './serial';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 
@@ -88,12 +88,9 @@ export function ensureLogbook(): string {
   return toNativePath(target.uri);
 }
 
-export function readSnapshot(): Snapshot {
-  const files: Snapshot = {};
-  const m = manifest(new File(active(), 'manifest.json').bytesSync());
-  for (const path of m.paths) files[path] = new File(active(), path).bytesSync();
-  validate(files);
-  return files;
+/** Where the logbook is. Not to be written to: see `saveEquipment` and `restore`. */
+export function bookDirectory(): Directory {
+  return active();
 }
 
 // Our writer always puts the manifest first. Other ZIPs include Suunto
@@ -126,16 +123,27 @@ export function readBackup(path: string) {
 
 export class InvalidBackupError extends Error {}
 
-export async function exportBackup(dest: File) {
-  const dir = staging();
+/** Copies the logbook as it is on disk, natively: attachments never pass through JS. */
+function copyBook(dir: Directory) {
   if (dir.exists) dir.delete();
   dir.create();
+  for (const name of manifest(new File(active(), 'manifest.json').bytesSync()).paths) {
+    const f = new File(dir, name);
+    if (!f.parentDirectory.exists) f.parentDirectory.create({ intermediates: true });
+    new File(active(), name).copySync(f);
+  }
+}
+
+/** A copy of the logbook for work that must not see later edits. The caller deletes it. */
+export function freezeBook(): Directory {
+  const dir = staging();
+  copyBook(dir);
+  return dir;
+}
+
+export async function exportBackup(dest: File) {
+  const dir = freezeBook();
   try {
-    for (const name of manifest(new File(active(), 'manifest.json').bytesSync()).paths) {
-      const f = new File(dir, name);
-      if (!f.parentDirectory.exists) f.parentDirectory.create({ intermediates: true });
-      new File(active(), name).copySync(f);
-    }
     await writeZip(dir, dest);
   } finally {
     if (dir.exists) dir.delete();
@@ -145,8 +153,9 @@ export async function exportBackup(dest: File) {
 // A pending previous directory is the rollback journal. Only its final
 // rename commits the transaction. Keep replaced books for manual recovery.
 export async function restore<T>(
-  files: Snapshot | File,
-  install: (source: string, target: string) => T,
+  /** The book's files, a ZIP of them, or a directory holding them, which is used up. */
+  files: Snapshot | File | Directory,
+  install: (source: string, target: string) => T | Promise<T>,
   publish: (result: T) => Promise<void>,
   advance?: () => Promise<void>,
 ) {
@@ -158,10 +167,17 @@ export async function restore<T>(
       if (dir.exists) dir.delete();
       throw new InvalidBackupError(String(error));
     }
+  } else if (files instanceof Directory) {
+    if (files.uri !== dir.uri) {
+      if (dir.exists) dir.delete();
+      // Through an object of its own: a move changes where the moved one points.
+      new Directory(files.uri).moveSync(dir);
+    }
+    checkBook(staging());
   } else stage(files);
-  const candidate = toNativePath(new File(dir, LOGBOOK_FILENAME).uri);
+  const candidate = toNativePath(new File(staging(), LOGBOOK_FILENAME).uri);
   const target = toNativePath(logbookFile().uri);
-  const result = install(candidate, candidate);
+  const result = await install(candidate, candidate);
   swapping = true;
   try {
     active().moveSync(previous());
@@ -175,7 +191,7 @@ export async function restore<T>(
     previous().moveSync(retired);
   } catch (error) {
     recover();
-    await publish(install(target, target));
+    await publish(await install(target, target));
     throw error;
   } finally {
     swapping = false;

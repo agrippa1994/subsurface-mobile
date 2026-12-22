@@ -12,7 +12,17 @@ import {
   renameSync,
   copyFileSync,
 } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, join } from 'node:path';
+
+/** Every file of the logbook in `directory`, by the paths its manifest lists. */
+export function readBook(directory: string): Record<string, Uint8Array> {
+  const bytes = (path: string) => new Uint8Array(readFileSync(join(directory, path)));
+  const { files, attachments } = JSON.parse(Buffer.from(bytes('manifest.json')).toString());
+  const paths = ['manifest.json', ...Object.values<string>(files), ...attachments];
+  return Object.fromEntries(paths.map((path) => [path, bytes(path)]));
+}
+
 export function filesystem(root: { path: string }) {
   class Entry {
     uri: string;
@@ -59,6 +69,9 @@ export function filesystem(root: { path: string }) {
     }
     writeSync(data: Uint8Array) {
       writeFileSync(this.uri, data);
+    }
+    async digest() {
+      return createHash('sha256').update(readFileSync(this.uri)).digest('hex');
     }
     bytesSync() {
       return new Uint8Array(readFileSync(this.uri));

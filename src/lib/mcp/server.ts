@@ -44,7 +44,7 @@ import { MCP_DEFAULT_PORT } from '@/models/mcp/address';
 import { createMcpHandler } from '@/models/mcp/protocol';
 import type { McpLogbook } from '@/models/mcp/tools';
 import { DEFAULT_SETTINGS, type Settings } from '@/models/settings';
-import { ensureLogbookLoaded } from '@/queries/logbook';
+import { ensureLogbookLoaded } from '@/lib/logbook-load';
 
 /**
  * The switch is on in every state but `off`. `error` on `off` is why a start

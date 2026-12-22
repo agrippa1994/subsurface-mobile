@@ -1,15 +1,13 @@
 import { expect, it } from 'vitest';
 import { strToU8 } from 'fflate';
-import { compose, merge, paste } from './packing';
+import { compose, merge, paste } from '@/models/packing';
 import {
   archive,
   unarchive,
   encodeConfigurations,
   decodeConfigurations,
-  emptyMetadata,
   snapshot,
-} from './portable';
-import { remoteSnapshot } from './git/managed';
+} from '@/models/portable';
 
 const id = '12345678-1234-4123-a123-123456789abc';
 const base = {
@@ -52,20 +50,12 @@ it('keeps distinct identical gear and de-duplicates normalized text', () => {
     'b',
   ]);
 });
-it('round trips through ZIP and Git and rejects packed templates', async () => {
+it('round trips through ZIP and rejects packed templates', () => {
   const files = snapshot(id, strToU8('log'));
   expect(decodeConfigurations(files['configurations.json']).packing).toEqual([]);
-  expect(emptyMetadata(files)).toBe(true);
   files['configurations.json'] = encodeConfigurations([], [base]);
-  expect(emptyMetadata(files)).toBe(false);
   const zip = unarchive(archive(files));
-  const git = await remoteSnapshot(
-    async (_, path) => zip[path],
-    'HEAD',
-    'logbook.ssrf',
-    zip['logbook.ssrf'],
-  );
-  expect(decodeConfigurations(git!['configurations.json']).packing).toEqual([base]);
+  expect(decodeConfigurations(zip['configurations.json']).packing).toEqual([base]);
   expect(() =>
     decodeConfigurations(
       encodeConfigurations([], [{ ...base, lines: [{ ...base.lines[0], packed: true }] }]),

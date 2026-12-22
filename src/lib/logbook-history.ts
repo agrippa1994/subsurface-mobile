@@ -9,10 +9,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 
 import {
+  background,
   listDives,
-  redo,
   subscribeHistory,
-  undo,
   type HistoryEntry,
   type HistoryState,
 } from '../../modules/ssrf-core/src';
@@ -80,6 +79,8 @@ export function screenToReopen(entry: HistoryEntry): string | undefined {
 }
 
 let holds = 0;
+/** The undo or redo under way, if any: it runs in the background. */
+let stepping: Promise<unknown> = Promise.resolve();
 
 /**
  * Keeps undo and redo away while `work` runs. A git sync writes the server's logbook
@@ -89,6 +90,7 @@ let holds = 0;
 export async function holdingHistory<T>(work: () => Promise<T>): Promise<T> {
   holds += 1;
   try {
+    await stepping;
     return await work();
   } finally {
     holds -= 1;
@@ -107,7 +109,13 @@ export async function stepHistory(
   if (holds > 0) {
     throw new Error(t('errors.syncRunning'));
   }
-  const { entry, idsKept } = direction === 'undo' ? undo() : redo();
+  const step = takeStep(client, direction);
+  stepping = step.catch(() => undefined);
+  return step;
+}
+
+async function takeStep(client: QueryClient, direction: HistoryDirection): Promise<HistoryEntry> {
+  const { entry, idsKept } = await background[direction]();
   schedulePersist();
   reconcileMerges(new Set(listDives().map((dive) => dive.id)));
   if (idsKept) {

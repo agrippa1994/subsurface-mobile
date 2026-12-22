@@ -1,4 +1,4 @@
-import type { Equipment } from '../src/lib/portable';
+import type { Equipment } from '@/models/portable';
 // AI-generated (Claude)
 // The MCP server's tools, driven through the real C++ bindings: the same
 // handler the app runs (src/models/mcp), with the host binary standing in for

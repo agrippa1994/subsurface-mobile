@@ -43,7 +43,7 @@ shipping surfaces instead.
    inset-grouped `List` with native section headers.
 4. Settings > Developer > "Load an empty logbook" gives the "No dives yet"
    `ContentUnavailableView` with a `glassProminent` action button
-   (`src/components/status-view.ios.tsx`). Then Logbook > "Restore the sample
+   (`src/components/status-view.tsx`). Then Logbook > "Restore the sample
    logbook" brings the sample back.
 
 ## B. The bundled sample
@@ -191,9 +191,8 @@ data are in `tests/performance.test.ts` (parse 1.4 s, `listDives` 29 ms,
 one profile 305 ms) - a phone will be slower; what matters is that the cost is
 flat per dive.
 
-If first render is bad, the cause is known: `src/components/dive-list-view.ios.tsx`
-builds every row eagerly, and the portable variant already uses a virtualized
-`SectionList`. Record it as a finding rather than fixing it mid-pass.
+If first render is bad, look at `src/components/dive-list-view.tsx`, which mounts its
+sections as they come into view. Record it as a finding rather than fixing it mid-pass.
 
 Then restore the sample logbook.
 

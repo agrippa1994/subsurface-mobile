@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Draws the app icon set from one description of the mark, so the icon, the
-// splash glyph and the favicon cannot drift apart (task 12).
+// splash glyph cannot drift apart (task 12).
 //
 // The mark is a dive profile: a descent, a bottom, a safety stop and a
 // surfacing, which is the one picture this app is about and reads at 40 px. The
@@ -224,7 +224,6 @@ function glyph(size, options) {
 }
 
 write('assets/images/icon.png', appIcon(1024));
-write('assets/images/favicon.png', appIcon(48));
 write('assets/images/splash-icon.png', glyph(512, { inset: 0.06 }));
 // The Android layers keep the safe area an adaptive icon needs (task 13).
 write('assets/images/android-icon-foreground.png', glyph(512, { inset: 0.28 }));

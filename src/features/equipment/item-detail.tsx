@@ -10,7 +10,7 @@ import { FormSection as Section, FormButtonRow as Row } from '@/components/form'
 import { useTheme } from '@/hooks/use-theme';
 import { formatDiveDate } from '@/models/date-format';
 import { t } from '@/i18n';
-import type { Equipment } from '@/lib/portable';
+import type { Equipment } from '@/models/portable';
 import { usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
 import { equipmentHref } from './data';

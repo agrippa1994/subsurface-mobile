@@ -1,4 +1,4 @@
-import { applyPacking, type Packing } from '@/lib/packing';
+import { applyPacking, type Packing } from '@/models/packing';
 type Book = { packing: Packing[]; revision: string };
 type Progress = { kind: 'toggle'; id: string; index: number } | { kind: 'reset'; id: string };
 

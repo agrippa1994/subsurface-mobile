@@ -25,13 +25,12 @@ import {
 } from '@tanstack/react-query';
 
 import {
+  background,
   addDivesToTrip,
   createTrip,
-  dcDownloadAccept,
   deleteDive,
   deleteDiveSite,
   exportDiveCSV,
-  importFile,
   withLogbookReplacement,
   makeFirstDiveComputer,
   mergeDives,
@@ -62,7 +61,7 @@ import type {
 import { File } from 'expo-file-system';
 import { uuid } from 'expo';
 import { fromNativePath } from '@/lib/native-path';
-import { snapshot } from '@/lib/portable';
+import { snapshot } from '@/models/portable';
 import { t } from '@/i18n';
 import {
   ensureLogbook,
@@ -84,7 +83,7 @@ import {
 } from '@/lib/logbook-persist';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
-import { ensureLogbookLoaded, settleLogbook, type Logbook } from '@/queries/logbook';
+import { ensureLogbookLoaded, settleLogbook, type Logbook } from '@/lib/logbook-load';
 
 // Call synchronously at the native boundary, before React Query or UI callbacks run.
 function changed<T>(result: T): T {
@@ -146,13 +145,13 @@ function useEdit<Variables, Result>(
  * invalidating it.
  */
 function useMergeIn<Variables, Result>(
-  apply: (variables: Variables) => Result,
+  apply: (variables: Variables) => Result | Promise<Result>,
 ): UseMutationResult<Result, Error, Variables> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (variables: Variables) => {
       await ensureLogbookLoaded(client);
-      return changed(apply(variables));
+      return changed(await apply(variables));
     },
     onSuccess: async () => {
       await resetData(client);
@@ -308,7 +307,7 @@ export function useUngroupDives(): UseMutationResult<void, Error, void> {
 
 /** Merges a file of any supported format into the loaded log. */
 export function useImportFile(): UseMutationResult<ImportResult, Error, string> {
-  return useMergeIn((path: string) => importFile(path));
+  return useMergeIn((path: string) => background.importFile(path));
 }
 
 /**
@@ -321,7 +320,7 @@ export function useSavePlan(): UseMutationResult<SavePlanResult, Error, PlanInpu
 
 /** Merges the dives picked from a download into the loaded log. */
 export function useAcceptDownload(): UseMutationResult<ImportResult, Error, number[]> {
-  return useMergeIn(dcDownloadAccept);
+  return useMergeIn(background.dcDownloadAccept);
 }
 
 /**

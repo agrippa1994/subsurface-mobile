@@ -3,10 +3,11 @@
 // device: the native git module, the logbook's files and the cache over them.
 
 import { type QueryClient } from '@tanstack/react-query';
-import { File, Paths } from 'expo-file-system';
+import { uuid } from 'expo';
+import { Directory, File, Paths } from 'expo-file-system';
 import {
+  background,
   clearHistory,
-  importFile,
   listDives,
   listDiveSites,
   withLogbookReplacement,
@@ -21,12 +22,22 @@ import {
   pushBranch,
   setBranch,
 } from '../../modules/git-sync/src';
-import { additionalFiles, compatible, gitManifest, remoteSnapshot } from '@/lib/git/managed';
-import { emptyMetadata, limit, type Snapshot } from '@/lib/portable';
-import { readSnapshot, restore, stage, toNativePath } from '@/lib/logbook-file';
+import {
+  additionalFiles,
+  compatible,
+  gitManifest,
+  onlyDives,
+  reader,
+  refuseUnmanaged,
+  remoteBook,
+  sameFile,
+  type Extract,
+} from '@/lib/git/managed';
+import { limit, manifest } from '@/models/portable';
+import { bookDirectory, freezeBook, restore, toNativePath } from '@/lib/logbook-file';
 import { flush, schedulePersist } from '@/lib/logbook-persist';
 import { type SyncDeps } from '@/lib/git/sync';
-import { ensureLogbookLoaded } from '@/queries/logbook';
+import { ensureLogbookLoaded } from '@/lib/logbook-load';
 import { adoptLogbook, resetData } from '@/queries/logbook-mutations';
 import { t } from '@/i18n';
 import { fromNativePath } from '@/lib/native-path';
@@ -36,22 +47,25 @@ function removeSyncFile(path: string) {
   if (file.exists) file.delete();
 }
 
-function emptyBook(files: Snapshot) {
-  return listDives().length === 0 && listDiveSites().length === 0 && emptyMetadata(files);
+/** Nothing in the module and nothing beside the dives: any book may take its place. */
+function emptyBook() {
+  return listDives().length === 0 && listDiveSites().length === 0 && onlyDives(bookDirectory());
 }
 
 export function syncDeps(client: QueryClient): SyncDeps {
   let revision = -1;
-  let incoming: Snapshot | null = null;
-  const read = async (commit: string, path: string) => {
-    const temp = new File(Paths.cache, 'git-entry-' + Date.now());
-    try {
-      if (!(await extractFile(commit, path, toNativePath(temp.uri)))) return null;
-      if (temp.size > limit) throw new Error(t('ui.invalidBackup'));
-      return temp.bytesSync();
-    } finally {
-      if (temp.exists) temp.delete();
-    }
+  // The server's book, laid out on disk. Null for a commit that holds only a logbook.
+  let incoming: Directory | null = null;
+  const cached = (name: string) => `git-${name}-${uuid.v4()}`;
+  const extract: Extract = async (commit, path, destination) => {
+    const found = await extractFile(commit, path, toNativePath(destination.uri));
+    if (found && destination.size > limit) throw new Error(t('ui.invalidBackup'));
+    return found;
+  };
+  const read = reader(extract, new File(Paths.cache, cached('entry')));
+  const dropIncoming = () => {
+    if (incoming?.exists) incoming.delete();
+    incoming = null;
   };
   return {
     git: {
@@ -61,21 +75,20 @@ export function syncDeps(client: QueryClient): SyncDeps {
       setBranch,
       pushBranch,
       async commitFile(args) {
-        // Native Git runs off-thread. Freeze all bytes before its first read,
+        // Native Git runs off-thread. Freeze all files before its first read,
         // so an editor save during the commit belongs to the next sync.
-        const files = readSnapshot();
-        const dir = stage(files);
+        const dir = freezeBook();
         try {
+          const own = new File(dir, 'manifest.json');
+          const bytes = own.bytesSync();
+          own.writeSync(gitManifest(bytes, args.pathInRepo));
           const file = toNativePath(new File(dir, 'logbook.ssrf').uri);
-          new File(dir, 'manifest.json').writeSync(
-            gitManifest(files['manifest.json'], args.pathInRepo),
-          );
           const additional = await additionalFiles(
             read,
             args.parents[0],
             args.pathInRepo,
             file,
-            files,
+            manifest(bytes),
           );
           return await commitFile({ ...args, file, additional });
         } finally {
@@ -83,10 +96,16 @@ export function syncDeps(client: QueryClient): SyncDeps {
         }
       },
       async extractFile(commit, path, destination) {
-        const found = await extractFile(commit, path, destination);
+        dropIncoming();
         const file = new File(fromNativePath(destination));
-        if (found && file.size > limit) throw new Error(t('ui.invalidBackup'));
-        incoming = await remoteSnapshot(read, commit, path, found ? file.bytesSync() : null);
+        const found = await extract(commit, path, file);
+        const book = new Directory(Paths.cache, cached('incoming'));
+        try {
+          if (await remoteBook(extract, read, commit, path, found ? file : null, book))
+            incoming = book;
+        } finally {
+          if (!incoming && book.exists) book.delete();
+        }
         return found;
       },
     },
@@ -100,9 +119,9 @@ export function syncDeps(client: QueryClient): SyncDeps {
         return path;
       },
       mergeFrom: async (path) => {
-        if (incoming && !compatible(readSnapshot(), incoming, true))
+        if (incoming && !(await compatible(bookDirectory(), incoming, true)))
           throw new Error(t('ui.bookConflict'));
-        importFile(path);
+        await background.importFile(path);
         schedulePersist();
         // What came in is the server's, and is not the diver's to take back: a state
         // from before it would overwrite it unasked. A sync with nothing to bring in
@@ -116,36 +135,45 @@ export function syncDeps(client: QueryClient): SyncDeps {
         const root = path.slice(0, path.lastIndexOf('/') + 1);
         if (
           (await read(local, root + 'manifest.json')) ||
-          !(await read(remote, root + 'manifest.json'))
+          !(await read(remote, root + 'manifest.json')) ||
+          !onlyDives(bookDirectory())
         )
           return false;
-        const current = readSnapshot();
-        if (!emptyMetadata(current)) return false;
-        const prior = await read(local, path);
-        const dives = current['logbook.ssrf'];
-        if (!prior || prior.length !== dives.length || !prior.every((b, i) => b === dives[i]))
-          return false;
-        // Reject partial metadata sets even if the parent lacks a manifest.
-        return (await remoteSnapshot(read, local, path, prior)) === null;
+        const prior = new File(Paths.cache, cached('prior'));
+        try {
+          if (
+            !(await extract(local, path, prior)) ||
+            !(await sameFile(prior, new File(bookDirectory(), 'logbook.ssrf')))
+          )
+            return false;
+          // Reject partial metadata sets even if the parent lacks a manifest.
+          await refuseUnmanaged(read, local, path);
+          return true;
+        } finally {
+          if (prior.exists) prior.delete();
+        }
       },
       install: async (source, advance, legacyUpgrade) => {
         const { path } = await ensureLogbookLoaded(client);
         if (revision !== getHistoryState().revision) throw new Error(t('errors.logbookChanged'));
         await withLogbookReplacement(t('errors.syncRunning'), async (install) => {
-          const current = readSnapshot();
           if (
             incoming &&
             !legacyUpgrade &&
-            !compatible(current, incoming, false) &&
-            !emptyBook(current)
+            !(await compatible(bookDirectory(), incoming, false)) &&
+            !emptyBook()
           )
             throw new Error(t('ui.bookConflict'));
-          const files = incoming ?? {
-            ...current,
-            'logbook.ssrf': new File(fromNativePath(source)).bytesSync(),
-          };
+          let book = incoming;
+          if (!book) {
+            // Only its dives are the server's to give: the rest stays as it is here.
+            book = freezeBook();
+            const dives = new File(book, 'logbook.ssrf');
+            dives.delete();
+            new File(fromNativePath(source)).copySync(dives);
+          }
           await restore(
-            files,
+            book,
             install,
             (lastLoad) => adoptLogbook(client, { path, lastLoad }),
             advance,
@@ -154,10 +182,13 @@ export function syncDeps(client: QueryClient): SyncDeps {
       },
       isEmpty: async () => {
         await ensureLogbookLoaded(client);
-        return emptyBook(readSnapshot());
+        return emptyBook();
       },
     },
-    tempPath: () => toNativePath(new File(Paths.cache, `git-sync-${Date.now()}.ssrf`).uri),
-    removeFile: removeSyncFile,
+    tempPath: () => toNativePath(new File(Paths.cache, cached('sync') + '.ssrf').uri),
+    removeFile: (path) => {
+      dropIncoming();
+      removeSyncFile(path);
+    },
   };
 }

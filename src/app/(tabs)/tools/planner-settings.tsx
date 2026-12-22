@@ -1,90 +1,82 @@
 // AI-generated (Claude)
-// The planner's settings, portable fallback: PLANNER_SETTING_SECTIONS in plain React
-// Native. iOS renders a native Form instead, see planner-settings.ios.tsx.
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+// The planner's settings, iOS variant: PLANNER_SETTING_SECTIONS as a native Form.
+import { Button, Form, Host, Picker, Section, Stepper, Text, Toggle } from '@expo/ui/swift-ui';
+import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
-import { FormButtonRow, FormSection, OptionField } from '@/components/form';
-import { StepperRow } from '@/components/stepper-row';
-import { Spacing } from '@/constants/theme';
 import { usePlannerSettingsScreen } from '@/features/tools/use-planner-settings-screen';
-import { useTheme } from '@/hooks/use-theme';
+import type { PlanDecoMode } from '@/models';
 import { DECO_MODE_OPTIONS } from '@/models/planner-settings';
 import { t } from '@/i18n';
 
 export default function PlannerSettingsScreen() {
   const screen = usePlannerSettingsScreen();
-  const theme = useTheme();
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-    >
-      <FormSection title={t('ui.decoModel')}>
-        <OptionField
-          options={DECO_MODE_OPTIONS}
-          value={screen.planner.decoMode}
-          onChange={screen.setDecoMode}
-        />
-      </FormSection>
+    <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+      <Form>
+        <Section title={t('ui.decoModel')}>
+          <Picker
+            label={t('ui.model')}
+            selection={screen.planner.decoMode}
+            onSelectionChange={(value: number) => screen.setDecoMode(value as PlanDecoMode)}
+            modifiers={[pickerStyle('segmented')]}
+          >
+            {DECO_MODE_OPTIONS.map((option) => (
+              <Text key={option.value} modifiers={[tag(option.value)]}>
+                {option.label}
+              </Text>
+            ))}
+          </Picker>
+        </Section>
 
-      {screen.sections.map((section) => (
-        <FormSection key={section.title} title={section.title} footer={section.footer}>
-          {section.settings.map((setting) =>
-            setting.kind === 'toggle' ? (
-              <View key={setting.key} style={styles.row}>
-                <Text style={[styles.label, { color: theme.text }]}>{setting.label}</Text>
-                <Switch
-                  accessibilityLabel={setting.label}
-                  value={screen.toggleValue(setting)}
-                  onValueChange={(value) => screen.setToggle(setting, value)}
+        {screen.sections.map((section) => (
+          <Section
+            key={section.title}
+            title={section.title}
+            footer={section.footer ? <Text>{section.footer}</Text> : undefined}
+          >
+            {section.settings.map((setting) =>
+              setting.kind === 'toggle' ? (
+                <Toggle
+                  key={setting.key}
+                  label={setting.label}
+                  isOn={screen.toggleValue(setting)}
+                  onIsOnChange={(value) => screen.setToggle(setting, value)}
                 />
-              </View>
-            ) : (
-              <StepperRow
-                key={setting.key}
-                label={screen.stepperLabel(setting)}
-                value={screen.stepperValue(setting)}
-                {...screen.stepperRange(setting)}
-                onChange={(value) => screen.setStepper(setting, value)}
-              />
-            ),
-          )}
-        </FormSection>
-      ))}
+              ) : (
+                <Stepper
+                  key={setting.key}
+                  label={screen.stepperLabel(setting)}
+                  value={screen.stepperValue(setting)}
+                  {...screen.stepperRange(setting)}
+                  onValueChange={(value) => screen.setStepper(setting, value)}
+                />
+              ),
+            )}
+          </Section>
+        ))}
 
-      <FormSection title={t('ui.altitude')}>
-        <StepperRow
-          label={screen.altitudeLabel}
-          value={screen.altitude}
-          {...screen.altitudeRange}
-          onChange={screen.setAltitude}
-        />
-        <StepperRow
-          label={`${t('toolsScreen.surfacePressure')}  ${screen.planner.surfacePressureMbar} mbar`}
-          value={screen.planner.surfacePressureMbar}
-          min={689}
-          max={1100}
-          step={1}
-          onChange={screen.setSurfacePressure}
-        />
-      </FormSection>
+        <Section title={t('ui.altitude')}>
+          <Stepper
+            label={screen.altitudeLabel}
+            value={screen.altitude}
+            {...screen.altitudeRange}
+            onValueChange={screen.setAltitude}
+          />
+          <Stepper
+            label={`${t('toolsScreen.surfacePressure')}  ${screen.planner.surfacePressureMbar} mbar`}
+            value={screen.planner.surfacePressureMbar}
+            min={689}
+            max={1100}
+            step={1}
+            onValueChange={screen.setSurfacePressure}
+          />
+        </Section>
 
-      <FormSection>
-        <FormButtonRow label={t('ui.restoreDefaults')} destructive onPress={screen.restore} />
-      </FormSection>
-    </ScrollView>
+        <Section>
+          <Button label={t('ui.restoreDefaults')} role="destructive" onPress={screen.restore} />
+        </Section>
+      </Form>
+    </Host>
   );
 }
-
-const styles = StyleSheet.create({
-  content: { padding: Spacing.three, paddingBottom: Spacing.six, gap: Spacing.four },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  label: { flexShrink: 1, fontSize: 17 },
-});

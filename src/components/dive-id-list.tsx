@@ -1,12 +1,11 @@
 // AI-generated (Claude)
-// A plain list of dives, portable variant. iOS draws a SwiftUI List instead, see
-// dive-id-list.ios.tsx.
-import { FlatList, StyleSheet, View } from 'react-native';
+// A plain list of dives, iOS variant: a SwiftUI List of the rows the dive list has.
+import { Button, Host, List } from '@expo/ui/swift-ui';
+import { accessibilityLabel, listStyle } from '@expo/ui/swift-ui/modifiers';
 
-import { DIVE_ROW_SEPARATOR_INSET, DiveRowView } from '@/components/dive-row';
-import { useTheme } from '@/hooks/use-theme';
-import type { DiveSummary, Units } from '@/models';
+import { DiveRowContent } from '@/components/dive-row-swift';
 import { toDiveRow } from '@/models/dive-list';
+import type { DiveSummary, Units } from '@/models';
 
 export type DiveIdListProps = {
   dives: DiveSummary[];
@@ -14,26 +13,24 @@ export type DiveIdListProps = {
   onSelect: (id: number) => void;
 };
 
+
 export function DiveIdList({ dives, units, onSelect }: DiveIdListProps) {
-  const theme = useTheme();
   return (
-    <FlatList
-      style={{ backgroundColor: theme.background }}
-      contentInsetAdjustmentBehavior="automatic"
-      data={dives}
-      keyExtractor={(dive) => String(dive.id)}
-      renderItem={({ item }) => (
-        <DiveRowView row={toDiveRow(item, units)} onPress={() => onSelect(item.id)} />
-      )}
-      ItemSeparatorComponent={() => (
-        <View
-          style={{
-            height: StyleSheet.hairlineWidth,
-            marginLeft: DIVE_ROW_SEPARATOR_INSET,
-            backgroundColor: theme.separator,
+    <Host style={{ flex: 1 }}>
+      <List modifiers={[listStyle('plain')]}>
+        <List.ForEach data={dives} keyExtractor={(dive) => String(dive.id)} estimatedItemSize={72}>
+          {({ item: dive }) => {
+            const row = toDiveRow(dive, units);
+            return (
+              <Button
+                onPress={() => onSelect(dive.id)}
+                modifiers={[accessibilityLabel(row.accessibilityLabel)]}>
+                <DiveRowContent row={row} />
+              </Button>
+            );
           }}
-        />
-      )}
-    />
+        </List.ForEach>
+      </List>
+    </Host>
   );
 }

@@ -54,9 +54,9 @@ export function writeLargeLog(
           open
             .replace(/\bnumber='[^']*'/, `number='${index + 1}'`)
             .replace(/\bdate='[^']*'/, `date='${date}'`)
-            .replace(/\btime='[^']*'/, `time='${time}'`)
+            .replace(/\btime='[^']*'/, `time='${time}'`),
         )
-        .concat('\n')
+        .concat('\n'),
     );
   }
   parts.push('</dives>\n</divelog>\n');

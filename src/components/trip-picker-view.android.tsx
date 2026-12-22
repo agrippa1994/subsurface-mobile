@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// The trip picker's list on Android, in Compose. The portable variant is
+// The trip picker's list on Android, in Compose. The iOS variant is
 // trip-picker-view.tsx; both read the same presentation model.
 import { M3ActionRow, M3Footnote, M3Screen, M3Section } from '@/components/material/list';
 import { emptyPickerText, tripSubtitle, tripTitle } from '@/models/trips';

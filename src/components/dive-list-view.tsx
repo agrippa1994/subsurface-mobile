@@ -1,36 +1,66 @@
 // AI-generated (Claude)
-// The dive list, portable fallback (web). Android has dive-list-view.android.tsx.
+// The dive list, iOS variant: a real SwiftUI List, one Section per trip.
 //
-// iOS renders a real SwiftUI List instead - see dive-list-view.ios.tsx. Both
-// variants take the same props and read the same presentation model, so the
-// grouping and the formatting cannot diverge between platforms. There is no
-// swipe here; a long press offers what the iOS swipe actions and context menu
-// do, merging included, and a trip's section header leads to the trip.
+// Every row leads with the dive number in a fixed-width badge, so the numbers
+// line up down the list and never get truncated away with a long site name.
+// Depth and duration sit stacked on the trailing edge for the same reason.
 //
-// The row itself is DiveRowView (dive-row.tsx), which matches the iOS row: the
-// dive number in a fixed-width badge, depth over duration at the end.
-import { useEffect, useState, type ReactNode } from 'react';
+// Rows are Buttons in the List's default style rather than tap gestures, so
+// the whole cell is the tap target and they get the system's row highlight and
+// accessibility behaviour for free. That style tints its label with the
+// accent colour, so the row content sets the system label colour. Swiping a
+// row from the trailing edge offers Delete; the screen confirms before anything
+// is removed, so the button has no destructive role - that role makes SwiftUI
+// animate the row away before the user has answered. Swiping from the leading
+// edge, or a long press, offers the trip actions, and a trip's section header
+// leads to the trip. A long press also offers a merge with a neighbouring dive,
+// when the core would do one; the screen confirms first. Everything shown comes from the presentation model in src/models/dive-list.ts - no formatting
+// decisions are made here.
+//
+// Only what is near the visible part exists, so a log of thousands of dives costs what a
+// screenful does: List.ForEach recycles the rows of a section, so a row must keep no
+// state, and sections are mounted as the list is scrolled towards them.
+//
+// The loading skeleton is the same List drawn over stand-in rows with SwiftUI's
+// placeholder redaction, so it has the exact shape of the list it stands for.
 import {
-  Alert,
-  type AlertButton,
-  Animated,
-  Pressable,
-  SectionList,
-  StyleSheet,
+  Button,
+  ContextMenu,
+  Divider,
+  Host,
+  HStack,
+  Image,
+  List,
+  Section,
+  SwipeActions,
   Text,
-  View,
-  type TextStyle,
-} from 'react-native';
+  VStack,
+} from '@expo/ui/swift-ui';
+import {
+  accessibilityAddTraits,
+  accessibilityHidden,
+  accessibilityHint,
+  accessibilityLabel,
+  buttonStyle,
+  disabled,
+  font,
+  foregroundStyle,
+  listRowBackground,
+  listStyle,
+  onAppear,
+  redacted,
+  tint,
+} from '@expo/ui/swift-ui/modifiers';
+import { useState, type ComponentProps , ReactNode } from 'react';
+import { PlatformColor } from 'react-native';
 
-import { DiveRowView, diveRowStyles, diveRowTextStyles } from '@/components/dive-row';
-import { SymbolView } from '@/components/symbol';
-import { Spacing } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
-import type { DiveSummary, Units } from '@/models';
-import { diveRowTitle, sectionSubtitle, skeletonRows, toDiveRow, type DiveTripSection } from '@/models/dive-list';
+import { DiveRowContent } from '@/components/dive-row-swift';
+import type { DiveSummary , Units } from '@/models';
+import { sectionSubtitle, skeletonRows, toDiveRow } from '@/models/dive-list';
+import { t } from '@/i18n';
+import type { DiveTripSection } from '@/models/dive-list';
 import type { MergeAction } from '@/models/dive-merge';
 import type { TripAction } from '@/models/trips';
-import { t } from '@/i18n';
 
 export type DiveListViewProps = {
   sections: DiveTripSection[];
@@ -64,6 +94,48 @@ export type DiveListViewProps = {
   header?: ReactNode;
 };
 
+const ACCENT = '#007AFF';
+const DESTRUCTIVE = '#FF3B30';
+const OPEN_ROW = '#007AFF33';
+const LABEL = PlatformColor('label');
+/** What a row without stars measures; only sizes rows not yet drawn. */
+const ROW_HEIGHT = 72;
+/**
+ * Rows drawn ahead of the visible ones. Every section keeps this many ready, on
+ * screen or not, and a log can have hundreds of trips: the default of 10 would
+ * draw most of such a log at once.
+ */
+const OVERSCAN = 3;
+/**
+ * Sections mounted at first, and with each step further down. List.ForEach saves the
+ * rows of a long section, not those of hundreds of short ones.
+ */
+const SECTION_PAGE = 20;
+const diveKey = (dive: DiveSummary) => String(dive.id);
+const SECONDARY = { type: 'hierarchical', style: 'secondary' } as const;
+
+function SectionHeader({
+  title,
+  subtitle,
+  chevron = false,
+  modifiers,
+}: {
+  title: string;
+  subtitle: string;
+  chevron?: boolean;
+  modifiers?: ComponentProps<typeof VStack>['modifiers'];
+}) {
+  return (
+    <VStack spacing={2} alignment="leading" modifiers={modifiers}>
+      <HStack spacing={4} modifiers={[foregroundStyle(LABEL)]}>
+        <Text modifiers={[font({ textStyle: 'headline' })]}>{title}</Text>
+        {chevron ? <Image systemName="chevron.right" size={12} color="#8E8E93" /> : null}
+      </HStack>
+      <Text modifiers={[font({ textStyle: 'caption' }), foregroundStyle(SECONDARY)]}>{subtitle}</Text>
+    </VStack>
+  );
+}
+
 export function DiveListView({
   sections,
   units,
@@ -81,200 +153,182 @@ export function DiveListView({
   openDiveId,
   header,
 }: DiveListViewProps) {
-  const theme = useTheme();
-  // SectionList wants the rows under `data`; the presentation model calls them
-  // `dives` because that is what they are everywhere else.
-  const listSections = sections.map((section) => ({ ...section, data: section.dives }));
+  const inSidebar = openDiveId !== undefined;
+  const [mounted, setMounted] = useState(SECTION_PAGE);
+  // On each header of the last half page rather than one: a fast scroll skips some.
+  const mountMore = (index: number) =>
+    index >= mounted - SECTION_PAGE / 2 && mounted < sections.length
+      ? [onAppear(() => setMounted(mounted + SECTION_PAGE))]
+      : [];
 
-  return (
-    <SectionList<DiveSummary, DiveTripSection>
-      sections={listSections}
-      keyExtractor={(dive) => String(dive.id)}
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      ListHeaderComponent={
-        resultsText ? (
-          <Text
-            accessibilityLiveRegion="polite"
-            style={[styles.results, { color: theme.textSecondary }]}>
-            {resultsText}
-          </Text>
-        ) : header ? (
-          <>{header}</>
-        ) : undefined
-      }
-      renderSectionHeader={({ section }) => {
-        const opensTrip = section.tripId !== 0 && !selectedIds;
-        return (
-          <Pressable
-            disabled={!opensTrip}
-            accessibilityRole={opensTrip ? 'button' : 'header'}
-            accessibilityHint={opensTrip ? t('diveList.opensTrip') : undefined}
-            onPress={() => onOpenTrip(section.tripId)}
-            style={[styles.sectionHeader, { backgroundColor: theme.backgroundElement }]}>
-            <View style={styles.sectionTitleRow}>
-              <Text style={[styles.sectionTitle, { color: theme.text }]}>{section.title}</Text>
-              {opensTrip ? (
-                <SymbolView name="chevron.right" size={13} tintColor={theme.textSecondary} />
-              ) : null}
-            </View>
-            <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
-              {sectionSubtitle(section)}
-            </Text>
-          </Pressable>
-        );
-      }}
-      renderItem={({ item }) => (
-        <DiveRowView
-          row={toDiveRow(item, units)}
-          selected={selectedIds ? selectedIds.has(item.id) : undefined}
-          open={item.id === openDiveId}
-          onPress={() => (selectedIds ? onToggleDive(item.id) : onSelectDive(item.id))}
-          onLongPress={
-            selectedIds
-              ? undefined
-              : () => {
-                  // Android shows three buttons at most, so the trip actions go
-                  // through the picker, which offers them all.
-                  const pick =
-                    tripActions(item).find((action) => action.kind === 'pick') ?? null;
-                  const trip: AlertButton = {
-                    text: t('ui.trip'),
-                    onPress: () => (pick ? onTripAction(item, pick) : undefined),
-                  };
-                  const select: AlertButton = {
-                    text: t('ui.select'),
-                    onPress: () => onStartSelecting(item.id),
-                  };
-                  const remove: AlertButton = {
-                    text: t('ui.delete'),
-                    style: 'destructive',
-                    onPress: () => onDeleteDive(item),
-                  };
-                  const merges = mergeActions(item);
-                  if (merges.length === 0) {
-                    Alert.alert(diveRowTitle(item), undefined, [trip, select, remove]);
-                    return;
-                  }
-                  // No room for a fourth button: the rest moves one step further.
-                  Alert.alert(diveRowTitle(item), undefined, [
-                    trip,
-                    {
-                      text: t('ui.merge'),
-                      onPress: () =>
-                        merges.length === 1
-                          ? onMergeAction(item, merges[0])
-                          : Alert.alert(t('diveList.mergeWith'), undefined, [
-                              { text: t('ui.cancel'), style: 'cancel' },
-                              ...merges.map((action) => ({
-                                text: action.kind === 'next' ? t('diveList.nextDive') : t('diveList.previousDive'),
-                                onPress: () => onMergeAction(item, action),
-                              })),
-                            ]),
-                    },
-                    {
-                      text: t('ui.more'),
-                      onPress: () =>
-                        Alert.alert(diveRowTitle(item), undefined, [
-                          { text: t('ui.cancel'), style: 'cancel' },
-                          select,
-                          remove,
-                        ]),
-                    },
-                  ]);
-                }
-          }
-        />
-      )}
-    />
-  );
-}
-
-/** Shown while the logbook is still being read: grey bars shaped like rows, pulsing. */
-export function DiveListSkeleton() {
-  const theme = useTheme();
-  const [pulse] = useState(() => new Animated.Value(1));
-
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 0.4, duration: 800, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 1, duration: 800, useNativeDriver: true }),
-      ]),
+  const renderDive = ({ item: dive }: { item: DiveSummary }) => {
+    const row = toDiveRow(dive, units);
+    if (selectedIds) {
+      const selected = selectedIds.has(dive.id);
+      return (
+        <Button
+          onPress={() => onToggleDive(dive.id)}
+          modifiers={[
+            accessibilityLabel(row.accessibilityLabel),
+            ...(selected ? [accessibilityAddTraits(['isSelected'])] : []),
+          ]}>
+          <DiveRowContent row={row} selected={selected} />
+        </Button>
+      );
+    }
+    const actions = tripActions(dive);
+    const merges = mergeActions(dive);
+    const swipe = actions.find((action) => action.kind === 'remove') ??
+      actions.find((action) => action.kind === 'pick');
+    return (
+      <SwipeActions>
+        <ContextMenu>
+          <ContextMenu.Items>
+            {actions.map((action) => (
+              <Button
+                key={`${action.kind}-${action.label}`}
+                label={`${action.label}${action.kind === 'pick' ? '...' : ''}`}
+                systemImage={action.symbol}
+                onPress={() => onTripAction(dive, action)}
+              />
+            ))}
+            {merges.length > 0 ? <Divider /> : null}
+            {merges.map((action) => (
+              <Button
+                key={action.kind}
+                label={action.label}
+                systemImage={action.symbol}
+                onPress={() => onMergeAction(dive, action)}
+              />
+            ))}
+            <Divider />
+            <Button
+              label={t('ui.select')}
+              systemImage="checkmark.circle"
+              onPress={() => onStartSelecting(dive.id)}
+            />
+            <Button
+              label={t('ui.delete')}
+              systemImage="trash"
+              role="destructive"
+              onPress={() => onDeleteDive(dive)}
+            />
+          </ContextMenu.Items>
+          <ContextMenu.Trigger>
+            <Button
+              onPress={() => onSelectDive(row.id)}
+              modifiers={[
+                // The row's own texts are shorthand (a bare "12", a run of
+                // star images, "20.1 m" over "42:15"); VoiceOver reads the
+                // sentence from the presentation model instead.
+                accessibilityLabel(row.accessibilityLabel),
+                ...(row.id === openDiveId
+                  ? [listRowBackground(OPEN_ROW), accessibilityAddTraits(['isSelected'])]
+                  : []),
+              ]}>
+              <DiveRowContent row={row} chevron={!inSidebar} />
+            </Button>
+          </ContextMenu.Trigger>
+        </ContextMenu>
+        {swipe ? (
+          <SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
+            <Button
+              label={swipe.kind === 'remove' ? t('ui.remove') : t('trips.action.add')}
+              systemImage={swipe.symbol}
+              onPress={() => onTripAction(dive, swipe)}
+              modifiers={[tint(ACCENT)]}
+            />
+          </SwipeActions.Actions>
+        ) : null}
+        <SwipeActions.Actions edge="trailing">
+          <Button
+            label={t('ui.delete')}
+            systemImage="trash"
+            onPress={() => onDeleteDive(dive)}
+            modifiers={[tint(DESTRUCTIVE)]}
+          />
+        </SwipeActions.Actions>
+      </SwipeActions>
     );
-    loop.start();
-    return () => loop.stop();
-  }, [pulse]);
-
-  // Each bar is the real row's text, drawn invisible over a grey fill: it gets
-  // the exact line height of what replaces it, so nothing moves on load.
-  const bar = (style: TextStyle, text: string, align: 'flex-start' | 'flex-end' = 'flex-start') => (
-    <Text
-      style={[
-        style,
-        styles.bar,
-        { alignSelf: align, color: 'transparent', backgroundColor: theme.backgroundSelected },
-      ]}>
-      {text}
-    </Text>
-  );
+  };
 
   return (
-    <Animated.View
-      accessible
-      accessibilityLabel={t('ui.loadingDives')}
-      style={[styles.skeleton, { backgroundColor: theme.background, opacity: pulse }]}>
-      <View style={styles.sectionHeader}>
-        {bar(styles.sectionTitle, 'Trip location')}
-        {bar(styles.sectionSubtitle, '8 dives - 12 Mar 2024')}
-      </View>
-      {skeletonRows().map((row) => (
-        <View key={row.id} style={diveRowStyles.row}>
-          <View style={[diveRowStyles.badge, { backgroundColor: theme.backgroundSelected }]} />
-          <View style={diveRowStyles.main}>
-            {bar(diveRowTextStyles.title, row.title)}
-            {bar(diveRowTextStyles.subtitle, row.subtitle)}
-          </View>
-          <View style={diveRowStyles.trailing}>
-            {bar(diveRowTextStyles.depth, row.depthText, 'flex-end')}
-            {bar(diveRowTextStyles.duration, row.durationText, 'flex-end')}
-          </View>
-        </View>
-      ))}
-    </Animated.View>
+    <Host style={{ flex: 1 }}>
+      <List modifiers={[listStyle('insetGrouped')]}>
+        {resultsText ? null : header}
+        {resultsText ? (
+          <Section
+            header={
+              <Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(SECONDARY)]}>
+                {resultsText}
+              </Text>
+            }>
+            {null}
+          </Section>
+        ) : null}
+        {sections.slice(0, mounted).map((section, index) => (
+          <Section
+            key={section.key}
+            header={
+              // While selecting, the list is about marking dives: a header that
+              // navigated away would drop the selection.
+              section.tripId !== 0 && !selectedIds ? (
+                <Button
+                  onPress={() => onOpenTrip(section.tripId)}
+                  modifiers={[
+                    buttonStyle('plain'),
+                    accessibilityLabel(`${section.title}, ${sectionSubtitle(section)}`),
+                    accessibilityHint(t('diveList.opensTrip')),
+                    ...mountMore(index),
+                  ]}>
+                  <SectionHeader
+                    title={section.title}
+                    subtitle={sectionSubtitle(section)}
+                    chevron
+                  />
+                </Button>
+              ) : (
+                <SectionHeader
+                  title={section.title}
+                  subtitle={sectionSubtitle(section)}
+                  modifiers={mountMore(index)}
+                />
+              )
+            }>
+            <List.ForEach
+              data={section.dives}
+              keyExtractor={diveKey}
+              overscanCount={OVERSCAN}
+              estimatedItemSize={ROW_HEIGHT}>
+              {renderDive}
+            </List.ForEach>
+          </Section>
+        ))}
+      </List>
+    </Host>
   );
 }
 
-const styles = StyleSheet.create({
-  skeleton: {
-    flex: 1,
-  },
-  bar: {
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  content: {
-    paddingBottom: Spacing.six,
-  },
-  results: {
-    fontSize: 13,
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-  },
-  sectionHeader: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-  },
-  sectionTitleRow: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: Spacing.one,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  sectionSubtitle: {
-    fontSize: 13,
-  },
-});
+/** Shown while the logbook is still being read. */
+export function DiveListSkeleton() {
+  const rows = skeletonRows();
+  return (
+    <Host style={{ flex: 1 }}>
+      <List
+        modifiers={[
+          listStyle('insetGrouped'),
+          redacted('placeholder'),
+          disabled(true),
+          accessibilityLabel(t('ui.loadingDives')),
+        ]}>
+        <Section header={<SectionHeader title={t('ui.tripLocation')} subtitle="8 dives - 12 Mar 2024" />}>
+          {rows.map((row) => (
+            <VStack key={row.id} modifiers={[accessibilityHidden(true)]}>
+              <DiveRowContent row={row} />
+            </VStack>
+          ))}
+        </Section>
+      </List>
+    </Host>
+  );
+}

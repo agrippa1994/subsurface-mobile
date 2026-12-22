@@ -228,6 +228,23 @@ describe('a download', () => {
     expect((await host.call<DownloadStatus>('dcDownloadStatus')).diveCount).toBe(0);
   });
 
+  it('saves what the computer sent last, though the dives were declined', async () => {
+    const host = await open();
+    const { id } = await host.addDive({ when: 1772359200, durationSec: 2700, maxDepthMm: 24000 });
+    const path = join(tempDir('ssrf-dc-save-'), 'log.ssrf');
+    const save = async () => {
+      await host.saveToXML(path);
+      return readFileSync(path, 'utf8');
+    };
+    expect(await save()).not.toContain('<fingerprint ');
+    await download(host);
+    await host.call('dcDownloadDiscard');
+    // No edit since: the save cannot take the text of the last one for the log's.
+    expect(await save()).toContain('<fingerprint ');
+    await host.updateDive(id, { rating: 2 });
+    expect(await save()).toContain('<fingerprint ');
+  });
+
   it('refuses to start a second one', async () => {
     const host = await open();
     await host.call('sim.configure', { responseDelayMs: 20 });
@@ -271,7 +288,7 @@ describe('undoing a download', () => {
     const host = await open();
     const first = await download(host);
     await host.call('dcDownloadAccept', { indices: first.dives.map((d) => d.index) });
-    const state = await host.historyState();
+    const state = await host.getHistoryState();
     expect(state.undo).toMatchObject({ kind: 'dcDownloadAccept', divesBefore: 0, divesAfter: 3 });
 
     await host.undo();

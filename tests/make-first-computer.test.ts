@@ -78,7 +78,7 @@ describe('makeFirstDiveComputer', () => {
   it('undoes to the file before it and redoes to the file after it', async () => {
     const before = readFileSync(await saved(), 'utf8');
     await host.makeFirstDiveComputer(dive.id, 2);
-    const state = await host.historyState();
+    const state = await host.getHistoryState();
     expect(state.undo?.kind).toBe('makeFirstDiveComputer');
     expect(state.undo?.computerModel).toBe('Shearwater Petrel');
     expect(changeTitle(state.undo!)).toBe('Change First Computer of Dive 224');
@@ -98,19 +98,19 @@ describe('makeFirstDiveComputer', () => {
 
   it('changes nothing for the computer that is already first', async () => {
     const before = readFileSync(await saved(), 'utf8');
-    const depth = (await host.historyState()).undoDepth;
+    const depth = (await host.getHistoryState()).undoDepth;
     const result = await host.makeFirstDiveComputer(dive.id, 0);
     expect(result.id).toBe(dive.id);
     expect(computerLabels(result.dcs)).toEqual(ORIGINAL);
-    expect((await host.historyState()).undoDepth).toBe(depth);
+    expect((await host.getHistoryState()).undoDepth).toBe(depth);
     expect(readFileSync(await saved(), 'utf8')).toBe(before);
   });
 
   it('rejects a computer out of range', async () => {
-    const depth = (await host.historyState()).undoDepth;
+    const depth = (await host.getHistoryState()).undoDepth;
     await expect(host.makeFirstDiveComputer(dive.id, 3)).rejects.toThrow(/out of range/);
     await expect(host.makeFirstDiveComputer(dive.id, -1)).rejects.toThrow(/out of range/);
-    expect((await host.historyState()).undoDepth).toBe(depth);
+    expect((await host.getHistoryState()).undoDepth).toBe(depth);
     expect(computerLabels((await host.getDive(dive.id)).dcs)).toEqual(ORIGINAL);
   });
 

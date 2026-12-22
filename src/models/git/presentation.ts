@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Wording for the git sync: what a sync did, why it failed, where things stand.
 
-import type { SyncResult } from '@/lib/git/sync';
+import type { SyncResult } from '@/models/git/sync-plan';
 import { shortId } from './sync-plan';
 import { t } from '@/i18n';
 

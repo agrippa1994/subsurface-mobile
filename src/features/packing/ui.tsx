@@ -2,7 +2,7 @@ import { Text, TextInput, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SymbolView } from '@/components/symbol';
 import { useTheme } from '@/hooks/use-theme';
-import type { Packing } from '@/lib/packing';
+import type { Packing } from '@/models/packing';
 import type words from '@/i18n/locales/en/tools';
 import { t } from '@/i18n';
 import type { EditorTarget } from './destination';

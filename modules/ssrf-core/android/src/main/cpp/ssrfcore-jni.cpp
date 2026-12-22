@@ -13,7 +13,6 @@
 #include "bindings/api.h"
 #include "bindings/download.h"
 #include "bindings/gatt-driver.h"
-#include "ssrfcore.h"
 
 namespace {
 
@@ -330,29 +329,4 @@ Java_expo_modules_ssrfcore_SsrfCoreModule_nativeCall(JNIEnv *env, jclass, jstrin
 {
 	// The reply is always a JSON envelope; ssrf::call never throws.
 	return from_utf8(env, ssrf::call(to_utf8(env, method), to_utf8(env, argsJson)));
-}
-
-extern "C" JNIEXPORT jint JNICALL
-Java_expo_modules_ssrfcore_SsrfCoreModule_nativeAdd(JNIEnv *, jclass, jint a, jint b)
-{
-	return ssrf::add(a, b);
-}
-
-extern "C" JNIEXPORT jstring JNICALL
-Java_expo_modules_ssrfcore_SsrfCoreModule_nativeSmokeSerializeMinimalLog(JNIEnv *env, jclass)
-{
-	std::string xml = ssrf::smoke_serialize_minimal_log();
-	if (xml.empty())
-		return nullptr;
-	return from_utf8(env, xml);
-}
-
-extern "C" JNIEXPORT jint JNICALL
-Java_expo_modules_ssrfcore_SsrfCoreModule_nativeSmokeCountDivesInFile(JNIEnv *env, jclass, jstring path)
-{
-	std::string error;
-	int dives = ssrf::smoke_count_dives_in_file(to_utf8(env, path), error);
-	if (dives < 0)
-		__android_log_print(ANDROID_LOG_WARN, "ssrf-core", "%s", error.c_str());
-	return dives;
 }

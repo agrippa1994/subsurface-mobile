@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// The builder's fields, shared by the SwiftUI form and the portable one.
+// The builder's fields, shared by the SwiftUI form and the Compose one.
 //
 // Every option offered here comes out of StatsState::getUIState(), through `options`,
 // so a combination the desktop would refuse cannot be asked for: there is no error for

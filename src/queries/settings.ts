@@ -207,11 +207,7 @@ function applyDefaultCylinder(name: string): void {
   } catch {
     // A type the core no longer knows (an older table) leaves none set: the
     // same as choosing none, and new dives start blank rather than failing.
-    try {
-      configurePreferences({ defaultCylinder: '' });
-    } catch {
-      // No native module (web).
-    }
+    configurePreferences({ defaultCylinder: '' });
   }
 }
 

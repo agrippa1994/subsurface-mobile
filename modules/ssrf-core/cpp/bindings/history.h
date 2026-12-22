@@ -7,8 +7,10 @@
 #pragma once
 
 #include <functional>
+#include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "marshal.h"
 
@@ -22,9 +24,10 @@ using history_dispatch = std::function<json(const std::string &method, const jso
 // by then.
 json history_run(const std::string &method, const json &args, const history_dispatch &dispatch);
 
-// The exact XML of the state an undo or redo just restored, until the log next
-// changes: what a save writes then, so that an undo gives back the very file.
-std::optional<std::string> history_restored_xml();
+// The text a save has to write, in parts, when the history holds it; empty when the log
+// has to be serialized. After an undo or redo that is the exact text of the restored
+// state, until the log next changes, so that an undo gives back the very file.
+std::vector<std::shared_ptr<const std::string>> history_log_text();
 
 // The history's state if the call just made changed it, for the reply's envelope:
 // every path that changes the log then updates the screens without saying so.

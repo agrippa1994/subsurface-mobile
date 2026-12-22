@@ -27,7 +27,7 @@ import { GearAction } from '@/features/equipment/action';
 import { showError } from '@/features/equipment/ui';
 import { queryKeys } from '@/lib/query-keys';
 import { savePacking, type EquipmentBook } from '@/lib/logbook-file';
-import { applyPacking, copyList, changeList, paste, propose, type Packing } from '@/lib/packing';
+import { applyPacking, copyList, changeList, paste, propose, type Packing } from '@/models/packing';
 import { tr, usePackingUi } from './ui';
 import { SourcePicker, type Source } from './picker';
 import type { EditorTarget } from './destination';

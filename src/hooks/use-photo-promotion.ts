@@ -9,7 +9,7 @@ import { photos } from '@/lib/dive-photos';
 import { persistTarget, schedulePersist } from '@/lib/logbook-persist';
 import { queryKeys } from '@/lib/query-keys';
 import { photoPromotions } from '@/models/dive-photos';
-import type { Logbook } from '@/queries/logbook';
+import type { Logbook } from '@/lib/logbook-load';
 
 export function usePhotoPromotion(loadedAt: number | null) {
   const client = useQueryClient();

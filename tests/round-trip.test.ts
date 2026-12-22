@@ -161,7 +161,7 @@ describe('mutations survive a round trip', () => {
     await host.loadFromXML(fixture('test29.xml'));
     const [summary] = await host.listDives();
 
-    const { uuid } = await host.upsertDiveSite({
+    const uuid = await host.upsertDiveSite({
       name: 'Round trip test site',
       latUdeg: 12488540,
       lonUdeg: -61491340,

@@ -8,8 +8,8 @@ import type {
   StatsFilter,
   StatsSummary,
 } from '../index';
-import type { Equipment, Configuration } from '@/lib/portable';
-import type { Packing } from '@/lib/packing';
+import type { Equipment, Configuration } from '@/models/portable';
+import type { Packing } from '@/models/packing';
 import type { Json } from './format';
 import { inputSchema, parseArgs, ToolArgumentError, type Args, type Params } from './args';
 

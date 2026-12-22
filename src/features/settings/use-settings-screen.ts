@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Everything the Settings screen does, minus the rendering, so the iOS and the
-// portable variant of the screen cannot drift apart.
+// Android variant of the screen cannot drift apart.
 
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
@@ -87,13 +87,7 @@ export function useSettingsScreen(): SettingsScreen {
   const defaultCylinderName = useDefaultCylinderName();
   const setDefaultCylinder = useSetDefaultCylinder();
   const defaultCylinder = useMemo(() => {
-    let tanks: { name: string; sizeMl: number; workingPressureMbar: number }[] = [];
-    try {
-      tanks = plannerOptions().tanks;
-    } catch {
-      // No native module (web): only None.
-    }
-    const options = defaultCylinderOptions(tanks, units);
+    const options = defaultCylinderOptions(plannerOptions().tanks, units);
     return {
       value: defaultCylinderName,
       options,

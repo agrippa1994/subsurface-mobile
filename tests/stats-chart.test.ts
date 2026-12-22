@@ -670,9 +670,9 @@ describe('the filter', () => {
 
 describe('around it', () => {
   it('reads: leaves the undo history alone', async () => {
-    const before = await host.historyState();
+    const before = await host.getHistoryState();
     await host.statsChart({ config: { var1: 'Dive mode' } });
-    expect(await host.historyState()).toEqual(before);
+    expect(await host.getHistoryState()).toEqual(before);
   });
 
   it('follows the log after a change', async () => {

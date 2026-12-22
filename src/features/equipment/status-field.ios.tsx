@@ -1,7 +1,7 @@
 import { Host, HStack, Picker, Spacer, Text } from '@expo/ui/swift-ui';
 import { pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 import { t } from '@/i18n';
-import type { Status } from '@/lib/portable';
+import type { Status } from '@/models/portable';
 
 export function StatusField({
   value,

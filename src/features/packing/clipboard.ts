@@ -1,4 +1,4 @@
-import { paste } from '@/lib/packing';
+import { paste } from '@/models/packing';
 
 /** Native paste permission may resolve after more typing. Never capture editor state here. */
 export async function appendClipboard(

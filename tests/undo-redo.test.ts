@@ -35,9 +35,9 @@ describe('undo and redo', () => {
     change: () => Promise<unknown>,
   ): Promise<{ undone: HistoryStepResult; redone: HistoryStepResult }> {
     const before = await saved();
-    const depth = (await host.historyState()).undoDepth;
+    const depth = (await host.getHistoryState()).undoDepth;
     await change();
-    const state = await host.historyState();
+    const state = await host.getHistoryState();
     expect(state.undo?.kind).toBe(kind);
     expect(state.undoDepth).toBe(depth + 1);
     const after = await saved();
@@ -76,7 +76,7 @@ describe('undo and redo', () => {
     const before = await saved();
     await expect(host.call('bulkEdit', { rows: [...rows, rows[0]] })).rejects.toThrow();
     expect(await saved()).toBe(before);
-    expect((await host.historyState()).undoDepth).toBe(0);
+    expect((await host.getHistoryState()).undoDepth).toBe(0);
     await expectReversible('bulkEdit', () => host.call('bulkEdit', { rows }));
   });
 
@@ -98,17 +98,17 @@ describe('undo and redo', () => {
       await expect(host.updateDives(rows)).rejects.toThrow();
     }
     expect(await saved()).toBe(before);
-    expect((await host.historyState()).undoDepth).toBe(0);
+    expect((await host.getHistoryState()).undoDepth).toBe(0);
 
     const rows = [c, a, b].map((dive) => ({ id: dive.id, patch: { notes: 'batch' } }));
     await expectReversible('bulkEdit', async () => {
       expect((await host.updateDives(rows)).map((dive) => dive.id)).toEqual([c.id, a.id, b.id]);
     });
-    expect((await host.historyState()).redo?.diveCount).toBe(3);
+    expect((await host.getHistoryState()).redo?.diveCount).toBe(3);
     await expectReversible('updateDive', () =>
       host.updateDives([{ id: a.id, patch: { notes: 'one' } }]),
     );
-    expect((await host.historyState()).redo?.diveNumber).toBe(a.number);
+    expect((await host.getHistoryState()).redo?.diveNumber).toBe(a.number);
   });
 
   it('gives what single edits give, a date that reorders the log included', async () => {
@@ -147,7 +147,7 @@ describe('undo and redo', () => {
       ).rejects.toThrow();
     }
     expect(await saved()).toBe(before);
-    expect((await host.historyState()).undoDepth).toBe(0);
+    expect((await host.getHistoryState()).undoDepth).toBe(0);
   });
 
   it('moves sites, preserves computer samples and media, and restores a mixed edit', async () => {
@@ -161,7 +161,7 @@ describe('undo and redo', () => {
     const unknown = 'gear:12345678-1234-4123-a123-123456789bbb';
     const picture = { filename: photoURI({ local: 'mixed' }), offsetSec: 21 };
     await host.updateDive(d.id, {
-      siteUuid: old.uuid,
+      siteUuid: old,
       tags: [unknown, 'Reef'],
       media: { add: [picture] },
     });
@@ -170,7 +170,7 @@ describe('undo and redo', () => {
       id: before.id,
       before,
       patch: {
-        siteUuid: next.uuid,
+        siteUuid: next,
         when: before.when + 120,
         number: 900 + i,
         addGear: [id],
@@ -220,7 +220,7 @@ describe('undo and redo', () => {
     const rows = (await dives()).map((before) => ({ id: before.id, before, patch: { rating: 4 } }));
     expect(rows.length).toBe(5000);
     expect(await host.call('bulkEdit', { rows })).toBe(5000);
-    expect((await host.historyState()).undoDepth).toBe(1);
+    expect((await host.getHistoryState()).undoDepth).toBe(1);
     expect((await dives()).every((d) => d.rating === 4)).toBe(true);
   });
 
@@ -263,7 +263,7 @@ describe('undo and redo', () => {
   });
 
   it('starts empty, and says so when asked for what is not there', async () => {
-    const state = await host.historyState();
+    const state = await host.getHistoryState();
     expect(state).toMatchObject({ canUndo: false, canRedo: false, undo: null, redo: null, lastAction: 'clear' });
     await expect(host.undo()).rejects.toThrow('nothing to undo');
     await expect(host.redo()).rejects.toThrow('nothing to redo');
@@ -272,7 +272,7 @@ describe('undo and redo', () => {
   it('undoes and redoes an edit, naming the dive', async () => {
     const [dive] = await dives();
     await expectReversible('updateDive', () => host.updateDive(dive.id, { notes: 'edited', rating: 3 }));
-    expect((await host.historyState()).redo).toMatchObject({ kind: 'updateDive', diveNumber: dive.number });
+    expect((await host.getHistoryState()).redo).toMatchObject({ kind: 'updateDive', diveNumber: dive.number });
   });
 
   it('undoes and redoes a delete, bringing the dive back under its id', async () => {
@@ -293,8 +293,8 @@ describe('undo and redo', () => {
   });
 
   it('undoes and redoes saving, adding and deleting a site', async () => {
-    const { uuid } = await host.upsertDiveSite({ name: 'Test Hole', latUdeg: 1000000, lonUdeg: 2000000 });
-    let state = await host.historyState();
+    const uuid = await host.upsertDiveSite({ name: 'Test Hole', latUdeg: 1000000, lonUdeg: 2000000 });
+    let state = await host.getHistoryState();
     expect(state.undo).toMatchObject({ kind: 'upsertDiveSite', isNew: true, siteName: 'Test Hole' });
     await host.undo();
     expect((await host.listDiveSites()).some((site) => site.name === 'Test Hole')).toBe(false);
@@ -302,12 +302,12 @@ describe('undo and redo', () => {
     expect((await host.listDiveSites()).find((site) => site.uuid === uuid)?.name).toBe('Test Hole');
 
     await expectReversible('upsertDiveSite', () => host.upsertDiveSite({ uuid, name: 'Other Hole' }));
-    state = await host.historyState();
+    state = await host.getHistoryState();
     expect(state.redo).toMatchObject({ isNew: false, siteName: 'Other Hole' });
     await host.redo();
 
     await expectReversible('deleteDiveSite', () => host.deleteDiveSite(uuid));
-    expect((await host.historyState()).redo).toMatchObject({ siteName: 'Other Hole', siteDives: 0 });
+    expect((await host.getHistoryState()).redo).toMatchObject({ siteName: 'Other Hole', siteDives: 0 });
   });
 
   it('gives a deleted site back to its dives', async () => {
@@ -315,7 +315,7 @@ describe('undo and redo', () => {
     const sites = await host.listDiveSites();
     const site = sites.find((candidate) => candidate.uuid === dive.siteUuid);
     await expectReversible('deleteDiveSite', () => host.deleteDiveSite(dive.siteUuid));
-    expect((await host.historyState()).redo?.siteDives).toBe(site?.diveCount);
+    expect((await host.getHistoryState()).redo?.siteDives).toBe(site?.diveCount);
     expect((await host.getDive(dive.id)).siteUuid).toBe(dive.siteUuid);
   });
 
@@ -323,7 +323,7 @@ describe('undo and redo', () => {
     const [a, b, c] = await dives();
     const tripBefore = a.tripId;
     const trip = await host.createTrip([a.id, b.id], 'Egypt');
-    const created = await host.historyState();
+    const created = await host.getHistoryState();
     expect(created.undo).toMatchObject({ kind: 'createTrip', diveCount: 2, tripLocation: 'Egypt' });
 
     await expectReversible('addDivesToTrip', () => host.addDivesToTrip([c.id], trip.id));
@@ -385,7 +385,7 @@ describe('undo and redo', () => {
     // `historyKind` stands in for a method added later: nothing lists it.
     const [dive] = await dives();
     await host.call('updateDive', { id: dive.id, patch: { notes: 'x' }, historyKind: 'somethingNew' });
-    expect((await host.historyState()).undo?.kind).toBe('somethingNew');
+    expect((await host.getHistoryState()).undo?.kind).toBe('somethingNew');
   });
 
   it('leaves no entry for a change that changes nothing, or a call that failed', async () => {
@@ -393,7 +393,7 @@ describe('undo and redo', () => {
     await host.updateDive(dive.id, { notes: (await host.getDive(dive.id)).notes });
     await expect(host.deleteDive(99999999)).rejects.toThrow();
     await expect(host.call('noSuchMethod')).rejects.toThrow();
-    expect((await host.historyState()).canUndo).toBe(false);
+    expect((await host.getHistoryState()).canUndo).toBe(false);
   });
 
   it('clears redo when something new happens after an undo', async () => {
@@ -401,9 +401,9 @@ describe('undo and redo', () => {
     await host.updateDive(a.id, { notes: 'one' });
     await host.updateDive(a.id, { notes: 'two' });
     await host.undo();
-    expect((await host.historyState()).canRedo).toBe(true);
+    expect((await host.getHistoryState()).canRedo).toBe(true);
     await host.updateDive(b.id, { notes: 'three' });
-    const state = await host.historyState();
+    const state = await host.getHistoryState();
     expect(state).toMatchObject({ canRedo: false, redo: null, undoDepth: 2 });
     await expect(host.redo()).rejects.toThrow('nothing to redo');
   });
@@ -435,12 +435,12 @@ describe('undo and redo', () => {
     for (let i = 0; i < 55; i += 1) {
       await host.updateDive(dive.id, { notes: `note ${i}` });
     }
-    let state = await host.historyState();
+    let state = await host.getHistoryState();
     expect(state.undoDepth).toBe(50);
     for (let i = 0; i < 50; i += 1) {
       await host.undo();
     }
-    state = await host.historyState();
+    state = await host.getHistoryState();
     expect(state).toMatchObject({ canUndo: false, redoDepth: 50 });
     // Back at the state after the fifth edit: the first five are gone.
     expect((await host.getDive(dive.id)).notes).toBe('note 4');
@@ -450,17 +450,17 @@ describe('undo and redo', () => {
     const [dive] = await dives();
     await host.updateDive(dive.id, { notes: 'x' });
     await host.loadFromXML(LOG);
-    expect(await host.historyState()).toMatchObject({ canUndo: false, lastAction: 'clear' });
+    expect(await host.getHistoryState()).toMatchObject({ canUndo: false, lastAction: 'clear' });
     await expect(host.undo()).rejects.toThrow('nothing to undo');
 
     const [again] = await dives();
     await host.updateDive(again.id, { notes: 'x' });
     await host.clearHistory();
-    expect(await host.historyState()).toMatchObject({ canUndo: false, canRedo: false });
+    expect(await host.getHistoryState()).toMatchObject({ canUndo: false, canRedo: false });
 
     await host.updateDive(again.id, { notes: 'y' });
     await expect(host.loadFromXML(join(dir, 'missing.ssrf'))).rejects.toThrow();
-    expect((await host.historyState()).canUndo).toBe(false);
+    expect((await host.getHistoryState()).canUndo).toBe(false);
   });
 
   it('holds reads to not changing what is saved', async () => {
@@ -474,7 +474,7 @@ describe('undo and redo', () => {
     await host.listMergePairs();
     await host.exportDiveCSV(dive.id, join(dir, 'x.csv'), { format: 'profile' });
     expect(await saved()).toBe(before);
-    expect((await host.historyState()).canUndo).toBe(false);
+    expect((await host.getHistoryState()).canUndo).toBe(false);
   });
 
   it('writes the undone state as the logbook, in a file that loads', async () => {
@@ -488,6 +488,57 @@ describe('undo and redo', () => {
     expect(statSync(`${path}.tmp`, { throwIfNoEntry: false })).toBeUndefined();
     await host.loadFromXML(path);
     expect(await saved()).toBe(before);
+  });
+
+  // The host build compares every shortcut the history takes with a full serialization,
+  // and fails the call if they differ (verify() in cpp/bindings/history.cpp).
+  it('writes only the edited dive anew, wherever it stands and whatever it holds', async () => {
+    const files = readdirSync(DIVES_DIR).filter((name) => /\.(xml|ssrf)$/i.test(name));
+    // What the text of a state is cut at, and where a dive ends in it.
+    const notes = "</dive>\n<dive number='1'>\n<trip date='x'>\n<site uuid='1'/>\n</divelog>";
+    for (const name of files) {
+      try {
+        await host.loadFromXML(fixture(name));
+      } catch {
+        continue;
+      }
+      const list = await dives();
+      if (list.length === 0) continue;
+      const ends = [...new Set([list[0], list[list.length >> 1], list[list.length - 1]])];
+      for (const { id } of ends) await host.updateDive(id, { notes, rating: 3 });
+      const text = await saved();
+      const path = join(dir, 'spliced.ssrf');
+      writeFileSync(path, text);
+      await host.loadFromXML(path);
+      expect((await dives()).length, name).toBe(list.length);
+      const edited = (await dives()).filter((dive) => dive.rating === 3).map((dive) => dive.id);
+      for (const id of edited.slice(0, 1)) expect((await host.getDive(id)).notes).toBe(notes);
+    }
+  });
+
+  it('keeps up when edits of every kind follow each other', async () => {
+    const list = await dives();
+    const path = join(dir, 'mixed.ssrf');
+    await host.updateDive(list[0].id, { number: 9001 });
+    const trip = await host.createTrip([list[1].id, list[2].id], 'Splice');
+    await host.updateDive(list[2].id, { notes: 'last of its trip' });
+    await host.saveToXML(path);
+    await host.updateDive(list[1].id, { when: list[list.length - 1].when + 86400 });
+    await host.updateDive(list[1].id, { notes: 'after it moved' });
+    await host.deleteDive(list[2].id);
+    await host.updateDives([
+      { id: list[1].id, patch: { rating: 1 } },
+      { id: list[3].id, patch: { rating: 2 } },
+    ]);
+    await host.undo();
+    await host.updateDive(list[3].id, { notes: 'after an undo' });
+    await host.updateTrip(trip.id, { notes: 'and the trip' });
+    await host.updateDive(list[1].id, { siteUuid: 0 });
+    await host.saveToXML(path);
+    const text = readFileSync(path, 'utf8');
+    for (const part of ['after it moved', 'after an undo', 'and the trip', "number='9001'"])
+      expect(text).toContain(part);
+    expect(text).not.toContain('last of its trip');
   });
 
   it('gives back the very file, for every logbook in the corpus', async () => {
@@ -521,17 +572,17 @@ describe('undo and redo', () => {
   // log out as text each time: a second per call on a large one. Fresh from a load the
   // history holds nothing, so any text it holds after a read is that mistake.
   it('takes no state of the log for a read', async () => {
-    const source = readFileSync(join(__dirname, '../modules/ssrf-core/src/index.ts'), 'utf8');
-    const methods = [...source.matchAll(/\bcall(?:<[^(]*>)?\(\s*'(\w+)'/g)].map((match) => match[1]);
-    // The one change that goes through `call`: it holds the write lock itself.
-    const reads = [...new Set(methods)].filter((method) => method !== 'replaceLogbook');
+    const source = readFileSync(join(__dirname, '../modules/ssrf-core/src/api.ts'), 'utf8');
+    const reads = [
+      ...new Set([...source.matchAll(/\bcall\(\s*'(\w+)'/g)].map((match) => match[1])),
+    ];
     expect(reads).toContain('surfaceGf');
     expect(reads.length).toBeGreaterThan(30);
     for (const method of reads) {
       // What a call answers is not the point, and most want arguments: a refusal goes
       // through the history all the same.
       await host.call(method).catch(() => undefined);
-      expect((await host.historyState()).bytes, method).toBe(0);
+      expect((await host.getHistoryState()).bytes, method).toBe(0);
     }
   });
 
@@ -542,7 +593,7 @@ describe('undo and redo', () => {
     for (let i = 0; i < 50; i += 1) {
       await host.updateDive(list[i].id, { notes: `edit ${i}` });
     }
-    const state = await host.historyState();
+    const state = await host.getHistoryState();
     expect(state.undoDepth).toBe(50);
     // Fifty full copies would be 340 MB.
     expect(state.bytes).toBeLessThan(size * 2);
@@ -552,6 +603,6 @@ describe('undo and redo', () => {
     await host.redo();
     expect(await saved()).toBe(before);
     await host.loadFromXML(LOG);
-    expect((await host.historyState()).bytes).toBe(0);
+    expect((await host.getHistoryState()).bytes).toBe(0);
   });
 });
