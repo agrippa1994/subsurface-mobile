@@ -4,7 +4,7 @@ import { Stack, useRouter } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { HeaderAction } from '@/components/header-action';
 import { GearAction } from '@/features/equipment/action';
-import { gearKey } from '@/features/equipment/data';
+import { queryKeys } from '@/lib/query-keys';
 import { showError } from '@/features/equipment/ui';
 import { savePacking, type EquipmentBook } from '@/lib/logbook-file';
 import { applyPacking, type Packing } from '@/lib/packing';
@@ -20,7 +20,7 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
   const [enqueue] = useState(() =>
     progressQueue(
       savePacking,
-      (updated) => client.setQueryData(gearKey, updated),
+      (updated) => client.setQueryData(queryKeys.equipment(), updated),
       display,
       (error, retry, discard) => {
         Alert.alert(tr('saveFailed'), String(error), [
@@ -30,7 +30,7 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
             style: 'destructive',
             onPress: () => {
               discard();
-              void client.invalidateQueries({ queryKey: gearKey });
+              void client.invalidateQueries({ queryKey: queryKeys.equipment() });
             },
           },
         ]);
@@ -45,7 +45,7 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
     try {
       await savePacking(book, applyPacking(book.packing, { kind: 'delete', id }));
       router.back();
-      void client.invalidateQueries({ queryKey: gearKey });
+      void client.invalidateQueries({ queryKey: queryKeys.equipment() });
     } catch (error) {
       showError(error);
     }

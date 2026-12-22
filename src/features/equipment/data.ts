@@ -11,11 +11,12 @@ import type { DiveSummary } from '@/models';
 import { indexGear } from '@/models/gear';
 import { useLogLoaded } from '@/queries/logbook';
 
-/** Under the log's data key, so every logbook mutation and reload refreshes it. */
-export const gearKey = [...queryKeys.logData(), 'equipment'] as const;
-
 export function useGear(enabled = true) {
-  return useQuery({ queryKey: gearKey, queryFn: equipmentBook, enabled: useLogLoaded() && enabled });
+  return useQuery({
+    queryKey: queryKeys.equipment(),
+    queryFn: equipmentBook,
+    enabled: useLogLoaded() && enabled,
+  });
 }
 
 export function useGearIndex(dives: readonly DiveSummary[] | undefined) {

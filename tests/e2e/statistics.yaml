@@ -17,3 +17,17 @@ tags: [seed]
 - assertVisible: "Dives by Dive site. 1 group, 2 dives. Largest: Coral Garden, 2 dives."
 - tapOn: "Clear filter"
 - assertVisible: "Dives by Dive site. 2 groups, 3 dives. Largest: Coral Garden, 2 dives."
+# A screen that was open before the log changed must not come back with old totals.
+- runFlow: shared/launch.yaml
+- tapOn: "Statistics"
+- assertVisible: "Dives, 3, 3 on nitrox"
+- tapOn: "Dives"
+- tapOn: ".*dive number 1,.*"
+- tapOn: "Edit"
+- scrollUntilVisible:
+    element: "Delete dive"
+- scroll
+- tapOn: "Delete dive"
+- assertNotVisible: ".*dive number 1,.*"
+- tapOn: "Statistics"
+- assertVisible: "Dives, 2, 2 on nitrox"

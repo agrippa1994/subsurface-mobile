@@ -222,7 +222,7 @@ creates the first time. `E2E_WORKERS` sets how many run at once.
 | `trips` | grouping, renaming and ungrouping |
 | `merge-undo` | merging neighbours, undo, redo |
 | `sites` | validation, adding, editing and deleting a site |
-| `statistics` | totals, the site filter, a chart |
+| `statistics` | totals, the site filter, a chart, totals after a dive was deleted |
 | `planner` | changing a plan, adding it to the log |
 | `calculators` | nitrox and gas calculator |
 | `equipment` | adding and archiving an item |

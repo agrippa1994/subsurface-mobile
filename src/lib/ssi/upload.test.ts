@@ -16,6 +16,7 @@ it('retries local bookkeeping without repeating the upload or overwriting edited
   const client = new QueryClient();
   client.setQueryData(queryKeys.log(), { path: '/log' });
   client.setQueryData(queryKeys.ssiLogbook(), { nextNumber: 8 });
+  client.setQueryData(queryKeys.ssiDownload(), { dives: [] });
   setPersistTarget('/log');
   native.saveToXML.mockImplementationOnce(() => { throw new Error('disk full'); });
   const upload = vi.fn(async () => {
@@ -24,6 +25,7 @@ it('retries local bookkeeping without repeating the upload or overwriting edited
   const result = await uploadAndTag(client, 1, upload);
   if (result.saved) throw new Error('expected disk failure');
   expect(client.getQueryData(queryKeys.ssiLogbook())).toBeUndefined();
+  expect(client.getQueryState(queryKeys.ssiDownload())?.isInvalidated).toBe(true);
   expect(native.updateDive.mock.calls[0][1].tags).toEqual(['new', 'ssi']);
   await result.retryLocal();
   expect(upload).toHaveBeenCalledOnce();

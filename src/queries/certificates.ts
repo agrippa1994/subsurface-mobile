@@ -16,16 +16,18 @@ import { addCardToWallet } from '@/lib/wallet/add-to-wallet';
 import { deletePassIdentity, readPassIdentity, savePassIdentity } from '@/lib/wallet/identity';
 import type { PassIdentityInfo } from '@/lib/wallet/signing';
 import type { SsiCertificate } from '@/models/ssi/certificates';
+import { useSsiAccount } from '@/queries/ssi';
 
 /**
  * Cards change only when a course is finished, so an hour is fresh enough; a
  * pull to refresh asks again. Kept for the session so the tab opens at once.
  */
-export function useSsiCards(enabled = true): UseQueryResult<SsiCards> {
+export function useSsiCards(): UseQueryResult<SsiCards> {
+  const account = useSsiAccount();
   return useQuery({
     queryKey: queryKeys.ssiCards(),
     queryFn: ({ signal }) => fetchSsiCards(signal),
-    enabled,
+    enabled: Boolean(account.data),
     staleTime: 60 * 60 * 1000,
     gcTime: Infinity,
     retry: 1,

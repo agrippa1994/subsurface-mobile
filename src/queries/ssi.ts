@@ -16,6 +16,7 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from '@tanstack/react-query';
@@ -80,16 +81,21 @@ export function useSsiAccount(): UseQueryResult<SsiAccount | null> {
   });
 }
 
+/**
+ * Drops what belonged to the previous account. Reset rather than removed: a screen
+ * still mounted in another tab would go on showing the other diver's cards.
+ */
+function forgetDiver(client: QueryClient): void {
+  void client.resetQueries({ queryKey: queryKeys.ssiPersonal() });
+}
+
 export function useSsiSignIn(): UseMutationResult<SsiAccount, Error, SsiCredentials> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (credentials: SsiCredentials) => signIn(credentials),
     onSuccess: (account) => {
       client.setQueryData(queryKeys.ssiAccount(), account);
-      // The dive number and the buddies came from the previous account's logbook.
-      client.removeQueries({ queryKey: queryKeys.ssiLogbook() });
-      client.removeQueries({ queryKey: queryKeys.ssiDownload() });
-      client.removeQueries({ queryKey: queryKeys.ssiCards() });
+      forgetDiver(client);
     },
   });
 }
@@ -100,9 +106,7 @@ export function useSsiSignOut(): UseMutationResult<void, Error, void> {
     mutationFn: () => signOut(),
     onSuccess: () => {
       client.setQueryData(queryKeys.ssiAccount(), null);
-      client.removeQueries({ queryKey: queryKeys.ssiLogbook() });
-      client.removeQueries({ queryKey: queryKeys.ssiDownload() });
-      client.removeQueries({ queryKey: queryKeys.ssiCards() });
+      forgetDiver(client);
     },
   });
 }
@@ -251,10 +255,10 @@ export function useSyncDiveToSsi(): UseMutationResult<SsiUploadResult, Error, Ss
 // --- Downloading the logbook ----------------------------------------------
 
 /** The labels are nice to have, so losing them never fails a download. */
-function lookupsFor(client: ReturnType<typeof useQueryClient>) {
+function lookupsFor(client: QueryClient) {
   return client
     .fetchQuery({
-      queryKey: SITE_LOOKUPS_KEY,
+      queryKey: queryKeys.ssiSiteLookups(),
       queryFn: ({ signal }) => fetchSsiSiteLookups(signal),
       staleTime: LOOKUPS_STALE_MS,
     })
@@ -272,7 +276,6 @@ export function useSsiDownload(): UseQueryResult<SsiDownload> {
     queryFn: async () => fetchSsiDownload(await lookupsFor(client)),
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
-    refetchOnMount: true,
     retry: 1,
   });
 }
@@ -362,13 +365,12 @@ export function useDownloadSsiLogbook(): UseMutationResult<string, Error, void> 
   });
 }
 
-const SITE_LOOKUPS_KEY = ['ssi', 'site-lookups'];
 const LOOKUPS_STALE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Reference data, so it is kept for a week. Without it the coded rows are left out. */
 export function useSsiSiteLookups() {
   return useQuery({
-    queryKey: SITE_LOOKUPS_KEY,
+    queryKey: queryKeys.ssiSiteLookups(),
     queryFn: ({ signal }) => fetchSsiSiteLookups(signal),
     staleTime: LOOKUPS_STALE_MS,
     gcTime: LOOKUPS_STALE_MS,
@@ -378,7 +380,7 @@ export function useSsiSiteLookups() {
 
 export function useSsiSiteDetail(id: number) {
   return useQuery({
-    queryKey: ['ssi', 'site-detail', id],
+    queryKey: queryKeys.ssiSiteDetail(id),
     queryFn: ({ signal }) => fetchSsiSiteDetail(id, signal),
     staleTime: 24 * 60 * 60 * 1000,
     gcTime: 24 * 60 * 60 * 1000,

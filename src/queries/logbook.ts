@@ -46,6 +46,7 @@ import type {
   PlotInfo,
   StatsChartConfigInput,
   StatsChartResult,
+  StatsFilter,
   StatsSummary,
   Trip,
   Units,
@@ -187,6 +188,14 @@ export function useTripStatistics(tripId: number): UseQueryResult<StatsSummary> 
 }
 
 /**
+ * "The last 3 months" ends now, and the key cannot say when that was: such an answer
+ * is out of date as soon as it is read, so the next screen to ask reads it again.
+ */
+function statsStaleTime(filter: StatsFilter | undefined): number {
+  return filter?.recentMonths ? 0 : Infinity;
+}
+
+/**
  * One chart of the configurable statistics. The previous chart stays up while the next
  * is computed, so a change in the builder does not blank what the diver is looking at.
  */
@@ -200,6 +209,7 @@ export function useStatsChart(
     queryKey: queryKeys.statsChart(config, filter, units),
     queryFn: () => statsChart({ config, filter, units: coreUnits(units) }),
     enabled: useLogLoaded(),
+    staleTime: statsStaleTime(filter),
     placeholderData: keepPreviousData,
   });
 }
@@ -232,5 +242,6 @@ export function useStatistics(input?: StatsFilterInput): UseQueryResult<StatsSum
     queryKey: queryKeys.statistics(filter),
     queryFn: () => getStatistics(filter),
     enabled: useLogLoaded(),
+    staleTime: statsStaleTime(filter),
   });
 }

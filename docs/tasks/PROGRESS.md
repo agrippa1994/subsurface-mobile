@@ -1630,6 +1630,8 @@ criteria** pass. If blocked, leave it unchecked and add a note.
   - A file whose name holds `#` or `?` could not be imported: paths and URIs were converted
     by hand in several places, in two ways. All go through `src/lib/native-path.ts` now.
   - Text fields had no accessibility label on iOS.
+  - A screen that had been open before the log changed came back with the old data: the
+    query client never re-read an invalidated query on mount.
   - The nitrox and gas calculators showed some English text in the German app.
   - The bulk edit review and the equipment screens formatted dates apart from the rest.
 

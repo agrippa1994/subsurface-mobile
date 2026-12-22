@@ -111,9 +111,9 @@ export async function stepHistory(
   schedulePersist();
   reconcileMerges(new Set(listDives().map((dive) => dive.id)));
   if (idsKept) {
-    // Dropped, not left stale: nothing refetches on mount in this app, and a query
-    // that failed when a redo took its dive away would still say so after an undo
-    // brought the dive back.
+    // Dropped, not left stale: a stale query is on screen for a frame before it is
+    // read again, and one that failed when a redo took its dive away would say so
+    // for that frame after an undo brought the dive back, which closes the screen.
     client.removeQueries({ queryKey: queryKeys.logData(), type: 'inactive' });
     await client.invalidateQueries({ queryKey: queryKeys.logData() });
   } else {

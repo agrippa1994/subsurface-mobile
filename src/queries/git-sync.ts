@@ -248,7 +248,7 @@ export type GitStatus = {
 export function useGitStatus(enabled: boolean): UseQueryResult<GitStatus> {
   const { branch } = useGitSyncConfig();
   return useQuery({
-    queryKey: [...queryKeys.gitStatus(), branch],
+    queryKey: queryKeys.gitBranchStatus(branch),
     queryFn: async (): Promise<GitStatus> => {
       const { local, remote } = await heads(branch);
       if (local === null) {

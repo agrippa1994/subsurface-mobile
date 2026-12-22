@@ -25,7 +25,7 @@ import { HeaderAction } from '@/components/header-action';
 import { SymbolView } from '@/components/symbol';
 import { GearAction } from '@/features/equipment/action';
 import { showError } from '@/features/equipment/ui';
-import { gearKey } from '@/features/equipment/data';
+import { queryKeys } from '@/lib/query-keys';
 import { savePacking, type EquipmentBook } from '@/lib/logbook-file';
 import { applyPacking, copyList, changeList, paste, propose, type Packing } from '@/lib/packing';
 import { tr, usePackingUi } from './ui';
@@ -106,7 +106,7 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
         source,
         applyPacking(source.packing, { kind: 'save', list }),
       );
-      client.setQueryData(gearKey, updated);
+      client.setQueryData(queryKeys.equipment(), updated);
       setLeave('saved');
     } catch (error) {
       setBusy(false);
