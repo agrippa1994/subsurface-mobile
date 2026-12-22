@@ -2,31 +2,21 @@
 // Everything the Settings screen does, minus the rendering, so the iOS and the
 // portable variant of the screen cannot drift apart.
 
-import Constants from 'expo-constants';
-import { File, Paths } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
-import { useCallback, useMemo, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { useCallback, useMemo } from 'react';
+import { Alert } from 'react-native';
 
-import { useGitSyncRunner } from '@/features/git/use-git-sync-runner';
+import { useGitSection, type GitSection } from '@/features/git/use-git-section';
 import { useMcpSection, type McpSection } from '@/features/mcp/use-mcp-section';
+import { useSsiSection, type SsiSection } from '@/features/ssi/use-ssi-section';
 import { useTransfer, type Transfer } from '@/features/transfer/use-transfer';
-import { clearDiagnostics, readDiagnostics } from '@/lib/diagnostics';
 import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { formatInstant } from '@/models/date-format';
 import { describeError } from '@/models/errors';
-import { diagnosticsSummary } from '@/models/diagnostics';
-import type { AboutInfo } from '@/models/about';
 import type { ProfileSeries } from '@/models/profile-plot';
-import type { Units } from '@/models';
 import { defaultCylinderOptions, type DefaultCylinderOption } from '@/models/cylinder-edit';
-import { unitPreset, unitsForSystem, type UnitPresetChoice } from '@/models/units';
 import { plannerOptions } from '../../../modules/ssrf-core/src';
 import { useDives, useSites, useTrips } from '@/queries/logbook';
 import { useUngroupDives } from '@/queries/logbook-mutations';
-import { useGitKey, useGitSyncConfig } from '@/queries/git-sync';
-import { useSsiAccount, useSsiSiteIndexInfo } from '@/queries/ssi';
 import {
   useForgetComputers,
   useGradientFactors,
@@ -36,27 +26,17 @@ import {
   useSetGradientFactors,
   useDefaultCylinderName,
   useSetDefaultCylinder,
-  useSetUnits,
-  useUnits,
 } from '@/queries/settings';
 import { t } from '@/i18n';
 
-export type SettingsScreen = {
+import { useAboutSection, type AboutSection } from './use-about-section';
+import { useUnitsSection, type UnitsSection } from './use-units-section';
+
+export type SettingsScreen = UnitsSection & AboutSection & {
   /** Import and export (task 11), so the screen has one object to render from. */
   transfer: Transfer;
   /** The download screen, and the dive computers it remembers. */
   diveComputers: { remembered: number; open: () => void; forget: () => void };
-  units: Units;
-  /**
-   * Metric, imperial or custom. Custom stays chosen while the screen is open even
-   * when the five happen to match a preset again, so its rows do not vanish
-   * under the finger.
-   */
-  unitPreset: UnitPresetChoice;
-  setUnitPreset: (preset: UnitPresetChoice) => void;
-  /** Whether the five per-quantity rows are shown. */
-  showUnitRows: boolean;
-  setUnit: <K extends keyof Units>(key: K, value: Units[K]) => void;
   /** New dives: the cylinder type they start with, from the core's tank table. */
   defaultCylinder: {
     value: string;
@@ -73,10 +53,6 @@ export type SettingsScreen = {
   setGfLow: (percent: number) => void;
   setGfHigh: (percent: number) => void;
   /**
-   * Whether the profile draws the two gradient factor curves. Display only: the
-   * core computes both for every plot regardless, so neither costs a recompute.
-   */
-  /**
    * What the profile draws: the two gradient factor curves, the two ceilings and
    * the 3 m grid. Display only: the core computes every series for every plot
    * regardless, so none costs a recompute.
@@ -88,7 +64,7 @@ export type SettingsScreen = {
   /**
    * Takes every dive out of its trip, after confirming. Trips a build that
    * still autogrouped wrote into the logbook cannot be told from ones the user
-   * made in desktop Subsurface (see api.cpp, ungroup_dives), so this removes
+   * made in desktop Subsurface (see trips.cpp, ungroup_dives), so this removes
    * all of them and says so before it does.
    */
   ungroupDives: () => void;
@@ -96,75 +72,18 @@ export type SettingsScreen = {
   tripCount: number;
 
   /** The SSI section: an account elsewhere, so a status and a way in. */
-  ssi: {
-    /** The signed-in email, or null. */
-    account: string | null;
-    /** e.g. "36,281 sites" or "Not downloaded". */
-    siteCatalogue: string;
-    /** Pushes the account screen, where signing in actually happens. */
-    open: () => void;
-  };
+  ssi: SsiSection;
 
   /** The git sync section: a status, a sync button and a way to set it up. */
-  git: {
-    /** e.g. "git@github.com:you/logbook.git", or "Not set up". */
-    repository: string;
-    /** e.g. "Today, 14:02", "Never", or what is missing before a sync can run. */
-    lastSync: string;
-    /** Whether a URL and a key are both there, so "Sync now" can work. */
-    ready: boolean;
-    busy: boolean;
-    sync: () => void;
-    open: () => void;
-  };
+  git: GitSection;
 
   /** The MCP server: a switch, where it stands, and its URL to copy. */
   mcp: McpSection;
-
-  /** Version and licence facts for the About section. */
-  about: AboutInfo;
-  /** Opens the source repository, which the GPL notice points at. */
-  openSource: () => void;
-  /** e.g. "3 entries, last on 2026-08-16", or "No problems recorded". */
-  diagnostics: string;
-  /** Hands the problem log to the share sheet. Nothing leaves the device first. */
-  shareDiagnostics: () => void;
-  clearDiagnostics: () => void;
 };
-
-const lastSyncFormatter = { format: (ms: number) => formatInstant(ms) };
-
-function aboutInfo(): AboutInfo {
-  const extra = Constants.expoConfig?.extra ?? {};
-  const core = (extra.core ?? {}) as { commit?: string; version?: string };
-  return {
-    appVersion: Constants.expoConfig?.version ?? '0.0.0',
-    buildNumber: Constants.expoConfig?.ios?.buildNumber ?? '',
-    coreCommit: core.commit ?? 'unknown',
-    coreVersion: core.version ?? 'unknown',
-    sourceUrl: typeof extra.sourceUrl === 'string' ? extra.sourceUrl : '',
-  };
-}
 
 export function useSettingsScreen(): SettingsScreen {
   const transfer = useTransfer();
-  const units = useUnits();
-  const setUnits = useSetUnits();
-  const storedPreset = unitPreset(units);
-  const [customChosen, setCustomChosen] = useState(storedPreset === 'personalized');
-  const shownPreset: UnitPresetChoice = customChosen ? 'personalized' : storedPreset;
-  const setUnitPreset = useCallback(
-    (preset: UnitPresetChoice) => {
-      if (preset === 'personalized') {
-        // The current units are where a custom choice starts from.
-        setCustomChosen(true);
-        return;
-      }
-      setCustomChosen(false);
-      setUnits(unitsForSystem(preset));
-    },
-    [setUnits],
-  );
+  const { units, unitPreset, setUnitPreset, showUnitRows, setUnit } = useUnitsSection();
   const defaultCylinderName = useDefaultCylinderName();
   const setDefaultCylinder = useSetDefaultCylinder();
   const defaultCylinder = useMemo(() => {
@@ -182,13 +101,6 @@ export function useSettingsScreen(): SettingsScreen {
       set: setDefaultCylinder,
     };
   }, [defaultCylinderName, setDefaultCylinder, units]);
-  const setUnit = useCallback(
-    <K extends keyof Units>(key: K, value: Units[K]) => {
-      setCustomChosen(true);
-      setUnits({ [key]: value } as Partial<Units>);
-    },
-    [setUnits],
-  );
   const { gfLow, gfHigh } = useGradientFactors();
   const setGradientFactors = useSetGradientFactors();
 
@@ -242,52 +154,9 @@ export function useSettingsScreen(): SettingsScreen {
     );
   }, [tripCount, ungroupInLog]);
 
-  // SSI is an account on someone else's server, so Settings only reports what
-  // the app has - the signing in is a screen of its own.
-  const ssiAccount = useSsiAccount();
-  const ssiSites = useSsiSiteIndexInfo();
   const router = useRouter();
-  const openSsi = useCallback(() => router.push('/settings/ssi'), [router]);
-  const ssi = useMemo(
-    () => ({
-      account: ssiAccount.data?.email ?? null,
-      siteCatalogue:
-        (ssiSites.data?.count ?? 0) === 0
-          ? t('settingsScreen.notDownloaded')
-          : t('settingsScreen.siteCount', {
-              count: ssiSites.data?.count ?? 0,
-              formatted: (ssiSites.data?.count ?? 0).toLocaleString(),
-            }),
-      open: openSsi,
-    }),
-    [ssiAccount.data, ssiSites.data, openSsi],
-  );
-
-  // Git sync is set up on a screen of its own; Settings shows where it stands
-  // and offers the one action people use daily.
-  const gitConfig = useGitSyncConfig();
-  const gitKey = useGitKey();
-  const gitRunner = useGitSyncRunner();
-  const openGit = useCallback(() => router.push('/settings/git'), [router]);
-  const git = useMemo(() => {
-    const hasKey = gitKey.data != null;
-    const configured = gitConfig.url !== '';
-    return {
-      repository: configured ? gitConfig.url : t('settingsScreen.notSetUp'),
-      lastSync: !configured
-        ? t('settingsScreen.notSetUp')
-        : !hasKey
-          ? t('settingsScreen.noKey')
-          : gitConfig.lastSyncAt === null
-            ? t('gitScreen.never')
-            : lastSyncFormatter.format(gitConfig.lastSyncAt),
-      ready: configured && hasKey,
-      busy: gitRunner.busy,
-      sync: () => gitRunner.run('sync'),
-      open: openGit,
-    };
-  }, [gitConfig, gitKey.data, gitRunner, openGit]);
-
+  const ssi = useSsiSection();
+  const git = useGitSection();
   const mcp = useMcpSection();
 
   // Fingerprints stay: they are in the logbook, and they belong to the dives.
@@ -313,54 +182,15 @@ export function useSettingsScreen(): SettingsScreen {
     [rememberedComputers.length, openDownload, forgetComputers],
   );
 
-  const about = aboutInfo();
-  const [diagnostics, setDiagnostics] = useState(() => diagnosticsSummary(readDiagnostics()));
-
-  const openSource = useCallback(() => {
-    if (about.sourceUrl !== '') {
-      void Linking.openURL(about.sourceUrl);
-    }
-  }, [about.sourceUrl]);
-
-  const shareDiagnostics = useCallback(() => {
-    void (async () => {
-      const log = readDiagnostics();
-      if (log.trim() === '') {
-        Alert.alert(t('settingsScreen.nothingToShare'), t('settingsScreen.nothingToShareMessage'));
-        return;
-      }
-      // Copied under a name that says what it is, because the name is what the
-      // receiving app shows.
-      const target = new File(Paths.cache, 'subsurface-problems.txt');
-      if (target.exists) {
-        target.delete();
-      }
-      target.create();
-      target.write(log);
-      if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert(t('ui.problemLog'), log);
-        return;
-      }
-      await Sharing.shareAsync(target.uri, {
-        UTI: 'public.plain-text',
-        mimeType: 'text/plain',
-        dialogTitle: t('ui.shareTheProblemLog'),
-      });
-    })();
-  }, []);
-
-  const clear = useCallback(() => {
-    clearDiagnostics();
-    setDiagnostics(diagnosticsSummary(''));
-  }, []);
+  const about = useAboutSection();
 
   return {
     transfer,
     diveComputers,
     units,
-    unitPreset: shownPreset,
+    unitPreset,
     setUnitPreset,
-    showUnitRows: shownPreset === 'personalized',
+    showUnitRows,
     setUnit,
     defaultCylinder,
     gfLow,
@@ -376,10 +206,6 @@ export function useSettingsScreen(): SettingsScreen {
     ssi,
     git,
     mcp,
-    about,
-    openSource,
-    diagnostics,
-    shareDiagnostics,
-    clearDiagnostics: clear,
+    ...about,
   };
 }

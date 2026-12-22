@@ -899,7 +899,7 @@ export type TripPatch = {
 /** What is left after removeDivesFromTrip(). */
 export type RemoveFromTripResult = { trips: number };
 
-/** Two neighbouring dives that mergeDives() takes. See api.cpp, may_merge(). */
+/** Two neighbouring dives that mergeDives() takes. See merge.cpp, may_merge(). */
 export type MergePair = {
   earlierId: number;
   laterId: number;

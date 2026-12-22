@@ -1622,3 +1622,20 @@ criteria** pass. If blocked, leave it unchecked and add a note.
   Tests cover the mapping, planner, coordinator and mocked runner. The DiveHealth
   pod builds for the simulator. Live permissions, route display, recovery during
   HealthKit writes, Suunto exports and two devices sharing iCloud remain unverified.
+
+- 2026-12-22 - **End-to-end suite and cleanup.** `bun run e2e:ios` builds a Release app and
+  runs 14 Maestro flows on simulators of its own, each from a fresh install (see README,
+  Tests). Fixed on the way:
+
+  - A file whose name holds `#` or `?` could not be imported: paths and URIs were converted
+    by hand in several places, in two ways. All go through `src/lib/native-path.ts` now.
+  - Text fields had no accessibility label on iOS.
+  - The nitrox and gas calculators showed some English text in the German app.
+  - The bulk edit review and the equipment screens formatted dates apart from the rest.
+
+  Structure: `cpp/bindings/api.cpp` (2,227 lines) keeps the dispatch, loading, profile and
+  export; arguments, trips, merging, dive edits, statistics and imports have files of their
+  own. The dive detail screen moved from the route file to `src/features/dives/detail/`.
+  New native files need a `npx expo prebuild` before the next iOS build.
+
+  **Not verified.** The Android app was not built or run; iPad; a physical device.

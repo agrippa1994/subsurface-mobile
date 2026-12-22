@@ -74,10 +74,7 @@ export default function GasCalculatorScreen() {
           <Section
             title={`pO₂ · MOD · ${screen.narcoticLabel}`}
             footer={
-              <Text>
-                MOD rounded down, END or EAD up. Orange is past the 1.4 bar working limit, red past the
-                1.6 bar contingency limit.
-              </Text>
+              <Text>{t('ui.modRoundedDownEndOrEad')}</Text>
             }
           >
             {screen.rows.map((row) => (

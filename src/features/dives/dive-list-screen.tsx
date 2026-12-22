@@ -40,7 +40,7 @@ import { useMediaCounts } from '@/features/dives/use-media-counts';
 import { useDiveMerge } from '@/features/dives/use-dive-merge';
 import { SurfaceGfCardView } from '@/features/surface-gf/surface-gf-card';
 import { useSurfaceGf } from '@/features/surface-gf/use-surface-gf';
-import { useTripActions } from '@/features/dives/use-trip-actions';
+import { useRunTripAction, useTripActions } from '@/features/dives/use-trip-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { operationFailed, operationSucceeded, selectionChanged } from '@/lib/haptics';
 import type { BulkSession } from '@/models/bulk-review';
@@ -59,7 +59,6 @@ import {
   adjacentTripsByDive,
   formatDiveIds,
   tripActionsFor,
-  type TripAction,
 } from '@/models/trips';
 import { surfaceGfCard } from '@/models/surface-gf';
 import { useDives, useLogbook, useTrips } from '@/queries/logbook';
@@ -129,35 +128,7 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
     [dives, selectedIds],
   );
 
-  const openPicker = useCallback(
-    (ids: readonly number[]) => {
-      router.push(`/dives/trip/pick?diveIds=${formatDiveIds(ids)}`);
-    },
-    [router],
-  );
-
-  const onTripAction = useCallback(
-    (dive: DiveSummary, action: TripAction) => {
-      switch (action.kind) {
-        case 'open':
-          router.push(`/dives/trip/${action.tripId}`);
-          break;
-        case 'pick':
-          openPicker([dive.id]);
-          break;
-        case 'add':
-          tripActions.addToTrip([dive], action.tripId);
-          break;
-        case 'new':
-          tripActions.createTrip([dive], (trip) => router.push(`/dives/trip/${trip.id}`));
-          break;
-        case 'remove':
-          tripActions.removeFromTrip([dive]);
-          break;
-      }
-    },
-    [openPicker, router, tripActions],
-  );
+  const onTripAction = useRunTripAction('/dives');
 
   const [matching, setMatching] = useState(false);
   const openDownload = useCallback(() => router.push('/dives/download'), [router]);
@@ -340,7 +311,8 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
     dives: selectedDives,
     onNewTrip: () =>
       tripActions.createTrip(selectedDives, (trip) => router.push(`/dives/trip/${trip.id}`)),
-    onAddToTrip: () => openPicker(selectedDives.map((dive) => dive.id)),
+    onAddToTrip: () =>
+      router.push(`/dives/trip/pick?diveIds=${formatDiveIds(selectedDives.map((dive) => dive.id))}`),
     onRemoveFromTrip: () => tripActions.removeFromTrip(selectedDives),
   };
 

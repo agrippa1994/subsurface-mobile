@@ -82,6 +82,11 @@ function admit() {
   return currentSession() === null ? session + 1 : session;
 }
 
+/** The screens re-read the log after a client changed it. */
+function refresh() {
+  return queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+}
+
 function requestBook(epoch: number, session: number): McpLogbook {
   let revision = currentRevision();
   const canWrite = () =>
@@ -113,19 +118,19 @@ function requestBook(epoch: number, session: number): McpLogbook {
         const book = equipmentBook();
         if (book.revision !== expected) throw Error('Logbook changed. Refresh and retry.');
         await savePacking(book, packing, check);
-        await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+        await refresh();
       },
     },
     readAttachment,
     async uploadAttachment(args) {
       if (state.status !== 'running') throw Error('MCP server stopped');
       const result = await state.uploads.append(args, check);
-      if ('path' in result) await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      if ('path' in result) await refresh();
       return result;
     },
     async removeAttachment(id, path) {
       const result = await removeAttachment(id, path, check);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      await refresh();
       return result;
     },
     async saveItem(fields, id) {
@@ -141,7 +146,7 @@ function requestBook(epoch: number, session: number): McpLogbook {
         {},
         check,
       );
-      await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+      await refresh();
       return item;
     },
     async editDives(changes) {
@@ -152,7 +157,7 @@ function requestBook(epoch: number, session: number): McpLogbook {
         throw error instanceof DiveWriteError ? describeWriteError(error) : error;
       } finally {
         revision = currentRevision();
-        await queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+        await refresh();
       }
     },
     listDives,

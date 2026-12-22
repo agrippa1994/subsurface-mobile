@@ -1,0 +1,17 @@
+appId: ${APP_ID}
+name: Plan a dive and add it to the log
+tags: [empty]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Tools"
+- tapOn: "Dive planner"
+- assertVisible: "Runtime 22 min.*Maximum depth 15 m.*"
+- tapOn: "Depth .*Increment"
+- assertVisible: "Runtime .*Maximum depth 16 m.*"
+- tapOn: "Add to the logbook"
+- assertVisible: "This dive was planned, not dived.*"
+- assertVisible: "Max depth, 16 m"
+- runFlow: shared/launch.yaml
+- tapOn: ".*dive number 1,.*maximum depth 16 m.*"
+- assertVisible: "This dive was planned, not dived.*"

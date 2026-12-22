@@ -1,0 +1,62 @@
+<divelog program='subsurface' version='3'>
+<divesites>
+<site uuid='1a2b3c01' name='Coral Garden' gps='27.728000 34.255000' />
+<site uuid='1a2b3c02' name='Silent Lake' gps='47.800000 13.400000' />
+</divesites>
+<dives>
+<dive number='1' divesiteid='1a2b3c02' date='2025-05-10' time='10:00:00' duration='40:00 min'>
+  <buddy>Lake Lina</buddy>
+  <suit>5mm wetsuit</suit>
+  <cylinder size='12.0 l' workpressure='232.0 bar' description='12L steel' o2='32.0%' start='200.0 bar' end='70.0 bar' />
+  <divecomputer model='E2E Computer' deviceid='e2e00001' diveid='00000001'>
+  <depth max='18.0 m' mean='10.8 m' />
+  <temperature water='21.0 C' />
+  <sample time='0:00 min' depth='0.0 m' temp='24.0 C' pressure='200.0 bar' />
+  <sample time='1:00 min' depth='6.0 m' temp='24.0 C' pressure='196.8 bar' />
+  <sample time='3:00 min' depth='14.4 m' temp='23.0 C' pressure='190.2 bar' />
+  <sample time='6:00 min' depth='18.0 m' temp='22.0 C' pressure='180.5 bar' />
+  <sample time='20:00 min' depth='16.2 m' temp='21.0 C' pressure='135.0 bar' />
+  <sample time='28:00 min' depth='9.0 m' temp='22.0 C' pressure='109.0 bar' />
+  <sample time='34:00 min' depth='5.0 m' temp='22.5 C' pressure='89.5 bar' />
+  <sample time='37:00 min' depth='5.0 m' temp='23.0 C' pressure='79.8 bar' />
+  <sample time='40:00 min' depth='0.0 m' temp='24.0 C' pressure='70.0 bar' />
+  </divecomputer>
+</dive>
+<dive number='2' divesiteid='1a2b3c01' date='2025-06-01' time='09:00:00' duration='45:00 min'>
+  <buddy>Reef Anna</buddy>
+  <suit>5mm wetsuit</suit>
+  <cylinder size='12.0 l' workpressure='232.0 bar' description='12L steel' o2='32.0%' start='200.0 bar' end='70.0 bar' />
+  <divecomputer model='E2E Computer' deviceid='e2e00001' diveid='00000002'>
+  <depth max='24.0 m' mean='14.4 m' />
+  <temperature water='21.0 C' />
+  <sample time='0:00 min' depth='0.0 m' temp='24.0 C' pressure='200.0 bar' />
+  <sample time='1:00 min' depth='6.0 m' temp='24.0 C' pressure='197.1 bar' />
+  <sample time='3:00 min' depth='19.2 m' temp='23.0 C' pressure='191.3 bar' />
+  <sample time='6:00 min' depth='24.0 m' temp='22.0 C' pressure='182.7 bar' />
+  <sample time='22:00 min' depth='21.6 m' temp='21.0 C' pressure='136.4 bar' />
+  <sample time='33:00 min' depth='12.0 m' temp='22.0 C' pressure='104.7 bar' />
+  <sample time='39:00 min' depth='5.0 m' temp='22.5 C' pressure='87.3 bar' />
+  <sample time='42:00 min' depth='5.0 m' temp='23.0 C' pressure='78.7 bar' />
+  <sample time='45:00 min' depth='0.0 m' temp='24.0 C' pressure='70.0 bar' />
+  </divecomputer>
+</dive>
+<dive number='3' divesiteid='1a2b3c01' date='2025-06-01' time='09:55:00' duration='30:00 min'>
+  <buddy>Reef Ben</buddy>
+  <suit>5mm wetsuit</suit>
+  <cylinder size='12.0 l' workpressure='232.0 bar' description='12L steel' o2='32.0%' start='200.0 bar' end='70.0 bar' />
+  <divecomputer model='E2E Computer' deviceid='e2e00001' diveid='00000003'>
+  <depth max='16.0 m' mean='9.6 m' />
+  <temperature water='21.0 C' />
+  <sample time='0:00 min' depth='0.0 m' temp='24.0 C' pressure='200.0 bar' />
+  <sample time='1:00 min' depth='6.0 m' temp='24.0 C' pressure='195.7 bar' />
+  <sample time='3:00 min' depth='12.8 m' temp='23.0 C' pressure='187.0 bar' />
+  <sample time='6:00 min' depth='16.0 m' temp='22.0 C' pressure='174.0 bar' />
+  <sample time='15:00 min' depth='14.4 m' temp='21.0 C' pressure='135.0 bar' />
+  <sample time='18:00 min' depth='8.0 m' temp='22.0 C' pressure='122.0 bar' />
+  <sample time='24:00 min' depth='5.0 m' temp='22.5 C' pressure='96.0 bar' />
+  <sample time='27:00 min' depth='5.0 m' temp='23.0 C' pressure='83.0 bar' />
+  <sample time='30:00 min' depth='0.0 m' temp='24.0 C' pressure='70.0 bar' />
+  </divecomputer>
+</dive>
+</dives>
+</divelog>

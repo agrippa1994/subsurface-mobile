@@ -1,22 +1,54 @@
 appId: ${APP_ID}
-name: Filter and cancel a bulk edit on Android
+name: Filter and cancel a bulk edit, then apply one
+tags: [seed]
 ---
-# English test log with two Reef buddies and one Lake buddy.
+# AI-generated (Claude)
 # Keep the development tools overlay away from the search button.
-- launchApp
-- tapOn: "More options"
+- runFlow: shared/launch.yaml
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "More options"
 - tapOn: "Select"
-- tapOn: "Search"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Search"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Site, buddy, date"
 - inputText: "Reef"
 - tapOn: 'Select all results \(2\)'
-- tapOn: "Clear query"
+- tapOn: "Clear query|Clear text"
 - assertVisible: 'Select all results \(3\)'
-- tapOn: 'Edit \(2\)'
+# On iOS the open search field covers the toolbar that Edit is in.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Close"
+- runFlow: shared/edit-selected.yaml
+- tapOn: "Rating.*"
 - tapOn: "Rating 4 of 5"
 - tapOn: "Preview"
 - assertVisible: "Dives to change: 2 of 2"
+- assertVisible: "#2 · 1 Jun 2025.* 09:00 · Coral Garden"
 - tapOn: "Back"
 - tapOn: "Cancel"
-- tapOn: 'Edit \(2\)'
+# Cancelling drops the draft, not the selection.
+- runFlow: shared/edit-selected.yaml
 - tapOn: "Preview"
 - assertVisible: "No changes"
+- tapOn: "OK"
+- tapOn: "Rating.*"
+- tapOn: "Rating 3 of 5"
+- tapOn: "Preview"
+- tapOn: "Apply.*"
+- runFlow: shared/launch.yaml
+- tapOn: ".*dive number 2,.*"
+- scrollUntilVisible:
+    element: "Rating, 3 of 5"

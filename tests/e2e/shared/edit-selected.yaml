@@ -1,0 +1,14 @@
+appId: ${APP_ID}
+---
+# AI-generated (Claude)
+# Opens the bulk editor on the two selected dives. iOS has Edit in the toolbar.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Edit"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: 'Edit \(2\)'

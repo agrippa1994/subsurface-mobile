@@ -11,4 +11,9 @@ struct api_error : public std::runtime_error {
 	explicit api_error(const std::string &message) : std::runtime_error(message) {}
 };
 
+[[noreturn]] inline void fail(const std::string &msg)
+{
+	throw api_error(msg);
+}
+
 } // namespace ssrf

@@ -12,7 +12,7 @@ import { StatusView } from '@/components/status-view';
 import { TripDetailView } from '@/components/trip-detail-view';
 import { useTripActions } from '@/features/dives/use-trip-actions';
 import { useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
-import type { DiveStackPath } from '@/app/(tabs)/dives/[id]';
+import type { DiveStackPath } from '@/features/dives/detail/stack-path';
 import { describeError, formatErrorLine } from '@/models/errors';
 import { sortDivesNewestFirst } from '@/models/dive-list';
 import { tripSummaryFooter, tripSummaryRows, tripTitle } from '@/models/trips';
@@ -86,7 +86,7 @@ export default function TripDetailScreen({ stackPath = '/dives' }: { stackPath?:
           // The last dive takes the trip with it: there is nothing left to show.
           tripActions.removeFromTrip([dive], dives.length === 1 ? () => router.back() : undefined)
         }
-        onUngroup={() => tripActions.ungroupTrip(trip, dives, () => router.back())}
+        onUngroup={() => tripActions.removeFromTrip(dives, () => router.back())}
       />
     </>
   );

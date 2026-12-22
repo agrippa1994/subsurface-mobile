@@ -11,7 +11,7 @@ import { HeaderAction } from '@/components/header-action';
 import { StatusView } from '@/components/status-view';
 import { TripPickerView } from '@/components/trip-picker-view';
 import { useTripActions } from '@/features/dives/use-trip-actions';
-import type { DiveStackPath } from '@/app/(tabs)/dives/[id]';
+import type { DiveStackPath } from '@/features/dives/detail/stack-path';
 import { useTheme } from '@/hooks/use-theme';
 import { describeError, formatErrorLine } from '@/models/errors';
 import { nearestTrips, parseDiveIds, searchTrips, tripPickerTitle } from '@/models/trips';

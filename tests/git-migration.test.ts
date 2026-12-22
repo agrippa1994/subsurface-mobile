@@ -7,7 +7,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { fixture, HOST_BINARY, tempDir } from './harness/fixtures';
 import { SsrfHost } from './harness/ssrf-host';
 import { runSync } from '@/lib/git/sync';
-import { syncDeps } from '@/queries/git-sync';
+import { syncDeps } from '@/queries/git-sync-deps';
 import { ensureLogbook, readSnapshot } from '@/lib/logbook-file';
 import { snapshot, validate } from '@/lib/portable';
 import { DEFAULT_GIT_SYNC_CONFIG } from '@/models/git/sync-config';

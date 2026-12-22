@@ -8,9 +8,14 @@
 
 import type { GradientFactors, NitroxPlan, NitroxPlanInput } from './index';
 import { feetToMm, mmToFeet, type Units } from './units';
-import { t } from '@/i18n';
+import { labelled, t } from '@/i18n';
 
 export type Water = 'salt' | 'fresh';
+
+export const WATER_OPTIONS: readonly { value: Water; readonly label: string }[] = [
+  labelled({ value: 'salt' as Water }, () => t('planner.water.salt')),
+  labelled({ value: 'fresh' as Water }, () => t('planner.water.fresh')),
+];
 
 /** What the screen lets the diver set. Depth is kept in mm so a unit switch loses nothing. */
 export type NitroxInput = {
@@ -31,7 +36,10 @@ export const NITROX_DEFAULTS: NitroxInput = {
 export const O2_RANGE = { min: 21, max: 100, step: 1 } as const;
 
 /** The working pO2 limits training agencies use, 1.2 to the 1.6 contingency. */
-export const PO2_RANGE = { min: 1200, max: 1600, step: 100 } as const;
+export const PO2_OPTIONS = [1200, 1300, 1400, 1500, 1600].map((mbar) => ({
+  value: mbar,
+  label: (mbar / 1000).toFixed(1),
+}));
 
 /** The bindings refuse anything shallower than 3 m (the core computes no NDL there) or deeper than 100 m. */
 export function depthRange(units: Units): { min: number; max: number; step: number } {
@@ -46,6 +54,11 @@ export function depthValue(depthMm: number, units: Units): number {
   const { step } = depthRange(units);
   const value = units.depth === 'ft' ? mmToFeet(depthMm) : depthMm / 1000;
   return Math.round(value / step) * step;
+}
+
+/** The planned depth with its unit, e.g. "18 m". */
+export function depthLabel(input: NitroxInput, units: Units): string {
+  return `${depthValue(input.depthMm, units)} ${units.depth === 'ft' ? 'ft' : 'm'}`;
 }
 
 /** The inverse of `depthValue`, clamped to the range the bindings accept. */
@@ -116,6 +129,38 @@ export function ndlComparison(plan: NitroxPlan): string {
 }
 
 export type NitroxWarning = { level: 'danger' | 'caution'; text: string };
+
+export type NitroxFigure = { label: string; value: string };
+
+/**
+ * The reply as the screens list it: the depth limits, and the no-deco limit beside
+ * air's. Labels can repeat: at a max pO2 of 1.6 the first two limits are the same one.
+ */
+export function nitroxFigures(input: NitroxInput, plan: NitroxPlan, units: Units) {
+  const depth = depthLabel(input, units);
+  return {
+    limits: [
+      {
+        label: t('toolsScreen.modAt', { po2: formatPo2(input.maxPo2Mbar) }),
+        value: formatMod(plan.modMm, units),
+      },
+      { label: t('ui.modAt160Bar'), value: formatMod(plan.contingencyModMm, units) },
+      { label: t('toolsScreen.po2At', { depth }), value: formatPo2(plan.po2Mbar) },
+      {
+        label: t('toolsScreen.bestMixFor', { depth }),
+        value: mixName(Math.min(100, Math.floor(plan.bestMixPermille / 10))),
+      },
+    ] satisfies NitroxFigure[],
+    limitsNote: units.depth === 'ft' ? t('toolsScreen.roundedFoot') : t('toolsScreen.roundedMetre'),
+    ndlTitle: t('toolsScreen.ndlAt', { depth }),
+    ndls: [
+      { label: mixName(input.o2Percent), value: formatNdl(plan.ndlMin) },
+      { label: t('ui.air'), value: formatNdl(plan.airNdlMin) },
+    ] satisfies NitroxFigure[],
+    comparison: ndlComparison(plan),
+    warning: nitroxWarning(input, plan),
+  };
+}
 
 /** What is wrong with diving this mix at this depth, worst first; null when nothing is. */
 export function nitroxWarning(input: NitroxInput, plan: NitroxPlan): NitroxWarning | null {

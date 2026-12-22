@@ -55,7 +55,7 @@ Deliberately excluded: `cloudstorage`, `git-access`, `configuredivecomputer*` an
 `ostc*` (dive computer settings and firmware), `downloadfromdcthread`, `qt-ble`,
 `qtserialbluetooth` and `btdiscovery` (Qt; replaced, see below), `file.cpp`
 (multi-format/zip dispatch: the module dispatches on file *contents* in
-`cpp/bindings/api.cpp` instead, and it needs neither libzip nor the desktop's
+`cpp/bindings/import.cpp` instead, and it needs neither libzip nor the desktop's
 CSV/binary importers), image/video, and everything under
 `desktop-widgets/`, `qt-models/`, `mobile-widgets/`.
 

@@ -1,8 +1,10 @@
 appId: ${APP_ID}
 name: Validate, discard, save, correct and delete a manual dive
+tags: [empty]
 ---
+# AI-generated (Claude)
 # Require a dedicated empty logbook. Never clear a developer's app data.
-- launchApp
+- runFlow: shared/launch.yaml
 - assertVisible: "No dives yet"
 - tapOn: "Add dive manually"
 - tapOn: "Save"
@@ -21,7 +23,7 @@ name: Validate, discard, save, correct and delete a manual dive
 - inputText: "45"
 - tapOn: "Save"
 - assertVisible: "Edit"
-- launchApp
+- runFlow: shared/launch.yaml
 - tapOn: ".*maximum depth 24.*duration 45 minutes.*"
 - tapOn: "Edit"
 - tapOn: "Duration in minutes, or hours and minutes"
@@ -29,7 +31,7 @@ name: Validate, discard, save, correct and delete a manual dive
 - inputText: "37"
 - tapOn: "Save"
 - assertVisible: "Edit"
-- launchApp
+- runFlow: shared/launch.yaml
 - assertNotVisible: ".*duration 45 minutes.*"
 - tapOn: ".*maximum depth 24.*duration 37 minutes.*"
 - tapOn: "Edit"
@@ -38,5 +40,5 @@ name: Validate, discard, save, correct and delete a manual dive
     direction: DOWN
 - tapOn: "Delete dive"
 - assertVisible: "No dives yet"
-- launchApp
+- runFlow: shared/launch.yaml
 - assertVisible: "No dives yet"

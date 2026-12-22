@@ -29,7 +29,7 @@ import { diveRowTitle } from '@/models/dive-list';
 import { photoURI } from '@/models/dive-photos';
 import { matchLogbook, selectedGroups, type PhotoMatch } from '@/models/photo-matches';
 import { formatDuration } from '@/models/units';
-import { Thumb } from './photos';
+import { Thumb } from './photo-tiles';
 
 export function MatchMedia({ close }: { close: () => void }) {
   const theme = useTheme();

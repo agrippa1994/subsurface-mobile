@@ -49,7 +49,7 @@ json gasmix_to_json(const struct gasmix &mix)
 // `used` is `dive::is_cylinder_used(index)`: true when the samples or the
 // gas-switch events refer to this cylinder. It belongs to the dive rather than
 // to the cylinder, but the editor needs it per row - it is what decides whether
-// a cylinder may be removed at all (api.cpp, apply_cylinders()).
+// a cylinder may be removed at all (dive-edit.cpp, apply_cylinders()).
 json cylinder_to_json(const cylinder_t &cyl, bool used)
 {
 	return json{

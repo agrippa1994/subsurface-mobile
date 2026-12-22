@@ -3,7 +3,7 @@
 //
 // A sheet with Cancel and Save, over the form the editor uses. The dive goes on a dive
 // computer named "manually added dive", with a profile the core draws from the figures
-// (api.cpp, add_dive), which is what lets depth and duration be corrected later.
+// (dive-edit.cpp, add_dive), which is what lets depth and duration be corrected later.
 
 import { type NavigationAction, useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';

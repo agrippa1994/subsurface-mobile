@@ -32,6 +32,7 @@ import {
 
 import { recordProblem } from '@/lib/diagnostics';
 import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
+import { fromNativePath, toNativePath } from '@/lib/native-path';
 import {
   acceptSummary,
   autoSelection,
@@ -354,7 +355,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
       return null;
     }
     return () => {
-      void Sharing.shareAsync(new File(`file://${logPath}`).uri, {
+      void Sharing.shareAsync(new File(fromNativePath(logPath)).uri, {
         mimeType: 'text/plain',
         UTI: 'public.plain-text',
         dialogTitle: t('download.log'),
@@ -421,7 +422,7 @@ function allOf(status: DownloadStatus): ReadonlySet<number> {
   return new Set(status.dives.map((dive) => dive.index));
 }
 
-/** expo-file-system talks in file:// URIs, the core in plain paths. */
+/** A directory's path, without the slash its URI ends in. */
 function pathOf(uri: string): string {
-  return decodeURI(uri.replace(/^file:\/\//, '')).replace(/\/$/, '');
+  return toNativePath(uri).replace(/\/$/, '');
 }

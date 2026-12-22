@@ -199,18 +199,47 @@ The logbook regression tests run in CI with Vitest. Run them separately with
 files and check repeated imports, personal edits, profile samples, statistics,
 deletion and undo.
 
-For the mobile UI check, use a dedicated English-language iPhone simulator
-with an empty logbook and a standalone build that opens directly to Dives.
-With Maestro installed and the simulator booted, run
+The flows in `tests/e2e/*.yaml` drive the app itself with
+[Maestro](https://maestro.dev). On iOS one command builds a standalone app and runs them:
 
 ```sh
-maestro test -e APP_ID=codes.mani.subsurface-react tests/e2e/manual-dive.yaml
+bun run e2e:ios                        # prebuild, build, run every flow
+bun run e2e:ios --skip-build           # run against the last build
+bun run e2e:ios --skip-build sites     # one flow
 ```
 
-Use the installed build's bundle ID. The flow checks validation and discard,
-then creates, edits and deletes a dive, relaunching after each save. It stops
-if the logbook is already populated. An interrupted run can leave a test dive
-behind. This device check runs separately from CI.
+Each flow starts from a fresh install, with an empty logbook or, when it is tagged
+`seed`, with `tests/e2e/fixtures/logbook.ssrf`. That wipes the app's data, so the
+script only ever uses simulators of its own ("Subsurface E2E 1" and "2"), which it
+creates the first time. `E2E_WORKERS` sets how many run at once.
+
+| Flow | Covers |
+| --- | --- |
+| `manual-dive` | form validation, discarding, adding, correcting and deleting a dive |
+| `dive-edit` | the detail screen, editing a downloaded dive |
+| `search` | narrowing the list, no match |
+| `bulk-edit` | selecting, previewing, cancelling and applying a change to several dives |
+| `trips` | grouping, renaming and ungrouping |
+| `merge-undo` | merging neighbours, undo, redo |
+| `sites` | validation, adding, editing and deleting a site |
+| `statistics` | totals, the site filter, a chart |
+| `planner` | changing a plan, adding it to the log |
+| `calculators` | nitrox and gas calculator |
+| `equipment` | adding and archiving an item |
+| `packing` | templates, a trip's list, packing progress |
+| `settings` | switching units |
+| `import` | a file handed over by another app: cancel, import, open |
+
+Not covered: Bluetooth download, git sync, SSI, Photos, Apple Health and the widgets.
+They need a device, an account or a system permission. Their logic is tested with Vitest.
+
+On Android, run a flow by hand against an emulator without a logbook you care about:
+
+```sh
+maestro test -e APP_ID=<installed application id> tests/e2e/bulk-edit.yaml
+```
+
+The flows need a Mac with a simulator and run separately from CI.
 
 ```sh
 bun run test          # vitest: models + golden tests against the real C++ bindings

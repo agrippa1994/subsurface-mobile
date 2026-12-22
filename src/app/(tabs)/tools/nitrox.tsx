@@ -9,35 +9,13 @@ import { Spacing } from '@/constants/theme';
 import { useNitroxScreen } from '@/features/tools/use-nitrox-screen';
 import { useTheme } from '@/hooks/use-theme';
 import { calculatorDisclaimer } from '@/models/disclaimer';
-import {
-  formatMod,
-  formatNdl,
-  formatPo2,
-  mixName,
-  ndlComparison,
-  nitroxWarning,
-  O2_RANGE,
-  type Water,
-} from '@/models/nitrox';
-import { labelled, t } from '@/i18n';
-
-const PO2_OPTIONS = [1200, 1300, 1400, 1500, 1600].map((mbar) => ({
-  value: mbar,
-  label: (mbar / 1000).toFixed(1),
-}));
-
-const WATER_OPTIONS: { value: Water; readonly label: string }[] = [
-  labelled({ value: 'salt' as Water }, () => t('planner.water.salt')),
-  labelled({ value: 'fresh' as Water }, () => t('planner.water.fresh')),
-];
+import { O2_RANGE, PO2_OPTIONS, WATER_OPTIONS } from '@/models/nitrox';
+import { t } from '@/i18n';
 
 export default function NitroxScreen() {
   const screen = useNitroxScreen();
   const theme = useTheme();
-  const { input, plan, units } = screen;
-  const depthLabel = `${screen.depth} ${screen.depthUnit}`;
-  const mix = mixName(input.o2Percent);
-  const warning = plan ? nitroxWarning(input, plan) : null;
+  const { input, figures } = screen;
 
   return (
     <ScrollView
@@ -47,7 +25,7 @@ export default function NitroxScreen() {
     >
       <FormSection title={t('ui.dive')} footer={calculatorDisclaimer()}>
         <Stepper
-          label={`${t('units.quantity.depth')}  ${depthLabel}`}
+          label={screen.depthTitle}
           value={screen.depth}
           min={screen.depthRange.min}
           max={screen.depthRange.max}
@@ -59,7 +37,7 @@ export default function NitroxScreen() {
 
       <FormSection title={t('ui.gas')}>
         <Stepper
-          label={`${t('toolsScreen.oxygen')}  ${input.o2Percent}%  (${mix})`}
+          label={screen.mixTitle}
           value={input.o2Percent}
           min={O2_RANGE.min}
           max={O2_RANGE.max}
@@ -74,42 +52,30 @@ export default function NitroxScreen() {
         />
       </FormSection>
 
-      {plan ? (
+      {figures ? (
         <>
-          <FormSection
-            title={t('ui.depthLimits')}
-            footer={units.depth === 'ft' ? t('toolsScreen.roundedFoot') : t('toolsScreen.roundedMetre')}
-          >
-            <Row
-              label={t('toolsScreen.modAt', { po2: formatPo2(input.maxPo2Mbar) })}
-              value={formatMod(plan.modMm, units)}
-            />
-            <Row label={t('ui.modAt160Bar')} value={formatMod(plan.contingencyModMm, units)} />
-            <Row label={t('toolsScreen.po2At', { depth: depthLabel })} value={formatPo2(plan.po2Mbar)} />
-            <Row
-              label={t('toolsScreen.bestMixFor', { depth: depthLabel })}
-              value={mixName(Math.min(100, Math.floor(plan.bestMixPermille / 10)))}
-            />
-            {warning ? (
-              <Text style={{ color: warning.level === 'danger' ? theme.danger : theme.warning }}>
-                {warning.text}
+          <FormSection title={t('ui.depthLimits')} footer={figures.limitsNote}>
+            {figures.limits.map((figure, index) => (
+              <Row key={index} {...figure} />
+            ))}
+            {figures.warning ? (
+              <Text style={{ color: figures.warning.level === 'danger' ? theme.danger : theme.warning }}>
+                {figures.warning.text}
               </Text>
             ) : null}
           </FormSection>
 
-          <FormSection
-            title={t('toolsScreen.ndlAt', { depth: depthLabel })}
-            footer={t('toolsScreen.ndlFooter', { gfLow: screen.gfLow, gfHigh: screen.gfHigh })}
-          >
-            <Row label={mix} value={formatNdl(plan.ndlMin)} />
-            <Row label={t('ui.air')} value={formatNdl(plan.airNdlMin)} />
-            <Text style={{ color: theme.textSecondary }}>{ndlComparison(plan)}</Text>
+          <FormSection title={figures.ndlTitle} footer={screen.ndlNote}>
+            {figures.ndls.map((figure, index) => (
+              <Row key={index} {...figure} />
+            ))}
+            <Text style={{ color: theme.textSecondary }}>{figures.comparison}</Text>
           </FormSection>
         </>
       ) : (
         <FormSection title={t('ui.result')}>
           <Text style={{ color: theme.text }}>
-            {screen.error ?? t('toolsScreen.unavailable')}
+            {screen.error}
           </Text>
         </FormSection>
       )}

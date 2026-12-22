@@ -1,0 +1,38 @@
+appId: ${APP_ID}
+name: Validate, add, edit and delete a dive site
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Sites"
+- assertVisible: ".*Coral Garden.*"
+- tapOn: "New dive site"
+- tapOn: "Save"
+- assertVisible: "A dive site needs a name."
+- tapOn: "Blue Hole"
+- inputText: "Test Reef"
+- tapOn: "47.376900, 8.541700"
+- inputText: "nowhere"
+- assertVisible: "Not a position this can read."
+- eraseText
+- inputText: "27.5, 34.5"
+- assertNotVisible: "Not a position this can read."
+- tapOn: "Save"
+- assertVisible: "Test Reef.*27.5000N 34.5000E.*0 dives.*"
+- tapOn: ".*27.5000N.*"
+- tapOn: "Edit"
+- tapOn: "Wall, 5 minutes by boat"
+- inputText: "Boat only"
+- tapOn: "Save"
+- assertVisible: "No dives at this site yet."
+- runFlow: shared/launch.yaml
+- tapOn: "Sites"
+- tapOn: ".*27.5000N.*"
+- tapOn: "Edit"
+# The site's own screen does not show its description.
+- assertVisible: "Boat only"
+- scrollUntilVisible:
+    element: "Delete site"
+- tapOn: "Delete site"
+- assertVisible: "Coral Garden.*"
+- assertNotVisible: "Test Reef.*"

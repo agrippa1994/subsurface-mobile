@@ -14,8 +14,8 @@ import { File, Paths } from 'expo-file-system';
 import { SymbolView, type SFSymbol } from '@/components/symbol';
 import { useTheme } from '@/hooks/use-theme';
 import type { Equipment } from '@/lib/portable';
-import { currentLanguage, t } from '@/i18n';
-import { day } from '@/models/equipment';
+import { t } from '@/i18n';
+import { formatDiveDate } from '@/models/date-format';
 
 export function choose(title: string, options: { label: string; run: () => void }[]) {
   const cancel = t('common.cancel');
@@ -68,18 +68,7 @@ export function describe(item: Equipment): string {
 
 /** A calendar date, as stored (YYYY-MM-DD), in the reader's format. */
 export function dateLabel(iso?: string): string | undefined {
-  return iso
-    ? new Date(iso).toLocaleDateString(currentLanguage() === 'de' ? 'de-DE' : 'en-GB', {
-        timeZone: 'UTC',
-        day: 'numeric',
-        month: 'short',
-        year: 'numeric',
-      })
-    : undefined;
-}
-
-export function diveDateLabel(seconds: number): string {
-  return dateLabel(day(seconds))!;
+  return iso ? formatDiveDate(Date.parse(iso) / 1000) : undefined;
 }
 
 export const photoPaths = (i: Equipment) =>

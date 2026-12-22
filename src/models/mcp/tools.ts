@@ -111,7 +111,7 @@ function contains(haystack: string, needle: string): boolean {
 
 /**
  * Whether a dive passes a `StatsFilter`: apply_stats_filter() in
- * cpp/bindings/api.cpp, clause for clause, so a list and the statistics for
+ * cpp/bindings/logbook-stats.cpp, clause for clause, so a list and the statistics for
  * the same filter always count the same dives.
  */
 export function matchesFilter(dive: DiveSummary, filter: StatsFilter): boolean {

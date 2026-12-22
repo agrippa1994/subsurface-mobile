@@ -14,6 +14,7 @@ import {
   FormButtonRow as Row,
 } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDiveDate } from '@/models/date-format';
 import { t } from '@/i18n';
 import type { EquipmentBook } from '@/lib/logbook-file';
 import { logbookRevision } from '@/lib/logbook-persist';
@@ -23,10 +24,10 @@ import type { GearReview } from '@/lib/dive-changes';
 import { useAssignGear } from '@/queries/logbook-mutations';
 import { getDive } from '../../../modules/ssrf-core/src';
 import { ItemChoices } from './configuration-form';
-import { Entry, Page, diveDateLabel, showError } from './ui';
+import { Entry, Page, showError } from './ui';
 import { GearAction } from './action';
 
-const title = (d: DiveSummary) => `#${d.number} · ${diveDateLabel(d.when)} ${d.siteName}`.trim();
+const title = (d: DiveSummary) => `#${d.number} · ${formatDiveDate(d.when)} ${d.siteName}`.trim();
 
 type Review = GearReview & {
   /** The inventory the review was made against. */

@@ -427,7 +427,7 @@ export function deleteDive(id: number): DeleteDiveResult {
  * This is a read: the log is untouched and `siteUuid` is ignored. It exists so
  * the editor can show the SAC rate that follows from the cylinder sizes and
  * pressures being typed, computed by the core rather than by a second
- * implementation of gas compressibility in TypeScript. See api.cpp,
+ * implementation of gas compressibility in TypeScript. See dive-edit.cpp,
  * preview_dive().
  */
 export function previewDive(id: number, patch: DivePatch): Dive {
@@ -437,7 +437,7 @@ export function previewDive(id: number, patch: DivePatch): Dive {
 /**
  * Takes every dive out of its trip and drops the trips. For logbooks a build
  * that still autogrouped has written trips into - the app cannot recognise
- * those on its own, so this is the user's undo. See api.cpp, ungroup_dives().
+ * those on its own, so this is the user's undo. See trips.cpp, ungroup_dives().
  */
 export function ungroupDives(): UngroupResult {
   return write<UngroupResult>('ungroupDives');
@@ -552,7 +552,7 @@ export function previewMerge(diveIds: number[]): MergePreview {
 /**
  * Replaces neighbouring dives with one merged dive, which has a new id. Numbers
  * of later dives can change, and a trip left without dives goes away. There is no
- * undo. See api.cpp, merge_dives().
+ * undo. See merge.cpp, merge_dives().
  */
 export function mergeDives(diveIds: number[]): MergeResult {
   return write<MergeResult>('mergeDives', { diveIds });
@@ -562,7 +562,7 @@ export function mergeDives(diveIds: number[]): MergeResult {
  * Moves dive computer `dcIndex` to the front of the dive, desktop's "Make first dive
  * computer". The dive keeps its id; what reads the first computer (the summary's mode,
  * SSI upload, CSV export) reads this one afterwards. Index 0 changes nothing; an index
- * out of range throws. Undoable. See api.cpp, make_first_dive_computer().
+ * out of range throws. Undoable. See merge.cpp, make_first_dive_computer().
  */
 export function makeFirstDiveComputer(id: number, dcIndex: number): Dive {
   return write<Dive>('makeFirstDiveComputer', { id, dcIndex });

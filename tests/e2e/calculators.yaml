@@ -1,0 +1,31 @@
+appId: ${APP_ID}
+name: Work out nitrox and trimix limits
+tags: [empty]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Tools"
+- tapOn: "Nitrox"
+- assertVisible: "MOD at 1.40 bar, 33 m"
+- assertVisible: "MOD at 1.60 bar, 39 m"
+- assertVisible: "pO2 at 18 m, 0.91 bar"
+- tapOn: "1.6"
+- assertVisible: "MOD at 1.60 bar, 39 m"
+- assertNotVisible: "MOD at 1.40 bar.*"
+- tapOn: "Oxygen .*Increment"
+- assertVisible: "Oxygen  33%  .*"
+- assertVisible: "MOD at 1.60 bar, 37 m"
+- tapOn: "Fresh"
+- assertVisible: "MOD at 1.60 bar, 39 m"
+- assertVisible: "pO2 at 18 m, 0.92 bar"
+- tapOn:
+    text: "Tools"
+    index: 0
+- tapOn: "Gas calculator"
+- assertVisible: "1.4 bar, 56 m.*"
+- tapOn: "Air"
+- tapOn: "EAN32"
+- assertVisible: "Oxygen  32%"
+- assertVisible: "1.4 bar, 33 m.*"
+- tapOn: "Helium .*Increment"
+- assertVisible: "Helium  1%"

@@ -9,7 +9,8 @@
 
 import { writeZip, extractZip } from './zip-file';
 import { strToU8, strFromU8 } from 'fflate';
-import { toNativePath } from './native-path';
+import { fromNativePath, toNativePath } from './native-path';
+import type { Packing } from './packing';
 import { uuid } from 'expo';
 import {
   decodeConfigurations,
@@ -98,7 +99,7 @@ export function readSnapshot(): Snapshot {
 // Our writer always puts the manifest first. Other ZIPs include Suunto
 // imports and must continue to reach the existing format detector.
 export function isBackup(path: string) {
-  const file = new File('file://' + path.split('/').map(encodeURIComponent).join('/'));
+  const file = new File(fromNativePath(path));
   if (file.size < 43) return false;
   const handle = file.open(FileMode.ReadOnly);
   try {
@@ -118,7 +119,7 @@ export function isBackup(path: string) {
 }
 
 export function readBackup(path: string) {
-  const file = new File('file://' + path.split('/').map(encodeURIComponent).join('/'));
+  const file = new File(fromNativePath(path));
   if (file.size > archiveLimit) throw new Error('Backup exceeds size limit');
   return unarchive(file.bytesSync());
 }
@@ -188,7 +189,7 @@ export type EquipmentBook = {
   id: string;
   attachments: string[];
   items: Equipment[];
-  packing: import('./packing').Packing[];
+  packing: Packing[];
   configurations: Configuration[];
 };
 
@@ -321,7 +322,7 @@ function recoverMetadata() {
 // Checking an item must never rewrite the inventory or collect attachments.
 export function savePacking(
   base: EquipmentBook,
-  packing: import('./packing').Packing[],
+  packing: Packing[],
   beforeWrite?: () => void,
 ) {
   return storageQueue(async () => {

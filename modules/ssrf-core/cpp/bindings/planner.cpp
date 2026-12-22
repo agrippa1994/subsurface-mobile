@@ -55,11 +55,6 @@ constexpr int PLAN_MIN_SURFACE_MBAR = 689; // desktop's ATMPressure range
 constexpr int PLAN_MAX_SURFACE_MBAR = 1100;
 constexpr int PLAN_MIN_SETPOINT_MBAR = 160; // DivePlannerPointsModel::setData
 
-[[noreturn]] void fail(const std::string &msg)
-{
-	throw api_error(msg);
-}
-
 int int_arg(const json &args, const char *key, int fallback, int min, int max)
 {
 	auto it = args.find(key);

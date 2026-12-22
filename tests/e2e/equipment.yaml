@@ -1,0 +1,29 @@
+appId: ${APP_ID}
+name: Validate, add and archive a piece of equipment
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Tools"
+- tapOn: "Equipment"
+- tapOn:
+    text: "Add equipment"
+    index: 0
+- assertVisible:
+    text: "Save"
+    enabled: false
+- inputText: "Regulator"
+- tapOn: "Save"
+- assertVisible: "1, Active"
+- tapOn: ".*Regulator, Owned.*"
+- tapOn: "Edit"
+- tapOn: "Status, Owned"
+- tapOn: "Archived"
+- tapOn: "Save"
+- assertVisible: "Archived"
+- runFlow: shared/launch.yaml
+- tapOn: "Tools"
+- tapOn: "Equipment"
+- assertVisible: "0, Active"
+- tapOn: "1, Archive"
+- assertVisible: ".*Regulator, Archived.*"

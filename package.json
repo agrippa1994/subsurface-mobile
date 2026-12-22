@@ -72,7 +72,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "e2e:ios": "node scripts/e2e-ios.mjs"
   },
   "private": true,
   "expo": {
