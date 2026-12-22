@@ -19,6 +19,7 @@ import {
 } from '../src/models/stats-chart';
 import { buildScene, hitTest } from '../src/models/stats-chart-layout';
 import { fixture } from './harness/fixtures';
+import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { SsrfHost } from './harness/ssrf-host';
 
 let host: SsrfHost;
@@ -127,32 +128,31 @@ describe('every kind of chart, end to end on the large log', () => {
     }
   });
 
-  it('builds a chart of any bin count well within a frame', () => {
-    const items = Array.from({ length: 600 }, (_, index) => ({
-      from: index - 0.5,
-      to: index + 0.5,
-      label: String(index),
-      full: String(index),
-      count: index % 7,
-      value: index % 7,
-      dives: [],
-    }));
-    const started = performance.now();
-    buildScene(
-      {
-        family: 'bar',
-        title: '',
-        horizontal: false,
-        stacked: false,
-        histogram: false,
-        catAxis: { kind: 'category', title: '' },
-        valAxis: { kind: 'count', title: '', min: 0, max: 6, decimals: 0, unit: '' },
-        items,
-      },
-      390,
-      300,
-    );
-    expect(performance.now() - started).toBeLessThan(16);
+  it('builds a chart in a time that scales with its bins', async () => {
+    const chart = (bins: number) => () =>
+      buildScene(
+        {
+          family: 'bar',
+          title: '',
+          horizontal: false,
+          stacked: false,
+          histogram: false,
+          catAxis: { kind: 'category', title: '' },
+          valAxis: { kind: 'count', title: '', min: 0, max: 6, decimals: 0, unit: '' },
+          items: Array.from({ length: bins }, (_, index) => ({
+            from: index - 0.5,
+            to: index + 0.5,
+            label: String(index),
+            full: String(index),
+            count: index % 7,
+            value: index % 7,
+            dives: [],
+          })),
+        },
+        390,
+        300,
+      );
+    expect(await growth(chart(600), chart(6000), 20)).toBeLessThan(LINEAR_FOR_TEN);
   });
 
   it('the largest chart of the real log stays cheap to carry', async () => {

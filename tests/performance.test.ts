@@ -1,17 +1,16 @@
 // AI-generated (Claude)
 // Large-log performance (task 12, step 3).
 //
-// The budgets below are deliberately loose: this runs on a host build under
-// vitest, not on a phone, so the numbers are there to catch a *regression in
-// shape* - a per-dive cost that turns quadratic, a list that walks every
-// sample, a profile that is rebuilt from the whole log - rather than to
-// benchmark a device. What the test really asserts is that the work per dive
-// stays flat as the log grows, which is the thing that makes a 600-dive log
-// feel the same as a 30-dive one.
+// This runs on a host build under vitest, not on a phone, and on whatever else the
+// machine is doing, so nothing here is held to a time. What is held is the shape of the
+// cost (tests/harness/growth.ts): a per-dive cost that turns quadratic, a list that walks
+// every sample, a profile that is rebuilt from the whole log. Work per dive that stays
+// flat as the log grows is what makes a 600-dive log feel the same as a 60-dive one.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { writeLargeLog, timed } from './harness/large-log';
+import { CONSTANT, growth, LINEAR_FOR_TEN } from './harness/growth';
+import { writeLargeLog } from './harness/large-log';
 import { SsrfHost } from './harness/ssrf-host';
 import { groupDivesByTrip, sortDivesNewestFirst, toDiveRow } from '../src/models/dive-list';
 import { buildProfilePlot, windowPoints } from '../src/models/profile-plot';
@@ -20,94 +19,89 @@ import type { DiveSummary } from '../src/models';
 import { METRIC_UNITS } from '../src/models/units';
 
 const LARGE = 600;
+const SMALL = LARGE / 10;
 
 describe('a large logbook', () => {
-  const host = new SsrfHost();
-  let dives: DiveSummary[] = [];
-  let loadMs = 0;
+  const small = { host: new SsrfHost(), path: '', dives: [] as DiveSummary[] };
+  const large = { host: new SsrfHost(), path: '', dives: [] as DiveSummary[] };
 
   beforeAll(async () => {
-    await host.configure();
-    const path = writeLargeLog(LARGE);
-    const load = await timed(() => host.loadFromXML(path));
-    loadMs = load.ms;
-    expect(load.value.dives).toBe(LARGE);
-    dives = await host.listDives();
+    for (const [log, count] of [[small, SMALL], [large, LARGE]] as const) {
+      await log.host.configure();
+      log.path = writeLargeLog(count, { everyDays: 3 });
+      expect((await log.host.loadFromXML(log.path)).dives).toBe(count);
+      log.dives = await log.host.listDives();
+    }
   });
 
   afterAll(async () => {
-    await host.close();
+    await small.host.close();
+    await large.host.close();
   });
 
   it('parses in a time that scales with the file, not with its square', async () => {
-    // A tenth of the dives should not take a tenth of the time by accident:
-    // what matters is that the per-dive cost does not grow with the log.
-    const small = writeLargeLog(LARGE / 10);
-    const smallLoad = await timed(() => host.loadFromXML(small));
-    const perDiveSmall = smallLoad.ms / (LARGE / 10);
-    const perDiveLarge = loadMs / LARGE;
-    expect(perDiveLarge).toBeLessThan(perDiveSmall * 3);
-
-    // Put the large log back for the tests that follow. Dive ids are handed out
-    // per load, so the cached summaries have to be re-read with it.
-    await host.loadFromXML(writeLargeLog(LARGE));
-    dives = await host.listDives();
+    // A host of its own: a load hands out new dive ids, and the other tests hold theirs.
+    const host = new SsrfHost();
+    try {
+      await host.configure();
+      const factor = await growth(
+        () => host.loadFromXML(small.path),
+        () => host.loadFromXML(large.path),
+        3,
+      );
+      expect(factor).toBeLessThan(LINEAR_FOR_TEN);
+    } finally {
+      await host.close();
+    }
   });
 
   it('lists every dive in one call, without the samples', async () => {
-    const listed = await timed(() => host.listDives());
-    expect(listed.value).toHaveLength(LARGE);
+    expect(large.dives).toHaveLength(LARGE);
     // The summary is what the list screen renders; it must not carry profiles,
     // or scrolling would drag the whole log through the bridge.
-    expect(JSON.stringify(listed.value).length).toBeLessThan(LARGE * 1500);
-    expect(listed.ms).toBeLessThan(2000);
+    expect(JSON.stringify(large.dives).length).toBeLessThan(LARGE * 1500);
+    const factor = await growth(
+      () => small.host.listDives(),
+      () => large.host.listDives(),
+    );
+    expect(factor).toBeLessThan(LINEAR_FOR_TEN);
   });
 
-  it('groups and formats the list far below a frame budget', () => {
-    const grouped = groupDivesByTrip(sortDivesNewestFirst(dives));
-    // Ten passes over the whole log; a real frame formats a screenful. The
-    // fastest pass is taken so a GC pause or a busy CI runner does not count
-    // against the budget - a shape regression slows every pass, not one.
-    let fastest = Infinity;
-    for (let pass = 0; pass < 10; pass += 1) {
-      const started = performance.now();
-      for (const section of grouped) {
+  it('groups and formats the list in a time that scales with it', async () => {
+    const format = (dives: DiveSummary[]) => () => {
+      for (const section of groupDivesByTrip(sortDivesNewestFirst(dives))) {
         for (const dive of section.dives) {
           toDiveRow(dive, METRIC_UNITS);
         }
       }
-      fastest = Math.min(fastest, performance.now() - started);
-    }
-    expect(fastest).toBeLessThan(100);
+    };
+    expect(await growth(format(small.dives), format(large.dives), 20)).toBeLessThan(LINEAR_FOR_TEN);
   });
 
   it('opens one dive profile without touching the rest of the log', async () => {
-    const middle = dives[Math.floor(dives.length / 2)];
-    const profile = await timed(() => host.getProfile(middle.id));
-    expect(profile.value.entry.length).toBeGreaterThan(0);
-    expect(profile.ms).toBeLessThan(1000);
+    // The same dive in both: the logs repeat the same dives, and share their first ones.
+    const index = SMALL / 2;
+    const open = (log: typeof large) => () => log.host.getProfile(log.dives[index].id);
+    expect(await growth(open(small), open(large))).toBeLessThan(CONSTANT);
 
-    const dive = await host.getDive(middle.id);
-    const built = await timed(async () =>
-      buildProfilePlot(profile.value, dive.dcs[0]?.events ?? [])
-    );
-    expect(built.ms).toBeLessThan(100);
-
+    const profile = await open(large)();
+    expect(profile.entry.length).toBeGreaterThan(0);
+    const dive = await large.host.getDive(large.dives[index].id);
+    const plot = buildProfilePlot(profile, dive.dcs[0]?.events ?? []);
     // Drawing thins the series to a few hundred points whatever the sample
     // count is, which is what keeps a zoom cheap.
-    const thinned = windowPoints(built.value.depth, 0, built.value.maxSec, 600);
-    expect(thinned.length).toBeLessThanOrEqual(600);
+    expect(windowPoints(plot.depth, 0, plot.maxSec, 600).length).toBeLessThanOrEqual(600);
   });
 
-  it('computes statistics over the whole log in one call', async () => {
-    const stats = await timed(() => host.getStatistics());
-    expect(stats.value.matched).toBe(LARGE);
-    expect(stats.ms).toBeLessThan(2000);
-
-    const started = performance.now();
-    summaryTiles(stats.value, METRIC_UNITS);
-    divesOverTime(stats.value);
-    depthHistogram(stats.value, METRIC_UNITS);
-    expect(performance.now() - started).toBeLessThan(50);
+  it('computes statistics in a time that scales with the log', async () => {
+    const compute = (log: typeof large) => async () => {
+      const stats = await log.host.getStatistics();
+      summaryTiles(stats, METRIC_UNITS);
+      divesOverTime(stats);
+      depthHistogram(stats, METRIC_UNITS);
+      return stats;
+    };
+    expect((await compute(large)()).matched).toBe(LARGE);
+    expect(await growth(compute(small), compute(large))).toBeLessThan(LINEAR_FOR_TEN);
   });
 });

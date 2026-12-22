@@ -1642,3 +1642,9 @@ criteria** pass. If blocked, leave it unchecked and add a note.
   New native files need a `npx expo prebuild` before the next iOS build.
 
   **Not verified.** The Android app was not built or run; iPad; a physical device.
+
+- 2026-12-22 - **CI**: `test.yml` builds the Android app on every pull request. The iOS app
+  is not built on GitHub, to keep an open source project free of its cost; the e2e flows
+  run locally. The performance tests compare a small log with a large one
+  (tests/harness/growth.ts) instead of holding a time in milliseconds, which a busy
+  runner missed. **Not verified:** the Android job on GitHub.

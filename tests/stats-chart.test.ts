@@ -23,6 +23,7 @@ import type {
   StatsChartItem,
 } from '../src/models';
 import { fixture } from './harness/fixtures';
+import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { writeLargeLog } from './harness/large-log';
 import { SsrfHost } from './harness/ssrf-host';
 
@@ -735,25 +736,25 @@ describe('around it', () => {
 describe('on a large log', () => {
   const LARGE = 5000;
   let log: SsrfHost;
+  let small: SsrfHost;
   let baseline: StatsChartConfig;
 
   beforeAll(async () => {
     log = new SsrfHost();
-    await log.loadFromXML(writeLargeLog(LARGE));
+    small = new SsrfHost();
+    await Promise.all([
+      log.loadFromXML(writeLargeLog(LARGE)),
+      small.loadFromXML(writeLargeLog(LARGE / 10)),
+    ]);
     baseline = (await log.statsChart()).config;
   }, 120000);
 
   afterAll(async () => {
     await log.close();
+    await small.close();
   });
 
-  async function timed(config: StatsChartConfigInput) {
-    const started = performance.now();
-    const result = await log.statsChart({ config });
-    return { result, ms: performance.now() - started };
-  }
-
-  it('answers well within an interaction, and stays small enough for the bridge', async () => {
+  it('answers in a time that scales with the log, and stays small enough for the bridge', async () => {
     expect(baseline.var1).toBe('Date');
     for (const config of [
       { var1: 'Max. Depth', binner1: 0, var2: 'SAC' },
@@ -761,10 +762,14 @@ describe('on a large log', () => {
       { var1: 'Date', binner1: 3, var2: 'Dive mode', chart: { type: 'HistogramStacked', subtype: 'VerticalStacked' } },
       { var1: 'Dive #', binner1: 0, var2: 'Max. Depth' },
     ] as StatsChartConfigInput[]) {
-      const { result, ms } = await timed(config);
+      const result = await log.statsChart({ config });
       expect(result.dives).toBe(LARGE);
-      // -O0 macOS host binary; a generous bound that a shape regression would break.
-      expect(ms).toBeLessThan(1500);
+      const factor = await growth(
+        () => small.statsChart({ config }),
+        () => log.statsChart({ config }),
+        3,
+      );
+      expect(factor).toBeLessThan(LINEAR_FOR_TEN);
       expect(JSON.stringify(result).length).toBeLessThan(1_000_000);
     }
   });

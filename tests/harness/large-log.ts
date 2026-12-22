@@ -20,10 +20,10 @@ function diveBlocks(xml: string): string[] {
   return xml.match(/<dive [\s\S]*?<\/dive>/g) ?? [];
 }
 
-function dateFor(index: number): { date: string; time: string } {
-  // One dive a day from 2000-01-01 onwards, two hours apart within the day so
+function dateFor(index: number, everyDays: number): { date: string; time: string } {
+  // One dive every so many days from 2000-01-01 onwards, two hours apart within the day so
   // the same day never repeats even once the corpus wraps.
-  const day = new Date(Date.UTC(2000, 0, 1) + index * 24 * 3600 * 1000);
+  const day = new Date(Date.UTC(2000, 0, 1) + index * everyDays * 24 * 3600 * 1000);
   const date = day.toISOString().slice(0, 10);
   const hour = 8 + (index % 6);
   return { date, time: `${String(hour).padStart(2, '0')}:15:00` };
@@ -32,8 +32,14 @@ function dateFor(index: number): { date: string; time: string } {
 /**
  * Writes a logbook of `count` dives and returns its path. The caller owns the
  * temporary directory it lands in.
+ *
+ * With a dive a day, every dive starts with nitrogen from the one before, back to the
+ * first: a profile then replays them all. `everyDays` 3 or more leaves each dive alone.
  */
-export function writeLargeLog(count: number, dir = tempDir('ssrf-large-')): string {
+export function writeLargeLog(
+  count: number,
+  { everyDays = 1, dir = tempDir('ssrf-large-') } = {},
+): string {
   const blocks = diveBlocks(readFileSync(fixture(SOURCE), 'utf8'));
   if (blocks.length === 0) {
     throw new Error(`no dives found in ${SOURCE}`);
@@ -41,7 +47,7 @@ export function writeLargeLog(count: number, dir = tempDir('ssrf-large-')): stri
 
   const parts: string[] = [`<divelog program='subsurface' version='3'>\n<dives>\n`];
   for (let index = 0; index < count; index += 1) {
-    const { date, time } = dateFor(index);
+    const { date, time } = dateFor(index, everyDays);
     parts.push(
       blocks[index % blocks.length]
         .replace(/^<dive [^>]*>/, (open) =>
@@ -58,11 +64,4 @@ export function writeLargeLog(count: number, dir = tempDir('ssrf-large-')): stri
   const path = join(dir, `large-${count}.ssrf`);
   writeFileSync(path, parts.join(''));
   return path;
-}
-
-/** Milliseconds spent in `work`, and whatever it returned. */
-export async function timed<T>(work: () => Promise<T>): Promise<{ ms: number; value: T }> {
-  const started = performance.now();
-  const value = await work();
-  return { ms: performance.now() - started, value };
 }

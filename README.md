@@ -241,7 +241,8 @@ On Android, run a flow by hand against an emulator without a logbook you care ab
 maestro test -e APP_ID=<installed application id> tests/e2e/bulk-edit.yaml
 ```
 
-The flows need a Mac with a simulator and run separately from CI.
+The flows need a Mac with a simulator and do not run in CI: run them before a release.
+CI builds the Android app on every pull request, but no flow runs against it.
 
 ```sh
 bun run test          # vitest: models + golden tests against the real C++ bindings
