@@ -1,7 +1,7 @@
 {
   "name": "subsurface-mobile",
   "main": "expo-router/entry",
-  "version": "1.21.1",
+  "version": "1.22.0",
   "dependencies": {
     "@expo/ui": "~58.1.0",
     "@maplibre/maplibre-react-native": "11.5.2",
