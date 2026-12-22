@@ -1,0 +1,21 @@
+appId: ${APP_ID}
+name: Scroll a long list of trips to its end and open the oldest dive
+tags: [seed-long]
+---
+# AI-generated (Claude)
+# The list mounts its sections as it is scrolled: the last one has to turn up.
+- runFlow: shared/launch.yaml
+- assertVisible: ".*dive number 180,.*"
+- assertNotVisible: ".*dive number 1,.*"
+- scrollUntilVisible:
+    element: ".*dive number 1,.*"
+    speed: 90
+    timeout: 90000
+- tapOn: ".*dive number 1,.*"
+- assertVisible: "Dive number 1"
+# From the top: the search field scrolls away with the list.
+- runFlow: shared/launch.yaml
+- tapOn: "Site, buddy, date"
+- inputText: "Trip 59"
+- assertVisible: ".*dive number 180,.*"
+- assertNotVisible: ".*dive number 170,.*"

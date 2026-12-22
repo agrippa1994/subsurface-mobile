@@ -471,6 +471,24 @@ describe('undo and redo', () => {
     expect(checked).toBeGreaterThan(50);
   });
 
+  // A read the undo history does not know as one still answers right, but writes the whole
+  // log out as text each time: a second per call on a large one. Fresh from a load the
+  // history holds nothing, so any text it holds after a read is that mistake.
+  it('takes no state of the log for a read', async () => {
+    const source = readFileSync(join(__dirname, '../modules/ssrf-core/src/index.ts'), 'utf8');
+    const methods = [...source.matchAll(/\bcall(?:<[^(]*>)?\(\s*'(\w+)'/g)].map((match) => match[1]);
+    // The one change that goes through `call`: it holds the write lock itself.
+    const reads = [...new Set(methods)].filter((method) => method !== 'replaceLogbook');
+    expect(reads).toContain('surfaceGf');
+    expect(reads.length).toBeGreaterThan(30);
+    for (const method of reads) {
+      // What a call answers is not the point, and most want arguments: a refusal goes
+      // through the history all the same.
+      await host.call(method).catch(() => undefined);
+      expect((await host.historyState()).bytes, method).toBe(0);
+    }
+  });
+
   it('shares what states have in common, on a large log', async () => {
     const size = statSync(REPO_LOG).size;
     await host.loadFromXML(REPO_LOG);

@@ -14,17 +14,18 @@ export function DiveIdList({ dives, units, onSelect }: DiveIdListProps) {
   return (
     <Host style={{ flex: 1 }}>
       <List modifiers={[listStyle('plain')]}>
-        {dives.map((dive) => {
-          const row = toDiveRow(dive, units);
-          return (
-            <Button
-              key={dive.id}
-              onPress={() => onSelect(dive.id)}
-              modifiers={[accessibilityLabel(row.accessibilityLabel)]}>
-              <DiveRowContent row={row} />
-            </Button>
-          );
-        })}
+        <List.ForEach data={dives} keyExtractor={(dive) => String(dive.id)} estimatedItemSize={72}>
+          {({ item: dive }) => {
+            const row = toDiveRow(dive, units);
+            return (
+              <Button
+                onPress={() => onSelect(dive.id)}
+                modifiers={[accessibilityLabel(row.accessibilityLabel)]}>
+                <DiveRowContent row={row} />
+              </Button>
+            );
+          }}
+        </List.ForEach>
       </List>
     </Host>
   );

@@ -10,11 +10,12 @@
 // missing; it never touches another one, where a developer's logbook may live.
 //
 // A flow says what it needs in its `tags`: `seed` starts it with
-// tests/e2e/fixtures/logbook.ssrf as the logbook, otherwise the log is empty;
+// tests/e2e/fixtures/logbook.ssrf as the logbook, `seed-long` with 60 trips, otherwise
+// the log is empty;
 // `android` alone keeps it out of this run.
 
 import { execFile, execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
@@ -87,6 +88,20 @@ function flows() {
   return wanted.length > 0 ? all.filter(({ name }) => wanted.includes(name)) : all;
 }
 
+/** 60 trips of three dives, a trip a week: far more than the list mounts at first. */
+function longLog() {
+  const trips = Array.from({ length: 60 }, (_, trip) => {
+    const date = new Date(Date.UTC(2024, 0, 1 + trip * 7)).toISOString().slice(0, 10);
+    const dives = [0, 1, 2].map(
+      (dive) =>
+        `<dive number='${trip * 3 + dive + 1}' date='${date}' time='${9 + dive * 3}:00:00' duration='40:00 min'>` +
+        `<divecomputer model='E2E Computer'><depth max='18.0 m' mean='11.0 m' /></divecomputer></dive>`,
+    );
+    return `<trip date='${date}' time='9:00:00' location='Trip ${trip}'>\n${dives.join('\n')}\n</trip>`;
+  });
+  return `<divelog program='subsurface' version='3'>\n<dives>\n${trips.join('\n')}\n</dives>\n</divelog>\n`;
+}
+
 async function runFlow(udid, { name, tags }) {
   await run('xcrun', ['simctl', 'uninstall', udid, APP_ID]);
   await run('xcrun', ['simctl', 'install', udid, APP]);
@@ -97,6 +112,8 @@ async function runFlow(udid, { name, tags }) {
     // Where the app kept its logbook before it had a folder of its own; the first
     // launch takes it over (see ensureLogbook in src/lib/logbook-file.ts).
     copyFileSync(join(FIXTURES, 'logbook.ssrf'), join(documents, 'logbook.ssrf'));
+  } else if (tags.includes('seed-long')) {
+    writeFileSync(join(documents, 'logbook.ssrf'), longLog());
   }
   // A name that has to be escaped in a URL, as a diver's own file can have.
   const incoming = join(container, 'tmp', 'import #1.ssrf');

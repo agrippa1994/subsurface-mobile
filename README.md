@@ -218,6 +218,7 @@ creates the first time. `E2E_WORKERS` sets how many run at once.
 | `manual-dive` | form validation, discarding, adding, correcting and deleting a dive |
 | `dive-edit` | the detail screen, editing a downloaded dive |
 | `search` | narrowing the list, no match |
+| `long-list` | scrolling 60 trips to the oldest dive |
 | `bulk-edit` | selecting, previewing, cancelling and applying a change to several dives |
 | `trips` | grouping, renaming and ungrouping |
 | `merge-undo` | merging neighbours, undo, redo |
