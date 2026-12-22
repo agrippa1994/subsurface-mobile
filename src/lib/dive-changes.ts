@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Changing several dives as one operation.
 //
-// The core has no batch update, so a batch is a run of `updateDive` calls,
+// This general patch path (also used by MCP) runs individual `updateDive` calls,
 // each one undo step. If one of them fails, the steps already taken are undone
 // again, so the log is either fully changed or not at all. The change is then
 // written before the caller hears of success: a screen that closes, or an MCP

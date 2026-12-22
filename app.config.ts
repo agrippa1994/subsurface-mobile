@@ -22,7 +22,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'Subsurface',
   slug: 'subsurface-mobile',
-  version: '1.21.1',
+  version: '1.22.0',
   // The app declares every orientation so a tablet can use any, and a phone's
   // dive profile can go full screen when the device is turned
   // (src/hooks/use-landscape.ts). A phone's other screens are held in portrait at
@@ -38,6 +38,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     // drawn by scripts/make-icons.mjs, which also writes the PNG fallbacks.
     icon: './assets/subsurface.icon',
     bundleIdentifier: 'codes.mani.subsurface-react',
+    buildNumber: '2',
     // Signing team for prebuild (DEVELOPMENT_TEAM) and EAS.
     appleTeamId: 'PZP46GS9KE',
     // Liquid glass requires iOS 26. Bump if the toolchain needs a higher floor.
@@ -119,7 +120,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   android: {
     package: 'codes.mani.subsurfacereact',
-    versionCode: 14,
+    versionCode: 16,
     adaptiveIcon: {
       backgroundColor: '#062C53',
       foregroundImage: './assets/images/android-icon-foreground.png',

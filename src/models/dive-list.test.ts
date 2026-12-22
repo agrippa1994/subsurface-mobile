@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { join } from 'node:path';
 
 import type { DiveSummary } from './index';
-import { DiveMode } from './index';
 import {
   buildDiveSearchIndex,
   groupDivesByTrip,
@@ -24,38 +23,10 @@ import {
   toDiveRow,
   toSiteDiveRow,
 } from './dive-list';
+import { summary } from '../../tests/harness/dive-summary';
 import { SsrfHost } from '../../tests/harness/ssrf-host';
 import { REPO_ROOT } from '../../tests/harness/fixtures';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
-
-
-function summary(overrides: Partial<DiveSummary> & { id: number }): DiveSummary {
-  return {
-    number: 0,
-    when: 0,
-    durationSec: 0,
-    maxDepthMm: 0,
-    meanDepthMm: 0,
-    waterTempMkelvin: 0,
-    rating: 0,
-    visibility: 0,
-    siteUuid: 0,
-    siteName: '',
-    tripId: 0,
-    tripLocation: '',
-    buddy: '',
-    diveguide: '',
-    suit: '',
-    tags: [],
-    cylinderDescriptions: [],
-    weightDescriptions: [],
-    divemode: DiveMode.OC,
-    dcModel: '',
-    planned: false,
-    invalid: false,
-    ...overrides,
-  };
-}
 
 const DAY = 86400;
 

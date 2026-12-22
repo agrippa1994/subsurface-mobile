@@ -96,6 +96,7 @@ rendered metric or imperial.
 | `deleteDiveSite` | `{ uuid }` | `{ sites }` |
 | `addDive` | `NewDiveInput` | `Dive` |
 | `previewNewDive` | `NewDiveInput` | `Dive` |
+| `bulkEdit` | `{ rows: BulkRow[] }` | number of edited dives |
 | `updateDive` | `{ id, patch }` | `Dive` |
 | `deleteDive` | `{ id }` | `{ dives, trips }` |
 | `previewDive` | `{ id, patch }` | `Dive` |
@@ -338,6 +339,15 @@ directly and avoids the copy.
   the middle of it. The dive joins no trip, whatever dates it falls between. No
   default cylinder is added: the core's has no pressures, so gives no SAC, and
   says "unknown". `previewNewDive` returns the same dive without adding it.
+- **`bulkEdit`** takes one nonempty list of distinct dives. Each entry supplies
+  `id`, the unmodified `before` summary from `listDives`, and a nonempty
+  `BulkDivePatch`. A patch can set `buddy`, `diveguide`, `suit`, `rating`,
+  `siteUuid` (zero detaches), `number`, and `when`. The client resolves time
+  offsets and number sequences before submitting the batch. `addTags` and
+  `removeTags` take ordinary tags, with removals using the recorded spelling.
+  `addGear` and `removeGear` take inventory UUIDs. Full tag replacement and
+  profile edits are rejected. Validation and site capacity reservation precede
+  the first live edit. The batch creates at most one history entry.
 - **`updateDive`** applies only the keys present in `patch`, then calls
   `dive::invalidate_cache()` because the full-text cache indexes notes, buddy
   and tags. `siteUuid: 0` detaches the dive from its site.

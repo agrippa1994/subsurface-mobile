@@ -276,7 +276,9 @@ json describe(const std::string &method, const json &args)
 		return it != args.end() && it->is_string() ? it->get<std::string>() : std::string();
 	};
 
-	if (method == "updateDive" || method == "deleteDive") {
+	if (method == "bulkEdit") {
+		description["diveCount"] = args.at("rows").size();
+	} else if (method == "updateDive" || method == "deleteDive") {
 		describe_dive(description, find_dive(number_at("id", 0)));
 	} else if (method == "makeFirstDiveComputer") {
 		const struct dive *d = find_dive(number_at("id", 0));

@@ -3,6 +3,7 @@
 // here, or one English no longer has, fails the type check.
 
 import type en from '../en';
+import bulk from './bulk';
 import about from './about';
 import alerts from './alerts';
 import app from './app';
@@ -64,6 +65,7 @@ import widgets from './widgets';
 
 const de: typeof en = {
   about,
+  bulk,
   alerts,
   app,
   builder,

@@ -68,6 +68,8 @@ export function changeTitle(entry: HistoryEntry): string {
       return t('history.title.linkDiveMedia');
     case 'promotePhotoLinks':
       return t('history.title.promotePhotoLinks');
+    case 'bulkEdit':
+      return t('history.title.updateDive', { dive: diveCountName(entry, true) });
     case 'updateDive':
       return t('history.title.updateDive', { dive: diveName(entry) });
     case 'deleteDive':
@@ -117,6 +119,8 @@ export function changeDone(entry: HistoryEntry): string {
       return t('history.done.linkDiveMedia');
     case 'promotePhotoLinks':
       return t('history.done.promotePhotoLinks');
+    case 'bulkEdit':
+      return t('history.done.updateDive', { dive: capitalized(diveCountName(entry, false)) });
     case 'updateDive':
       return t('history.done.updateDive', { dive: diveName(entry) });
     case 'deleteDive':

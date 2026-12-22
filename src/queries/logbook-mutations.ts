@@ -65,12 +65,15 @@ import { snapshot } from '@/lib/portable';
 import { t } from '@/i18n';
 import {
   ensureLogbook,
+  equipmentBook,
   isBackup,
   exportBackup,
   InvalidBackupError,
   storageQueue,
   restore,
 } from '@/lib/logbook-file';
+import { commitBulk } from '@/lib/bulk-write';
+import type { BulkReview } from '@/models/bulk-review';
 import { assignReviewed, type GearReview } from '@/lib/dive-changes';
 import {
   flush,
@@ -450,5 +453,19 @@ export function useAssignGear(): UseMutationResult<
       return assignReviewed(review, ids);
     },
     onSettled: () => invalidateData(client),
+  });
+}
+
+export function useBulkEdit(onSaveFailure: () => void) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (review: BulkReview) => {
+      await ensureLogbookLoaded(client);
+      return commitBulk(review, () => equipmentBook().revision);
+    },
+    onSuccess: (status) => {
+      if (status === 'unsaved') onSaveFailure();
+      return invalidateData(client);
+    },
   });
 }
