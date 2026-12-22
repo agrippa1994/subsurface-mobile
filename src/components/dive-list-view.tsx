@@ -17,9 +17,9 @@
 // when the core would do one; the screen confirms first. Everything shown comes from the presentation model in src/models/dive-list.ts - no formatting
 // decisions are made here.
 //
-// Only what is near the visible part exists, so a log of thousands of dives costs what a
-// screenful does: List.ForEach recycles the rows of a section, so a row must keep no
-// state, and sections are mounted as the list is scrolled towards them.
+// A log of thousands of dives mounts its rows step by step, and the later ones only as the
+// list is scrolled towards them (use-mounted-rows.ts). Not with List.ForEach, whose
+// recycling made the list stutter.
 //
 // The loading skeleton is the same List drawn over stand-in rows with SwiftUI's
 // placeholder redaction, so it has the exact shape of the list it stands for.
@@ -51,10 +51,11 @@ import {
   redacted,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
-import { useState, type ComponentProps , ReactNode } from 'react';
+import { memo, type ComponentProps, type ReactNode } from 'react';
 import { PlatformColor } from 'react-native';
 
 import { DiveRowContent } from '@/components/dive-row-swift';
+import { useMountedRows } from '@/hooks/use-mounted-rows';
 import type { DiveSummary , Units } from '@/models';
 import { sectionSubtitle, skeletonRows, toDiveRow } from '@/models/dive-list';
 import { t } from '@/i18n';
@@ -98,20 +99,6 @@ const ACCENT = '#007AFF';
 const DESTRUCTIVE = '#FF3B30';
 const OPEN_ROW = '#007AFF33';
 const LABEL = PlatformColor('label');
-/** What a row without stars measures; only sizes rows not yet drawn. */
-const ROW_HEIGHT = 72;
-/**
- * Rows drawn ahead of the visible ones. Every section keeps this many ready, on
- * screen or not, and a log can have hundreds of trips: the default of 10 would
- * draw most of such a log at once.
- */
-const OVERSCAN = 3;
-/**
- * Sections mounted at first, and with each step further down. List.ForEach saves the
- * rows of a long section, not those of hundreds of short ones.
- */
-const SECTION_PAGE = 20;
-const diveKey = (dive: DiveSummary) => String(dive.id);
 const SECONDARY = { type: 'hierarchical', style: 'secondary' } as const;
 
 function SectionHeader({
@@ -136,6 +123,139 @@ function SectionHeader({
   );
 }
 
+type RowProps = Pick<
+  DiveListViewProps,
+  | 'units'
+  | 'onSelectDive'
+  | 'onDeleteDive'
+  | 'tripActions'
+  | 'onTripAction'
+  | 'onToggleDive'
+  | 'onStartSelecting'
+  | 'mergeActions'
+  | 'onMergeAction'
+> & {
+  dive: DiveSummary;
+  /** Undefined outside selection mode. */
+  selected?: boolean;
+  open: boolean;
+  chevron: boolean;
+  /** Where it is in the whole list. */
+  index: number;
+  /** Tells the list how far it has been scrolled. */
+  onReached?: (index: number) => void;
+};
+
+/** One dive. Memoized: more rows are mounted while the list scrolls, and must cost no more. */
+const DiveListRow = memo(function DiveListRow({
+  dive,
+  units,
+  selected,
+  open,
+  chevron,
+  index,
+  onReached,
+  onSelectDive,
+  onDeleteDive,
+  tripActions,
+  onTripAction,
+  onToggleDive,
+  onStartSelecting,
+  mergeActions,
+  onMergeAction,
+}: RowProps) {
+  const row = toDiveRow(dive, units);
+  const reached = onReached ? [onAppear(() => onReached(index))] : [];
+  if (selected !== undefined) {
+    return (
+      <Button
+        onPress={() => onToggleDive(dive.id)}
+        modifiers={[
+          accessibilityLabel(row.accessibilityLabel),
+          ...(selected ? [accessibilityAddTraits(['isSelected'])] : []),
+          ...reached,
+        ]}>
+        <DiveRowContent row={row} selected={selected} />
+      </Button>
+    );
+  }
+  const actions = tripActions(dive);
+  const merges = mergeActions(dive);
+  const swipe = actions.find((action) => action.kind === 'remove') ??
+    actions.find((action) => action.kind === 'pick');
+  return (
+    <SwipeActions>
+      <ContextMenu>
+        <ContextMenu.Items>
+          {actions.map((action) => (
+            <Button
+              key={`${action.kind}-${action.label}`}
+              label={`${action.label}${action.kind === 'pick' ? '...' : ''}`}
+              systemImage={action.symbol}
+              onPress={() => onTripAction(dive, action)}
+            />
+          ))}
+          {merges.length > 0 ? <Divider /> : null}
+          {merges.map((action) => (
+            <Button
+              key={action.kind}
+              label={action.label}
+              systemImage={action.symbol}
+              onPress={() => onMergeAction(dive, action)}
+            />
+          ))}
+          <Divider />
+          <Button
+            label={t('ui.select')}
+            systemImage="checkmark.circle"
+            onPress={() => onStartSelecting(dive.id)}
+          />
+          <Button
+            label={t('ui.delete')}
+            systemImage="trash"
+            role="destructive"
+            onPress={() => onDeleteDive(dive)}
+          />
+        </ContextMenu.Items>
+        <ContextMenu.Trigger>
+          <Button
+            onPress={() => onSelectDive(row.id)}
+            modifiers={[
+              // The row's own texts are shorthand (a bare "12", a run of
+              // star images, "20.1 m" over "42:15"); VoiceOver reads the
+              // sentence from the presentation model instead.
+              accessibilityLabel(row.accessibilityLabel),
+              ...(open
+                ? [listRowBackground(OPEN_ROW), accessibilityAddTraits(['isSelected'])]
+                : []),
+              ...reached,
+            ]}>
+            <DiveRowContent row={row} chevron={chevron} />
+          </Button>
+        </ContextMenu.Trigger>
+      </ContextMenu>
+      {swipe ? (
+        <SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
+          <Button
+            label={swipe.kind === 'remove' ? t('ui.remove') : t('trips.action.add')}
+            systemImage={swipe.symbol}
+            onPress={() => onTripAction(dive, swipe)}
+            modifiers={[tint(ACCENT)]}
+          />
+        </SwipeActions.Actions>
+      ) : null}
+      <SwipeActions.Actions edge="trailing">
+        <Button
+          label={t('ui.delete')}
+          systemImage="trash"
+          onPress={() => onDeleteDive(dive)}
+          modifiers={[tint(DESTRUCTIVE)]}
+        />
+      </SwipeActions.Actions>
+    </SwipeActions>
+  );
+});
+
 export function DiveListView({
   sections,
   units,
@@ -153,104 +273,17 @@ export function DiveListView({
   openDiveId,
   header,
 }: DiveListViewProps) {
-  const inSidebar = openDiveId !== undefined;
-  const [mounted, setMounted] = useState(SECTION_PAGE);
-  // On each header of the last half page rather than one: a fast scroll skips some.
-  const mountMore = (index: number) =>
-    index >= mounted - SECTION_PAGE / 2 && mounted < sections.length
-      ? [onAppear(() => setMounted(mounted + SECTION_PAGE))]
-      : [];
+  const total = sections.reduce((sum, section) => sum + section.dives.length, 0);
+  const { count: mounted, onReached, reports } = useMountedRows(total);
 
-  const renderDive = ({ item: dive }: { item: DiveSummary }) => {
-    const row = toDiveRow(dive, units);
-    if (selectedIds) {
-      const selected = selectedIds.has(dive.id);
-      return (
-        <Button
-          onPress={() => onToggleDive(dive.id)}
-          modifiers={[
-            accessibilityLabel(row.accessibilityLabel),
-            ...(selected ? [accessibilityAddTraits(['isSelected'])] : []),
-          ]}>
-          <DiveRowContent row={row} selected={selected} />
-        </Button>
-      );
-    }
-    const actions = tripActions(dive);
-    const merges = mergeActions(dive);
-    const swipe = actions.find((action) => action.kind === 'remove') ??
-      actions.find((action) => action.kind === 'pick');
-    return (
-      <SwipeActions>
-        <ContextMenu>
-          <ContextMenu.Items>
-            {actions.map((action) => (
-              <Button
-                key={`${action.kind}-${action.label}`}
-                label={`${action.label}${action.kind === 'pick' ? '...' : ''}`}
-                systemImage={action.symbol}
-                onPress={() => onTripAction(dive, action)}
-              />
-            ))}
-            {merges.length > 0 ? <Divider /> : null}
-            {merges.map((action) => (
-              <Button
-                key={action.kind}
-                label={action.label}
-                systemImage={action.symbol}
-                onPress={() => onMergeAction(dive, action)}
-              />
-            ))}
-            <Divider />
-            <Button
-              label={t('ui.select')}
-              systemImage="checkmark.circle"
-              onPress={() => onStartSelecting(dive.id)}
-            />
-            <Button
-              label={t('ui.delete')}
-              systemImage="trash"
-              role="destructive"
-              onPress={() => onDeleteDive(dive)}
-            />
-          </ContextMenu.Items>
-          <ContextMenu.Trigger>
-            <Button
-              onPress={() => onSelectDive(row.id)}
-              modifiers={[
-                // The row's own texts are shorthand (a bare "12", a run of
-                // star images, "20.1 m" over "42:15"); VoiceOver reads the
-                // sentence from the presentation model instead.
-                accessibilityLabel(row.accessibilityLabel),
-                ...(row.id === openDiveId
-                  ? [listRowBackground(OPEN_ROW), accessibilityAddTraits(['isSelected'])]
-                  : []),
-              ]}>
-              <DiveRowContent row={row} chevron={!inSidebar} />
-            </Button>
-          </ContextMenu.Trigger>
-        </ContextMenu>
-        {swipe ? (
-          <SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
-            <Button
-              label={swipe.kind === 'remove' ? t('ui.remove') : t('trips.action.add')}
-              systemImage={swipe.symbol}
-              onPress={() => onTripAction(dive, swipe)}
-              modifiers={[tint(ACCENT)]}
-            />
-          </SwipeActions.Actions>
-        ) : null}
-        <SwipeActions.Actions edge="trailing">
-          <Button
-            label={t('ui.delete')}
-            systemImage="trash"
-            onPress={() => onDeleteDive(dive)}
-            modifiers={[tint(DESTRUCTIVE)]}
-          />
-        </SwipeActions.Actions>
-      </SwipeActions>
-    );
-  };
+  // How many dives come before each section.
+  let before = 0;
+  const visible = [];
+  for (const section of sections) {
+    if (before >= mounted) break;
+    visible.push({ section, before });
+    before += section.dives.length;
+  }
 
   return (
     <Host style={{ flex: 1 }}>
@@ -266,7 +299,7 @@ export function DiveListView({
             {null}
           </Section>
         ) : null}
-        {sections.slice(0, mounted).map((section, index) => (
+        {visible.map(({ section, before }) => (
           <Section
             key={section.key}
             header={
@@ -279,7 +312,6 @@ export function DiveListView({
                     buttonStyle('plain'),
                     accessibilityLabel(`${section.title}, ${sectionSubtitle(section)}`),
                     accessibilityHint(t('diveList.opensTrip')),
-                    ...mountMore(index),
                   ]}>
                   <SectionHeader
                     title={section.title}
@@ -288,20 +320,29 @@ export function DiveListView({
                   />
                 </Button>
               ) : (
-                <SectionHeader
-                  title={section.title}
-                  subtitle={sectionSubtitle(section)}
-                  modifiers={mountMore(index)}
-                />
+                <SectionHeader title={section.title} subtitle={sectionSubtitle(section)} />
               )
             }>
-            <List.ForEach
-              data={section.dives}
-              keyExtractor={diveKey}
-              overscanCount={OVERSCAN}
-              estimatedItemSize={ROW_HEIGHT}>
-              {renderDive}
-            </List.ForEach>
+            {section.dives.slice(0, mounted - before).map((dive, index) => (
+              <DiveListRow
+                key={dive.id}
+                dive={dive}
+                units={units}
+                selected={selectedIds ? selectedIds.has(dive.id) : undefined}
+                open={dive.id === openDiveId}
+                chevron={openDiveId === undefined}
+                index={before + index}
+                onReached={reports(before + index) ? onReached : undefined}
+                onSelectDive={onSelectDive}
+                onDeleteDive={onDeleteDive}
+                tripActions={tripActions}
+                onTripAction={onTripAction}
+                onToggleDive={onToggleDive}
+                onStartSelecting={onStartSelecting}
+                mergeActions={mergeActions}
+                onMergeAction={onMergeAction}
+              />
+            ))}
           </Section>
         ))}
       </List>

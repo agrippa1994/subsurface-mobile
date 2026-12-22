@@ -118,3 +118,12 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   Fixed on the way: a dive in a trip that an undo put back showed a CNS that counted dives
   of other trips, until the log was loaded again. The file was right. `tests/undo-samples.test.ts`
   found it: every kind of change, undone and redone on every sample log.
+
+- 2026-12-22 - **The iOS dive list scrolls smoothly again.** `List.ForEach` recycles rows, and
+  since it came in the list lost twice the frames. Rows are now mounted from the top down
+  and stay, 200 ahead of any scrolling and more on the way (`use-mounted-rows.ts`).
+
+  | Time lost to late frames, in the simulator | all rows at once | recycled | now |
+  | --- | --- | --- | --- |
+  | 186 dives, 15 flings | 0.5 s | 1.0 to 1.4 s | 0.5 s |
+  | 3,000 dives in trips, 30 flings | 9.6 s, 1.7 GB | not measured | 1.6 s, 352 MB |
