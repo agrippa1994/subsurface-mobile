@@ -15,6 +15,8 @@ const state = vi.hoisted(() => ({
   profileFailure: 0,
   reload: false,
   note: '',
+  samples: {} as Record<number, string>,
+  profiles: [] as number[],
   failedDelete: '',
   remove: vi.fn(),
   save: vi.fn(),
@@ -27,6 +29,7 @@ vi.mock('expo-file-system', () => ({
     exists = false;
   },
 }));
+vi.mock('expo-constants', () => ({ default: { expoConfig: { version: '1' } } }));
 vi.mock('@/lib/diagnostics', () => ({ recordProblem: vi.fn() }));
 vi.mock('@/lib/logbook-persist', () => ({
   flush: async () => {},
@@ -42,7 +45,10 @@ vi.mock('../../../modules/ssrf-core/src', () => ({
   listDives: () => state.ids.map((id) => ({ id, when: id + state.shift, durationSec: 30 })),
   listDiveSites: () => [],
   dcListComputers: () => [],
+  listSampleHashes: () =>
+    state.ids.map((id) => ({ id, hash: `${id}-${state.samples[id] ?? 'recorded'}` })),
   getProfile: (id: number) => {
+    state.profiles.push(id);
     if (state.profileFailure === id) throw Error('profile');
     return { entry: [] };
   },
@@ -102,12 +108,14 @@ beforeEach(async () => {
     profileFailure: 0,
     reload: false,
     note: '',
+    samples: {},
     failedDelete: '',
   });
   enableHealth(true);
   expect(await sync()).toBe(true);
   expect(state.workouts).toHaveLength(2);
   vi.clearAllMocks();
+  state.profiles = [];
 });
 
 it('blocks all operations on a partial read or profile failure', async () => {
@@ -115,6 +123,7 @@ it('blocks all operations on a partial read or profile failure', async () => {
   expect(await sync()).toBe(false);
   state.readFailure = 0;
   state.note = 'edited';
+  state.samples = { 2: 'corrected' };
   state.profileFailure = 2;
   expect(await sync()).toBe(false);
   expect(state.recover).not.toHaveBeenCalled();
@@ -166,4 +175,26 @@ it('replaces a manual dive corrected in the same loaded session', async () => {
   expect(await sync()).toBe(true);
   expect(state.workouts.map((w) => w.key)).toEqual(['subsurface:101', 'subsurface:102']);
   expect(Object.keys(state.history)).toEqual(['subsurface:101', 'subsurface:102']);
+});
+
+it('computes a profile only for a dive whose samples are new', async () => {
+  await sync();
+  expect(state.profiles).toEqual([]);
+
+  // A new dive.
+  state.ids = [1, 2, 3];
+  await sync();
+  // Once to compare, once for the samples that go to Health.
+  expect(state.profiles).toEqual([3, 3]);
+
+  state.profiles = [];
+  state.samples = { 1: 'corrected' };
+  await sync();
+  expect(state.profiles).toEqual([1]);
+});
+it('needs no profile again after the logbook was reloaded', async () => {
+  state.session++;
+  state.ids = [2, 1];
+  await sync();
+  expect(state.profiles).toEqual([]);
 });

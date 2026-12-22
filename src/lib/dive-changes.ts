@@ -1,13 +1,12 @@
 // AI-generated (Claude)
 // Changing several dives as one operation.
 //
-// This general patch path (also used by MCP) runs individual `updateDive` calls,
-// each one undo step. If one of them fails, the steps already taken are undone
-// again, so the log is either fully changed or not at all. The change is then
-// written before the caller hears of success: a screen that closes, or an MCP
-// client that is told "done", must not be ahead of the file.
+// The general patch path, also used by MCP. The module takes the batch whole or not at
+// all, as one undo step. The change is then written before the caller hears of success:
+// a screen that closes, or an MCP client that is told "done", must not be ahead of the
+// file.
 
-import { getHistoryState, listDives, undo, updateDive } from '../../modules/ssrf-core/src';
+import { listDives, updateDives } from '../../modules/ssrf-core/src';
 import type { Dive, DivePatch } from '@/models';
 import { t } from '@/i18n';
 import { gearIds, planAssignment } from '@/models/gear';
@@ -16,13 +15,12 @@ import { flush, logbookRevision, schedulePersist } from './logbook-persist';
 export type DiveChange = { id: number; patch: DivePatch };
 
 /**
- * `rolled-back`: nothing changed. `not-saved`: every change is in the log but
- * the file write failed; `ids` lists them, and the next save retries.
- * `partial`: undoing a failed batch failed too; `ids` may still be changed.
+ * `refused`: nothing changed. `not-saved`: every change is in the log but the file
+ * write failed; `ids` lists them, and the next save retries.
  */
 export class DiveWriteError extends Error {
   constructor(
-    readonly kind: 'rolled-back' | 'not-saved' | 'partial',
+    readonly kind: 'refused' | 'not-saved',
     readonly ids: readonly number[],
     readonly cause: unknown,
   ) {
@@ -32,26 +30,14 @@ export class DiveWriteError extends Error {
 }
 
 export async function commitDiveChanges(changes: readonly DiveChange[]): Promise<Dive[]> {
-  const results: Dive[] = [];
-  let steps = 0;
-  try {
-    for (const { id, patch } of changes) {
-      const before = getHistoryState().revision;
-      results.push(updateDive(id, patch));
-      schedulePersist();
-      if (getHistoryState().revision !== before) steps++;
-    }
-  } catch (error) {
+  let results: Dive[] = [];
+  if (changes.length > 0) {
     try {
-      for (; steps > 0; steps--) undo();
-    } catch {
-      throw new DiveWriteError(
-        'partial',
-        results.map((dive) => dive.id),
-        error,
-      );
+      results = updateDives(changes);
+    } catch (error) {
+      throw new DiveWriteError('refused', [], error);
     }
-    throw new DiveWriteError('rolled-back', [], error);
+    schedulePersist();
   }
   // A retry with nothing left to change still finishes a save that failed.
   try {

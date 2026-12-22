@@ -20,6 +20,8 @@
 #include <climits>
 #include <memory>
 #include <string>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace ssrf {
@@ -346,11 +348,12 @@ const json &require_patch(const json &args)
 
 } // namespace
 
-json update_dive(const json &args)
-{
-	struct dive &d = require_dive(static_cast<int>(require_int(args, "id")));
-	const json &patch = require_patch(args);
+namespace {
 
+// What Command::EditDive does to one dive. True when its date changed: the tables
+// then need sorting (sort_tables), once however many dives moved.
+bool edit_dive(struct dive &d, const json &patch)
+{
 	timestamp_t was = d.when;
 	apply_dive_patch(d, patch);
 
@@ -361,16 +364,63 @@ json update_dive(const json &args)
 			require_site(uuid).add_dive(&d);
 	}
 
-	// As Command::EditDive: a new date moves the dive within the tables and nothing
-	// more. It stays in its trip wherever the date falls, and keeps its number.
-	if (d.when != was) {
-		if (d.divetrip)
-			d.divetrip->sort_dives();
-		divelog.dives.sort();
-		divelog.trips.sort();
+	// A new date moves the dive within the tables and nothing more. It stays in its
+	// trip wherever the date falls, and keeps its number.
+	if (d.when == was)
+		return false;
+	if (d.divetrip)
+		d.divetrip->sort_dives();
+	return true;
+}
+
+void sort_tables()
+{
+	divelog.dives.sort();
+	divelog.trips.sort();
+}
+
+} // namespace
+
+json update_dive(const json &args)
+{
+	struct dive &d = require_dive(static_cast<int>(require_int(args, "id")));
+	if (edit_dive(d, require_patch(args)))
+		sort_tables();
+	return dive_to_json(d);
+}
+
+// All of the edits or none: every patch is tried on a copy of its dive first, and what
+// a dive refuses, it refuses there, before the log has changed.
+json update_dives(const json &args)
+{
+	auto rows = args.find("rows");
+	if (rows == args.end() || !rows->is_array() || rows->empty())
+		fail("missing required argument 'rows'");
+
+	std::vector<std::pair<struct dive *, const json *>> edits;
+	std::unordered_set<struct dive *> seen;
+	for (const json &row : *rows) {
+		struct dive &d = require_dive(static_cast<int>(require_int(row, "id")));
+		if (!seen.insert(&d).second)
+			fail("dive " + std::to_string(d.id) + " is in the batch twice");
+		const json &patch = require_patch(row);
+		struct dive copy = d;
+		apply_dive_patch(copy, patch);
+		if (uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0)))
+			require_site(uuid);
+		edits.emplace_back(&d, &patch);
 	}
 
-	return dive_to_json(d);
+	bool moved = false;
+	for (auto &[d, patch] : edits)
+		moved |= edit_dive(*d, *patch);
+	if (moved)
+		sort_tables();
+
+	json out = json::array();
+	for (auto &[d, patch] : edits)
+		out.push_back(dive_to_json(*d));
+	return out;
 }
 
 namespace {

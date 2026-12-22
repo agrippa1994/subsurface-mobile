@@ -591,6 +591,22 @@ export function copyContentUri(uri: string): Promise<string> {
   return SsrfCoreModule.copyContentUri(uri);
 }
 
+/**
+ * Patches several dives as `updateDive` does, all or none, as one undo step. Costs what
+ * one edit costs, since the log is written out once. Resolves the dives in input order.
+ */
+export function updateDives(rows: readonly { id: number; patch: DivePatch }[]): Dive[] {
+  return write<Dive[]>('updateDives', { rows });
+}
+
+/**
+ * A hash per dive of what its plotted depth, temperature and heart rate come from: the
+ * same hash, the same series. One cheap call, where `getProfile` is the dear one.
+ */
+export function listSampleHashes(): { id: number; hash: string }[] {
+  return call<{ id: number; hash: string }[]>('listSampleHashes');
+}
+
 export function bulkEdit(rows: readonly BulkRow[]): number {
   return write<number>('bulkEdit', { rows });
 }

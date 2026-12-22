@@ -80,6 +80,52 @@ describe('undo and redo', () => {
     await expectReversible('bulkEdit', () => host.call('bulkEdit', { rows }));
   });
 
+  it('patches several dives as one step, and none if one is refused', async () => {
+    const [a, b, c] = await dives();
+    const before = await saved();
+    for (const last of [
+      { id: c.id, patch: { siteUuid: 4242424 } },
+      { id: c.id, patch: { when: 0 } },
+      { id: a.id, patch: { notes: 'twice' } },
+      { id: 999999, patch: { notes: 'gone' } },
+      { id: c.id } as never,
+    ]) {
+      const rows = [
+        { id: a.id, patch: { notes: 'first', siteUuid: 0, when: a.when + 60 } },
+        { id: b.id, patch: { rating: 5 } },
+        last,
+      ];
+      await expect(host.updateDives(rows)).rejects.toThrow();
+    }
+    expect(await saved()).toBe(before);
+    expect((await host.historyState()).undoDepth).toBe(0);
+
+    const rows = [c, a, b].map((dive) => ({ id: dive.id, patch: { notes: 'batch' } }));
+    await expectReversible('bulkEdit', async () => {
+      expect((await host.updateDives(rows)).map((dive) => dive.id)).toEqual([c.id, a.id, b.id]);
+    });
+    expect((await host.historyState()).redo?.diveCount).toBe(3);
+    await expectReversible('updateDive', () =>
+      host.updateDives([{ id: a.id, patch: { notes: 'one' } }]),
+    );
+    expect((await host.historyState()).redo?.diveNumber).toBe(a.number);
+  });
+
+  it('gives what single edits give, a date that reorders the log included', async () => {
+    const list = await dives();
+    const patches = list.slice(0, 4).map((dive, i) => ({
+      id: dive.id,
+      patch: { when: list[list.length - 1].when + (4 - i) * 86400, tags: ['late', `t${i}`] },
+    }));
+    for (const { id, patch } of patches) await host.updateDive(id, patch);
+    const single = await saved();
+    const order = (await dives()).map((dive) => dive.when);
+    for (let i = 0; i < patches.length; i += 1) await host.undo();
+    await host.updateDives(patches);
+    expect(await saved()).toBe(single);
+    expect((await dives()).map((dive) => dive.when)).toEqual(order);
+  });
+
   it('rejects late malformed rows and protects reserved tags', async () => {
     const [a, b] = await dives();
     const before = await saved();

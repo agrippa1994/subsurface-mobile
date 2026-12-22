@@ -98,6 +98,8 @@ rendered metric or imperial.
 | `previewNewDive` | `NewDiveInput` | `Dive` |
 | `bulkEdit` | `{ rows: BulkRow[] }` | number of edited dives |
 | `updateDive` | `{ id, patch }` | `Dive` |
+| `updateDives` | `{ rows: { id, patch }[] }` | `Dive[]`, in input order |
+| `listSampleHashes` | `{}` | `{ id, hash }[]` |
 | `deleteDive` | `{ id }` | `{ dives, trips }` |
 | `previewDive` | `{ id, patch }` | `Dive` |
 | `ungroupDives` | `{}` | `{ dives, trips }` |
@@ -389,6 +391,12 @@ directly and avoids the copy.
   typed is no longer one derived from the type; an entry carrying only
   `sourceIndex` leaves the flag alone. New entries are passed to
   `add_weightsystem_description()` so `ws_info_table` learns the type.
+- **`updateDives`** is `updateDive` for several distinct dives, all or none: every
+  patch is tried on a copy first. One history entry, filed as `updateDive` for one
+  dive and as `bulkEdit` for more.
+- **`listSampleHashes`** covers the samples (time, depth, temperature, heart rate)
+  and event times of all of a dive's computers: equal hashes, equal plotted series.
+  It leaves out pressures, gases, deco and residual tissue loading.
 - **`previewDive`** is `updateDive` against a throwaway copy of the dive: it
   returns what the dive *would* look like and mutates nothing. It exists for the
   editor's live SAC readout, which depends on gas compressibility

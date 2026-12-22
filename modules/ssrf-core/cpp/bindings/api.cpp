@@ -24,12 +24,14 @@
 #include "core/divesitetable.h"
 #include "core/equipment.h"
 #include "core/errorhelper.h"
+#include "core/event.h"
 #include "core/gas.h"
 #include "core/membuffer.h"
 #include "core/parse.h"
 #include "core/pref.h"
 #include "core/profile.h"
 #include "core/qthelper.h"
+#include "core/sample.h"
 #include "core/save-profiledata.h"
 #include "selection.h"
 #include "core/subsurface-time.h"
@@ -388,6 +390,39 @@ json get_profile(const json &args)
 	return out;
 }
 
+// One hash per dive of what the depth, temperature and heart rate of its profile are
+// plotted from, so that a caller can tell which profiles are worth computing again:
+// populate_plot_entries() and calculate_max_limits_new() (core/profile.cpp) read them
+// off the samples, and draw a point at every event. All computers count, since they all
+// set where the plot ends. Deco, and all a profile knows of other dives, is not in it.
+json list_sample_hashes()
+{
+	json out = json::array();
+	for (const auto &d : divelog.dives) {
+		uint64_t hash = 0xcbf29ce484222325; // FNV-1a, a value at a time
+		auto add = [&hash](int64_t value) {
+			hash = (hash ^ static_cast<uint64_t>(value)) * 0x100000001b3;
+			hash ^= hash >> 32;
+		};
+		for (const struct divecomputer &dc : d->dcs) {
+			add(dc.samples.size());
+			for (const struct sample &s : dc.samples) {
+				add(s.time.seconds);
+				add(s.depth.mm);
+				add(s.temperature.mkelvin);
+				add(s.heartbeat);
+			}
+			add(dc.events.size());
+			for (const struct event &ev : dc.events)
+				add(ev.time.seconds);
+		}
+		char text[17];
+		snprintf(text, sizeof(text), "%016llx", static_cast<unsigned long long>(hash));
+		out.push_back(json{ { "id", d->id }, { "hash", text } });
+	}
+	return out;
+}
+
 json list_dive_sites()
 {
 	json out = json::array();
@@ -714,6 +749,8 @@ json dispatch(const std::string &method, const json &args)
 		return get_dive(args);
 	if (method == "getProfile")
 		return get_profile(args);
+	if (method == "listSampleHashes")
+		return list_sample_hashes();
 	if (method == "getStatistics")
 		return get_statistics(args);
 	if (method == "statsChart")
@@ -780,6 +817,8 @@ json dispatch(const std::string &method, const json &args)
 		return bulk_edit(args);
 	if (method == "updateDive")
 		return update_dive(args);
+	if (method == "updateDives")
+		return update_dives(args);
 	if (method == "addDive")
 		return add_dive(args);
 	if (method == "previewNewDive")

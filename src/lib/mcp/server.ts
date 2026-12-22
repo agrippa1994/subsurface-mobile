@@ -188,12 +188,10 @@ function requestBook(epoch: number, session: number): McpLogbook {
 
 /** What an MCP client is told, so it knows whether to retry. */
 function describeWriteError(error: DiveWriteError) {
-  if (error.kind === 'rolled-back') return Error(error.message + '. No dives were changed.');
-  const ids = error.ids.join(', ');
   return Error(
-    error.kind === 'not-saved'
-      ? `Changed dives ${ids} in the app, but saving failed: ${error.message}. Retry to save.`
-      : `Failed partway and could not undo: ${error.message}. Dives ${ids} may be changed.`,
+    error.kind === 'refused'
+      ? `${error.message}. No dives were changed.`
+      : `Changed dives ${error.ids.join(', ')} in the app, but saving failed: ${error.message}. Retry to save.`,
   );
 }
 

@@ -7,6 +7,7 @@
 namespace ssrf {
 
 json update_dive(const json &args);
+json update_dives(const json &args);
 json add_dive(const json &args);
 json preview_new_dive(const json &args);
 json preview_dive(const json &args);

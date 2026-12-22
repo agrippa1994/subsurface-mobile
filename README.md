@@ -226,12 +226,13 @@ creates the first time. `E2E_WORKERS` sets how many run at once.
 | `statistics` | totals, the site filter, a chart, totals after a dive was deleted |
 | `planner` | changing a plan, adding it to the log |
 | `calculators` | nitrox and gas calculator |
-| `equipment` | adding and archiving an item |
+| `equipment` | adding an item, assigning it to several dives, undo, archiving |
 | `packing` | templates, a trip's list, packing progress |
 | `settings` | switching units |
+| `health` | Apple Health: permission, writing, an edit, removing |
 | `import` | a file handed over by another app: cancel, import, open |
 
-Not covered: Bluetooth download, git sync, SSI, Photos, Apple Health and the widgets.
+Not covered: Bluetooth download, git sync, SSI, Photos and the widgets.
 They need a device, an account or a system permission. Their logic is tested with Vitest.
 
 On Android, run a flow by hand against an emulator without a logbook you care about:

@@ -1,0 +1,65 @@
+appId: ${APP_ID}
+name: Write the dives to Apple Health, follow an edit, and remove them again
+tags: [seed, ios]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Sync dives to Apple Health"
+    centerElement: true
+# The switch itself: its row does not toggle it.
+- tapOn:
+    text: "0"
+    rightOf: "Sync dives to Apple Health"
+- extendedWaitUntil:
+    visible: "Health Access|Status, Up to date"
+    timeout: 20000
+# iOS asks once per install.
+- runFlow:
+    when:
+      visible: "Health Access"
+    commands:
+      - tapOn: "Select All .*"
+      # What is below the fold reports no real position, so scrollUntilVisible cannot.
+      - scroll
+      - scroll
+      - scroll
+      - tapOn: "Continue"
+      - runFlow:
+          when:
+            visible: "Select All .*"
+          commands:
+            - tapOn: "Select All .*"
+      - scroll
+      - scroll
+      - scroll
+      - tapOn: "Allow"
+      - tapOn: "All Recorded Data and Future Data"
+      - tapOn: "Allow"
+- extendedWaitUntil:
+    visible: "Status, Up to date"
+    timeout: 60000
+# A restart reads the fingerprints of the samples back, and an edit still arrives.
+- tapOn: "Dives"
+- tapOn: ".*dive number 1,.*"
+- tapOn: "Edit"
+- scrollUntilVisible:
+    element: "Rating 4 of 5"
+    centerElement: true
+- tapOn: "Rating 4 of 5"
+- tapOn: "Save"
+- runFlow: shared/launch.yaml
+- tapOn: "Settings"
+- scrollUntilVisible:
+    element: "Sync now"
+    centerElement: true
+- tapOn: "Sync now"
+- extendedWaitUntil:
+    visible: "Status, Up to date"
+    timeout: 60000
+# Health outlives the app: leave nothing for the next run.
+- tapOn: "Remove dives from Apple Health"
+- tapOn:
+    text: "Remove"
+- assertVisible: "3 dives were removed from Apple Health."

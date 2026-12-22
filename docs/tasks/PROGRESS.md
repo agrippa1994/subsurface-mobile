@@ -1609,8 +1609,9 @@ criteria** pass. If blocked, leave it unchecked and add a note.
   Other workout types and data hidden by permissions cannot be matched.
 
   Per-logbook atomic checkpoints track the local fingerprint, observed Health UUID,
-  version, hash, and exported components. Profiles are read on every pass so corrected
-  samples can be detected. Confirmed deletions and merges apply only to previously
+  version, hash, and exported components. A pass reads every dive, but computes
+  a profile only where `listSampleHashes` gives a hash it has not seen, so corrected
+  samples are still detected (src/lib/health/series-cache.ts). Confirmed deletions and merges apply only to previously
   observed dives in the same loaded session. Empty, unreadable or changing snapshots
   cannot trigger automatic cleanup. A reload before sync can leave an old workout
   for manual review. Staged replacements have independent sample identifiers and

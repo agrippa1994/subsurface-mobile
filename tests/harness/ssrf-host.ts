@@ -307,6 +307,14 @@ export class SsrfHost {
     return this.call<Dive>('previewNewDive', input);
   }
 
+  updateDives(rows: { id: number; patch: DivePatch }[]): Promise<Dive[]> {
+    return this.call<Dive[]>('updateDives', { rows });
+  }
+
+  listSampleHashes(): Promise<{ id: number; hash: string }[]> {
+    return this.call('listSampleHashes');
+  }
+
   updateDive(id: number, patch: DivePatch): Promise<Dive> {
     return this.call<Dive>('updateDive', { id, patch });
   }

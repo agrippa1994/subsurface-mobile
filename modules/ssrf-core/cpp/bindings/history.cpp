@@ -276,7 +276,14 @@ json describe(const std::string &method, const json &args)
 		return it != args.end() && it->is_string() ? it->get<std::string>() : std::string();
 	};
 
-	if (method == "bulkEdit") {
+	if (method == "updateDives" && args.contains("rows") && args["rows"].is_array()) {
+		// Told as what it is to the diver: an edit of that dive, or of several.
+		const json &rows = args["rows"];
+		description["kind"] = rows.size() == 1 ? "updateDive" : "bulkEdit";
+		description["diveCount"] = rows.size();
+		if (rows.size() == 1 && rows[0].is_object() && rows[0].contains("id") && rows[0]["id"].is_number())
+			describe_dive(description, find_dive(rows[0]["id"].get<int>()));
+	} else if (method == "bulkEdit") {
 		description["diveCount"] = args.at("rows").size();
 	} else if (method == "updateDive" || method == "deleteDive") {
 		describe_dive(description, find_dive(number_at("id", 0)));
@@ -370,6 +377,7 @@ bool leaves_log_alone(const std::string &method)
 		"dcDetect", "dcDownloadStart", "dcDownloadStatus", "dcDownloadCancel", "dcDownloadDiscard",
 		"bleScanStart", "bleScanStop", "bleScanStatus", "listDiveSites", "previewDive", "previewNewDive", "listTrips",
 		"listMergePairs", "previewMerge", "getLastError", "statsChart", "surfaceGf",
+		"listSampleHashes",
 	};
 	return std::any_of(std::begin(methods), std::end(methods),
 			   [&](const char *name) { return method == name; });

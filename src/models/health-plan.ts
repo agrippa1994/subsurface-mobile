@@ -48,15 +48,6 @@ export function parseHistory(json: string): History {
   return history;
 }
 
-export function requiredComponents(dive: HealthDive): number {
-  return (
-    (dive.depth.length ? 1 : 0) |
-    (dive.waterTemperature.length ? 2 : 0) |
-    (dive.heartRate.length ? 4 : 0) |
-    (dive.location ? 8 : 0)
-  );
-}
-
 function match(a: Span, b: Span) {
   const overlap = Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs);
   if (overlap <= 0) return 'none';

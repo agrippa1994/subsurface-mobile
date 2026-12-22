@@ -15,6 +15,27 @@ tags: [seed]
 - inputText: "Regulator"
 - tapOn: "Save"
 - assertVisible: "1, Active"
+# To several dives at once, which is one step to undo.
+- tapOn: ".*Assign to dives.*"
+- tapOn: ".*Regulator, Owned.*"
+- tapOn: "#1 · .*"
+- tapOn: "#2 · .*"
+- tapOn: "#3 · .*"
+- tapOn: "Review \\(3\\)"
+- tapOn: "Add to 3 dives"
+- tapOn: "Dives"
+- tapOn: ".*dive number 1,.*"
+- scrollUntilVisible:
+    element: ".*Regulator.*"
+- tapOn:
+    text: "Dives"
+    index: 0
+- tapOn: "Undo and redo"
+- tapOn: "Undo Edit 3 Dives"
+- tapOn: "Undo and redo"
+- assertVisible: "Undo"
+- tapOn: "Redo Edit 3 Dives"
+- tapOn: "Tools"
 - tapOn: ".*Regulator, Owned.*"
 - tapOn: "Edit"
 - tapOn: "Status, Owned"
