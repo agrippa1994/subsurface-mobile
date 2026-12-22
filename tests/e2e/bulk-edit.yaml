@@ -1,0 +1,22 @@
+appId: ${APP_ID}
+name: Filter and cancel a bulk edit on Android
+---
+# English test log with two Reef buddies and one Lake buddy.
+# Keep the development tools overlay away from the search button.
+- launchApp
+- tapOn: "More options"
+- tapOn: "Select"
+- tapOn: "Search"
+- inputText: "Reef"
+- tapOn: 'Select all results \(2\)'
+- tapOn: "Clear query"
+- assertVisible: 'Select all results \(3\)'
+- tapOn: 'Edit \(2\)'
+- tapOn: "Rating 4 of 5"
+- tapOn: "Preview"
+- assertVisible: "Dives to change: 2 of 2"
+- tapOn: "Back"
+- tapOn: "Cancel"
+- tapOn: 'Edit \(2\)'
+- tapOn: "Preview"
+- assertVisible: "No changes"

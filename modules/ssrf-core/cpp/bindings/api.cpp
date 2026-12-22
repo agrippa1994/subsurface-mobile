@@ -1,5 +1,6 @@
 // AI-generated (Claude)
 #include "api.h"
+#include "bulk-edit.h"
 
 #include "api-errors.h"
 #include "base64.h"
@@ -966,8 +967,6 @@ json delete_dive(const json &args)
 
 // utc_mktime() (core/time.cpp) gives 0 for any year past 2029, so a later date
 // would be saved and then lost when the file is read back.
-constexpr int64_t MIN_DIVE_WHEN = 1;
-constexpr int64_t MAX_DIVE_WHEN = 1893456000; // 2030-01-01 00:00:00
 // Legacy's cap in checkDepth, for the profile's sake. The floor is above the core's
 // SURFACE_THRESHOLD, under which a sample is not counted as being under water.
 constexpr int MIN_MANUAL_DEPTH_MM = 1000;
@@ -2150,6 +2149,8 @@ json dispatch(const std::string &method, const json &args)
 		return upsert_dive_site(args);
 	if (method == "deleteDiveSite")
 		return delete_dive_site(args);
+	if (method == "bulkEdit")
+		return bulk_edit(args);
 	if (method == "updateDive")
 		return update_dive(args);
 	if (method == "addDive")

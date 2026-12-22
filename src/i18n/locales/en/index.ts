@@ -6,6 +6,7 @@
 // language's CLDR rules: `_one` and `_other` for English and German. Values are
 // interpolated as {{name}}.
 
+import bulk from './bulk';
 import about from './about';
 import alerts from './alerts';
 import app from './app';
@@ -67,6 +68,7 @@ import widgets from './widgets';
 
 const en = {
   about,
+  bulk,
   alerts,
   app,
   builder,

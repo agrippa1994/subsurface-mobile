@@ -18,6 +18,7 @@ import {
   type DeleteDiveResult,
   type Dive,
   type DivePatch,
+  type BulkRow,
   type DivePicture,
   type NewDiveInput,
   type DiveSite,
@@ -79,13 +80,15 @@ export function subscribeHistory(listener: (state: HistoryState) => void): () =>
 
 // Keep reads available for React Query's cache refresh, but reject competing
 // writes synchronously. Queuing them would replay IDs from the previous log.
+export class LogbookLockedError extends Error {}
+
 let replacementError: string | undefined;
 
 export async function withLogbookReplacement<T>(
   busyMessage: string,
   work: (install: (source: string, path: string) => LoadResult) => Promise<T>,
 ): Promise<T> {
-  if (replacementError !== undefined) throw new Error(replacementError);
+  if (replacementError !== undefined) throw new LogbookLockedError(replacementError);
   replacementError = busyMessage;
   try {
     return await work((source, path) =>
@@ -97,7 +100,7 @@ export async function withLogbookReplacement<T>(
 }
 
 function write<T>(method: string, args: Record<string, unknown> = {}): T {
-  if (replacementError !== undefined) throw new Error(replacementError);
+  if (replacementError !== undefined) throw new LogbookLockedError(replacementError);
   return call<T>(method, args);
 }
 
@@ -586,4 +589,8 @@ export function copyContentUri(uri: string): Promise<string> {
     throw new Error('copyContentUri is only available on Android');
   }
   return SsrfCoreModule.copyContentUri(uri);
+}
+
+export function bulkEdit(rows: readonly BulkRow[]): number {
+  return write<number>('bulkEdit', { rows });
 }

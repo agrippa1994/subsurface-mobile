@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { DiveSummary, HistoryStepResult, PlanInput } from '../src/models';
 import { DIVES_DIR, fixture } from './harness/fixtures';
+import { photoURI } from '../src/models/dive-photos';
 import { SsrfHost } from './harness/ssrf-host';
 
 const dir = mkdtempSync(join(tmpdir(), 'ssrf-undo-'));
@@ -66,9 +67,153 @@ describe('undo and redo', () => {
     await host.loadFromXML(LOG);
   });
 
+  it('stages the whole batch and records one reversible edit', async () => {
+    const rows = (await dives()).slice(0, 3).map((before) => ({
+      id: before.id,
+      before,
+      patch: { buddy: 'Bulk buddy', addTags: ['Bulk'] },
+    }));
+    const before = await saved();
+    await expect(host.call('bulkEdit', { rows: [...rows, rows[0]] })).rejects.toThrow();
+    expect(await saved()).toBe(before);
+    expect((await host.historyState()).undoDepth).toBe(0);
+    await expectReversible('bulkEdit', () => host.call('bulkEdit', { rows }));
+  });
+
+  it('rejects late malformed rows and protects reserved tags', async () => {
+    const [a, b] = await dives();
+    const before = await saved();
+    for (const patch of [
+      { rating: 6 },
+      { tags: [] },
+      { removeTags: ['gear:12345678-1234-4123-a123-123456789aaa'] },
+      { addGear: ['invalid'] },
+      { when: 0 },
+      { number: a.number },
+    ]) {
+      await expect(
+        host.call('bulkEdit', {
+          rows: [
+            { id: a.id, before: a, patch: { suit: 'new', siteUuid: 0 } },
+            { id: b.id, before: b, patch },
+          ],
+        }),
+      ).rejects.toThrow();
+    }
+    expect(await saved()).toBe(before);
+    expect((await host.historyState()).undoDepth).toBe(0);
+  });
+
+  it('moves sites, preserves computer samples and media, and restores a mixed edit', async () => {
+    await host.clear();
+    await host.importFile(fixture('Dive_2013-02-02-1614.xml'));
+    const [d] = await dives();
+    const other = await host.addDive({ when: 1700000000, durationSec: 1200, maxDepthMm: 14000 });
+    const old = await host.upsertDiveSite({ name: 'Old' });
+    const next = await host.upsertDiveSite({ name: 'New' });
+    const id = '12345678-1234-4123-a123-123456789aaa';
+    const unknown = 'gear:12345678-1234-4123-a123-123456789bbb';
+    const picture = { filename: photoURI({ local: 'mixed' }), offsetSec: 21 };
+    await host.updateDive(d.id, {
+      siteUuid: old.uuid,
+      tags: [unknown, 'Reef'],
+      media: { add: [picture] },
+    });
+    const samples = (await host.getProfile(d.id)).entry.map((p) => p.depthMm);
+    const rows = (await dives()).map((before, i) => ({
+      id: before.id,
+      before,
+      patch: {
+        siteUuid: next.uuid,
+        when: before.when + 120,
+        number: 900 + i,
+        addGear: [id],
+        removeTags: ['Reef'],
+      },
+    }));
+    const verify = async () => {
+      const moved = (await dives()).find((x) => x.when === d.when + 120)!;
+      expect(moved.tags).toEqual(expect.arrayContaining([unknown, 'gear:' + id]));
+      expect(moved.tags).not.toContain('Reef');
+      expect(moved.number).toBe(rows.find((r) => r.id === d.id)!.patch.number);
+      expect((await host.getDive(moved.id)).pictures).toContainEqual(
+        expect.objectContaining(picture),
+      );
+      expect((await host.getDive(moved.id)).dcs[0].sampleCount).toBe(177);
+      expect((await host.getProfile(moved.id)).entry.map((p) => p.depthMm)).toEqual(samples);
+      expect((await host.listDiveSites()).find((s) => s.name === 'New')?.diveCount).toBe(2);
+      expect((await dives()).find((x) => x.when === other.when + 120)?.siteUuid).toBe(
+        moved.siteUuid,
+      );
+    };
+    await expectReversible('bulkEdit', async () => {
+      await host.call('bulkEdit', { rows });
+      await verify();
+    });
+    await host.redo();
+    await verify();
+    const path = join(dir, 'mixed.ssrf');
+    await host.saveToXML(path);
+    await host.loadFromXML(path);
+    await verify();
+  });
+
+  it('commits 5000 native edits as one history entry', async () => {
+    const path = join(dir, 'many.ssrf');
+    const xml = Array.from(
+      { length: 5000 },
+      (_, i) =>
+        "<dive number='" +
+        (i + 1) +
+        "' date='" +
+        new Date(1000000000000 + i * 86400000).toISOString().slice(0, 10) +
+        "' time='09:00:00' duration='10:00 min'><depth max='10.0 m'/></dive>",
+    );
+    writeFileSync(path, "<divelog version='3'><dives>" + xml.join('') + '</dives></divelog>');
+    await host.loadFromXML(path);
+    const rows = (await dives()).map((before) => ({ id: before.id, before, patch: { rating: 4 } }));
+    expect(rows.length).toBe(5000);
+    expect(await host.call('bulkEdit', { rows })).toBe(5000);
+    expect((await host.historyState()).undoDepth).toBe(1);
+    expect((await dives()).every((d) => d.rating === 4)).toBe(true);
+  });
+
   afterAll(async () => {
     await host.close();
     expect(host.diagnostics).not.toMatch(/AddressSanitizer/);
+  });
+
+  it('round trips a bulk correction with media and gear and rejects stale previews', async () => {
+    const [d] = await dives();
+    const gear = 'gear:12345678-1234-4123-a123-123456789aaa';
+    await host.updateDive(d.id, {
+      media: { add: [{ filename: photoURI({ local: 'bulk-photo' }), offsetSec: 8 }] },
+      tags: [gear],
+    });
+    const before = (await dives()).find((row) => row.id === d.id)!;
+    const rows = [
+      {
+        id: d.id,
+        before,
+        patch: {
+          when: before.when + 60,
+          addTags: ['reef'],
+          suit: 'Bulk suit',
+          number: 654321,
+        },
+      },
+    ];
+    await host.call('bulkEdit', { rows });
+    await expect(host.call('bulkEdit', { rows })).rejects.toThrow();
+    const path = join(dir, 'bulk.ssrf');
+    await host.saveToXML(path);
+    await host.loadFromXML(path);
+    expect((await dives()).find((row) => row.number === 654321)).toMatchObject({
+      when: before.when + 60,
+      tags: expect.arrayContaining([gear, 'reef']),
+      mediaCount: before.mediaCount,
+      suit: 'Bulk suit',
+    });
   });
 
   it('starts empty, and says so when asked for what is not there', async () => {

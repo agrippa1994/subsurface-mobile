@@ -33,6 +33,7 @@ import { DiveSelectionRow } from '@/components/dive-selection-row';
 import { HeaderActions, type HeaderActionProps } from '@/components/header-action';
 import { PaneHeader } from '@/components/pane-header';
 import { StatusView } from '@/components/status-view';
+import { BulkActions, BulkEditor } from './bulk-editor';
 import { MatchMedia } from '@/features/dives/match-media';
 import { photos } from '@/lib/dive-photos';
 import { useMediaCounts } from '@/features/dives/use-media-counts';
@@ -42,7 +43,9 @@ import { useSurfaceGf } from '@/features/surface-gf/use-surface-gf';
 import { useTripActions } from '@/features/dives/use-trip-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { operationFailed, operationSucceeded, selectionChanged } from '@/lib/haptics';
-import { flush } from '@/lib/logbook-persist';
+import type { BulkSession } from '@/models/bulk-review';
+import { filteredIds } from '@/models/bulk-edit';
+import { flush, logbookRevision } from '@/lib/logbook-persist';
 import type { DiveSummary } from '@/models';
 import { openDiveId as openDiveIdOf } from '@/models/adaptive-layout';
 import { describeError, formatErrorLine } from '@/models/errors';
@@ -105,6 +108,7 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
   // ends selection mode once the picker has moved the dives.
   const [selection, setSelection] = useState<{
     ids: ReadonlySet<number>;
+    editor?: BulkSession;
     of: readonly DiveSummary[];
   } | null>(null);
   const selectedIds = selection?.of === dives ? selection.ids : null;
@@ -313,7 +317,7 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
   }
 
   // Only reachable while searching: the log itself has dives at this point.
-  if (matches.length === 0) {
+  if (matches.length === 0 && !selectedIds) {
     return chrome(
       <StatusView
         kind="empty"
@@ -325,6 +329,13 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
     );
   }
 
+  const toolbarEdit = process.env.EXPO_OS === 'ios' && !pane;
+  const startEditing = () => {
+    if (selection && selectedDives.length) {
+      const { session, revision } = logbookRevision();
+      setSelection({ ...selection, editor: { session, revision } });
+    }
+  };
   const selectionActions = {
     dives: selectedDives,
     onNewTrip: () =>
@@ -336,6 +347,24 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
   return chrome(
     <>
       {matching && <MatchMedia close={() => setMatching(false)} />}
+      {selectedIds && selection?.editor && selectedDives.length > 0 && (
+        <BulkEditor
+          all={dives}
+          selected={selectedDives}
+          session={selection.editor}
+          close={() => setSelection({ ...selection, editor: undefined })}
+          done={() => setSelection(null)}
+        />
+      )}
+      {selectedIds && (
+        <BulkActions
+          edit={toolbarEdit ? undefined : startEditing}
+          pane={pane}
+          selected={selectedDives}
+          matches={matches}
+          select={() => setSelection({ ids: filteredIds(matches), of: dives })}
+        />
+      )}
       <DiveListView
         sections={sections}
         units={units}
@@ -371,7 +400,17 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
       title: selectedIds ? selectedTitle(selectedIds.size) : t('nav.dives'),
       history: !selectedIds,
       actions: selectedIds
-        ? [{ label: t('ui.done'), done: true, onPress: () => setSelection(null) }]
+        ? [
+            ...(toolbarEdit
+              ? [{
+                  label: t('ui.edit'),
+                  icon: 'pencil' as const,
+                  disabled: !selectedDives.length,
+                  onPress: startEditing,
+                }]
+              : []),
+            { label: t('ui.done'), done: true, onPress: () => setSelection(null) },
+          ]
         : [
             ...(ADD_DIVE_IN_HEADER || pane ? [addAction] : []),
             { label: t('nav.statistics'), icon: 'chart.bar', onPress: openStatistics },

@@ -40,6 +40,8 @@ export type {
   DiveComputer,
   DiveEvent,
   DivePatch,
+  BulkDivePatch,
+  BulkRow,
   NewDiveInput,
   DiveSite,
   DiveSiteInput,
