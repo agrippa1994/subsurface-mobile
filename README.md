@@ -206,7 +206,7 @@ files and check repeated imports, personal edits, profile samples, statistics,
 deletion and undo.
 
 The flows in `tests/e2e/*.yaml` drive the app itself with
-[Maestro](https://maestro.dev). On iOS one command builds a standalone app and runs them:
+[Maestro](https://maestro.dev). One command builds a standalone app and runs them, here on iOS:
 
 ```sh
 bun run e2e:ios                        # prebuild, build, run every flow
@@ -236,21 +236,27 @@ creates the first time. `E2E_WORKERS` sets how many run at once.
 | `packing` | templates, a trip's list, packing progress |
 | `settings` | switching units |
 | `health` | Apple Health: permission, writing, an edit, removing |
-| `import` | a file handed over by another app: cancel, import, open |
+| `import` | a file handed over by another app: cancel, import, open; on Android also after the system killed the app |
 
 Not covered: Bluetooth download, git sync, SSI, Photos and the widgets.
 They need a device, an account or a system permission. Their logic is tested with Vitest.
 
-On Android, run a flow by hand against an emulator without a logbook you care about:
+The same flows run on Android, except `health`:
 
 ```sh
-maestro test -e APP_ID=<installed application id> tests/e2e/bulk-edit.yaml
+bun run e2e:android                    # prebuild, build, run every flow
+bun run e2e:android --skip-build sites # one flow, against the last build
 ```
 
-`bulk-edit`, `merge-undo` and `settings` pass there, with the fixture as the logbook and
-the device in British English. The other flows expect labels and menus of the iOS screens.
+This script has an emulator of its own too ("Subsurface_E2E", port 5580), which it creates
+the first time and shuts down at the end; `--keep` leaves it running. It needs the SDK's
+command line tools and the system image `system-images;android-36;google_apis;arm64-v8a`
+(`x86_64` on an Intel Mac).
 
-The flows need a Mac with a simulator and do not run in CI: run them before a release.
+A step that differs between the platforms is a file in `tests/e2e/shared`, or says so with
+`when: platform`. The tag `ios` or `android` keeps a flow to one of them.
+
+The flows need a simulator or an emulator and do not run in CI: run them before a release.
 CI builds the Android app on every pull request, but no flow runs against it.
 
 ```sh

@@ -86,5 +86,18 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   - A profile no screen shows is dropped from the query cache after five minutes.
   - Older notes of this file are in PROGRESS-archive.md.
 
-  Verified on an Android emulator: `merge-undo`, `bulk-edit` and `settings` pass. The other
-  flows name iOS labels or menus and stop there. **Not verified:** a physical device.
+- 2026-12-22 - **End-to-end flows on Android.** `bun run e2e:android` runs the 15 flows that
+  are not about Apple Health on an emulator of its own. The import flow opens
+  a `content://` URL. Value and menu rows of the Compose screens now have one spoken
+  description, label and value, as on iOS.
+
+  Fixed on the way: a file opened with the app was dropped without a word when Android had
+  killed the app in the background. The app starts again with its first intent and gets the
+  file before the JS side listens (`takeEarlyFile` in use-incoming-files.ts).
+
+  And a crash, seen when saving a packing list: a header that changes while its screen
+  closes was laid out once more after Android had started to remove it. The guard is
+  `patches/react-native-screens@4.30.1.patch`; look whether it is still needed when the
+  package is updated.
+
+  **Not verified:** a physical device.

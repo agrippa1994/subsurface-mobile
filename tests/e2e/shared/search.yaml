@@ -1,0 +1,14 @@
+appId: ${APP_ID}
+---
+# AI-generated (Claude)
+# Puts the cursor in the search field of the dive list. On Android an icon opens it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Site, buddy, date"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Search"

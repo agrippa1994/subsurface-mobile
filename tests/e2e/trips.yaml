@@ -4,19 +4,33 @@ tags: [seed]
 ---
 # AI-generated (Claude)
 - runFlow: shared/launch.yaml
-- tapOn: "Select"
+- runFlow: shared/select.yaml
 - tapOn: ".*dive number 2,.*"
 - tapOn: ".*dive number 3,.*"
 - assertVisible: "2 selected"
-- tapOn: "Trip actions for the selected dives"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Trip actions for the selected dives"
 - tapOn: "New Trip"
 - assertVisible: "Dives, 2"
 - assertVisible: "Total time, 1 h 15 min"
 - assertVisible: "Deepest, 24 m"
-- tapOn: "Edit"
-- tapOn:
-    text: "Coral Garden"
-    index: 1
+- runFlow: shared/edit.yaml
+# On iOS the field has a caption, and the screen below still counts.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Coral Garden"
+          index: 1
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Coral Garden"
 - eraseText
 - inputText: "Red Sea"
 - tapOn: "Save"

@@ -9,7 +9,8 @@ tags: [seed]
 - assertVisible: "Duration, 40.*"
 - scrollUntilVisible:
     element: "Buddy, Lake Lina"
-- tapOn: "Edit"
+    timeout: 60000
+- runFlow: shared/edit.yaml
 - scrollUntilVisible:
     element: "Rating 4 of 5"
     centerElement: true
@@ -17,10 +18,21 @@ tags: [seed]
 - scrollUntilVisible:
     element: "Notes"
     centerElement: true
-# After the section title and the field's caption, which read the same.
-- tapOn:
-    text: "Notes"
-    index: 2
+# After the section title, and on iOS the field's caption, which read the same.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Notes"
+          index: 2
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Notes"
+          index: 1
 - inputText: "Cold but clear"
 - tapOn: "Save"
 - runFlow: shared/launch.yaml
@@ -29,5 +41,6 @@ tags: [seed]
     element: "Rating, 4 of 5"
 - scrollUntilVisible:
     element: "Buddy, Lake Lina"
+    timeout: 60000
 - scrollUntilVisible:
     element: "Cold but clear"

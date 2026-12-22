@@ -5,22 +5,8 @@ tags: [seed]
 # AI-generated (Claude)
 # Keep the development tools overlay away from the search button.
 - runFlow: shared/launch.yaml
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn: "More options"
-- tapOn: "Select"
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn: "Search"
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn: "Site, buddy, date"
+- runFlow: shared/select.yaml
+- runFlow: shared/search.yaml
 - inputText: "Reef"
 - tapOn: 'Select all results \(2\)'
 - tapOn: "Clear query|Clear text"

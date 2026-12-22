@@ -9,9 +9,21 @@ tags: [seed]
 - tapOn:
     text: "Add equipment"
     index: 0
-- assertVisible:
-    text: "Save"
-    enabled: false
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible:
+          text: "Save"
+          enabled: false
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      # The label of a disabled button does not say so. Pressing it must do nothing.
+      - tapOn: "Save"
+      - assertVisible: "New item"
+      - tapOn: "Name"
 - inputText: "Regulator"
 - tapOn: "Save"
 - assertVisible: "1, Active"
@@ -33,12 +45,22 @@ tags: [seed]
 - tapOn: "Undo and redo"
 - tapOn: "Undo Edit 3 Dives"
 - tapOn: "Undo and redo"
-- assertVisible: "Undo"
+# Nothing is left to undo: iOS says so, Android leaves the entry out.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - assertVisible: "Undo"
+- assertNotVisible: "Undo .+ .+"
 - tapOn: "Redo Edit 3 Dives"
 - tapOn: "Tools"
 - tapOn: ".*Regulator, Owned.*"
-- tapOn: "Edit"
-- tapOn: "Status, Owned"
+- runFlow: shared/edit.yaml
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Status, Owned"
 - tapOn: "Archived"
 - tapOn: "Save"
 - assertVisible: "Archived"

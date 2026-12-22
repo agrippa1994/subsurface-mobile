@@ -10,31 +10,67 @@ tags: [empty]
 - tapOn: "Save"
 - assertVisible: "Enter how deep the dive went.*"
 - assertVisible: "Enter how long the dive lasted.*"
-- tapOn: "Maximum depth in .*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Maximum depth in .*"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Maximum depth \\(.*"
 - inputText: "18"
 - tapOn: "Cancel"
 - tapOn: "Discard"
 - assertVisible: "No dives yet"
 
 - tapOn: "Add dive manually"
-- tapOn: "Maximum depth in .*"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Maximum depth in .*"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Maximum depth \\(.*"
 - inputText: "24"
-- tapOn: "Duration in minutes, or hours and minutes"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Duration in minutes, or hours and minutes"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Duration \\(.*"
 - inputText: "45"
 - tapOn: "Save"
-- assertVisible: "Edit"
+- assertVisible: "Edit|More options"
 - runFlow: shared/launch.yaml
 - tapOn: ".*maximum depth 24.*duration 45 minutes.*"
-- tapOn: "Edit"
-- tapOn: "Duration in minutes, or hours and minutes"
+- runFlow: shared/edit.yaml
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Duration in minutes, or hours and minutes"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Duration \\(.*"
 - eraseText
 - inputText: "37"
 - tapOn: "Save"
-- assertVisible: "Edit"
+- assertVisible: "Edit|More options"
 - runFlow: shared/launch.yaml
 - assertNotVisible: ".*duration 45 minutes.*"
 - tapOn: ".*maximum depth 24.*duration 37 minutes.*"
-- tapOn: "Edit"
+- runFlow: shared/edit.yaml
 - scrollUntilVisible:
     element: "Delete dive"
     direction: DOWN

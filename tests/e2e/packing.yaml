@@ -47,6 +47,12 @@ tags: [seed]
 - tapOn: "Add items"
 - tapOn: "Paste items, one per line.*"
 - inputText: "Unwanted"
+# The system back button would only close the keyboard.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
 - runFlow: shared/back.yaml
 - tapOn: "(?i)discard"
 - assertNotVisible: "Unwanted"

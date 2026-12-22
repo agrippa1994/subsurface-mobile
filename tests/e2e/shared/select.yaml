@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+---
+# AI-generated (Claude)
+# Starts selecting dives in the list.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Select"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "More options"
+      - tapOn: "Select"

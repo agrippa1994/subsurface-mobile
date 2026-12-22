@@ -7,7 +7,7 @@ tags: [empty]
 - tapOn: "Tools"
 - tapOn: "Dive planner"
 - assertVisible: "Runtime 22 min.*Maximum depth 15 m.*"
-- tapOn: "Depth .*Increment"
+- tapOn: "Depth .*Increment|Increase Depth .*"
 - assertVisible: "Runtime .*Maximum depth 16 m.*"
 - tapOn: "Add to the logbook"
 - assertVisible: "This dive was planned, not dived.*"

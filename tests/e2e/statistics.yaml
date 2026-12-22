@@ -23,7 +23,7 @@ tags: [seed]
 - assertVisible: "Dives, 3, 3 on nitrox"
 - tapOn: "Dives"
 - tapOn: ".*dive number 1,.*"
-- tapOn: "Edit"
+- runFlow: shared/edit.yaml
 - scrollUntilVisible:
     element: "Delete dive"
 - scroll

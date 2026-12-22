@@ -1,0 +1,15 @@
+appId: ${APP_ID}
+---
+# AI-generated (Claude)
+# Opens the editor of what the screen shows. Android keeps Edit in the overflow menu.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Edit"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "More options"
+      - tapOn: "Edit"

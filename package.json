@@ -69,7 +69,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "e2e:ios": "node scripts/e2e-ios.mjs"
+    "e2e:ios": "node scripts/e2e-ios.mjs",
+    "e2e:android": "node scripts/e2e-android.mjs"
   },
   "private": true,
   "expo": {
@@ -81,5 +82,8 @@
         ]
       }
     }
+  },
+  "patchedDependencies": {
+    "react-native-screens@4.30.1": "patches/react-native-screens@4.30.1.patch"
   }
 }

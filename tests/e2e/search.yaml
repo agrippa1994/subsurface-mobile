@@ -4,7 +4,7 @@ tags: [seed]
 ---
 # AI-generated (Claude)
 - runFlow: shared/launch.yaml
-- tapOn: "Site, buddy, date"
+- runFlow: shared/search.yaml
 - inputText: "Reef Ben"
 - assertVisible: ".*dive number 3,.*"
 - assertNotVisible: ".*dive number 1,.*"

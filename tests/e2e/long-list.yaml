@@ -15,7 +15,7 @@ tags: [seed-long]
 - assertVisible: "Dive number 1"
 # From the top: the search field scrolls away with the list.
 - runFlow: shared/launch.yaml
-- tapOn: "Site, buddy, date"
+- runFlow: shared/search.yaml
 - inputText: "Trip 59"
 - assertVisible: ".*dive number 180,.*"
 - assertNotVisible: ".*dive number 170,.*"
