@@ -26,6 +26,9 @@ const errors: typeof en = {
     noRepository: 'Richte zuerst das Repository ein.',
     noKey: 'Erzeuge oder importiere zuerst einen SSH-Schlüssel.',
   },
+  invalidBackup: 'Ungültige, zu große oder nicht unterstützte Sicherung.',
+  bookConflict:
+    'Logbuch-ID oder Ausrüstung weicht ab. Sicherung exportieren und Dateien vor der Synchronisierung abgleichen.',
 };
 
 export default errors;

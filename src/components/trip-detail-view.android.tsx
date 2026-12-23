@@ -36,16 +36,16 @@ export function TripDetailView({
     <Host style={{ flex: 1, backgroundColor: palette.surface }}>
       <Box modifiers={[fillMaxSize()]}>
         <LazyColumn modifiers={[fillMaxSize()]} contentPadding={{ bottom: 24 }}>
-          <M3Section title={t('ui.summary')} footer={summaryFooter}>
-            {location.trim() === '' ? <M3ActionRow label={t('ui.addALocation')} onPress={onEdit} /> : null}
+          <M3Section title={t('tripScreen.summary')} footer={summaryFooter}>
+            {location.trim() === '' ? <M3ActionRow label={t('tripScreen.addLocation')} onPress={onEdit} /> : null}
             {summary.map((row) => (
               <M3ValueRow key={row.label} label={row.label} value={row.value} />
             ))}
           </M3Section>
-          <M3Section title={t('ui.notes')}>
-            {text !== '' ? <M3Note>{text}</M3Note> : <M3ActionRow label={t('ui.addNotes')} onPress={onEdit} />}
+          <M3Section title={t('common.notes')}>
+            {text !== '' ? <M3Note>{text}</M3Note> : <M3ActionRow label={t('tripScreen.addNotes')} onPress={onEdit} />}
           </M3Section>
-          <M3Section title={t('ui.dives')}>
+          <M3Section title={t('common.dives')}>
             {dives.map((dive) => (
               <M3DiveRow
                 key={dive.id}
@@ -55,8 +55,8 @@ export function TripDetailView({
               />
             ))}
           </M3Section>
-          <M3Section footer={t('ui.theTripGoesAwayItsDives')}>
-            <M3ActionRow label={t('ui.ungroupTrip')} destructive onPress={onUngroup} />
+          <M3Section footer={t('tripScreen.ungroupFooter')}>
+            <M3ActionRow label={t('tripScreen.ungroup')} destructive onPress={onUngroup} />
           </M3Section>
         </LazyColumn>
         {pressed ? (
@@ -64,7 +64,7 @@ export function TripDetailView({
             title={diveRowTitle(pressed)}
             actions={[
               {
-                label: t('ui.removeFromTrip'),
+                label: t('trips.action.remove'),
                 icon: 'minus.circle',
                 onPress: () => onRemoveDive(pressed),
               },

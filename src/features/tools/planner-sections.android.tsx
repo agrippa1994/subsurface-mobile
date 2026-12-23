@@ -75,7 +75,7 @@ export function PlanWarnings({ screen: { outcome, view } }: Screen) {
   return (
     <>
       {outcome.kind !== 'planned' ? (
-        <M3Section title={t('ui.noPlan')}>
+        <M3Section title={t('plannerScreen.noPlan')}>
           <WarningRow text={outcome.message} color={palette.error} />
         </M3Section>
       ) : null}
@@ -125,7 +125,7 @@ function Level({ screen, segment, index }: Screen & { segment: PlanSegmentDraft;
       />
       {draft.cylinders.length > 1 ? (
         <M3MenuRow
-          label={t('ui.gas')}
+          label={t('toolsScreen.gas')}
           value={segment.cylinderKey}
           options={draft.cylinders.map((option) => ({
             value: option.key,
@@ -146,14 +146,14 @@ function Level({ screen, segment, index }: Screen & { segment: PlanSegmentDraft;
       ) : null}
       {screen.isPscr ? (
         <M3SwitchRow
-          label={t('ui.onTheLoop')}
+          label={t('plannerScreen.onTheLoop')}
           value={segment.onLoop}
           onChange={(value) => screen.setOnLoop(segment.key, value)}
         />
       ) : null}
       {draft.segments.length > 1 ? (
         <M3ActionRow
-          label={t('ui.removeLevel')}
+          label={t('plannerScreen.removeLevel')}
           destructive
           onPress={() => screen.removeLevel(segment.key)}
         />
@@ -172,10 +172,10 @@ export function PlanInputs({ screen }: Screen) {
       ))}
 
       <M3Section>
-        <M3ActionRow label={t('ui.addLevel')} icon="plus" onPress={screen.addLevel} />
+        <M3ActionRow label={t('plannerScreen.addLevel')} icon="plus" onPress={screen.addLevel} />
       </M3Section>
 
-      <M3Section title={t('ui.cylinders')}>
+      <M3Section title={t('common.cylinders')}>
         {draft.cylinders.map((cylinder) => (
           <M3ActionRow
             key={cylinder.key}
@@ -185,10 +185,10 @@ export function PlanInputs({ screen }: Screen) {
             onPress={() => screen.openCylinder(cylinder.key)}
           />
         ))}
-        <M3ActionRow label={t('ui.addCylinder')} icon="plus" onPress={screen.addCylinderAndOpen} />
+        <M3ActionRow label={t('common.addCylinder')} icon="plus" onPress={screen.addCylinderAndOpen} />
       </M3Section>
 
-      <M3Section title={t('ui.dive')}>
+      <M3Section title={t('common.dive')}>
         <M3WhenRows
           dateLabel={t('toolsScreen.startDate')}
           timeLabel={t('toolsScreen.startTime')}
@@ -196,26 +196,26 @@ export function PlanInputs({ screen }: Screen) {
           onChange={(when) => screen.setDraft((d) => ({ ...d, when }))}
         />
         <M3MenuRow
-          label={t('ui.decoModel')}
+          label={t('plannerScreen.decoModel')}
           value={planner.decoMode}
           options={DECO_MODE_OPTIONS}
           onChange={(decoMode) => screen.setPlanner({ decoMode })}
         />
         <M3MenuRow
-          label={t('ui.diveMode')}
+          label={t('plannerScreen.diveMode')}
           value={draft.diveMode}
           options={DIVE_MODE_OPTIONS}
           onChange={screen.setMode}
         />
         {(screen.isCcr || screen.isPscr) && planner.decoMode !== PlanDecoMode.Recreational ? (
           <M3SwitchRow
-            label={t('ui.decoOnOpenCircuitBailout')}
+            label={t('plannerScreen.bailout')}
             value={planner.doBailout}
             onChange={(doBailout) => screen.setPlanner({ doBailout })}
           />
         ) : null}
         <M3SegmentedRow
-          label={t('ui.water')}
+          label={t('common.water')}
           options={WATER_OPTIONS}
           value={draft.water}
           onChange={(water) => screen.setDraft((d) => ({ ...d, water }))}
@@ -238,7 +238,7 @@ export function PlanResults({ screen }: Screen) {
   return (
   <>
     {view.stops.length > 0 ? (
-      <M3Section title={t('ui.stops')}>
+      <M3Section title={t('plannerScreen.stops')}>
         {view.stops.map((stop) => (
           <M3ValueRow
             key={`${stop.depthMm}-${stop.endSec}`}
@@ -251,7 +251,7 @@ export function PlanResults({ screen }: Screen) {
     ) : null}
 
     <M3Section
-      title={t('ui.gas')}
+      title={t('toolsScreen.gas')}
       footer={screen.isCcr ? t('toolsScreen.closedLoop') : undefined}>
       {view.gasRows.map((row) => (
         <Column
@@ -288,12 +288,12 @@ export function PlanResults({ screen }: Screen) {
             ))}
         </Column>
       ))}
-      <M3ValueRow inline label={t('ui.cns')} value={`${result.cns}%`} />
-      <M3ValueRow inline label={t('ui.otu')} value={String(result.otu)} />
+      <M3ValueRow inline label={t('common.cns')} value={`${result.cns}%`} />
+      <M3ValueRow inline label={t('common.otu')} value={String(result.otu)} />
     </M3Section>
 
     {view.plot && result.profile ? (
-      <M3Section title={t('ui.profile')} footer={view.interval ?? undefined}>
+      <M3Section title={t('common.profile')} footer={view.interval ?? undefined}>
         <Column modifiers={[padding(16, 0, 16, 0)]}>
           <RNHostView matchContents>
             <View
@@ -315,7 +315,7 @@ export function PlanResults({ screen }: Screen) {
     ) : null}
 
     <M3Section>
-      <M3ActionRow label={t('ui.fullPlanNotes')} icon="doc.text" opens onPress={screen.openNotes} />
+      <M3ActionRow label={t('plannerScreen.fullNotes')} icon="doc.text" opens onPress={screen.openNotes} />
     </M3Section>
   </>
   );
@@ -324,8 +324,8 @@ export function PlanResults({ screen }: Screen) {
 export function PlanEnding({ screen }: Screen) {
   return (
     <M3Section footer={planDisclaimer()}>
-      <M3ActionRow label={t('ui.plannerSettings')} icon="gearshape" opens onPress={screen.openSettings} />
-      <M3ActionRow label={t('ui.startOver')} destructive onPress={screen.resetDraft} />
+      <M3ActionRow label={t('nav.plannerSettings')} icon="gearshape" opens onPress={screen.openSettings} />
+      <M3ActionRow label={t('plannerScreen.startOver')} destructive onPress={screen.resetDraft} />
     </M3Section>
   );
 }

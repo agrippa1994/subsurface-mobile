@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Nitrox calculator, iOS variant: a native Form. The numbers are the core's -
-// see src/models/nitrox.ts and `nitroxPlan` in cpp/bindings/api.cpp.
+// see src/models/nitrox.ts and `nitroxPlan` in cpp/bindings/nitrox.cpp.
 import { Form, Host, LabeledContent, Picker, Section, Stepper, Text } from '@expo/ui/swift-ui';
 import { foregroundStyle, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
 
@@ -33,7 +33,7 @@ export function NitroxScreen() {
   return (
     <Host style={{ flex: 1 }} useViewportSizeMeasurement>
       <Form>
-        <Section title={t('ui.dive')} footer={<Text>{calculatorDisclaimer()}</Text>}>
+        <Section title={t('common.dive')} footer={<Text>{calculatorDisclaimer()}</Text>}>
           <Stepper
             label={screen.depthTitle}
             value={screen.depth}
@@ -43,7 +43,7 @@ export function NitroxScreen() {
             onValueChange={screen.setDepth}
           />
           <Picker
-            label={t('ui.water')}
+            label={t('common.water')}
             selection={input.water}
             onSelectionChange={(value: string) => screen.setWater(value as Water)}
             modifiers={[pickerStyle('segmented')]}
@@ -56,7 +56,7 @@ export function NitroxScreen() {
           </Picker>
         </Section>
 
-        <Section title={t('ui.gas')}>
+        <Section title={t('toolsScreen.gas')}>
           <Stepper
             label={screen.mixTitle}
             value={input.o2Percent}
@@ -66,7 +66,7 @@ export function NitroxScreen() {
             onValueChange={screen.setO2Percent}
           />
           <Picker
-            label={t('ui.maxPo2')}
+            label={t('nitrox.maxPo2')}
             selection={input.maxPo2Mbar}
             onSelectionChange={(value: number) => screen.setMaxPo2Mbar(value)}
             modifiers={[pickerStyle('segmented')]}
@@ -81,7 +81,7 @@ export function NitroxScreen() {
 
         {figures ? (
           <>
-            <Section title={t('ui.depthLimits')} footer={<Text>{figures.limitsNote}</Text>}>
+            <Section title={t('nitrox.depthLimits')} footer={<Text>{figures.limitsNote}</Text>}>
               <Figures figures={figures.limits} />
               {figures.warning ? (
                 <Text
@@ -104,7 +104,7 @@ export function NitroxScreen() {
             </Section>
           </>
         ) : (
-          <Section title={t('ui.result')}>
+          <Section title={t('toolsScreen.result')}>
             <Text>{screen.error}</Text>
           </Section>
         )}

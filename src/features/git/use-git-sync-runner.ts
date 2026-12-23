@@ -9,11 +9,11 @@
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
 
-import { GitSyncError } from '../../../modules/git-sync/src';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
+import { confirm } from '@/lib/alerts';
+import { operationFailed, operationSucceeded } from '@/lib/haptics';
 import type { SyncMode } from '@/models/git/sync-plan';
 import { describeSyncError, describeSyncResult } from '@/models/git/presentation';
-import { useGitSync, useTrustHostKey } from '@/queries/git-sync';
+import { GitSyncError, useGitSync, useTrustHostKey } from '@/queries/git-sync';
 import { t } from '@/i18n';
 
 export type GitSyncRunner = {
@@ -42,15 +42,14 @@ export function useGitSyncRunner(): GitSyncRunner {
               error.fingerprint
             ) {
               const fingerprint = error.fingerprint;
-              warned();
-              Alert.alert(
-                error.host ? t('gitScreen.trustTitle', { host: error.host }) : t('gitScreen.trustServer'),
-                t('gitScreen.trustMessage', { fingerprint }),
-                [
-                  { text: t('ui.cancel'), style: 'cancel' },
-                  { text: t('gitScreen.trust'), onPress: () => retryTrusting(fingerprint) },
-                ],
-              );
+              confirm({
+                title: error.host
+                  ? t('gitScreen.trustTitle', { host: error.host })
+                  : t('gitScreen.trustServer'),
+                message: t('gitScreen.trustMessage', { fingerprint }),
+                action: t('gitScreen.trust'),
+                onConfirm: () => retryTrusting(fingerprint),
+              });
               return;
             }
             if (
@@ -59,19 +58,13 @@ export function useGitSyncRunner(): GitSyncRunner {
               error.fingerprint
             ) {
               const fingerprint = error.fingerprint;
-              operationFailed();
-              Alert.alert(
-                t('gitScreen.changedTitle'),
-                t('gitScreen.changedMessage', { host: error.host ?? '', fingerprint }),
-                [
-                  { text: t('ui.cancel'), style: 'cancel' },
-                  {
-                    text: t('gitScreen.trustNew'),
-                    style: 'destructive',
-                    onPress: () => retryTrusting(fingerprint),
-                  },
-                ],
-              );
+              confirm({
+                title: t('gitScreen.changedTitle'),
+                message: t('gitScreen.changedMessage', { host: error.host ?? '', fingerprint }),
+                action: t('gitScreen.trustNew'),
+                destructive: true,
+                onConfirm: () => retryTrusting(fingerprint),
+              });
               return;
             }
             operationFailed();

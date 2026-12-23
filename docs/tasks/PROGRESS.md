@@ -147,3 +147,27 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   React Native loses an alert that is asked for while the app is still paused behind the
   "Open with" chooser, and the import waited for its answer. `src/lib/when-active.ts` waits
   for the app to be in front first.
+
+- 2026-12-23 - **A review of the whole code base, carried out.** Fewer places for each thing
+  again, and the bugs that hid between them:
+  - Saving. A change is written at once, by `commitLogbook`; the delay before a save and the
+    calls to `flush()` in the screens are gone. A save that fails says so on any screen, with
+    "Try again" (`src/hooks/use-logbook-saving.ts`). Fixed: after editing or deleting a dive
+    nothing said so, and a dive or a plan whose save failed was added again by the next try.
+  - One filter of dives, in the core (`cpp/bindings/dive-filter.cpp`): `listDives` takes it as
+    `getStatistics` does. Fixed: "höhle" did not find "HÖHLE" in the statistics.
+  - `api.cpp` holds the table of methods and the reply; the methods are in a file each.
+    `importSuunto`, `getLastError`, `dcDetect` and the `imperial` switches are gone. The types
+    are in `modules/ssrf-core/src/types/`.
+  - A chart of the statistics has the shape of its family (`src/types/stats-chart.ts`), not
+    one shape with optional fields. Fixed: VoiceOver read the number of dives in a dot chart
+    as a depth.
+  - The git module has one entry point too (`cpp/git-sync-call.h`). A sync decides in one place
+    (`planSync`) and hands the server's logbook on as a value.
+  - The dive form, for a new dive and for an old one, is one model (`src/models/dive-form.ts`).
+  - Screens reach the native modules through `src/lib` and `src/queries`, which ESLint checks.
+  - The `ui` texts moved to `common` and to the namespaces of their screens.
+
+  Checked: the type check, lint, all tests, the AddressSanitizer sweep, the 16 end-to-end flows
+  on iOS in the simulator, and a build of both native modules for Android. **Not verified:**
+  the Android app running, a physical device, a sync over SSH, and a real dive computer.

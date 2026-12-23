@@ -2,30 +2,22 @@
 import { describe, expect, it } from 'vitest';
 
 import { growth, LINEAR_FOR_TEN } from '../../tests/harness/growth';
-import type { StatsChart, StatsChartItem } from './index';
+import {
+  boxesChart,
+  countsChart,
+  dotsChart,
+  EMPTY_CHART,
+  pieChart,
+  scatterChart,
+  segmentsChart,
+  valueAxis,
+  valuesChart,
+} from '../../tests/harness/stats-charts';
+import type { StatsChart } from './index';
 import { bandOutline, buildScene, hitTest, niceScale, thinLabels } from './stats-chart-layout';
 
-function counts(values: number[], partial: Partial<StatsChart> = {}): StatsChart {
-  return {
-    family: 'bar',
-    title: '',
-    horizontal: false,
-    stacked: false,
-    histogram: false,
-    catAxis: { kind: 'category', title: 'x' },
-    valAxis: { kind: 'count', title: 'n', min: 0, max: Math.max(...values), decimals: 0, unit: '' },
-    items: values.map((value, index) => ({
-      from: index - 0.5,
-      to: index + 0.5,
-      label: `label ${index}`,
-      full: `label ${index}`,
-      count: value,
-      value,
-      dives: [],
-    })),
-    ...partial,
-  };
-}
+const counts = (values: number[]) =>
+  countsChart(values.map((count, index) => ({ count, label: `label ${index}` })));
 
 describe('niceScale', () => {
   it('starts at zero when asked to, and holds the top', () => {
@@ -81,27 +73,20 @@ describe('labels never collide', () => {
   });
 
   it('keeps preferred ticks on a histogram, the years of a date axis', () => {
-    const items: StatsChartItem[] = Array.from({ length: 120 }, (_, i) => ({
-      from: i * 30,
-      to: (i + 1) * 30,
-      label: 'b',
-      full: 'b',
-      count: 1,
-      value: 1,
-      tick: i % 12 === 0 ? String(2010 + i / 12) : 'Jan',
-      prefer: i % 12 === 0,
-      dives: [],
-    }));
-    const scene = buildScene(
+    const chart = countsChart(
+      Array.from({ length: 120 }, (_, i) => ({
+        from: i * 30,
+        to: (i + 1) * 30,
+        count: 1,
+        tick: i % 12 === 0 ? String(2010 + i / 12) : 'Jan',
+        prefer: i % 12 === 0,
+      })),
       {
-        ...counts([1]),
         histogram: true,
-        items,
         catAxis: { kind: 'histogram', title: 'x', lastLabel: '2020', lastBound: 3600 },
       },
-      360,
-      300,
     );
+    const scene = buildScene(chart, 360, 300);
     expect(scene.xLabels.every((label) => label.text.startsWith('20'))).toBe(true);
   });
 });
@@ -127,24 +112,11 @@ describe('bars', () => {
   });
 
   it('stacks segments on each other, with only the top rounded', () => {
-    const chart = counts([0], {
-      stacked: true,
-      series: ['a', 'b'],
-      valAxis: { kind: 'count', title: '', min: 0, max: 3, decimals: 0, unit: '' },
-      items: [
-        {
-          from: -0.5,
-          to: 0.5,
-          label: 'x',
-          full: 'x',
-          count: 3,
-          segments: [
-            { count: 2, dives: [1, 2] },
-            { count: 1, dives: [3] },
-          ],
-        },
-      ],
-    });
+    const chart = segmentsChart(
+      ['a', 'b'],
+      [{ count: 3, segments: [{ count: 2, dives: [1, 2] }, { count: 1, dives: [3] }] }],
+      { valAxis: valueAxis({ kind: 'count', max: 3 }) },
+    );
     const scene = buildScene(chart, 360, 300);
     const [a] = scene.bars[0];
     const [b] = scene.bars[1];
@@ -158,23 +130,11 @@ describe('bars', () => {
   });
 
   it('puts grouped bars side by side, and tells them apart', () => {
-    const chart = counts([0], {
-      series: ['a', 'b'],
-      valAxis: { kind: 'count', title: '', min: 0, max: 2, decimals: 0, unit: '' },
-      items: [
-        {
-          from: -0.5,
-          to: 0.5,
-          label: 'x',
-          full: 'x',
-          count: 3,
-          segments: [
-            { count: 2, dives: [1, 2] },
-            { count: 1, dives: [3] },
-          ],
-        },
-      ],
-    });
+    const chart = segmentsChart(
+      ['a', 'b'],
+      [{ count: 3, segments: [{ count: 2, dives: [1, 2] }, { count: 1, dives: [3] }] }],
+      { stacked: false, valAxis: valueAxis({ kind: 'count', max: 2 }) },
+    );
     const scene = buildScene(chart, 360, 300);
     const [a] = scene.bars[0];
     const [b] = scene.bars[1];
@@ -183,13 +143,7 @@ describe('bars', () => {
   });
 
   it('hangs a negative value below the zero line', () => {
-    const chart = counts([0], {
-      valAxis: { kind: 'value', title: '', min: -10, max: 10, decimals: 0, unit: '' },
-      items: [
-        { from: 0, to: 1, label: 'a', full: 'a', count: 1, value: -5 },
-        { from: 1, to: 2, label: 'b', full: 'b', count: 1, value: 5 },
-      ],
-    });
+    const chart = valuesChart([{ count: 1, value: -5 }, { count: 1, value: 5 }], { min: -10, max: 10 });
     const scene = buildScene(chart, 360, 300);
     const [down, up] = scene.bars[0];
     expect(down.y).toBeCloseTo(up.y + up.height, 3);
@@ -197,24 +151,23 @@ describe('bars', () => {
   });
 
   it('leaves a bin with no value empty', () => {
-    const chart = counts([0], {
-      valAxis: { kind: 'value', title: '', min: 0, max: 10, decimals: 0, unit: '' },
-      items: [{ from: 0, to: 1, label: 'a', full: 'a', count: 0, value: null }],
-    });
+    const chart = valuesChart([{ value: null }], { max: 10 });
     expect(buildScene(chart, 360, 300).bars[0]).toHaveLength(0);
   });
 
   it('puts mean and median markers on a histogram, not outside it', () => {
-    const chart = counts([0], {
-      histogram: true,
-      mean: 15,
-      median: 99,
-      catAxis: { kind: 'histogram', title: '', lastLabel: '20', lastBound: 20 },
-      items: [
-        { from: 0, to: 10, label: '0', full: '0', count: 1, value: 1, tick: '0', dives: [] },
-        { from: 10, to: 20, label: '10', full: '10', count: 1, value: 1, tick: '10', dives: [] },
+    const chart = countsChart(
+      [
+        { from: 0, to: 10, count: 1, tick: '0' },
+        { from: 10, to: 20, count: 1, tick: '10' },
       ],
-    });
+      {
+        histogram: true,
+        mean: 15,
+        median: 99,
+        catAxis: { kind: 'histogram', title: '', lastLabel: '20', lastBound: 20 },
+      },
+    );
     const scene = buildScene(chart, 360, 300);
     expect(scene.meanX).toBeCloseTo(scene.plot.left + scene.plot.width * 0.75, 3);
     expect(scene.medianX).toBeNull();
@@ -230,17 +183,10 @@ describe('bars', () => {
 });
 
 describe('pie', () => {
-  const pie: StatsChart = {
-    family: 'pie',
-    title: '',
-    horizontal: false,
-    stacked: false,
-    histogram: false,
-    items: [
-      { from: 0, to: 3, label: 'a', full: 'a', count: 3, total: 4, dives: [] },
-      { from: 3, to: 4, label: 'b', full: 'b', count: 1, total: 4, dives: [] },
-    ],
-  };
+  const pie = pieChart([
+    { from: 0, to: 3, label: 'a', full: 'a', count: 3, total: 4, dives: [] },
+    { from: 3, to: 4, label: 'b', full: 'b', count: 1, total: 4, dives: [] },
+  ]);
 
   it('fills the circle from twelve o\'clock, and selects clockwise', () => {
     const scene = buildScene(pie, 300, 300);
@@ -259,19 +205,10 @@ describe('pie', () => {
 
 describe('box', () => {
   it('orders whisker, box and median from the top down, and stays in its slot', () => {
-    const chart: StatsChart = {
-      family: 'box',
-      title: '',
-      horizontal: false,
-      stacked: false,
-      histogram: false,
-      catAxis: { kind: 'category', title: 'x' },
-      valAxis: { kind: 'value', title: '', min: 0, max: 40, decimals: 0, unit: '' },
-      items: [
-        { from: -0.5, to: 0.5, label: 'a', full: 'a', count: 2, box: { min: 5, q1: 10, q2: 20, q3: 30, max: 35 } },
-        { from: 0.5, to: 1.5, label: 'b', full: 'b', count: 0, box: null },
-      ],
-    };
+    const chart = boxesChart(
+      [{ count: 2, box: { min: 5, q1: 10, q2: 20, q3: 30, max: 35 } }, { box: null }],
+      { max: 40 },
+    );
     const scene = buildScene(chart, 360, 300);
     expect(scene.boxes).toHaveLength(1);
     const [box] = scene.boxes;
@@ -285,14 +222,9 @@ describe('box', () => {
 
 describe('scatter', () => {
   const n = 5000;
-  const scatterOf = (n: number): StatsChart => ({
-    family: 'scatter',
-    title: '',
-    horizontal: false,
-    stacked: false,
-    histogram: false,
-    catAxis: { kind: 'value', title: 'x', min: 0, max: 100, decimals: 0, unit: '' },
-    valAxis: { kind: 'value', title: 'y', min: 0, max: 50, decimals: 0, unit: '' },
+  const scatterOf = (n: number) => scatterChart({
+    catAxis: valueAxis({ title: 'x', max: 100 }),
+    valAxis: valueAxis({ title: 'y', max: 50 }),
     points: {
       x: Array.from({ length: n }, (_, i) => (i / n) * 100),
       y: Array.from({ length: n }, (_, i) => (i % 50) + 0.5),
@@ -362,15 +294,11 @@ describe('scatter', () => {
   });
 
   it('marks quartiles in the middle of their slot', () => {
-    const chart: StatsChart = {
-      ...scatter,
-      regression: undefined,
-      catAxis: { kind: 'category', title: 'x' },
-      points: { x: [0], y: [10], dives: [1] },
-      items: [
-        { from: -0.5, to: 0.5, label: 'a', full: 'a', count: 1, quartiles: { q1: 5, q2: 10, q3: 15 }, dives: [1] },
-      ],
-    };
+    const chart = dotsChart(
+      [{ count: 1, quartiles: { q1: 5, q2: 10, q3: 15 }, dives: [1] }],
+      { x: [0], y: [10], dives: [1] },
+      { max: 50 },
+    );
     const scene = buildScene(chart, 360, 300);
     expect(scene.quartiles[0].x).toBeCloseTo(scene.plot.left + scene.plot.width / 2, 3);
     expect(scene.quartiles[0].ys[0]).toBeGreaterThan(scene.quartiles[0].ys[2]);
@@ -385,9 +313,8 @@ describe('scatter', () => {
 
 describe('nothing to draw', () => {
   it('is an empty scene at no size, or with no data', () => {
-    const empty: StatsChart = { family: 'empty', title: '', horizontal: false, stacked: false, histogram: false };
-    expect(buildScene(empty, 360, 300).bars).toEqual([]);
+    expect(buildScene(EMPTY_CHART, 360, 300).bars).toEqual([]);
     expect(buildScene(counts([1]), 0, 300).bars).toEqual([]);
-    expect(hitTest(buildScene(empty, 360, 300), 10, 10)).toBeNull();
+    expect(hitTest(buildScene(EMPTY_CHART, 360, 300), 10, 10)).toBeNull();
   });
 });

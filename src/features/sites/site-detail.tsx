@@ -57,8 +57,8 @@ export function SiteDetail({
     return (
       <StatusView
         kind="error"
-        title={t('ui.diveSiteNotFound')}
-        description={t('ui.theLogbookWasReloadedAndThis')}
+        title={t('siteEditor.notFound')}
+        description={t('siteEditor.gone')}
         systemImage="mappin.slash"
       />
     );
@@ -74,10 +74,10 @@ export function SiteDetail({
     >
       <Stack.Screen options={{ title: row.title }} />
       {editable ? (
-        <HeaderAction history label={t('ui.edit')} onPress={() => router.push(`/sites/edit/${uuid}`)} />
+        <HeaderAction history label={t('common.edit')} onPress={() => router.push(`/sites/edit/${uuid}`)} />
       ) : null}
 
-      <FormSection title={t('ui.position')}>
+      <FormSection title={t('siteEditor.position')}>
         {MAPS_AVAILABLE ? (
           <SiteMap
             latUdeg={site.hasGps ? site.latUdeg : null}
@@ -89,7 +89,7 @@ export function SiteDetail({
         <Text style={[styles.coordinates, { color: theme.textSecondary }]}>{row.subtitle}</Text>
         {site.hasGps ? (
           <FormButtonRow
-            label={t('ui.openInMaps')}
+            label={t('dive.site.openInMaps')}
             value={mapsAppName(MAPS_PLATFORM)}
             onPress={() => openInMaps(site)}
           />

@@ -397,11 +397,6 @@ export function formatGasMix(o2Permille: number, hePermille: number): string {
   return `EAN${Math.round(o2Permille / 10)}`;
 }
 
-/** Formats a dive timestamp (Unix seconds, UTC) as an ISO-8601 UTC string. */
-export function formatWhenIso(when: number): string {
-  return new Date(when * 1000).toISOString().replace('.000Z', 'Z');
-}
-
 // --- Settings rows -----------------------------------------------------------
 
 export type UnitPresetChoice = UnitSystem | 'personalized';

@@ -1,8 +1,7 @@
 // AI-generated (Claude)
-// The debounce over the logbook file. The native module is mocked: what is
-// under test is when a write is attempted, where it goes and how a write that
-// cannot happen is reported - not the serialization itself, which the
-// module-driven suite in tests/ covers.
+// Writing the logbook file. The native module is mocked: what is under test is when a
+// write is attempted, where it goes and how a write that cannot happen is reported - not
+// the serialization itself, which the module-driven suite in tests/ covers.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,7 +11,8 @@ vi.mock('../../modules/ssrf-core/src', () => ({
   saveToXML: (path: string) => saveToXML(path),
 }));
 
-const { flush, schedulePersist, setPersistTarget } = await import('./logbook-persist');
+const { flush, markChanged, setPersistTarget, subscribeSaveFailures } =
+  await import('./logbook-persist');
 
 beforeEach(() => {
   saveToXML.mockReset();
@@ -28,15 +28,15 @@ afterEach(async () => {
 
 describe('flush', () => {
   it('writes the logbook the target points at', async () => {
-    schedulePersist();
+    markChanged();
     await flush();
     expect(saveToXML).toHaveBeenCalledExactlyOnceWith('/logbook.ssrf');
   });
 
   it('writes once for a burst of edits', async () => {
-    schedulePersist();
-    schedulePersist();
-    schedulePersist();
+    markChanged();
+    markChanged();
+    markChanged();
     await flush();
     expect(saveToXML).toHaveBeenCalledTimes(1);
   });
@@ -50,7 +50,7 @@ describe('flush', () => {
     saveToXML.mockImplementation(() => {
       throw new Error('disk full');
     });
-    schedulePersist();
+    markChanged();
     await expect(flush()).rejects.toThrow('disk full');
   });
 
@@ -59,14 +59,14 @@ describe('flush', () => {
   // screen showed "Import complete" for a change that reached no file.
   it('fails rather than silently skipping a change with no logbook open', async () => {
     setPersistTarget(null);
-    schedulePersist();
+    markChanged();
     await expect(flush()).rejects.toThrow(/no logbook is open/i);
     expect(saveToXML).not.toHaveBeenCalled();
   });
 
   it('retries a failed write once a target is available', async () => {
     setPersistTarget(null);
-    schedulePersist();
+    markChanged();
     await expect(flush()).rejects.toThrow();
 
     setPersistTarget('/logbook.ssrf');
@@ -75,9 +75,26 @@ describe('flush', () => {
   });
 });
 
+it('tells the listeners of every failed write, and of nothing else', async () => {
+  const failures: unknown[] = [];
+  const unsubscribe = subscribeSaveFailures((error) => failures.push(error));
+  const full = new Error('disk full');
+  saveToXML.mockImplementation(() => {
+    throw full;
+  });
+  markChanged();
+  await expect(flush()).rejects.toBe(full);
+  await expect(flush()).rejects.toBe(full);
+  expect(failures).toEqual([full, full]);
+  saveToXML.mockImplementation(() => undefined);
+  await flush();
+  unsubscribe();
+  expect(failures).toHaveLength(2);
+});
+
 it('retains the write across repeated failures until it reaches disk', async () => {
   saveToXML.mockImplementation(() => { throw new Error('disk full'); });
-  schedulePersist();
+  markChanged();
   await expect(flush()).rejects.toThrow('disk full');
   await expect(flush()).rejects.toThrow('disk full');
   saveToXML.mockImplementation(() => undefined);
@@ -109,7 +126,7 @@ describe('a module refresh', () => {
     saveToXML.mockImplementationOnce(() => {
       throw new Error('disk full');
     });
-    schedulePersist();
+    markChanged();
     await expect(flush()).rejects.toThrow('disk full');
     const after = await refreshed();
     expect(after.hasPendingChanges()).toBe(true);
@@ -133,7 +150,7 @@ describe('a stamp', () => {
     const { logbookStamp, sameLogbook, unchangedSince } = await import('./logbook-persist');
     const stamp = logbookStamp();
     expect(unchangedSince(stamp)).toBe(true);
-    schedulePersist();
+    markChanged();
     expect(unchangedSince(stamp)).toBe(false);
     expect(sameLogbook(stamp)).toBe(true);
     setPersistTarget('/logbook.ssrf');

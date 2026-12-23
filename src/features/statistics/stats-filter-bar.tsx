@@ -27,7 +27,7 @@ export function StatsFilterBar({ screen }: { screen: StatisticsScreen }) {
     <View style={styles.filters}>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
         <Chip
-          label={t('ui.allTime')}
+          label={t('statsScreen.allTime')}
           selected={filter.year === null && !filter.recentMonths}
           onPress={() => screen.setYear(null)}
         />
@@ -53,7 +53,7 @@ export function StatsFilterBar({ screen }: { screen: StatisticsScreen }) {
       </ScrollView>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label={t('ui.allSites')} selected={filter.siteUuid === null} onPress={() => screen.setSite(null)} />
+        <Chip label={t('statsScreen.allSites')} selected={filter.siteUuid === null} onPress={() => screen.setSite(null)} />
         {screen.sites.map((site) => (
           <Chip
             key={site.uuid}

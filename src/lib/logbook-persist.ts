@@ -1,22 +1,20 @@
 // AI-generated (Claude)
 // Writing the logbook back to disk.
 //
-// The SSRF file is the source of truth, so nothing is a change until it is on
-// disk - but rapid edits (a rating tapped three times, a field typed into) must
-// not re-serialize the whole logbook once per keystroke. A mutation therefore
-// only marks the log dirty and arms a timer; `flush()` writes immediately, and
-// every editor calls it when it closes, so a force-quit cannot land in the
-// window.
+// The SSRF file is the source of truth, so nothing is a change until it is on disk. A
+// change marks the log (`markChanged`) and is written straight away (`flush`).
 //
-// This lives outside React and outside the query cache on purpose: it is a
-// debounce over a file, not state a screen renders, and keeping it free of
-// React Native imports keeps it reachable from the Node test suite.
+// A write that fails is a state of the log, not of the change that happened to ask for
+// it: the change is in the log and stays there, and the next write takes it along. So the
+// failure is kept here, whoever listens hears of it, and the root of the app offers to try
+// again (src/hooks/use-logbook-saving.ts). Nobody has to report it for their own change.
+//
+// This lives outside React and outside the query cache on purpose, and free of React
+// Native imports, so that the Node test suite reaches it.
 
 import { saveToXML } from '../../modules/ssrf-core/src';
 import { t } from '@/i18n';
 import type { LogbookStamp } from '@/models/logbook-stamp';
-
-const SAVE_DEBOUNCE_MS = 400;
 
 /**
  * Everything below lives on one object kept on `globalThis`, because the
@@ -27,7 +25,7 @@ const SAVE_DEBOUNCE_MS = 400;
  * nothing - there is no "reattach" step that could guess wrong.
  */
 type PersistState = {
-  saveTimer: ReturnType<typeof setTimeout> | null;
+  /** There is a change the file does not have. */
   dirty: boolean;
   lastSaveError: unknown;
   /** Where `saveToXML` writes. Set by whoever loads a logbook. */
@@ -38,11 +36,11 @@ type PersistState = {
   session: number;
   removedIds: Set<number>;
   sessionListeners: Set<() => void>;
+  failureListeners: Set<(error: unknown) => void>;
 };
 
 const holder = globalThis as typeof globalThis & { __ssrfPersist?: PersistState };
 const state: PersistState = (holder.__ssrfPersist ??= {
-  saveTimer: null,
   dirty: false,
   lastSaveError: null,
   target: null,
@@ -50,6 +48,7 @@ const state: PersistState = (holder.__ssrfPersist ??= {
   session: 0,
   removedIds: new Set(),
   sessionListeners: new Set(),
+  failureListeners: new Set(),
 });
 
 /**
@@ -88,12 +87,20 @@ export function subscribeSession(listener: () => void): () => void {
   };
 }
 
+/** Told whenever the logbook could not be written. The change is still in the log. */
+export function subscribeSaveFailures(listener: (error: unknown) => void): () => void {
+  state.failureListeners.add(listener);
+  return () => {
+    state.failureListeners.delete(listener);
+  };
+}
+
 export function recordRemovedDives(ids: readonly number[]) {
   for (const id of ids) state.removedIds.add(id);
 }
 
 /**
- * Points the debounce at a logbook. Passing null closes it: a change scheduled
+ * Says which file the log is written to. Passing null closes it: a change made
  * while no logbook is open is reported as a save failure, not dropped.
  */
 export function setPersistTarget(path: string | null): void {
@@ -113,23 +120,18 @@ export function hasPendingChanges(): boolean {
   return state.dirty;
 }
 
-/** Marks the log dirty and arms the debounce. */
-export function schedulePersist(): void {
+/** Marks that the log holds a change the file does not have yet. */
+export function markChanged(): void {
   state.revision++;
   state.dirty = true;
-  if (state.saveTimer !== null) {
-    clearTimeout(state.saveTimer);
-  }
-  state.saveTimer = setTimeout(() => {
-    state.saveTimer = null;
-    persist();
-  }, SAVE_DEBOUNCE_MS);
 }
 
-/** Native serialization is synchronous. Reporting an error never acknowledges a write. */
+/**
+ * Writes what is not in the file yet. Rejects if that did not work, also when it was an
+ * earlier change that could not be written: for a caller that must not be ahead of the
+ * file. The listeners have heard of the failure by then.
+ */
 export async function flush(): Promise<void> {
-  if (state.saveTimer !== null) clearTimeout(state.saveTimer);
-  state.saveTimer = null;
   if (state.dirty) persist();
   if (state.lastSaveError !== null) throw state.lastSaveError;
 }
@@ -138,6 +140,7 @@ export function lastPersistError(): unknown {
   return state.lastSaveError;
 }
 
+/** Native serialization is synchronous. */
 function persist(): void {
   try {
     if (state.target === null) throw new Error(t('errors.noLogbook'));
@@ -146,5 +149,6 @@ function persist(): void {
     state.lastSaveError = null;
   } catch (error) {
     state.lastSaveError = error;
+    for (const listener of state.failureListeners) listener(error);
   }
 }

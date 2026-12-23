@@ -10,12 +10,10 @@ import { AppState } from 'react-native';
 
 import { useBarometer } from './use-barometer';
 import type { DiveSummary } from '@/models';
+import { resolveAmbient, type Ambient, type BarometerState } from '@/models/surface-gf-pressure';
 import {
-  resolveAmbient,
   surfaceGfCard,
   toTimeline,
-  type Ambient,
-  type BarometerState,
   type SurfaceGfCard,
   type SurfaceGfTimeline,
 } from '@/models/surface-gf';

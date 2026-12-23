@@ -14,7 +14,6 @@ import type {
   Dive,
   DiveSite,
   DiveSummary,
-  DiveComputerIdentity,
   DiveComputerVendor,
   DownloadStatus,
   HistoryState,
@@ -53,7 +52,6 @@ export type CoreReplies = {
   clearHistory: HistoryState;
   configure: { xsltDir: string; dataDir: string };
   createTrip: Trip;
-  dcDetect: DiveComputerIdentity | null;
   dcDownloadAccept: ImportResult;
   dcDownloadCancel: Nothing;
   dcDownloadDiscard: Nothing;
@@ -66,12 +64,10 @@ export type CoreReplies = {
   exportDiveCSV: CsvExportResult;
   gasInfo: GasInfo;
   getDive: Dive;
-  getLastError: string;
   getProfile: PlotInfo;
   getStatistics: StatsSummary;
   historyState: HistoryState;
   importFile: ImportResult;
-  importSuunto: ImportResult;
   listDiveSites: DiveSite[];
   listDives: DiveSummary[];
   listMergePairs: MergePair[];

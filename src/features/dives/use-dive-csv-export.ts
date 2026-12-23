@@ -8,10 +8,9 @@ import * as Sharing from 'expo-sharing';
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
 
-import { operationFailed } from '@/lib/haptics';
+import { alertFailure } from '@/lib/alerts';
 import { toNativePath } from '@/lib/logbook-file';
 import type { CsvFormat, DiveSummary } from '@/models';
-import { describeError } from '@/models/errors';
 import { csvFileName } from '@/models/transfer';
 import { coreUnits } from '@/models/units';
 import { useExportDiveCSV } from '@/queries/logbook-mutations';
@@ -55,9 +54,7 @@ export function useDiveCsvExport(dive: Pick<DiveSummary, 'id' | 'number' | 'when
             dialogTitle: t('diveForm.shareDive'),
           });
         } catch (error) {
-          operationFailed();
-          const info = describeError(error);
-          Alert.alert(t('transferScreen.exportFailed'), [info.message, ...info.details].join('\n\n'));
+          alertFailure(t('transferScreen.exportFailed'), error);
         }
       })();
     },

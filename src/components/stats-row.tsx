@@ -9,7 +9,7 @@ import { SymbolView } from '@/components/symbol';
 import { ChartColors } from '@/constants/chart-theme';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import type { StatRow } from '@/models/stats-chart';
+import type { StatRow } from '@/models/stats-chart-rows';
 
 import { seriesColor } from './stats-chart';
 import { t } from '@/i18n';

@@ -13,6 +13,15 @@ const siteEditor: typeof en = {
   nearby: 'Innerhalb von 100 m von {{sites}}.',
   anUnnamedSite: 'einem unbenannten Tauchplatz',
   duplicateNote: 'Zwei Tauchplätze können Namen und Position teilen; verschiebe die Tauchgänge zu einem davon, wenn das nicht beabsichtigt war.',
+  notFound: 'Tauchplatz nicht gefunden',
+  position: 'Position',
+  gone: 'Das Logbuch wurde neu geladen und dieser Tauchplatz ist nicht mehr darin.',
+  clearPosition: 'Position löschen',
+  coordinates: 'Koordinaten',
+  deleteSite: 'Tauchplatz löschen',
+  description: 'Beschreibung',
+  possibleDuplicate: 'Mögliches Duplikat',
+  descriptionPlaceholder: 'Steilwand, 5 Minuten mit dem Boot',
 };
 
 export default siteEditor;

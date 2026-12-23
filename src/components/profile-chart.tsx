@@ -38,18 +38,17 @@ import type { PlotInfo, Units } from '@/models';
 import { formatDuration, inUnit } from '@/models';
 import {
   DEFAULT_PROFILE_SERIES,
-  depthTicks,
-  nearestSampleIndex,
-  pressureAxis,
   profileSummary,
-  readoutAt,
-  readoutLayout,
-  temperatureAxis,
-  timeTicks,
   type ProfilePlot,
-  type ProfileReadout,
   type ProfileSeries,
 } from '@/models/profile-plot';
+import { depthTicks, pressureAxis, temperatureAxis, timeTicks } from '@/models/profile-axes';
+import {
+  nearestSampleIndex,
+  readoutAt,
+  readoutLayout,
+  type ProfileReadout,
+} from '@/models/profile-readout';
 import { t } from '@/i18n';
 
 const PAD = { left: 34, top: 10, bottom: 20 };

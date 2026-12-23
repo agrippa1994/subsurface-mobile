@@ -1,46 +1,66 @@
 // AI-generated (Claude)
 // What a sync does, decided from where the two branches stand.
 //
-// The sync always commits the working logbook first (src/lib/git-sync.ts), so
-// the decision is between the local branch - which then holds every change
-// made on this device - and the server's branch as just fetched:
+// The sync commits the working logbook first (src/lib/git/sync.ts), so the
+// decision is between the local branch - which then holds every change made
+// on this device - and the server's branch as just fetched:
 //
+//   - nothing anywhere                -> start the history
 //   - the server has nothing          -> push ours
 //   - same commit                     -> nothing to do
 //   - ours is ahead                   -> push
 //   - ours is behind                  -> take the server's logbook as is
 //   - both moved on (or no shared     -> merge the server's logbook into ours,
 //     history at all)                    commit with both parents, push
+//   - a first sync                    -> take the server's logbook on a device with
+//                                        nothing on it yet, else merge: it never
+//                                        goes in the place of what is there
 //
 // A logbook is XML that a line-based git merge would wreck, so "merge" is the
 // core's own: the server's file is imported into the loaded log, the way an
 // imported file is merged (matching dives are combined, new ones added). The
 // cost is that a dive deleted on one side and kept on the other comes back.
 
-export type SyncAction =
-  { kind: 'push' } | { kind: 'up-to-date' } | { kind: 'fast-forward' } | { kind: 'merge' };
+export type Standing = {
+  /** This device's branch. Null before its first sync. */
+  local: string | null;
+  server: string | null;
+  /** How the two compare, if both are there and differ. */
+  relation: { ahead: number; behind: number } | null;
+  /** Nothing is on this device yet. */
+  empty: boolean;
+  /** The device holds, unchanged, a commit from before a book was more than its dives. */
+  legacy: boolean;
+};
 
-export function planSync(
-  local: string,
-  remote: string | null,
-  relation: { ahead: number; behind: number } | null,
-): SyncAction {
-  if (remote === null) {
-    return { kind: 'push' };
+export type SyncPlan =
+  | { kind: 'start' }
+  | { kind: 'push'; head: string }
+  | { kind: 'up-to-date'; head: string }
+  /** `adopt`: the server's book has an identity this device's does not have yet. */
+  | { kind: 'take'; server: string; adopt: boolean }
+  | { kind: 'merge'; local: string | null; server: string };
+
+export function planSync({ local, server, relation, empty, legacy }: Standing): SyncPlan {
+  if (server === null) {
+    return local === null ? { kind: 'start' } : { kind: 'push', head: local };
   }
-  if (local === remote) {
-    return { kind: 'up-to-date' };
+  if (local === null) {
+    return empty ? { kind: 'take', server, adopt: false } : { kind: 'merge', local, server };
+  }
+  if (local === server) {
+    return { kind: 'up-to-date', head: local };
   }
   if (relation === null) {
     throw new Error('Two different commits need comparing before a sync can go on.');
   }
   if (relation.behind === 0) {
-    return { kind: 'push' };
+    return { kind: 'push', head: local };
   }
   if (relation.ahead === 0) {
-    return { kind: 'fast-forward' };
+    return { kind: 'take', server, adopt: legacy };
   }
-  return { kind: 'merge' };
+  return { kind: 'merge', local, server };
 }
 
 /** Short commit id, the length git itself prints. */

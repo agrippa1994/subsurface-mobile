@@ -37,6 +37,17 @@ const download: typeof en = {
   log: 'Tauchcomputer-Protokoll',
   retry: 'Erneut versuchen',
   download: 'Herunterladen',
+  model: 'Modell',
+  connection: 'Verbindung',
+  forceAll: 'Alle Tauchgänge herunterladen erzwingen',
+  previouslyUsed: 'Bisher verwendet',
+  rescan: 'Erneut suchen',
+  shareLog: 'Protokoll teilen',
+  showAllDevices: 'Alle Bluetooth-Geräte anzeigen',
+  bluetoothHint:
+    'Schalte zuerst Bluetooth am Tauchcomputer ein; viele müssen auch in einen Übertragungsmodus versetzt werden.',
+  syncTime: 'Uhrzeit des Tauchcomputers synchronisieren',
+  vendor: 'Hersteller',
 };
 
 export default download;

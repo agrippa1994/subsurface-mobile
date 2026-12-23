@@ -8,7 +8,7 @@ import { useMemo } from 'react';
 import { Text, View } from 'react-native';
 
 import { BarChart } from '@/components/bar-chart';
-import { FormSection } from '@/components/form';
+import { FormSection, FormValueRow } from '@/components/form';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import {
@@ -27,19 +27,6 @@ import { useSsiSiteLookups } from '@/queries/ssi';
 import { useUnits } from '@/queries/settings';
 import { unitLabel } from '@/models/units';
 import { t } from '@/i18n';
-
-
-function Fact({ label, value }: { label: string; value: string }) {
-  const theme = useTheme();
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: Spacing.three }}>
-      <Text style={{ color: theme.text }}>{label}</Text>
-      <Text selectable style={{ color: theme.textSecondary, flexShrink: 1, textAlign: 'right' }}>
-        {value}
-      </Text>
-    </View>
-  );
-}
 
 function WildlifeRow({
   name,
@@ -96,7 +83,7 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
   if (insights.avgDepthM !== null)
     facts.push([t('ssiSite.avgMaxDepth'), formatSsiDepth(insights.avgDepthM, units)]);
   if (insights.avgMinutes !== null) facts.push([t('ssiSite.avgDiveTime'), t('common.minutesShort', { minutes: insights.avgMinutes })]);
-  if (insights.water) facts.push([t('ui.water'), insights.water]);
+  if (insights.water) facts.push([t('common.water'), insights.water]);
   if (environment.length) facts.push([t('ssiSite.environment'), environment.join(', ')]);
   if (levels.length) facts.push([t('ssiSite.level'), levels.join(', ')]);
   if (insights.rating !== null)
@@ -125,7 +112,7 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
       hint: t('ssiSite.monthHint'),
     },
     {
-      title: t('ui.visibility'),
+      title: t('dive.field.visibility'),
       bars: ssiVisibilityBars(months, units),
       axisUnit: unitLabel('depth', units),
       hint: t('ssiSite.monthHint'),
@@ -147,9 +134,9 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
   return (
     <>
       {facts.length ? (
-        <FormSection title={t('ui.atThisSite')}>
+        <FormSection title={t('ssiSite.atThisSite')}>
           {facts.map(([label, value]) => (
-            <Fact key={label} label={label} value={value} />
+            <FormValueRow selectable key={label} label={label} value={value} />
           ))}
         </FormSection>
       ) : null}
@@ -164,21 +151,21 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
         />
       ))}
       {current.length ? (
-        <FormSection title={t('ui.current')}>
+        <FormSection title={t('ssiSite.current')}>
           {current.map((row) => (
-            <Fact key={row.label} label={row.label} value={`${row.percent}%`} />
+            <FormValueRow selectable key={row.label} label={row.label} value={`${row.percent}%`} />
           ))}
         </FormSection>
       ) : null}
       {entry.length ? (
-        <FormSection title={t('ui.entry')}>
+        <FormSection title={t('ssiSite.entry')}>
           {entry.map((row) => (
-            <Fact key={row.label} label={row.label} value={`${row.percent}%`} />
+            <FormValueRow selectable key={row.label} label={row.label} value={`${row.percent}%`} />
           ))}
         </FormSection>
       ) : null}
       {wildlife.length ? (
-        <FormSection title={t('ui.wildlife')}>
+        <FormSection title={t('ssiSite.wildlife')}>
           {wildlife.map((animal) => (
             <WildlifeRow
               key={animal.id}
@@ -191,9 +178,9 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
         </FormSection>
       ) : null}
       {insights.diveTypes.length ? (
-        <FormSection title={t('ui.howItIsDived')}>
+        <FormSection title={t('ssiSite.howDived')}>
           {insights.diveTypes.map((type) => (
-            <Fact key={type.label} label={type.label} value={type.dives.toLocaleString()} />
+            <FormValueRow selectable key={type.label} label={type.label} value={type.dives.toLocaleString()} />
           ))}
         </FormSection>
       ) : null}

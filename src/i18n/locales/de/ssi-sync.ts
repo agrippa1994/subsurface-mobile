@@ -20,6 +20,19 @@ const ssiSync: typeof en = {
   addBuddy: '{{name}} hinzufügen',
   pro: 'SSI-Profi',
   failed: 'Synchronisierung mit SSI nicht möglich',
+  buddiesFooter:
+    'Aus deiner eigenen SSI-Buddyliste. Das Buddy-Feld dieses Logbuchs wird nicht verwendet: Es enthält Namen, und SSI ordnet Buddys nach ID zu.',
+  noCatalogue: 'Kein Tauchplatzkatalog',
+  notSignedIn: 'Nicht bei SSI angemeldet',
+  buddies: 'SSI-Buddys',
+  site: 'SSI-Tauchplatz',
+  searchBuddies: 'Deine SSI-Buddys durchsuchen',
+  notSignedInDetail:
+    'Melde dich unter Einstellungen, SSI an, dann kann dieser Tauchgang direkt in dein SSI-Logbuch.',
+  siteHere: 'Tauchplatz in diesem Logbuch',
+  again: 'Erneut synchronisieren',
+  catalogueDetail:
+    'Das passiert einmal und dauert etwa eine Minute. Der Katalog bleibt danach auf diesem Gerät.',
 };
 
 export default ssiSync;

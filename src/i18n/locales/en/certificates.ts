@@ -1,7 +1,5 @@
 // AI-generated (Claude)
 export default {
-  title: 'Cards',
-  card: 'Card',
   loading: 'Loading your cards...',
   emptyTitle: 'No certification cards',
   emptyMessage: 'SSI has no certification cards for this account yet.',
@@ -18,21 +16,14 @@ export default {
   instructor: 'Instructor',
   center: 'Dive center',
   details: 'Details',
-  officialCard: 'SSI card',
-  front: 'Front',
   back: 'Back',
   tapToFlip: 'Tap the card to turn it over',
   showFullScreen: 'Show full screen',
   close: 'Close',
-  share: 'Share',
-  shareMessage: '{{course}} - SSI certification',
   wallet: {
     section: 'Apple Wallet',
-    add: 'Add to Apple Wallet',
     adding: 'Preparing pass...',
-    added: 'Card added to Wallet',
     failed: 'Could not add the card to Wallet',
-    unavailable: 'Wallet is not available on this device.',
     setUpTitle: 'Set up Apple Wallet',
     setUpMessage:
       'Wallet only accepts passes signed with an Apple Developer Pass Type ID certificate. Export yours from Keychain Access as a .p12 file and import it here once. It stays in this device\'s keychain.',
@@ -40,7 +31,6 @@ export default {
     passwordTitle: 'Certificate password',
     passwordMessage: 'The password the .p12 file was exported with.',
     importFailed: 'Could not import the certificate',
-    imported: 'Certificate imported',
     certificate: 'Signing certificate',
     notSetUp: 'Not set up',
     validUntil: 'Valid until {{date}}',

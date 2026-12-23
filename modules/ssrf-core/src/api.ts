@@ -1,6 +1,9 @@
 // AI-generated (Claude)
 // The core's API, one typed function per method, over whatever carries the call.
 //
+// What a method answers is said in methods.ts, and only there: the functions take their
+// return types from it.
+//
 // The app has two carriers (index.ts): one that answers at once, on the JS thread, and
 // one that works in the background. The tests have a third, a pipe to the host binary
 // (tests/harness/ssrf-host.ts), so they run these very functions. A function therefore
@@ -10,52 +13,22 @@
 import { fromByteArray } from 'base64-js';
 
 import type {
-  BleScanStatus,
   CorePreferences,
-  Cylinder,
   CsvExportOptions,
-  CsvExportResult,
-  DeleteDiveResult,
   Dive,
   DivePatch,
   DiveEdit,
   NewDiveInput,
-  DiveSite,
   DiveSiteInput,
-  DiveSummary,
-  DiveComputerIdentity,
-  DiveComputerVendor,
   DownloadOptions,
-  DownloadStatus,
   GradientFactors,
-  HistoryState,
-  HistoryStepResult,
-  ImportResult,
-  LoadResult,
-  NitroxPlan,
   NitroxPlanInput,
-  GasInfo,
   GasInfoInput,
   PlanInput,
-  PlannerOptions,
-  PlannerSurface,
-  PlanResult,
-  SavePlanResult,
-  PlotInfo,
-  MergePair,
-  MergePreview,
-  MergeResult,
-  SaveResult,
   StatsChartRequest,
-  StatsChartResult,
   StatsFilter,
-  StatsSummary,
   SurfaceGfInput,
-  SurfaceGfSeries,
-  RemoveFromTripResult,
-  Trip,
   TripPatch,
-  UngroupResult,
 } from './SsrfCore.types';
 import type { CoreMethod, CoreReplies } from './methods';
 
@@ -65,7 +38,7 @@ export type Carrier = {
   <M extends CoreMethod, T>(method: M, args: object, read: (reply: CoreReplies[M]) => T): T;
 };
 
-const nothing = () => undefined;
+const nothing = (): void => undefined;
 
 function sourceArgs(pathOrBuffer: string | ArrayBuffer): Record<string, unknown> {
   return typeof pathOrBuffer === 'string'
@@ -82,7 +55,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
     // --- Logbook I/O -----------------------------------------------------------
 
     /** Install a parsed candidate atomically. Git keeps the original bytes. */
-    replaceLogbook(source: string, path: string, preserveBytes: boolean): LoadResult {
+    replaceLogbook(source: string, path: string, preserveBytes: boolean) {
       return write('replaceLogbook', { source, path, preserveBytes });
     },
 
@@ -90,7 +63,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Parses an SSRF/XML logbook into the module's in-memory divelog, replacing
      * whatever was loaded before. Dive ids are reassigned on every load.
      */
-    loadFromXML(pathOrBuffer: string | ArrayBuffer): LoadResult {
+    loadFromXML(pathOrBuffer: string | ArrayBuffer) {
       return write('loadFromXML', sourceArgs(pathOrBuffer));
     },
 
@@ -98,42 +71,22 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Serializes the current divelog to `path`. The write is atomic: the core
      * writes `path.tmp` first and renames it into place.
      */
-    saveToXML(path: string): SaveResult {
+    saveToXML(path: string) {
       return write('saveToXML', { path });
     },
 
     /**
      * Writes one dive to `path` as CSV, in one of the formats desktop Subsurface's
      * export dialog offers. The writers are the core's own, so the file matches a
-     * desktop export of the same dive byte for byte. See api.cpp, export_dive_csv().
+     * desktop export of the same dive byte for byte. See csv-export.cpp.
      */
-    exportDiveCSV(
-      id: number,
-      path: string,
-      { format, imperial = false, units, gf }: CsvExportOptions,
-    ): CsvExportResult {
-      return call('exportDiveCSV', {
-        id,
-        path,
-        format,
-        units: imperial ? 1 : 0,
-        ...(units ? { unitPrefs: units } : {}),
-        ...gf,
-      });
+    exportDiveCSV(id: number, path: string, { format, units, gf }: CsvExportOptions) {
+      return call('exportDiveCSV', { id, path, format, units, ...gf });
     },
 
     /** Drops the in-memory divelog. */
-    clear(): void {
+    clear() {
       return write('clear', {}, nothing);
-    },
-
-    /**
-     * Imports a Suunto DM4 or DM5 database into the current divelog, merging with
-     * the dives already loaded. `importFile` handles the same files and everything
-     * else besides; this stays for callers that want the format pinned.
-     */
-    importSuunto(pathOrBuffer: string | ArrayBuffer): ImportResult {
-      return write('importSuunto', sourceArgs(pathOrBuffer));
     },
 
     /**
@@ -150,7 +103,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      *
      * Note that this does not save - the caller persists the logbook afterwards.
      */
-    importFile(pathOrBuffer: string | ArrayBuffer): ImportResult {
+    importFile(pathOrBuffer: string | ArrayBuffer) {
       return write('importFile', sourceArgs(pathOrBuffer));
     },
 
@@ -160,7 +113,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * with the stylesheets it ships (see `modules/ssrf-core/resources/xslt`); the
      * Node test harness calls it with the submodule's copy.
      */
-    configure(paths: { xsltDir: string }): void {
+    configure(paths: { xsltDir: string }) {
       return call('configure', paths, nothing);
     },
 
@@ -168,7 +121,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Hands the core the app's preferences it reads itself (see CorePreferences).
      * Kept in the core's global `prefs`, so it lasts until the next call.
      */
-    configurePreferences(preferences: CorePreferences): void {
+    configurePreferences(preferences: CorePreferences) {
       return call('configure', preferences, nothing);
     },
 
@@ -177,25 +130,29 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * (`create_new_cylinder()`): the type's size and working pressure, filled to it,
      * air. Null when no default cylinder is set.
      */
-    defaultCylinder(): Cylinder | null {
+    defaultCylinder() {
       return call('defaultCylinder');
     },
 
     // --- Reads -----------------------------------------------------------------
 
-    listDives(): DiveSummary[] {
-      return call('listDives');
+    /**
+     * Every dive, oldest first; or those the filter matches, which are the dives
+     * `getStatistics` counts for the same filter.
+     */
+    listDives(filter?: StatsFilter) {
+      return call('listDives', filter ? { filter } : {});
     },
 
-    localPhotoLinks(): string[] {
+    localPhotoLinks() {
       return call('localPhotoLinks');
     },
 
-    promotePhotoLinks(links: Record<string, string>): number {
+    promotePhotoLinks(links: Record<string, string>) {
       return write('promotePhotoLinks', { links });
     },
 
-    getDive(id: number): Dive {
+    getDive(id: number) {
       return call('getDive', { id });
     },
 
@@ -206,7 +163,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * core's 30/75 apply. They ride on the call because the core keeps them in a
      * global that the last caller wins - see cpp/API.md.
      */
-    getProfile(id: number, dcIndex = 0, gf?: GradientFactors): PlotInfo {
+    getProfile(id: number, dcIndex = 0, gf?: GradientFactors) {
       return call('getProfile', { id, dcIndex, ...gf });
     },
 
@@ -217,7 +174,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * rather than by filtering rows in JS - which is what keeps the numbers
      * identical to desktop Subsurface's.
      */
-    getStatistics(filter?: StatsFilter): StatsSummary {
+    getStatistics(filter?: StatsFilter) {
       return call('getStatistics', filter ? { filter } : {});
     },
 
@@ -226,7 +183,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * binners, operations and valid combinations are the desktop's own, compiled from
      * stats/statsvariables.cpp and stats/statsstate.cpp; see cpp/API.md.
      */
-    statsChart(request: StatsChartRequest = {}): StatsChartResult {
+    statsChart(request: StatsChartRequest = {}) {
       return call('statsChart', request);
     },
 
@@ -235,7 +192,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * square dive on the mix and on air. Pure core math (gas_mod, best_o2 and the
      * Buehlmann model in deco.cpp); it reads nothing from the logbook.
      */
-    nitroxPlan(input: NitroxPlanInput): NitroxPlan {
+    nitroxPlan(input: NitroxPlanInput) {
       return call('nitroxPlan', input);
     },
 
@@ -244,7 +201,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * by default), with residual loading from the dives before it, stepped forward
      * on air at `ambientMbar`. Reads the logbook, changes nothing.
      */
-    surfaceGf(input: SurfaceGfInput): SurfaceGfSeries {
+    surfaceGf(input: SurfaceGfInput) {
       return call('surfaceGf', input);
     },
 
@@ -252,50 +209,45 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Runs the core's plan() and returns the result, notes included. Touches nothing
      * in the logbook, though the dives before `when` are part of the calculation.
      */
-    planDive(input: PlanInput): PlanResult {
+    planDive(input: PlanInput) {
       return call('planDive', input);
     },
 
     /** Plans again and adds the result to the logbook as a planned dive. */
-    savePlan(input: PlanInput): SavePlanResult {
+    savePlan(input: PlanInput) {
       return write('savePlan', input);
     },
 
     /** MOD and END or EAD per pO2 for one mix, and optionally the best mix for a depth. */
-    gasInfo(input: GasInfoInput): GasInfo {
+    gasInfo(input: GasInfoInput) {
       return call('gasInfo', input);
     },
 
     /** The core's table of cylinder types. */
-    plannerOptions(): PlannerOptions {
+    plannerOptions() {
       return call('plannerOptions');
     },
 
     /** Altitude to surface pressure or back, whichever is given. */
     plannerSurface(
       input: { altitudeMm: number } | { surfacePressureMbar: number },
-    ): PlannerSurface {
+    ) {
       return call('plannerSurface', input);
     },
 
-    listDiveSites(): DiveSite[] {
+    listDiveSites() {
       return call('listDiveSites');
-    },
-
-    /** Messages the C++ core reported during the previous call, joined with "; ". */
-    getLastError(): string {
-      return call('getLastError');
     },
 
     // --- Writes ----------------------------------------------------------------
 
     /** Creates a site (no uuid) or updates the named one. Returns the uuid. */
-    upsertDiveSite(site: DiveSiteInput): number {
+    upsertDiveSite(site: DiveSiteInput) {
       return write('upsertDiveSite', site, (reply) => reply.uuid);
     },
 
     /** Removes a site and detaches every dive that referenced it. */
-    deleteDiveSite(uuid: number): void {
+    deleteDiveSite(uuid: number) {
       return write('deleteDiveSite', { uuid }, nothing);
     },
 
@@ -303,7 +255,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Applies a partial update; absent fields are left alone. `historyKind` files the
      * change under something other than an edit, for one the diver did not make as such.
      */
-    updateDive(id: number, patch: DivePatch, historyKind?: string): Dive {
+    updateDive(id: number, patch: DivePatch, historyKind?: string) {
       return write('updateDive', { id, patch, ...(historyKind ? { historyKind } : {}) });
     },
 
@@ -311,26 +263,26 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Adds a dive by hand, on a dive computer called "manually added dive", with a
      * profile the core draws from the figures. Numbered as the core numbers a new dive.
      */
-    addDive(input: NewDiveInput): Dive {
+    addDive(input: NewDiveInput) {
       return write('addDive', input);
     },
 
     /** The dive `addDive(input)` would add, without adding it. */
-    previewNewDive(input: NewDiveInput): Dive {
+    previewNewDive(input: NewDiveInput) {
       return call('previewNewDive', input);
     },
 
     /** Takes the log back to before the newest change. Throws if there is none. */
-    undo(): HistoryStepResult {
+    undo() {
       return write('undo');
     },
 
     /** Puts back the change last undone. Throws if there is none. */
-    redo(): HistoryStepResult {
+    redo() {
       return write('redo');
     },
 
-    getHistoryState(): HistoryState {
+    getHistoryState() {
       return call('historyState');
     },
 
@@ -338,20 +290,20 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Writes the log out for the history now, which the first change after a load would do
      * otherwise. For a quiet moment: it takes as long as a third of the load.
      */
-    primeHistory(): void {
+    primeHistory() {
       return write('primeHistory', {}, nothing);
     },
 
     /** Forgets the history, for changes that came from elsewhere (a git sync's merge). */
-    clearHistory(): void {
+    clearHistory() {
       return write('clearHistory', {}, nothing);
     },
 
     /**
      * Removes a dive, detaching it from its dive site and its trip on the way out.
-     * A trip this was the last dive of goes with it. See api.cpp, delete_dive().
+     * A trip this was the last dive of goes with it. See dive-list.cpp, delete_dive().
      */
-    deleteDive(id: number): DeleteDiveResult {
+    deleteDive(id: number) {
       return write('deleteDive', { id });
     },
 
@@ -364,7 +316,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * implementation of gas compressibility in TypeScript. See dive-edit.cpp,
      * preview_dive().
      */
-    previewDive(id: number, patch: DivePatch): Dive {
+    previewDive(id: number, patch: DivePatch) {
       return call('previewDive', { id, patch });
     },
 
@@ -373,7 +325,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * that still autogrouped has written trips into - the app cannot recognise
      * those on its own, so this is the user's undo. See trips.cpp, ungroup_dives().
      */
-    ungroupDives(): UngroupResult {
+    ungroupDives() {
       return write('ungroupDives');
     },
 
@@ -383,30 +335,25 @@ export function createCore(call: Carrier, write: Carrier = call) {
     // the logbook until dcDownloadAccept merges the selected dives.
 
     /** Every dive computer the app can reach, by vendor. */
-    dcListComputers(): DiveComputerVendor[] {
+    dcListComputers() {
       return call('dcListComputers');
     },
 
-    /** Which dive computer a Bluetooth name belongs to, or null. */
-    dcDetect(name: string): DiveComputerIdentity | null {
-      return call('dcDetect', { name });
-    },
-
     /** Where the downloader keeps its fingerprint cache and its log. */
-    configureDownloads(dataDir: string): void {
+    configureDownloads(dataDir: string) {
       return call('configure', { dataDir }, nothing);
     },
 
-    dcDownloadStart(options: DownloadOptions): void {
+    dcDownloadStart(options: DownloadOptions) {
       return call('dcDownloadStart', options, nothing);
     },
 
     /** The whole state of the session; onCoreEvent says when it is worth asking. */
-    dcDownloadStatus(): DownloadStatus {
+    dcDownloadStatus() {
       return call('dcDownloadStatus');
     },
 
-    dcDownloadCancel(): void {
+    dcDownloadCancel() {
       return call('dcDownloadCancel', {}, nothing);
     },
 
@@ -414,29 +361,29 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Merges the selected dives into the logbook and ends the session. As an import,
      * this is not on disk until the caller persists it.
      */
-    dcDownloadAccept(indices: number[]): ImportResult {
+    dcDownloadAccept(indices: number[]) {
       return write('dcDownloadAccept', { indices });
     },
 
-    dcDownloadDiscard(): void {
+    dcDownloadDiscard() {
       return call('dcDownloadDiscard', {}, nothing);
     },
 
     /** `knownAddresses`: dive computers that may have stopped advertising once bonded. */
-    bleScanStart(knownAddresses: string[] = []): void {
+    bleScanStart(knownAddresses: string[] = []) {
       return call('bleScanStart', { knownAddresses }, nothing);
     },
 
-    bleScanStop(): void {
+    bleScanStop() {
       return call('bleScanStop', {}, nothing);
     },
 
-    bleScanStatus(): BleScanStatus {
+    bleScanStatus() {
       return call('bleScanStatus');
     },
 
     /** Every trip that has dives, oldest first. */
-    listTrips(): Trip[] {
+    listTrips() {
       return call('listTrips');
     },
 
@@ -444,12 +391,12 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * A new trip holding these dives, which leave any trip they were in. Named after
      * the site of the oldest dive unless `location` is given.
      */
-    createTrip(diveIds: number[], location?: string): Trip {
+    createTrip(diveIds: number[], location?: string) {
       return write('createTrip', location === undefined ? { diveIds } : { diveIds, location });
     },
 
     /** Moves dives into a trip. A trip left without dives goes away. */
-    addDivesToTrip(diveIds: number[], tripId: number): Trip {
+    addDivesToTrip(diveIds: number[], tripId: number) {
       return write('addDivesToTrip', { diveIds, tripId });
     },
 
@@ -457,31 +404,31 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * Takes dives out of their trips and marks them not to be grouped again. A trip
      * left without dives goes away, its location and notes with it.
      */
-    removeDivesFromTrip(diveIds: number[]): RemoveFromTripResult {
+    removeDivesFromTrip(diveIds: number[]) {
       return write('removeDivesFromTrip', { diveIds });
     },
 
     /** Applies a partial update to a trip's location and notes. */
-    updateTrip(id: number, patch: TripPatch): Trip {
+    updateTrip(id: number, patch: TripPatch) {
       return write('updateTrip', { id, ...patch });
     },
 
     /** The neighbouring dives that can be merged, oldest first. */
-    listMergePairs(): MergePair[] {
+    listMergePairs() {
       return call('listMergePairs');
     },
 
     /** What mergeDives() would leave behind. A read: nothing changes. */
-    previewMerge(diveIds: number[]): MergePreview {
+    previewMerge(diveIds: number[]) {
       return call('previewMerge', { diveIds });
     },
 
     /**
      * Replaces neighbouring dives with one merged dive, which has a new id. Numbers
-     * of later dives can change, and a trip left without dives goes away. There is no
-     * undo. See merge.cpp, merge_dives().
+     * of later dives can change, and a trip left without dives goes away. Undoable. See
+     * merge.cpp, merge_dives().
      */
-    mergeDives(diveIds: number[]): MergeResult {
+    mergeDives(diveIds: number[]) {
       return write('mergeDives', { diveIds });
     },
 
@@ -491,7 +438,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * SSI upload, CSV export) reads this one afterwards. Index 0 changes nothing; an index
      * out of range throws. Undoable. See merge.cpp, make_first_dive_computer().
      */
-    makeFirstDiveComputer(id: number, dcIndex: number): Dive {
+    makeFirstDiveComputer(id: number, dcIndex: number) {
       return write('makeFirstDiveComputer', { id, dcIndex });
     },
 
@@ -506,7 +453,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
     updateDives(
       rows: readonly DiveEdit[],
       options: { exclusive?: boolean; historyKind?: string } = {},
-    ): Dive[] {
+    ) {
       return write('updateDives', { rows, ...options });
     },
 
@@ -514,7 +461,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * A hash per dive of what its plotted depth, temperature and heart rate come from: the
      * same hash, the same series. One cheap call, where `getProfile` is the dear one.
      */
-    listSampleHashes(): { id: number; hash: string }[] {
+    listSampleHashes() {
       return call('listSampleHashes');
     },
   };

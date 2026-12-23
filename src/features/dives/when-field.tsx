@@ -16,7 +16,7 @@ export function WhenField({
   return (
     <Host matchContents={{ vertical: true }} style={{ minHeight: 34 }}>
       <DatePicker
-        title={t('ui.dateAndTime')}
+        title={t('diveForm.dateAndTime')}
         selection={whenToDate(value)}
         displayedComponents={['date', 'hourAndMinute']}
         onDateChange={(date) => onChange(whenFromDate(date))}

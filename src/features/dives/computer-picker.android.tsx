@@ -34,7 +34,7 @@ export function ComputerPicker({
     return (
       <Host matchContents={{ vertical: true }}>
         <M3MenuRow
-          label={t('ui.computer')}
+          label={t('dive.computer')}
           value={selectedIndex}
           options={labels.map((label, index) => ({ value: index, label }))}
           onChange={onSelect}

@@ -23,6 +23,19 @@ const LAYERS = [
   ['features'],
   ['app'],
 ];
+
+// The native modules are reached through src/lib and src/queries, which know what goes with a
+// call: saving, the undo history, the caches, a thread. A component may still wrap a view of
+// one that draws.
+const NATIVE = [
+  { layers: ['hooks', 'features', 'app', 'widgets'], from: './modules/**' },
+  { layers: ['components'], from: './modules/ssrf-core/**' },
+].map(({ layers, from }) => ({
+  target: layers.map((name) => `./src/${name}/**/!(*.test).{ts,tsx}`),
+  from,
+  message: 'Reach the native modules through src/lib or src/queries.',
+}));
+
 const zones = LAYERS.flatMap((layer, index) =>
   layer.map((name) => ({
     target: `./src/${name}/**/!(*.test).{ts,tsx}`,
@@ -41,7 +54,7 @@ module.exports = defineConfig([
     rules: {
       'import/no-restricted-paths': [
         'error',
-        { zones: [...zones, { target: './src/app/**', from: './src/app/**' }] },
+        { zones: [...zones, ...NATIVE, { target: './src/app/**', from: './src/app/**' }] },
       ],
     },
   },

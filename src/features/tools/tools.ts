@@ -62,7 +62,7 @@ export const toolGroups = [
     tools: TOOLS.filter((tool) => ['equipment', 'packing'].includes(tool.key)),
   },
   {
-    title: 'ui.planning',
+    title: 'toolsScreen.planning',
     tools: TOOLS.filter((tool) => !['equipment', 'packing'].includes(tool.key)),
   },
 ] as const;

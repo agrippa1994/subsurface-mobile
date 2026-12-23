@@ -1,6 +1,8 @@
 // AI-generated (Claude)
 #include "marshal.h"
 
+#include "api-errors.h"
+
 #include "core/dive.h"
 #include "core/divecomputer.h"
 #include "core/divesite.h"
@@ -414,14 +416,14 @@ void read_unit(const json &u, const char *key, const char *metric, const char *i
 	if (it == u.end() || it->is_null())
 		return;
 	if (!it->is_string())
-		throw std::runtime_error(std::string("units.") + key + " must be a string");
+		fail(std::string("units.") + key + " must be a string");
 	const std::string &value = it->get_ref<const std::string &>();
 	if (value == metric)
 		field = metric_value;
 	else if (value == imperial)
 		field = imperial_value;
 	else
-		throw std::runtime_error(std::string("units.") + key + " must be '" + metric + "' or '" + imperial + "'");
+		fail(std::string("units.") + key + " must be '" + metric + "' or '" + imperial + "'");
 }
 
 } // namespace
@@ -430,7 +432,7 @@ struct units units_from_json(const json &u, const struct units &base)
 {
 	struct units out = base;
 	if (!u.is_object())
-		throw std::runtime_error("'units' must be an object");
+		fail("argument 'units' must be an object");
 	read_unit(u, "depth", "m", "ft", units::METERS, units::FEET, out.length);
 	read_unit(u, "pressure", "bar", "psi", units::BAR, units::PSI, out.pressure);
 	read_unit(u, "volume", "l", "cuft", units::LITER, units::CUFT, out.volume);

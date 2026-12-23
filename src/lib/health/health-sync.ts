@@ -51,6 +51,12 @@ import {
 import { HealthOperations } from './operations';
 import { knownSeries, rememberSeries } from './series-cache';
 
+export {
+  canWriteHealth,
+  isHealthAvailable,
+  requestHealthAuthorization,
+} from '../../../modules/dive-health/src';
+
 export type HealthSyncSummary = {
   /** Dives written: new ones and changed ones. */
   written: number;

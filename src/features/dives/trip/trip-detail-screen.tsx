@@ -13,7 +13,7 @@ import { TripDetailView } from '@/components/trip-detail-view';
 import { useTripActions } from '@/features/dives/use-trip-actions';
 import { useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
 import type { DiveStackPath } from '@/features/dives/detail/stack-path';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import { sortDivesNewestFirst } from '@/models/dive-list';
 import { tripSummaryFooter, tripSummaryRows, tripTitle } from '@/models/trips';
 import { useDives, useTrips, useTripStatistics } from '@/queries/logbook';
@@ -44,13 +44,13 @@ export function TripDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
       <StatusView
         kind="error"
         title={t('tripScreen.openFailed')}
-        description={formatErrorLine(describeError(failure))}
+        description={errorText(failure)}
         systemImage="exclamationmark.triangle"
       />
     );
   }
   if (tripsQuery.isPending || divesQuery.isPending) {
-    return <StatusView kind="loading" title={t('ui.openingTrip')} />;
+    return <StatusView kind="loading" title={t('tripScreen.opening')} />;
   }
   if (!trip) {
     return (

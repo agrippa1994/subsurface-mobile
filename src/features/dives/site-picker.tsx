@@ -12,7 +12,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'r
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import { sortSitesByName, toSiteRow } from '@/models/site-edit';
 import { useSites } from '@/queries/logbook';
 import { useSaveSite } from '@/queries/logbook-mutations';
@@ -53,7 +53,7 @@ export function SitePicker({
       setQuery('');
       onSelect(uuid);
     } catch (caught) {
-      setError(formatErrorLine(describeError(caught)));
+      setError(errorText(caught));
     }
   };
 
@@ -61,16 +61,16 @@ export function SitePicker({
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: theme.background }]}>
         <View style={styles.header}>
-          <Text style={[styles.title, { color: theme.text }]}>{t('ui.diveSite')}</Text>
+          <Text style={[styles.title, { color: theme.text }]}>{t('common.diveSite')}</Text>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={Spacing.two}>
-            <Text style={[styles.action, { color: theme.accent }]}>{t('ui.done')}</Text>
+            <Text style={[styles.action, { color: theme.accent }]}>{t('common.done')}</Text>
           </Pressable>
         </View>
 
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder={t('ui.searchOrNameANewSite')}
+          placeholder={t('diveForm.searchSite')}
           placeholderTextColor={theme.textSecondary}
           autoCapitalize="words"
           autoCorrect={false}
@@ -91,14 +91,14 @@ export function SitePicker({
               {canCreate ? (
                 <Row
                   title={t('diveForm.createSite', { name })}
-                  subtitle={t('ui.aNewSiteWithNoPosition')}
+                  subtitle={t('diveForm.newSiteDetail')}
                   onPress={create}
                   accent
                 />
               ) : null}
               <Row
-                title={t('ui.noDiveSite')}
-                subtitle={t('ui.keepsTheDiveDetachesThePlace')}
+                title={t('common.noDiveSite')}
+                subtitle={t('diveForm.noSiteDetail')}
                 selected={selectedUuid === 0}
                 onPress={() => onSelect(0)}
               />

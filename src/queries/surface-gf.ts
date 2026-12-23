@@ -9,7 +9,7 @@ import { useCallback } from 'react';
 import { surfaceGf } from '../../modules/ssrf-core/src';
 import { queryKeys } from '@/lib/query-keys';
 import type { GradientFactors, SurfaceGfSeries } from '@/models';
-import type { SurfaceGfSettings } from '@/models/surface-gf';
+import type { SurfaceGfSettings } from '@/models/surface-gf-pressure';
 import { useLogLoaded } from '@/queries/logbook';
 import { useSettings, useUpdateSettings } from '@/queries/settings';
 
@@ -39,10 +39,10 @@ export function useSurfaceGfSettings(): SurfaceGfSettings {
 }
 
 export function useSetSurfaceGfSettings(): (patch: Partial<SurfaceGfSettings>) => void {
-  const settings = useSurfaceGfSettings();
   const { mutate } = useUpdateSettings();
   return useCallback(
-    (patch: Partial<SurfaceGfSettings>) => mutate({ surfaceGf: { ...settings, ...patch } }),
-    [mutate, settings],
+    (patch: Partial<SurfaceGfSettings>) =>
+      mutate(({ surfaceGf }) => ({ surfaceGf: { ...surfaceGf, ...patch } })),
+    [mutate],
   );
 }

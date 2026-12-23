@@ -23,6 +23,38 @@ const settingsScreen: typeof en = {
   copyUrl: '{{kind}}-URL kopieren',
   transferIos: 'Importieren führt Tauchgänge in dieses Logbuch zusammen - Suunto-Exporte (XML, JSON, SDE) ebenso wie Subsurface-Dateien. Öffnen ersetzt es.',
   ssiIos: 'Lade einen Tauchgang direkt vom Tauchgang aus in dein SSI-Logbuch. Deine SSI-E-Mail und dein Passwort werden im Schlüsselbund dieses Geräts aufbewahrt, nie in der Logbuchdatei. Nicht mit SSI verbunden.',
+  about: 'Über',
+  clearProblemLog: 'Löschen',
+  decompression: 'Dekompression',
+  defaultCylinder: 'Standardflasche',
+  exportBackup: 'Vollständige Sicherung exportieren (ZIP)',
+  openLogbook: 'Logbuch öffnen oder ZIP wiederherstellen',
+  exportAndShare: 'Exportieren und teilen',
+  forgetComputers: 'Gemerkte Tauchcomputer vergessen',
+  gitSyncSettings: 'Einstellungen der Git-Synchronisierung',
+  transferAndroid:
+    'Importieren fügt die Tauchgänge eines Subsurface-Logbuchs oder eines Suunto-Exports zu diesem hinzu. Öffnen ersetzt es.',
+  importDives: 'Tauchgänge importieren',
+  gitFooter:
+    'Speichere das Logbuch über SSH in einem Git-Repository, um es zu sichern und zwischen Geräten zu teilen.',
+  allowMcpEdits: 'Änderungen für diese Sitzung erlauben',
+  mcpFooter:
+    'Jeder, der diesen Server erreicht, kann dein Logbuch einschließlich Ausrüstungsfotos und Belegen ohne Passwort lesen. Wenn du Änderungen erlaubst, können auch Tauchgänge und Ausrüstung bearbeitet werden. Nur in vertrauenswürdigen Netzwerken verwenden. Beim Stoppen oder Wiederverbinden werden Änderungen deaktiviert.',
+  mcpServer: 'MCP-Server',
+  newDives: 'Neue Tauchgänge',
+  problemLog: 'Problemprotokoll',
+  problems: 'Probleme',
+  ssiAndroid:
+    'Lade einen Tauchgang direkt vom Tauchgang aus in dein SSI-Logbuch. Deine SSI-E-Mail und dein Passwort werden im verschlüsselten Speicher dieses Geräts aufbewahrt, nie in der Logbuchdatei. Nicht mit SSI verbunden.',
+  runMcpServer: 'MCP-Server ausführen',
+  ssiAccount: 'SSI-Konto',
+  shareProblemLog: 'Problemprotokoll teilen',
+  sourceCode: 'Quellcode und Lizenz',
+  status: 'Status',
+  transfer: 'Übertragung',
+  ungroupAll: 'Alle Tauchgänge aus Reisen lösen',
+  units: 'Einheiten',
+  measurements: 'Messwerte',
 };
 
 export default settingsScreen;

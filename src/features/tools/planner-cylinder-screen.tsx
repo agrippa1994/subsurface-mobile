@@ -14,7 +14,7 @@ export function PlannerCylinderScreen() {
   const screen = usePlannerCylinderScreen();
   const { cylinder } = screen;
   if (!cylinder) {
-    return <StatusView kind="empty" title={t('ui.thisCylinderIsNoLongerIn')} />;
+    return <StatusView kind="empty" title={t('plannerScreen.cylinderGone')} />;
   }
   const name = gasName(cylinder.o2Percent, cylinder.hePercent);
 
@@ -22,9 +22,9 @@ export function PlannerCylinderScreen() {
     <Host style={{ flex: 1 }} useViewportSizeMeasurement>
       <Stack.Screen options={{ title: name }} />
       <Form>
-        <Section title={t('ui.cylinder')}>
+        <Section title={t('plannerScreen.cylinder')}>
           <Picker
-            label={t('ui.type')}
+            label={t('common.type')}
             selection={cylinder.tank}
             onSelectionChange={(value: string) => screen.setTank(value)}
             modifiers={[pickerStyle('menu')]}
@@ -45,7 +45,7 @@ export function PlannerCylinderScreen() {
           />
           {screen.showUse ? (
             <Picker
-              label={t('ui.use')}
+              label={t('plannerScreen.use')}
               selection={cylinder.use}
               onSelectionChange={(value: number) => screen.setUse(value as CylinderUse)}
               modifiers={[pickerStyle('segmented')]}
@@ -59,9 +59,9 @@ export function PlannerCylinderScreen() {
           ) : null}
         </Section>
 
-        <Section title={t('ui.gas')}>
+        <Section title={t('toolsScreen.gas')}>
           <Picker
-            label={t('ui.mix')}
+            label={t('toolsScreen.mix')}
             selection={screen.presets.some((preset) => preset.label === name) ? name : 'Custom'}
             onSelectionChange={(value: string) => screen.setPreset(value)}
             modifiers={[pickerStyle('menu')]}
@@ -98,7 +98,7 @@ export function PlannerCylinderScreen() {
 
         <Section>
           {screen.canRemove ? (
-            <Button label={t('ui.removeCylinder')} role="destructive" onPress={screen.remove} />
+            <Button label={t('common.removeCylinder')} role="destructive" onPress={screen.remove} />
           ) : (
             <Text modifiers={[foregroundStyle({ type: 'hierarchical', style: 'secondary' })]}>
               {screen.inUse

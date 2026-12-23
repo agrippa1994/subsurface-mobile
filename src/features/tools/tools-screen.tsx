@@ -31,7 +31,7 @@ export function ToolsScreen() {
           <Section
             key={title}
             title={t(title)}
-            footer={title === 'ui.planning' ? <Text>{toolsDisclaimer()}</Text> : undefined}
+            footer={title === 'toolsScreen.planning' ? <Text>{toolsDisclaimer()}</Text> : undefined}
           >
             {tools.map((tool) => (
               <Button key={tool.key} onPress={() => router.push(tool.href)}>

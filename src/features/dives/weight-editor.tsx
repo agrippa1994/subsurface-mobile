@@ -49,10 +49,10 @@ export function WeightEditor({
       {drafts.map((draft, index) => (
         <FormSection key={draft.key} title={t('diveForm.weightNumber', { number: index + 1 })}>
           <SuggestField
-            label={t('ui.type')}
+            label={t('common.type')}
             value={draft.description}
             corpus={descriptions}
-            placeholder={t('ui.belt')}
+            placeholder={t('diveForm.weightTypePlaceholder')}
             autoCorrect={false}
             onChange={(description) => patchRow(draft.key, { description })}
           />

@@ -57,7 +57,8 @@ export type McpLogbook = {
   equipment(): { items: Equipment[]; configurations: Configuration[] };
   saveItem(fields: Partial<Equipment>, id?: string): Promise<Equipment>;
   editDives(changes: { id: number; patch: DivePatch }[]): Promise<Dive[]>;
-  listDives(): Awaitable<DiveSummary[]>;
+  /** Every dive, or those the filter matches. */
+  listDives(filter?: StatsFilter): Awaitable<DiveSummary[]>;
   getDive(id: number): Awaitable<Dive>;
   listDiveSites(): Awaitable<DiveSite[]>;
   getStatistics(filter?: StatsFilter): Awaitable<StatsSummary>;

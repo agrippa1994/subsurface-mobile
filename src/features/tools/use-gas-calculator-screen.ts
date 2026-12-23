@@ -1,10 +1,8 @@
 // AI-generated (Claude)
-// Everything the gas calculator does, minus the rendering. Like the nitrox tool it
-// answers synchronously on every change, so there is no Calculate button to forget
-// and no answer on screen for another mix.
+// Everything the gas calculator does, minus the rendering.
 import { useMemo, useState } from 'react';
 
-import { describeError } from '@/models/errors';
+import { askGasInfo } from '@/lib/calculators';
 import {
   GAS_CALCULATOR_DEFAULTS,
   gasInfoInput,
@@ -19,36 +17,26 @@ import {
   type GasCalculatorInput,
 } from '@/models/gas-calculator';
 import { GAS_PRESETS, gasName, PLAN_DEPTH, type Water } from '@/models/planner';
-import { useSettings, useUpdateSettings } from '@/queries/settings';
-
-import { gasInfo } from '../../../modules/ssrf-core/src';
+import { usePlannerSettings, useUnits } from '@/queries/settings';
 
 export function useGasCalculatorScreen() {
-  const settings = useSettings();
-  const units = settings.units;
-  const { planner } = settings;
-  const update = useUpdateSettings();
+  const units = useUnits();
+  const { planner, setPlanner } = usePlannerSettings();
   const [input, setInput] = useState<GasCalculatorInput>(GAS_CALCULATOR_DEFAULTS);
 
-  const result = useMemo(() => {
-    try {
-      return {
-        info: gasInfo(
-          gasInfoInput(input, {
-            o2Narcotic: planner.o2Narcotic,
-            surfacePressureMbar: planner.surfacePressureMbar,
-            bottomPo2Mbar: planner.bottomPo2Mbar,
-            bestMixEndMm: planner.bestMixEndMm,
-          }),
-        ),
-        error: null,
-      };
-    } catch (error) {
-      return { info: null, error: describeError(error).message };
-    }
-  }, [input, planner]);
+  const { value: info, error } = useMemo(
+    () =>
+      askGasInfo(
+        gasInfoInput(input, {
+          o2Narcotic: planner.o2Narcotic,
+          surfacePressureMbar: planner.surfacePressureMbar,
+          bottomPo2Mbar: planner.bottomPo2Mbar,
+          bestMixEndMm: planner.bestMixEndMm,
+        }),
+      ),
+    [input, planner],
+  );
 
-  const info = result.info;
   const bestO2 = info?.best ? Math.round(info.best.o2Permille / 10) : null;
   const bestHe = info?.best ? Math.round(info.best.hePermille / 10) : null;
 
@@ -59,7 +47,7 @@ export function useGasCalculatorScreen() {
     o2Range: O2_RANGE,
     heRange: HE_RANGE,
     presets: GAS_PRESETS,
-    error: result.error,
+    error,
     rows: (info?.rows ?? []).map((row) => ({
       key: row.po2Mbar,
       level: gasRowLevel(row),
@@ -84,7 +72,6 @@ export function useGasCalculatorScreen() {
     setWater: (water: Water) => setInput((prev) => ({ ...prev, water })),
     setBestDepth: (value: number) =>
       setInput((prev) => ({ ...prev, bestMixDepthMm: PLAN_DEPTH.raw(value, units) })),
-    setO2Narcotic: (o2Narcotic: boolean) =>
-      update.mutate({ planner: { ...planner, o2Narcotic } }),
+    setO2Narcotic: (o2Narcotic: boolean) => setPlanner({ o2Narcotic }),
   };
 }

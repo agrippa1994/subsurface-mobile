@@ -17,7 +17,7 @@ export function PlannerSettingsScreen() {
 
   return (
     <M3Screen>
-      <M3Section title={t('ui.decoModel')}>
+      <M3Section title={t('plannerScreen.decoModel')}>
         <M3SegmentedRow
           options={DECO_MODE_OPTIONS}
           value={screen.planner.decoMode}
@@ -48,7 +48,7 @@ export function PlannerSettingsScreen() {
         </M3Section>
       ))}
 
-      <M3Section title={t('ui.altitude')}>
+      <M3Section title={t('common.altitude')}>
         <M3StepperRow
           label={screen.altitudeLabel}
           value={screen.altitude}
@@ -66,7 +66,7 @@ export function PlannerSettingsScreen() {
       </M3Section>
 
       <M3Section>
-        <M3ActionRow label={t('ui.restoreDefaults')} destructive onPress={screen.restore} />
+        <M3ActionRow label={t('plannerSettings.restoreDefaults')} destructive onPress={screen.restore} />
       </M3Section>
     </M3Screen>
   );

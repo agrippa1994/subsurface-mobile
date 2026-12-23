@@ -26,7 +26,7 @@ export function AddDiveButton({ items }: { items: HeaderMenuItem[] }) {
           <DropdownMenu.Trigger>
             <FloatingActionButton onClick={() => setOpen(true)}>
               <FloatingActionButton.Icon>
-                <M3Icon name="add" label={t('ui.addDive')} />
+                <M3Icon name="add" label={t('diveList.addDive')} />
               </FloatingActionButton.Icon>
             </FloatingActionButton>
           </DropdownMenu.Trigger>

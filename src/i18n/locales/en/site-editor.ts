@@ -11,4 +11,13 @@ export default {
   nearby: 'Within 100 m of {{sites}}.',
   anUnnamedSite: 'an unnamed site',
   duplicateNote: 'Two sites can share a name and a position; move the dives to one of them if that is not what you meant.',
+  notFound: 'Dive site not found',
+  position: 'Position',
+  gone: 'The logbook was reloaded and this site is no longer in it.',
+  clearPosition: 'Clear position',
+  coordinates: 'Coordinates',
+  deleteSite: 'Delete site',
+  description: 'Description',
+  possibleDuplicate: 'Possible duplicate',
+  descriptionPlaceholder: 'Wall, 5 minutes by boat',
 };

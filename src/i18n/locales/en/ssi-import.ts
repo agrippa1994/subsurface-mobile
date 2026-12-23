@@ -32,4 +32,10 @@ export default {
   selectNone: 'Select none',
   alreadyIn: 'already in the logbook',
   inLogbook: 'in logbook',
+  offline: 'Connect to read your SSI logbook',
+  readFailed: 'Could not read your SSI logbook',
+  noDives: 'No dives in your SSI logbook',
+  reading: 'Reading your SSI logbook',
+  replaceFooter: 'Removes every dive in this logbook and puts all your SSI dives in its place.',
+  replaceAll: 'Replace logbook with all SSI dives',
 };

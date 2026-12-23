@@ -2,14 +2,8 @@
 import { applyConfiguration } from '@/models/gear';
 import { expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import {
-  snapshot,
-  archive,
-  unarchive,
-  validate,
-  archiveLimit,
-  limit,
-} from '@/models/portable';
+import { snapshot, validate, archiveLimit } from '@/models/portable';
+import { archive, unarchive } from '../../tests/harness/backup';
 
 const id = '12345678-1234-4123-a123-123456789abc';
 const item = '12345678-1234-4123-a123-123456789abd';
@@ -50,15 +44,4 @@ it('copies item references into tags without rewriting unknown gear or user tags
   template.itemIds.length = 0;
   expect(result).toEqual([...tags, 'gear:' + item]);
   expect(applyConfiguration(result, config)).toEqual(result);
-});
-
-it('allows payloads above the old 32 MiB cap and enforces the new total', () => {
-  expect(limit).toBe(256 * 1024 * 1024);
-  const part = new Uint8Array(33 * 1024 * 1024);
-  const big = snapshot(id, files['logbook.ssrf'], [], [], { 'attachments/receipts/a.pdf': part });
-  expect(archive(big).length).toBeGreaterThan(part.length);
-  const attachments = Object.fromEntries(
-    Array.from({ length: 8 }, (_, i) => ['attachments/receipts/' + i + '.pdf', part]),
-  );
-  expect(() => archive(snapshot(id, files['logbook.ssrf'], [], [], attachments))).toThrow();
 });

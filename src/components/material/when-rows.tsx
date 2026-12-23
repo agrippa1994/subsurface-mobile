@@ -61,7 +61,7 @@ function Row({
 export function M3WhenRows({
   value,
   onChange,
-  dateLabel = t('ui.date'),
+  dateLabel = t('common.date'),
   timeLabel = t('charts.time'),
 }: {
   value: number;

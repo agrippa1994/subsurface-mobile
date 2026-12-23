@@ -35,4 +35,15 @@ export default {
   log: 'Dive computer log',
   retry: 'Retry',
   download: 'Download',
+  model: 'Model',
+  connection: 'Connection',
+  forceAll: 'Force downloading all dives',
+  previouslyUsed: 'Previously used',
+  rescan: 'Rescan',
+  shareLog: 'Share the log',
+  showAllDevices: 'Show all Bluetooth devices',
+  bluetoothHint:
+    'Switch on Bluetooth on the dive computer first; many also have to be put into a transfer mode.',
+  syncTime: 'Sync dive computer time',
+  vendor: 'Vendor',
 };

@@ -23,4 +23,10 @@ export default {
   useMap: 'Use the map or search for a dive site.',
   cluster_one: '{{count}} SSI site — tap to zoom',
   cluster_other: '{{count}} SSI sites — tap to zoom',
+  nearest: 'Nearest',
+  recentlyUsed: 'Recently used',
+  sortBy: 'Sort by',
+  loadFailed: 'Could not load SSI sites',
+  downloading: 'Downloading SSI dive sites',
+  downloadingDetail: 'The catalogue is saved on this device for offline browsing.',
 };

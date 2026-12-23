@@ -33,6 +33,35 @@ const gitScreen: typeof en = {
   changedTitle: 'Host-Schlüssel geändert',
   changedMessage: 'Der Server {{host}} hat einen anderen Host-Schlüssel vorgelegt als den bisher vertrauten:\n\n{{fingerprint}}\n\nDas passiert, wenn der Host seine Schlüssel ersetzt, sieht aber auch so aus wie ein Angreifer dazwischen. Vertraue dem neuen Schlüssel nur, wenn dein Git-Host die Änderung angekündigt hat.',
   trustNew: 'Neuem Schlüssel vertrauen',
+  repository: 'Repository',
+  lastSync: 'Letzte Synchronisierung',
+  commit: 'Commit',
+  commitAndPush: 'Committen und pushen',
+  trustedFooter:
+    'Host-Schlüssel, denen bei der ersten Verbindung vertraut wurde. Tippe auf einen, um ihn zu vergessen.',
+  pull: 'Pull',
+  server: 'Server',
+  sync: 'Synchronisieren',
+  syncFooter:
+    'Synchronisieren committet das Logbuch, übernimmt die Änderungen vom Server und pusht das Ergebnis. Pull übernimmt nur Änderungen. Haben sich beide Seiten geändert, wird das Logbuch des Servers wie bei einem Import mit diesem zusammengeführt: Neue Tauchgänge werden hinzugefügt, passende kombiniert - ein Tauchgang, der auf einer Seite gelöscht und auf der anderen behalten wurde, kommt zurück.',
+  trustedServers: 'Vertrauenswürdige Server',
+  turnOff: 'Ausschalten',
+  turnOffSync: 'Git-Synchronisierung ausschalten',
+  generateKey: 'Neuen Schlüssel erzeugen',
+  importKey: 'Privaten Schlüssel importieren',
+  removeKey: 'Schlüssel entfernen',
+  sshKey: 'SSH-Schlüssel',
+  sharePublicKey: 'Öffentlichen Schlüssel teilen',
+  keyFooter:
+    'Der private Schlüssel bleibt im Schlüsselbund dieses Geräts. Füge den öffentlichen Schlüssel bei deinem Git-Host hinzu - als Deploy-Key mit Schreibzugriff auf das Logbuch-Repository oder in deinem Konto.',
+  repositoryFooter:
+    'Eine SSH-URL wie git@github.com:du/logbuch.git. Das Repository darf leer sein; das Logbuch wird als die hier genannte Datei committet, andere Dateien darin bleiben unberührt.',
+  authorEmail: 'E-Mail des Autors',
+  branch: 'Branch',
+  commitAuthor: 'Commit-Autor',
+  pathInRepo: 'Datei im Repository',
+  url: 'URL',
+  switch: 'Wechsel',
 };
 
 export default gitScreen;

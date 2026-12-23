@@ -47,18 +47,18 @@ export function ExploreScreen() {
   return (
     <Host style={{ flex: 1 }} useViewportSizeMeasurement>
       <Form>
-        <Section title={t('ui.yourChart')}>
+        <Section title={t('statsScreen.yourChart')}>
           {screen.last ? (
             <Row icon="chart.xyaxis.line" title={screen.last.title} detail={screen.last.detail} onPress={screen.openLast} />
           ) : null}
           <Row
             icon="slider.horizontal.3"
-            title={t('ui.buildYourOwn')}
-            detail={t('ui.chooseWhatToCompareAndHow')}
+            title={t('statsScreen.buildOwn')}
+            detail={t('statsScreen.buildOwnDetail')}
             onPress={screen.build}
           />
         </Section>
-        <Section title={t('ui.questions')}>
+        <Section title={t('statsScreen.questions')}>
           {screen.presets.map((preset) => (
             <Row
               key={preset.key}

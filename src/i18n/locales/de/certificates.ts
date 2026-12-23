@@ -2,8 +2,6 @@
 import type en from '../en/certificates';
 
 const certificates: typeof en = {
-  title: 'Brevets',
-  card: 'Brevet',
   loading: 'Brevets werden geladen...',
   emptyTitle: 'Keine Brevets',
   emptyMessage: 'SSI hat für dieses Konto noch keine Brevetkarten.',
@@ -20,21 +18,14 @@ const certificates: typeof en = {
   instructor: 'Instructor',
   center: 'Tauchbasis',
   details: 'Details',
-  officialCard: 'SSI-Karte',
-  front: 'Vorderseite',
   back: 'Rückseite',
   tapToFlip: 'Tippe auf die Karte, um sie umzudrehen',
   showFullScreen: 'Im Vollbild zeigen',
   close: 'Schließen',
-  share: 'Teilen',
-  shareMessage: '{{course}} - SSI-Brevet',
   wallet: {
     section: 'Apple Wallet',
-    add: 'Zu Apple Wallet hinzufügen',
     adding: 'Pass wird erstellt...',
-    added: 'Karte zu Wallet hinzugefügt',
     failed: 'Die Karte konnte nicht zu Wallet hinzugefügt werden',
-    unavailable: 'Wallet ist auf diesem Gerät nicht verfügbar.',
     setUpTitle: 'Apple Wallet einrichten',
     setUpMessage:
       'Wallet akzeptiert nur Pässe, die mit einem Pass-Type-ID-Zertifikat aus dem Apple Developer Programm signiert sind. Exportiere deines in der Schlüsselbundverwaltung als .p12-Datei und importiere es hier einmalig. Es bleibt im Schlüsselbund dieses Geräts.',
@@ -42,7 +33,6 @@ const certificates: typeof en = {
     passwordTitle: 'Zertifikatspasswort',
     passwordMessage: 'Das Passwort, mit dem die .p12-Datei exportiert wurde.',
     importFailed: 'Das Zertifikat konnte nicht importiert werden',
-    imported: 'Zertifikat importiert',
     certificate: 'Signaturzertifikat',
     notSetUp: 'Nicht eingerichtet',
     validUntil: 'Gültig bis {{date}}',

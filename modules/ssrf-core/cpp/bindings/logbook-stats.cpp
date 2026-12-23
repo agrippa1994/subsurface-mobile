@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 #include "logbook-stats.h"
 
-#include "args.h"
+#include "dive-filter.h"
 #include "stats-chart.h"
 #include "core/dive.h"
 #include "core/divelist.h"
@@ -9,111 +9,23 @@
 #include "core/divesite.h"
 #include "core/statistics.h"
 #include "core/subsurface-time.h"
-#include "core/tag.h"
-#include "core/trip.h"
 
 #include <algorithm>
-#include <cctype>
 #include <ctime>
-#include <string>
 #include <vector>
 
 namespace ssrf {
 
 namespace {
 
-bool contains_ci(const std::string &haystack, const std::string &needle)
+// Marks the dives `filter` matches as selected, since that is the input the core's
+// statistics code takes (it reads dive->selected). Returns how many there are.
+int select_matching(const dive_filter &filter)
 {
-	if (needle.empty())
-		return true;
-	auto it = std::search(haystack.begin(), haystack.end(), needle.begin(), needle.end(),
-			      [](unsigned char a, unsigned char b) { return std::tolower(a) == std::tolower(b); });
-	return it != haystack.end();
-}
-
-// The start of the legacy dive summary's periods (DiveSummaryModel::calc in
-// qt-models/divesummarymodel.cpp): now, on the wall clock dives are stored in,
-// less `months` calendar months - QDateTime::addMonths(), which keeps the day
-// of the month and clamps it to the target month's length. `now` is that wall
-// clock in core seconds; 0 means the device's current time.
-timestamp_t months_before(int months, timestamp_t now)
-{
-	if (!now)
-		now = time(nullptr) + gettimezoneoffset();
-	struct tm tm;
-	utc_mkdate(now, &tm);
-	int month = tm.tm_mon - months;
-	int year = tm.tm_year;
-	while (month < 0) {
-		month += 12;
-		--year;
-	}
-	static const int days[] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
-	bool leap = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
-	int last_day = days[month] + (month == 1 && leap ? 1 : 0);
-	tm.tm_year = year;
-	tm.tm_mon = month;
-	tm.tm_mday = std::min(tm.tm_mday, last_day);
-	return utc_mktime(&tm);
-}
-
-// Marks the dives matching `filter` as selected, since that is the input the
-// core's statistics code takes (it reads dive->selected). An absent or empty
-// filter selects every valid dive.
-//
-// `recentMonths` (1, 3, 6 or 12 in the app) is the legacy summary's period:
-// the dives after months_before(recentMonths, nowWhen), strictly, as there.
-int apply_stats_filter(const json &filter)
-{
-	int recent_months = static_cast<int>(get_int(filter, "recentMonths", 0));
-	if (recent_months < 0 || recent_months > 1200)
-		fail("argument 'recentMonths' must be between 0 and 1200");
-	timestamp_t recent_start = recent_months ? months_before(recent_months, get_int(filter, "nowWhen", 0)) : 0;
-	int64_t from = get_int(filter, "fromWhen", 0);
-	int64_t to = get_int(filter, "toWhen", 0);
-	uint32_t site = static_cast<uint32_t>(get_int(filter, "siteUuid", 0));
-	int trip = static_cast<int>(get_int(filter, "tripId", 0));
-	int64_t minDepth = get_int(filter, "minDepthMm", 0);
-	int64_t maxDepth = get_int(filter, "maxDepthMm", 0);
-	std::string tag = get_string(filter, "tag");
-	std::string buddy = get_string(filter, "buddy");
-	bool includeInvalid = filter.value("includeInvalid", false);
-	bool excludePlanned = filter.value("excludePlanned", false);
-
 	int selected = 0;
-	for (const auto &dp : divelog.dives) {
-		struct dive &d = *dp;
-		bool match = true;
-		if (!includeInvalid && d.invalid)
-			match = false;
-		if (excludePlanned && d.is_planned())
-			match = false;
-		if (from && d.when < from)
-			match = false;
-		if (recent_months && d.when <= recent_start)
-			match = false;
-		if (to && d.when > to)
-			match = false;
-		if (site && (!d.dive_site || d.dive_site->uuid != site))
-			match = false;
-		if (trip && (!d.divetrip || d.divetrip->id != trip))
-			match = false;
-		if (minDepth && d.maxdepth.mm < minDepth)
-			match = false;
-		if (maxDepth && d.maxdepth.mm > maxDepth)
-			match = false;
-		if (!buddy.empty() && !contains_ci(d.buddy, buddy) && !contains_ci(d.diveguide, buddy))
-			match = false;
-		if (!tag.empty()) {
-			bool found = false;
-			for (const divetag *t : d.tags)
-				found = found || (t && contains_ci(t->name, tag));
-			if (!found)
-				match = false;
-		}
-		d.selected = match;
-		if (match)
-			selected++;
+	for (const auto &d : divelog.dives) {
+		d->selected = filter.matches(*d);
+		selected += d->selected;
 	}
 	return selected;
 }
@@ -131,7 +43,7 @@ int apply_stats_filter(const json &filter)
 //  - "siteCount": distinct dive sites among the matched dives.
 //
 // All of these run over the same selection the core's statistics read, i.e.
-// after apply_stats_filter(), and skip invalid dives exactly as it does.
+// after select_matching(), and skip invalid dives exactly as it does.
 const int STATS_DURATION_BUCKET_MIN = 10;
 const int STATS_MAX_DURATION_MIN = 180;
 
@@ -214,7 +126,6 @@ json extra_statistics()
 		{ "lastWhen", last_when },
 		{ "nitroxDives", nitrox_dives },
 		{ "deepDives", deep_dives },
-		{ "periodStartWhen", 0 },
 	};
 }
 
@@ -222,40 +133,30 @@ json extra_statistics()
 
 json get_statistics(const json &args)
 {
-	json filter = json::object();
-	auto it = args.find("filter");
-	if (it != args.end() && it->is_object())
-		filter = *it;
+	const dive_filter filter(args);
 
 	// Note: this leaves the selection set to the filter result. The only other
 	// reader of dive->selected is exportDiveCSV, which sets it itself, and the
 	// next getStatistics() overwrites it, so there is no state to unwind.
-	int selected = apply_stats_filter(filter);
+	int selected = select_matching(filter);
 
 	json out = stats_summary_to_json(calculate_stats_summary(true));
 	out["total"] = stats_to_json(calculate_stats_selected());
 	out["matched"] = selected;
 	out.update(extra_statistics());
 	// Where a recent period starts, so the screen can say "since 9 Aug 2026".
-	int recent_months = static_cast<int>(get_int(filter, "recentMonths", 0));
-	if (recent_months)
-		out["periodStartWhen"] = months_before(recent_months, get_int(filter, "nowWhen", 0));
+	out["periodStartWhen"] = filter.period_start();
 	return out;
 }
 
 // One chart of the configurable statistics, over the same dives getStatistics reads.
 json get_stats_chart(const json &args)
 {
-	json filter = json::object();
-	auto it = args.find("filter");
-	if (it != args.end() && it->is_object())
-		filter = *it;
-	apply_stats_filter(filter);
-
+	const dive_filter filter(args);
 	std::vector<struct dive *> dives;
-	for (const auto &dp : divelog.dives) {
-		if (dp->selected)
-			dives.push_back(dp.get());
+	for (const auto &d : divelog.dives) {
+		if (filter.matches(*d))
+			dives.push_back(d.get());
 	}
 	return stats_chart(args, dives);
 }

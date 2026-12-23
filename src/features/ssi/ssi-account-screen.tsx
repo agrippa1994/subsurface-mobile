@@ -16,11 +16,18 @@ import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { fieldError, FormButtonRow, FormField, FormSection } from '@/components/form';
+import {
+  fieldError,
+  FormButtonRow,
+  FormField,
+  FormSection,
+  FormValueRow,
+} from '@/components/form';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { alertFailure, confirm } from '@/lib/alerts';
+import { operationFailed, operationSucceeded } from '@/lib/haptics';
+import { errorText } from '@/models/errors';
 import { EMPTY_CREDENTIALS, validateCredentials } from '@/models/ssi/credentials';
 import {
   useDownloadSsiLogbook,
@@ -32,7 +39,7 @@ import {
 } from '@/queries/ssi';
 import { formatInstantDate } from '@/models/date-format';
 import { useWalletSetup } from '@/features/certificates/use-wallet-setup';
-import { canAddPasses } from '../../../modules/wallet-pass/src';
+import { canAddPasses } from '@/lib/wallet/add-to-wallet';
 import { t } from '@/i18n';
 
 const dateFormatter = { format: formatInstantDate };
@@ -71,42 +78,29 @@ export function SsiAccountScreen() {
         formApi.reset();
       } catch (caught) {
         operationFailed();
-        setSignInError(formatErrorLine(describeError(caught)));
+        setSignInError(errorText(caught));
       }
     },
   });
 
   const confirmSignOut = () => {
-    warned();
-    Alert.alert(
-      t('ssiScreen.signOutTitle'),
-      t('ssiScreen.signOutMessage'),
-      [
-        { text: t('ui.cancel'), style: 'cancel' },
-        {
-          text: t('ui.signOut'),
-          style: 'destructive',
-          onPress: () => {
-            signOut.mutate(undefined, {
-              onSuccess: () => operationSucceeded(),
-              onError: (caught) => {
-                operationFailed();
-                Alert.alert(t('ssiScreen.signOutFailed'), formatErrorLine(describeError(caught)));
-              },
-            });
-          },
-        },
-      ]
-    );
+    confirm({
+      title: t('ssiScreen.signOutTitle'),
+      message: t('ssiScreen.signOutMessage'),
+      action: t('ssiScreen.signOut'),
+      destructive: true,
+      onConfirm: () =>
+        signOut.mutate(undefined, {
+          onSuccess: () => operationSucceeded(),
+          onError: (caught) => alertFailure(t('ssiScreen.signOutFailed'), caught),
+        }),
+    });
   };
 
   const downloadSites = () => {
     refreshSites.mutate(undefined, {
       onSuccess: () => operationSucceeded(),
-      onError: (caught) => {
-        operationFailed();
-        Alert.alert(t('ssiScreen.sitesFailed'), formatErrorLine(describeError(caught)));
-      },
+      onError: (caught) => alertFailure(t('ssiScreen.sitesFailed'), caught),
     });
   };
 
@@ -124,10 +118,7 @@ export function SsiAccountScreen() {
           dialogTitle: t('ssiScreen.saveLogbook'),
         });
       },
-      onError: (caught) => {
-        operationFailed();
-        Alert.alert(t('ssiScreen.downloadFailed'), formatErrorLine(describeError(caught)));
-      },
+      onError: (caught) => alertFailure(t('ssiScreen.downloadFailed'), caught),
     });
   };
 
@@ -148,22 +139,19 @@ export function SsiAccountScreen() {
       keyboardShouldPersistTaps="handled">
       {account.data ? (
         <FormSection
-          title={t('ui.account')}
-          footer={t('ui.yourDivesArePushedToThis')}>
-          <View style={styles.row}>
-            <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>{t('ssiScreen.signedInAs')}</Text>
-            <Text style={[styles.rowValue, { color: theme.text }]}>{account.data.email}</Text>
-          </View>
-          <FormButtonRow label={t('ui.signOut')} destructive onPress={confirmSignOut} />
+          title={t('common.account')}
+          footer={t('ssiScreen.signedInFooter')}>
+          <FormValueRow label={t('ssiScreen.signedInAs')} value={account.data.email} />
+          <FormButtonRow label={t('ssiScreen.signOut')} destructive onPress={confirmSignOut} />
         </FormSection>
       ) : (
         <FormSection
-          title={t('ui.signIn')}
-          footer={t('ui.yourSsiEmailAndPasswordAre')}>
+          title={t('ssiScreen.signIn')}
+          footer={t('ssiScreen.signInFooter')}>
           <form.Field name="email">
             {(field) => (
               <FormField
-                label={t('ui.email')}
+                label={t('ssiScreen.email')}
                 value={field.state.value}
                 onChangeText={field.handleChange}
                 onBlur={field.handleBlur}
@@ -173,7 +161,7 @@ export function SsiAccountScreen() {
                 autoComplete="email"
                 keyboardType="email-address"
                 textContentType="username"
-                placeholder={t('ui.youExampleCom')}
+                placeholder={t('ssiScreen.emailPlaceholder')}
               />
             )}
           </form.Field>
@@ -181,7 +169,7 @@ export function SsiAccountScreen() {
           <form.Field name="password">
             {(field) => (
               <FormField
-                label={t('ui.password')}
+                label={t('ssiScreen.password')}
                 value={field.state.value}
                 onChangeText={field.handleChange}
                 onBlur={field.handleBlur}
@@ -208,7 +196,7 @@ export function SsiAccountScreen() {
                   <Text style={{ color: theme.textSecondary }}>{t('ssiScreen.signingIn')}</Text>
                 </View>
               ) : (
-                <FormButtonRow label={t('ui.signIn')} onPress={() => void form.handleSubmit()} />
+                <FormButtonRow label={t('ssiScreen.signIn')} onPress={() => void form.handleSubmit()} />
               )
             }
           </form.Subscribe>
@@ -218,34 +206,33 @@ export function SsiAccountScreen() {
       {account.data ? (
         <>
           <FormSection
-            title={t('ui.logbook')}
-            footer={t('ui.chooseDivesToAddOrReplace')}>
+            title={t('common.logbook')}
+            footer={t('ssiScreen.addDivesFooter')}>
             <FormButtonRow
-              label={t('ui.addSsiDivesToThisLogbook')}
+              label={t('ssiScreen.addDives')}
               onPress={() => router.push('/settings/ssi-import')}
             />
           </FormSection>
-          <FormSection footer={t('ui.aSeparateFileWithYourWhole')}>
+          <FormSection footer={t('ssiScreen.saveFooter')}>
             <FormButtonRow
-              label={t('ui.saveSsiLogbookAsAFile')}
+              label={t('ssiScreen.saveAsFile')}
               value={downloadLogbook.isPending ? t('ssiScreen.downloading') : undefined}
               onPress={downloadLogbook.isPending ? () => undefined : saveFile}
             />
           </FormSection>
           {canAddPasses() ? (
             <FormSection title={t('certificates.wallet.section')} footer={t('certificates.wallet.footer')}>
-              <View style={styles.row}>
-                <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>
-                  {t('certificates.wallet.certificate')}
-                </Text>
-                <Text style={[styles.rowValue, { color: theme.text }]} numberOfLines={2}>
-                  {wallet.identity
+              <FormValueRow
+                label={t('certificates.wallet.certificate')}
+                value={
+                  wallet.identity
                     ? `${wallet.identity.passTypeIdentifier}\n${t('certificates.wallet.validUntil', {
                         date: formatInstantDate(Date.parse(wallet.identity.expiresAt)),
                       })}`
-                    : t('certificates.wallet.notSetUp')}
-                </Text>
-              </View>
+                    : t('certificates.wallet.notSetUp')
+                }
+                lines={2}
+              />
               {wallet.canRemove ? (
                 <FormButtonRow label={t('certificates.wallet.remove')} destructive onPress={wallet.confirmRemove} />
               ) : (
@@ -260,8 +247,8 @@ export function SsiAccountScreen() {
       ) : null}
 
       <FormSection
-        title={t('ui.diveSites')}
-        footer={t('ui.ssiHasNoSiteSearchSo')}>
+        title={t('common.diveSites')}
+        footer={t('ssiScreen.catalogueFooter')}>
         <FormButtonRow
           label={info.count === 0 ? t('ssiScreen.downloadSites') : t('ssiScreen.refreshSites')}
           value={sitesValue}
@@ -277,20 +264,6 @@ const styles = StyleSheet.create({
     padding: Spacing.three,
     gap: Spacing.four,
     paddingBottom: Spacing.six,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  rowLabel: {
-    fontSize: 15,
-  },
-  rowValue: {
-    flexShrink: 1,
-    fontSize: 15,
-    textAlign: 'right',
   },
   error: {
     fontSize: 15,

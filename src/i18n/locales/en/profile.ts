@@ -30,4 +30,10 @@ export default {
     events_one: '{{count}} event',
     events_other: '{{count}} events',
   },
+  closeFullScreen: 'Close full screen profile',
+  events: 'Events',
+  calculatedCeiling: 'Calculated ceiling',
+  computerCeiling: 'Computer ceiling',
+  gfAtDepth: 'GF at depth (%)',
+  surfaceGf: 'Surface GF (%)',
 };

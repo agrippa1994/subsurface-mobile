@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { formatWhenIso, mkelvinToCelsius, mmToMeters, udegToDegrees } from '../src/models';
+import { mkelvinToCelsius, mmToMeters, udegToDegrees } from '../src/models';
 import { fixture, tempDir } from './harness/fixtures';
 import { SsrfHost } from './harness/ssrf-host';
 
@@ -24,6 +24,8 @@ beforeAll(() => {
 afterAll(async () => {
   await host.close();
 });
+
+const isoTime = (when: number) => new Date(when * 1000).toISOString().replace('.000Z', 'Z');
 
 describe('test29.xml - tags, dates, depths', () => {
   beforeAll(async () => {
@@ -40,7 +42,7 @@ describe('test29.xml - tags, dates, depths', () => {
     const [first] = await host.listDives();
     // <dive number='29' date='2011-12-13' time='06:35:00' duration='30:00 min'>
     expect(first.number).toBe(29);
-    expect(formatWhenIso(first.when)).toBe('2011-12-13T06:35:00Z');
+    expect(isoTime(first.when)).toBe('2011-12-13T06:35:00Z');
     expect(first.durationSec).toBe(30 * 60);
     // <depth max='20.1 m' mean='18.293 m' /> <temperature water='20.0 C' />
     expect(first.maxDepthMm).toBe(20100);
@@ -83,7 +85,7 @@ describe('test15.xml - trimix, cylinders, GPS', () => {
     expect(dives).toHaveLength(1);
     const [dive] = dives;
     expect(dive.number).toBe(15);
-    expect(formatWhenIso(dive.when)).toBe('2011-12-01T10:00:00Z');
+    expect(isoTime(dive.when)).toBe('2011-12-01T10:00:00Z');
     expect(mmToMeters(dive.maxDepthMm)).toBe(70);
     expect(mmToMeters(dive.meanDepthMm)).toBe(25);
     expect(mkelvinToCelsius(dive.waterTempMkelvin)).toBe(6);
@@ -153,7 +155,7 @@ describe('abitofeverything.ssrf - the full-feature logbook', () => {
     const dives = await host.listDives();
     const when = dives.map((d) => d.when);
     expect(when).toEqual([...when].sort((a, b) => a - b));
-    expect(formatWhenIso(when[0])).toBe('2010-12-05T11:26:00Z');
+    expect(isoTime(when[0])).toBe('2010-12-05T11:26:00Z');
     expect(dives[0].number).toBe(5);
     expect(dives[0].siteName).toBe('Sund Rock, Hoodsport, WA, USA');
   });
@@ -203,7 +205,7 @@ describe('trips come from the file, never from autogrouping', () => {
   // Every fixture here declares <autogroup state='1' />, which is what used to
   // make the module group dives that the file left outside any trip - and,
   // because the flag latched for the whole process, keep grouping them in every
-  // later load and import too. See cpp/bindings/api.cpp, disable_autogroup().
+  // later load and import too. See cpp/bindings/logbook-io.cpp, disable_autogroup().
   it('keeps exactly the trips SampleDivesV2 declares, and no more', async () => {
     // Four <trip> elements over 29 dives; the two the file leaves outside a
     // trip stay outside it, though they are within days of the others.

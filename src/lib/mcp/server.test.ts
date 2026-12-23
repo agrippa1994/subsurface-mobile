@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-import { setPersistTarget, schedulePersist, persistTarget } from '../logbook-persist';
+import { setPersistTarget, markChanged, persistTarget } from '../logbook-persist';
 import { saveToXML, updateDives, listDives } from '../../../modules/ssrf-core/src';
 import { it, expect, vi } from 'vitest';
 import { mkdtempSync, rmSync, readdirSync, writeFileSync } from 'node:fs';
@@ -130,7 +130,7 @@ it('flushes a failed save on retry even when every assignment already exists', a
     vi.mocked(saveToXML).mockImplementationOnce(() => {
       throw Error('disk full');
     });
-    schedulePersist();
+    markChanged();
     const failed = await call('assign_equipment', args);
     expect(failed.isError).toBe(true);
     expect(failed.content[0].text).toMatch(/saving failed/);

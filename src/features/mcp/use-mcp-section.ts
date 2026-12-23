@@ -7,11 +7,15 @@ import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { networkAddresses } from '../../../modules/http-server/src';
 import { operationSucceeded } from '@/lib/haptics';
-import { setMcpEdits, startMcpServer, stopMcpServer, useMcpServer } from '@/lib/mcp/server';
 import {
-  labelAddresses,
+  serverAddresses,
+  setMcpEdits,
+  startMcpServer,
+  stopMcpServer,
+  useMcpServer,
+} from '@/lib/mcp/server';
+import {
   mcpUrl,
   type AddressKind,
   type LabelledAddress,
@@ -62,7 +66,7 @@ function useAddresses(running: boolean): LabelledAddress[] {
       return;
     }
     const read = () => {
-      const next = labelAddresses(networkAddresses());
+      const next = serverAddresses();
       setAddresses((current) => (addressKey(current) === addressKey(next) ? current : next));
     };
     read();

@@ -3,17 +3,14 @@
 //
 // Every number comes from `statsChart`, and through it from the desktop's
 // stats/statsvariables.cpp; which choices exist comes from its stats/statsstate.cpp.
-// This file decides what to call them, on a phone: words for the builder, presets,
-// readouts and what VoiceOver says. The one thing it adds up is folding a series past
-// the eighth colour into "Other" (foldSeries), which moves nothing but where a bar
-// segment is drawn. Geometry is in stats-chart-layout.ts.
+// This file decides what to call them, on a phone. The rest of the presentation is beside
+// it: the presets (stats-chart-config.ts), series past the eighth colour (-series.ts), the
+// rows (-rows.ts), readouts and what VoiceOver says (-readout.ts), geometry (-layout.ts).
 
 import type {
-  StatsAxis,
   StatsChart,
   StatsChartChange,
   StatsChartConfig,
-  StatsChartItem,
   StatsChartOption,
   StatsChartOptions,
   StatsChartSubtype,
@@ -93,14 +90,9 @@ export function formatStat(value: number, decimals: number, unit = ''): string {
   return unit ? `${text} ${unit}` : text;
 }
 
-function percent(count: number, total: number): string {
+/** A share of all dives, or nothing without any. */
+export function percent(count: number, total: number): string {
   return total > 0 ? `${((count * 100) / total).toFixed(1)}%` : '';
-}
-
-function numericAxis(axis: StatsAxis | undefined): { decimals: number; unit: string } {
-  return axis && (axis.kind === 'value' || axis.kind === 'count')
-    ? { decimals: axis.decimals, unit: axis.unit }
-    : { decimals: 0, unit: '' };
 }
 
 /** A date axis counts days since 1970, as upstream's date variable does. */
@@ -388,14 +380,17 @@ export function chartDescription(
   switch (config.chart.type) {
     case 'ScatterPlot': {
       const parts = [t('stats.describe.scatter', { var1, var2 })];
-      if (chart?.regression && (config.features.regression || config.features.confidence)) {
+      if (chart?.family !== 'scatter') {
+        return parts[0];
+      }
+      if (chart.regression && (config.features.regression || config.features.confidence)) {
         const percent = Math.round(chart.regression.r2 * 100);
         parts.push(
           config.features.regression
             ? t('stats.describe.trendLine', { percent })
             : t('stats.describe.trendBand', { percent }),
         );
-      } else if (chart && chart.family === 'scatter' && chart.regression === null) {
+      } else if (chart.regression === null) {
         parts.push(t('stats.describe.noTrend'));
       }
       return parts.join(' ');
@@ -452,389 +447,4 @@ export function chartEmptyText(config: StatsChartConfig, dives: number): string 
   }
   const missing = variableLabel(config.var2 ?? config.var1);
   return t('stats.empty.noValue', { count: dives, variable: missing });
-}
-
-export * from './stats-chart-config';
-export * from './stats-chart-series';
-
-// --- Rows: the table under a chart, and a horizontal chart itself -----------------------
-
-export type StatRow = {
-  key: string;
-  label: string;
-  /** What the row reads, with its unit. */
-  value: string;
-  detail: string;
-  /** Bar length against the largest row: 0 to 1. Null for a row without one. */
-  fraction: number | null;
-  /** Below zero when a value axis reaches under it. */
-  negative: boolean;
-  /** Stacked and grouped: each series' share of the whole bar. */
-  segments: { series: number; fraction: number }[];
-  /** The swatch of a pie slice. */
-  series: number | null;
-  dives: number[];
-  accessibilityLabel: string;
-};
-
-export function chartRows(chart: StatsChart): StatRow[] {
-  const items = chart.items ?? [];
-  if (chart.family === 'bar') {
-    return barRows(chart, items);
-  }
-  if (chart.family === 'pie') {
-    return items.map((item, index) => pieRow(item, index));
-  }
-  if (chart.family === 'box') {
-    return items.flatMap((item, index) => boxRow(chart, item, index));
-  }
-  if (chart.family === 'scatter') {
-    return items.flatMap((item, index) => quartileRow(chart, item, index));
-  }
-  return [];
-}
-
-function barRows(chart: StatsChart, items: StatsChartItem[]): StatRow[] {
-  const { decimals, unit } = numericAxis(chart.valAxis);
-  const counting = chart.valAxis?.kind === 'count';
-  const stacked = items.some((item) => item.segments);
-  const peak = items.reduce(
-    (acc, item) =>
-      Math.max(
-        acc,
-        Math.abs(
-          stacked ? (chart.stacked ? item.count : Math.max(0, ...item.segments!.map((s) => s.count))) : (item.value ?? 0),
-        ),
-      ),
-    0,
-  );
-  return items.map((item, index) => {
-    const label = binLabel(item.full);
-    const value = item.value ?? null;
-    if (item.segments) {
-      const { dives, lines } = segmentValues(chart, item);
-      const detail = lines.map(({ label, value }) => label + ': ' + value).join(', ');
-      return {
-        key: `${index}`,
-        label,
-        value: diveCount(item.count),
-        detail,
-        fraction: peak > 0 ? item.count / peak : 0,
-        negative: false,
-        segments: item.segments.map((segment, series) => ({
-          series,
-          fraction: peak > 0 ? segment.count / peak : 0,
-        })),
-        series: null,
-        dives,
-        accessibilityLabel: `${label}: ${diveCount(item.count)}${detail ? `. ${detail}` : ''}`,
-      };
-    }
-    const text = counting
-      ? diveCount(item.count)
-      : value === null
-        ? t('stats.noValue')
-        : formatStat(value, decimals, unit);
-    const share = counting && item.total ? percent(item.count, item.total) : '';
-    const detail = counting ? share : item.count > 0 ? diveCount(item.count) : '';
-    return {
-      key: `${index}`,
-      label,
-      value: text,
-      detail,
-      fraction: value === null || peak === 0 ? 0 : Math.abs(value) / peak,
-      negative: value !== null && value < 0,
-      segments: [],
-      series: null,
-      dives: item.dives ?? [],
-      accessibilityLabel: `${label}: ${text}${detail ? `, ${detail}` : ''}`,
-    };
-  });
-}
-
-function pieRow(item: StatsChartItem, index: number): StatRow {
-  const label = binLabel(item.full);
-  const share = percent(item.count, item.total ?? 0);
-  return {
-    key: `${index}`,
-    label,
-    value: diveCount(item.count),
-    detail: share,
-    fraction: null,
-    negative: false,
-    segments: [],
-    series: index,
-    dives: item.dives ?? [],
-    accessibilityLabel: `${label}: ${diveCount(item.count)}, ${share}`,
-  };
-}
-
-function boxRow(chart: StatsChart, item: StatsChartItem, index: number): StatRow[] {
-  if (!item.box) {
-    return [];
-  }
-  const { decimals, unit } = numericAxis(chart.valAxis);
-  const label = binLabel(item.full);
-  const value = t('stats.medianValue', { value: formatStat(item.box.q2, decimals, unit) });
-  const detail = t('stats.range', {
-    from: formatStat(item.box.min, decimals),
-    to: formatStat(item.box.max, decimals, unit),
-    dives: diveCount(item.count),
-  });
-  return [
-    {
-      key: `${index}`,
-      label,
-      value,
-      detail,
-      fraction: null,
-      negative: false,
-      segments: [],
-      series: null,
-      dives: item.dives ?? [],
-      accessibilityLabel: `${label}: ${value}, ${detail}`,
-    },
-  ];
-}
-
-function quartileRow(chart: StatsChart, item: StatsChartItem, index: number): StatRow[] {
-  if (!item.quartiles) {
-    return [];
-  }
-  const { decimals, unit } = numericAxis(chart.valAxis);
-  const label = binLabel(item.full);
-  const value = t('stats.medianValue', { value: formatStat(item.quartiles.q2, decimals, unit) });
-  const detail = diveCount(item.count);
-  return [
-    {
-      key: `${index}`,
-      label,
-      value,
-      detail,
-      fraction: null,
-      negative: false,
-      segments: [],
-      series: null,
-      dives: item.dives ?? [],
-      accessibilityLabel: `${label}: ${value}, ${detail}`,
-    },
-  ];
-}
-
-// --- Selection readout -------------------------------------------------------------
-
-export type ChartSelection =
-  | { kind: 'item'; item: number; segment: number | null }
-  | { kind: 'point'; point: number }
-  | null;
-
-export type SelectionReadout = {
-  title: string;
-  lines: { label: string; value: string }[];
-  dives: number[];
-};
-
-export function selectionReadout(chart: StatsChart, selection: ChartSelection): SelectionReadout | null {
-  if (!selection) {
-    return null;
-  }
-  if (selection.kind === 'point') {
-    return pointReadout(chart, selection.point);
-  }
-  const item = chart.items?.[selection.item];
-  if (!item) {
-    return null;
-  }
-  const title = binLabel(item.full);
-  if (item.segments) {
-    return segmentReadout(chart, item, title, selection.segment);
-  }
-  if (item.box) {
-    return boxReadout(chart, item, title);
-  }
-  if (chart.family === 'pie') {
-    return {
-      title,
-      lines: [
-        { label: t('stats.readout.dives'), value: String(item.count) },
-        { label: t('stats.readout.share'), value: percent(item.count, item.total ?? 0) },
-        ...(item.other ?? []).slice(0, 6).map((row) => ({ label: binLabel(row.name), value: String(row.count) })),
-      ],
-      dives: item.dives ?? [],
-    };
-  }
-  if (item.quartiles) {
-    const { decimals, unit } = numericAxis(chart.valAxis);
-    return {
-      title,
-      lines: [
-        { label: t('stats.readout.dives'), value: String(item.count) },
-        { label: t('stats.readout.firstQuartile'), value: formatStat(item.quartiles.q1, decimals, unit) },
-        { label: t('stats.readout.median'), value: formatStat(item.quartiles.q2, decimals, unit) },
-        { label: t('stats.readout.thirdQuartile'), value: formatStat(item.quartiles.q3, decimals, unit) },
-      ],
-      dives: item.dives ?? [],
-    };
-  }
-  const { decimals, unit } = numericAxis(chart.valAxis);
-  if (item.operations) {
-    const ops = item.operations;
-    const line = (label: string, value: number | null) =>
-      value === null ? [] : [{ label, value: formatStat(value, decimals, unit) }];
-    return {
-      title,
-      lines: [
-        { label: t('stats.readout.dives'), value: String(item.count) },
-        ...line(t('stats.readout.median'), ops.median),
-        ...line(t('stats.readout.mean'), ops.mean),
-        ...line(t('stats.readout.timeWeightedMean'), ops.timeWeightedMean),
-        ...line(t('stats.readout.lowest'), ops.min),
-        ...line(t('stats.readout.highest'), ops.max),
-      ],
-      dives: item.dives ?? [],
-    };
-  }
-  return {
-    title,
-    lines: [
-      { label: t('stats.readout.dives'), value: String(item.count) },
-      ...(item.total ? [{ label: t('stats.readout.share'), value: percent(item.count, item.total) }] : []),
-    ],
-    dives: item.dives ?? [],
-  };
-}
-
-function segmentValues(chart: StatsChart, item: StatsChartItem) {
-  const segments = item.segments ?? [];
-  return {
-    dives: [...new Set(segments.flatMap(segment => segment.dives))],
-    lines: segments.flatMap((segment, i) => segment.count > 0
-      ? [{ label: binLabel(chart.series?.[i] ?? ''), value: String(segment.count) }] : []),
-  };
-}
-
-function segmentReadout(
-  chart: StatsChart,
-  item: StatsChartItem,
-  title: string,
-  segment: number | null,
-): SelectionReadout {
-  const names = chart.series ?? [];
-  const chosen = segment === null ? null : item.segments?.[segment];
-  if (segment !== null && chosen) {
-    return {
-      title: `${title}, ${binLabel(names[segment] ?? '')}`,
-      lines: [
-        { label: t('stats.readout.dives'), value: String(chosen.count) },
-        { label: t('stats.readout.shareOfBar'), value: percent(chosen.count, item.count) },
-      ],
-      dives: chosen.dives,
-    };
-  }
-  const { lines, dives } = segmentValues(chart, item);
-  return {
-    title,
-    lines: [{ label: t('stats.readout.dives'), value: String(item.count) }, ...lines],
-    dives,
-  };
-}
-
-function boxReadout(chart: StatsChart, item: StatsChartItem, title: string): SelectionReadout {
-  const { decimals, unit } = numericAxis(chart.valAxis);
-  const box = item.box!;
-  return {
-    title,
-    lines: [
-      { label: t('stats.readout.dives'), value: String(item.count) },
-      { label: t('stats.readout.highest'), value: formatStat(box.max, decimals, unit) },
-      { label: t('stats.readout.thirdQuartile'), value: formatStat(box.q3, decimals, unit) },
-      { label: t('stats.readout.median'), value: formatStat(box.q2, decimals, unit) },
-      { label: t('stats.readout.firstQuartile'), value: formatStat(box.q1, decimals, unit) },
-      { label: t('stats.readout.lowest'), value: formatStat(box.min, decimals, unit) },
-    ],
-    dives: item.dives ?? [],
-  };
-}
-
-function pointReadout(chart: StatsChart, index: number): SelectionReadout | null {
-  const points = chart.points;
-  if (!points || index < 0 || index >= points.dives.length) {
-    return null;
-  }
-  const y = numericAxis(chart.valAxis);
-  const x = chart.catAxis;
-  const xText =
-    x?.kind === 'date'
-      ? formatDay(points.x[index])
-      : x?.kind === 'category'
-        ? binLabel(chart.items?.[Math.round(points.x[index])]?.full ?? '')
-        : formatStat(points.x[index], numericAxis(x).decimals, numericAxis(x).unit);
-  return {
-    title: t('stats.readout.oneDive'),
-    lines: [
-      { label: axisName(x), value: xText },
-      { label: axisName(chart.valAxis), value: formatStat(points.y[index], y.decimals, y.unit) },
-    ],
-    dives: [points.dives[index]],
-  };
-}
-
-/** The readout's title for a dot, once its dive is known. */
-export function dotTitle(siteName: string, when: number): string {
-  const date = formatDay(when / 86400);
-  return siteName.trim() === '' ? date : `${siteName}, ${date}`;
-}
-
-/** An axis title without its unit, which the value carries. */
-function axisName(axis: StatsAxis | undefined): string {
-  return variableLabel((axis?.title ?? '').replace(/ \[[^\]]*\]$/, ''));
-}
-
-// --- What VoiceOver says --------------------------------------------------------------
-
-/**
- * A chart's summary. VoiceOver cannot walk a canvas, so this says what it shows and
- * where it peaks, and the rows below it carry the values one at a time.
- */
-export function chartSummary(
-  config: StatsChartConfig,
-  chart: StatsChart,
-  dives: number,
-  options?: StatsChartOptions | null,
-): string {
-  const head = chartHeadline(config, options);
-  if (chart.family === 'empty') {
-    return `${head}. ${chartEmptyText(config, dives)}`;
-  }
-  if (chart.family === 'scatter' && chart.catAxis?.kind !== 'category') {
-    const n = chart.points?.dives.length ?? 0;
-    const percent = Math.round((chart.regression?.r2 ?? 0) * 100);
-    const trend = chart.regression
-      ? chart.regression.a >= 0
-        ? t('stats.summary.rises', { percent })
-        : t('stats.summary.falls', { percent })
-      : t('stats.summary.noTrend');
-    return `${head}. ${t('stats.summary.scatter', { count: n })} ${trend}`;
-  }
-  const rows = chartRows(chart);
-  const peak = largestRow(chart);
-  const groups = t('stats.summary.groups', { count: rows.length, dives: diveCount(dives) });
-  return `${head}. ${groups}${peak ? ` ${t('stats.summary.largest', { peak })}` : ''}`;
-}
-
-function largestRow(chart: StatsChart): string | null {
-  const items = chart.items ?? [];
-  const measure = (item: StatsChartItem) =>
-    chart.family === 'box' ? (item.box?.q2 ?? -Infinity) : (item.value ?? item.count);
-  const best = items.reduce<StatsChartItem | null>(
-    (acc, item) => (acc === null || measure(item) > measure(acc) ? item : acc),
-    null,
-  );
-  if (!best) {
-    return null;
-  }
-  const { decimals, unit } = numericAxis(chart.valAxis);
-  const counting = chart.valAxis?.kind === 'count' || chart.family === 'pie';
-  const value = counting ? diveCount(best.count) : formatStat(measure(best), decimals, unit);
-  return `${binLabel(best.full)}, ${value}`;
 }

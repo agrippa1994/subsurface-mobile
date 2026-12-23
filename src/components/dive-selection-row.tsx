@@ -40,7 +40,7 @@ export function DiveSelectionRow({
     <View style={[styles.bar, { backgroundColor: theme.backgroundElement }]}>
       {button(t('trips.action.new'), none, onNewTrip)}
       {button(t('trips.action.add'), none, onAddToTrip)}
-      {button(t('ui.remove'), !dives.some((dive) => dive.tripId !== 0), onRemoveFromTrip)}
+      {button(t('common.remove'), !dives.some((dive) => dive.tripId !== 0), onRemoveFromTrip)}
     </View>
   );
 }

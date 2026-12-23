@@ -11,11 +11,9 @@
 // first computer's profile are in the cache before the selection moves to index 0,
 // so the screen goes on showing the same computer, now at the front.
 import { useCallback, useState } from 'react';
-import { Alert } from 'react-native';
 
-import { operationFailed, operationSucceeded } from '@/lib/haptics';
-import { flush } from '@/lib/logbook-persist';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { alertFailure } from '@/lib/alerts';
+import { operationSucceeded } from '@/lib/haptics';
 import { selectedComputerIndex, type ComputerSelection } from '@/models/dive-computers';
 import { usePrepareProfile } from '@/queries/logbook';
 import { useMakeFirstDiveComputer } from '@/queries/logbook-mutations';
@@ -52,11 +50,9 @@ export function useComputerSelection(diveId: number, computerCount: number) {
             },
           });
           // As after a merge: a force-quit right after must find the new order on disk.
-          await flush();
           operationSucceeded();
         } catch (error) {
-          operationFailed();
-          Alert.alert(t('alerts.makeFirstFailed'), formatErrorLine(describeError(error)));
+          alertFailure(t('alerts.makeFirstFailed'), error);
         }
       })();
     },

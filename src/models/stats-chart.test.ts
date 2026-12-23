@@ -1,7 +1,18 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
-import type { StatsChart, StatsChartConfig, StatsChartItem, StatsChartOptions } from './index';
+import {
+  boxesChart,
+  countsChart,
+  dotsChart,
+  EMPTY_CHART,
+  pieChart,
+  scatterChart,
+  segmentsChart,
+  valueAxis,
+  valuesChart,
+} from '../../tests/harness/stats-charts';
+import type { StatsChartConfig, StatsChartOptions, StatsSlice } from './index';
 import {
   binLabel,
   binnerLabel,
@@ -9,17 +20,14 @@ import {
   chartEmptyText,
   chartHeadline,
   chartOptionLabel,
-  chartRows,
-  chartSummary,
-  foldSeries,
   formatDay,
   groupVariables,
-  MAX_SERIES,
-  parseStatsConfig,
   phoneFriendlyChart,
-  selectionReadout,
-  STATS_PRESETS,
-} from './stats-chart';
+} from './stats-chart-words';
+import { chartRows } from './stats-chart-rows';
+import { chartSummary, selectionReadout } from './stats-chart-readout';
+import { foldSeries, MAX_SERIES } from './stats-chart-series';
+import { parseStatsConfig, STATS_PRESETS } from './stats-chart-config';
 
 const features = {
   labels: true,
@@ -41,27 +49,6 @@ function config(partial: Partial<StatsChartConfig> = {}): StatsChartConfig {
     chart: { type: 'HistogramCount', subtype: 'Vertical' },
     sort: 'Bin',
     features,
-    ...partial,
-  };
-}
-
-function bars(partial: Partial<StatsChart> = {}, items: Partial<StatsChartItem>[] = []): StatsChart {
-  return {
-    family: 'bar',
-    title: 't',
-    horizontal: false,
-    stacked: false,
-    histogram: false,
-    valAxis: { kind: 'count', title: 'No. dives', min: 0, max: 10, decimals: 0, unit: '' },
-    catAxis: { kind: 'category', title: 'x' },
-    items: items.map((item, index) => ({
-      from: index - 0.5,
-      to: index + 0.5,
-      label: `b${index}`,
-      full: `b${index}`,
-      count: 0,
-      ...item,
-    })),
     ...partial,
   };
 }
@@ -174,9 +161,9 @@ describe('plain words', () => {
 
   it('reports the trend, or that there is none', () => {
     const scatter = config({ var1: 'Max. Depth', var2: 'SAC', chart: { type: 'ScatterPlot', subtype: 'Dots' } });
-    const family = { family: 'scatter', title: '', horizontal: false, stacked: false, histogram: false } as const;
-    expect(chartDescription(scatter, { ...family, regression: { a: 1, b: 0, r2: 0.82, n: 3, fromX: 0, toX: 1, band: [] } })).toContain('82%');
-    expect(chartDescription(scatter, { ...family, regression: null })).toContain('no trend');
+    const regression = { a: 1, b: 0, r2: 0.82, n: 3, fromX: 0, toX: 1, band: [] };
+    expect(chartDescription(scatter, scatterChart({ regression }))).toContain('82%');
+    expect(chartDescription(scatter, scatterChart())).toContain('no trend');
     expect(chartDescription(scatter)).not.toContain('trend');
   });
 
@@ -188,10 +175,12 @@ describe('plain words', () => {
 
 describe('rows', () => {
   it('reads a count with its share, sized against the largest', () => {
-    const rows = chartRows(bars({}, [
-      { count: 4, total: 10, value: 4, full: '2020', dives: [1, 2, 3, 4] },
-      { count: 6, total: 10, value: 6, full: '2021', dives: [5, 6, 7, 8, 9, 10] },
-    ]));
+    const rows = chartRows(
+      countsChart([
+        { count: 4, total: 10, full: '2020', dives: [1, 2, 3, 4] },
+        { count: 6, total: 10, full: '2021', dives: [5, 6, 7, 8, 9, 10] },
+      ]),
+    );
     expect(rows[0]).toMatchObject({ label: '2020', value: '4 dives', detail: '40.0%', fraction: 4 / 6 });
     expect(rows[1].fraction).toBe(1);
     expect(rows[0].accessibilityLabel).toBe('2020: 4 dives, 40.0%');
@@ -199,10 +188,12 @@ describe('rows', () => {
 
   it('reads a value with its unit, and says when there is none', () => {
     const rows = chartRows(
-      bars({ valAxis: { kind: 'value', title: 'SAC', min: 0, max: 20, decimals: 1, unit: 'l/min' } }, [
-        { value: 15.25, count: 3, dives: [1, 2, 3] },
-        { value: null, count: 0 },
-      ]),
+      valuesChart([{ value: 15.25, count: 3, dives: [1, 2, 3] }, { value: null }], {
+        title: 'SAC',
+        max: 20,
+        decimals: 1,
+        unit: 'l/min',
+      }),
     );
     expect(rows[0].value).toBe('15.3 l/min');
     expect(rows[1]).toMatchObject({ value: 'No value', fraction: 0, detail: '' });
@@ -210,9 +201,10 @@ describe('rows', () => {
 
   it('breaks a stack down by name', () => {
     const rows = chartRows(
-      bars({ stacked: true, series: ['Open circuit', 'CCR'] }, [
-        { count: 3, segments: [{ count: 2, dives: [1, 2] }, { count: 1, dives: [3] }] },
-      ]),
+      segmentsChart(
+        ['Open circuit', 'CCR'],
+        [{ count: 3, segments: [{ count: 2, dives: [1, 2] }, { count: 1, dives: [3] }] }],
+      ),
     );
     expect(rows[0].detail).toBe('Open circuit: 2, CCR: 1');
     expect(rows[0].dives).toEqual([1, 2, 3]);
@@ -220,18 +212,12 @@ describe('rows', () => {
   });
 
   it('skips a box without values', () => {
-    const rows = chartRows({
-      family: 'box',
-      title: '',
-      horizontal: false,
-      stacked: false,
-      histogram: false,
-      valAxis: { kind: 'value', title: '', min: 0, max: 1, decimals: 1, unit: 'm' },
-      items: [
-        { from: 0, to: 1, label: 'a', full: 'a', count: 0, box: null },
-        { from: 1, to: 2, label: 'b', full: 'b', count: 2, box: { min: 1, q1: 2, q2: 3, q3: 4, max: 5 }, dives: [1, 2] },
-      ],
-    });
+    const rows = chartRows(
+      boxesChart(
+        [{ box: null }, { count: 2, box: { min: 1, q1: 2, q2: 3, q3: 4, max: 5 }, dives: [1, 2] }],
+        { decimals: 1, unit: 'm' },
+      ),
+    );
     expect(rows).toHaveLength(1);
     expect(rows[0].value).toBe('3.0 m median');
   });
@@ -239,15 +225,11 @@ describe('rows', () => {
 
 describe('the readout', () => {
   it('gives every operation of a bar', () => {
-    const chart = bars({ valAxis: { kind: 'value', title: '', min: 0, max: 20, decimals: 1, unit: 'm' } }, [
-      {
-        value: 10,
-        count: 2,
-        dives: [1, 2],
-        full: '2020',
-        operations: { median: 10, mean: 11, timeWeightedMean: 12, sum: 22, min: 5, max: 17 },
-      },
-    ]);
+    const operations = { median: 10, mean: 11, timeWeightedMean: 12, sum: 22, min: 5, max: 17 };
+    const chart = valuesChart(
+      [{ value: 10, count: 2, dives: [1, 2], full: '2020', operations }],
+      { max: 20, decimals: 1, unit: 'm' },
+    );
     const readout = selectionReadout(chart, { kind: 'item', item: 0, segment: null })!;
     expect(readout.title).toBe('2020');
     expect(readout.lines).toContainEqual({ label: 'Median', value: '10.0 m' });
@@ -256,9 +238,10 @@ describe('the readout', () => {
   });
 
   it('narrows to the segment under the finger', () => {
-    const chart = bars({ stacked: true, series: ['A', 'B'] }, [
-      { count: 4, full: 'y', segments: [{ count: 1, dives: [1] }, { count: 3, dives: [2, 3, 4] }] },
-    ]);
+    const chart = segmentsChart(
+      ['A', 'B'],
+      [{ count: 4, full: 'y', segments: [{ count: 1, dives: [1] }, { count: 3, dives: [2, 3, 4] }] }],
+    );
     const whole = selectionReadout(chart, { kind: 'item', item: 0, segment: null })!;
     expect(whole.dives).toEqual([1, 2, 3, 4]);
     const [row] = chartRows(chart);
@@ -271,16 +254,11 @@ describe('the readout', () => {
   });
 
   it('reads a dot in the units of its axes', () => {
-    const chart: StatsChart = {
-      family: 'scatter',
-      title: '',
-      horizontal: false,
-      stacked: false,
-      histogram: false,
-      catAxis: { kind: 'value', title: 'Max. Depth [m]', min: 0, max: 1, decimals: 1, unit: 'm' },
-      valAxis: { kind: 'value', title: 'SAC [l/min]', min: 0, max: 1, decimals: 0, unit: 'l/min' },
+    const chart = scatterChart({
+      catAxis: valueAxis({ title: 'Max. Depth [m]', decimals: 1, unit: 'm' }),
+      valAxis: valueAxis({ title: 'SAC [l/min]', unit: 'l/min' }),
       points: { x: [20.5], y: [14.4], dives: [7] },
-    };
+    });
     const readout = selectionReadout(chart, { kind: 'point', point: 0 })!;
     expect(readout.lines).toEqual([
       { label: 'Max. Depth', value: '20.5 m' },
@@ -294,25 +272,26 @@ describe('the readout', () => {
 
 describe('what VoiceOver hears', () => {
   it('summarises a chart in one breath, with its peak', () => {
-    const chart = bars({}, [
-      { count: 4, total: 10, value: 4, full: '2020' },
-      { count: 6, total: 10, value: 6, full: '2021' },
+    const chart = countsChart([
+      { count: 4, total: 10, full: '2020' },
+      { count: 6, total: 10, full: '2021' },
     ]);
     expect(chartSummary(config(), chart, 10)).toBe('Dives by Date. 2 groups, 10 dives. Largest: 2021, 6 dives.');
   });
 
+  it('names the peak of columns of dots by its dives, not as a value of the axis', () => {
+    const columns = config({ var1: 'Dive mode', var2: 'Max. Depth', chart: { type: 'DiscreteScatter', subtype: 'Dots' } });
+    const chart = dotsChart(
+      [{ full: 'Open circuit', count: 3, quartiles: { q1: 1, q2: 2, q3: 3 } }],
+      { x: [0], y: [2], dives: [1] },
+      { unit: 'm' },
+    );
+    expect(chartSummary(columns, chart, 3)).toContain('Largest: Open circuit, 3 dives.');
+  });
+
   it('says whether a scatter has a trend', () => {
     const scatter = config({ var1: 'Max. Depth', var2: 'SAC', chart: { type: 'ScatterPlot', subtype: 'Dots' } });
-    const chart: StatsChart = {
-      family: 'scatter',
-      title: '',
-      horizontal: false,
-      stacked: false,
-      histogram: false,
-      catAxis: { kind: 'value', title: '', min: 0, max: 1, decimals: 0, unit: '' },
-      points: { x: [1, 2], y: [1, 2], dives: [1, 2] },
-      regression: null,
-    };
+    const chart = scatterChart({ points: { x: [1, 2], y: [1, 2], dives: [1, 2] } });
     expect(chartSummary(scatter, chart, 2)).toContain('no clear trend');
     expect(
       chartSummary(scatter, { ...chart, regression: { a: -1, b: 0, r2: 0.5, n: 2, fromX: 0, toX: 1, band: [] } }, 2),
@@ -320,8 +299,7 @@ describe('what VoiceOver hears', () => {
   });
 
   it('says why an empty chart is empty', () => {
-    const chart: StatsChart = { family: 'empty', title: '', horizontal: false, stacked: false, histogram: false };
-    expect(chartSummary(config(), chart, 0)).toContain('No dives match');
+    expect(chartSummary(config(), EMPTY_CHART, 0)).toContain('No dives match');
   });
 });
 
@@ -330,17 +308,17 @@ describe('folding series past the palette', () => {
   const segments = (counts: number[]) => counts.map((count, i) => ({ count, dives: count > 0 ? [i * 100 + count] : [] }));
 
   it('leaves a chart within the palette alone', () => {
-    const chart = bars({ series: ['a', 'b'] }, [{ count: 1, segments: segments([1, 0]) }]);
+    const chart = segmentsChart(['a', 'b'], [{ count: 1, segments: segments([1, 0]) }]);
     expect(foldSeries(chart)).toBe(chart);
   });
 
   it('keeps the largest, folding the rest without losing a dive', () => {
     const counts = [1, 9, 2, 8, 3, 7, 4, 6, 5, 10];
-    const chart = bars({ stacked: true, series }, [{ count: 55, segments: segments(counts) }]);
-    const folded = foldSeries(chart);
+    const folded = foldSeries(segmentsChart(series, [{ count: 55, segments: segments(counts) }]));
+    if (folded.family !== 'segments') throw new Error('expected segments');
     expect(folded.series).toHaveLength(MAX_SERIES);
-    expect(folded.series![MAX_SERIES - 1]).toBe('Other (3)');
-    const after = folded.items![0].segments!;
+    expect(folded.series[MAX_SERIES - 1]).toBe('Other (3)');
+    const after = folded.items[0].segments;
     expect(after.reduce((acc, s) => acc + s.count, 0)).toBe(55);
     expect(after.flatMap((s) => s.dives)).toHaveLength(10);
     // 1, 2 and 3 are the smallest, and are what folded.
@@ -350,7 +328,7 @@ describe('folding series past the palette', () => {
   });
 
   it('folds a pie, joining the "other" it already has', () => {
-    const slice = (count: number, from: number, other = false): StatsChartItem => ({
+    const slice = (count: number, from: number, other = false): StatsSlice => ({
       label: `n${count}`,
       full: `n${count}`,
       from,
@@ -360,23 +338,15 @@ describe('folding series past the palette', () => {
       dives: [count],
       ...(other ? { other: [{ name: 'x', count }] } : {}),
     });
-    const items = [20, 15, 12, 11, 10, 9, 8, 6, 5, 4].reduce<StatsChartItem[]>((acc, count, i) => {
+    const items = [20, 15, 12, 11, 10, 9, 8, 6, 5, 4].reduce<StatsSlice[]>((acc, count, i) => {
       const from = acc.length > 0 ? acc[acc.length - 1].to : 0;
       return [...acc, slice(count, from, i === 9)];
     }, []);
-    const chart: StatsChart = {
-      family: 'pie',
-      title: '',
-      horizontal: false,
-      stacked: false,
-      histogram: false,
-      items,
-      series: items.map((i) => i.label),
-    };
-    const folded = foldSeries(chart);
+    const folded = foldSeries(pieChart(items));
+    if (folded.family !== 'pie') throw new Error('expected a pie');
     expect(folded.items).toHaveLength(MAX_SERIES);
-    expect(folded.items!.reduce((acc, i) => acc + i.count, 0)).toBe(100);
-    const other = folded.items![MAX_SERIES - 1];
+    expect(folded.items.reduce((acc, i) => acc + i.count, 0)).toBe(100);
+    const other = folded.items[MAX_SERIES - 1];
     expect(other.other!.map((row) => row.count).sort((a, b) => a - b)).toEqual([4, 5, 6]);
     expect(other.to).toBe(100);
   });

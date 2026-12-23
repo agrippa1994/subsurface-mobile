@@ -1,6 +1,6 @@
 import type { Packing } from '@/models/packing';
 // AI-generated (Codex)
-import { strFromU8, strToU8, zipSync } from 'fflate';
+import { strFromU8, strToU8 } from 'fflate';
 
 export type Snapshot = Record<string, Uint8Array>;
 export const attributes = [
@@ -225,12 +225,6 @@ export function encodeManifest(id: string, attachments: readonly string[]) {
   return json({ format: 'subsurface-mobile', version: 1, id, files: mapping, attachments: paths });
 }
 
-export function archive(files: Snapshot) {
-  validate(files);
-  check(Object.values(files).reduce((n, b) => n + b.length, 0) <= limit);
-  return zipSync({ 'manifest.json': files['manifest.json'], ...files }, { level: 0 });
-}
-
 // Version 1 uses STORE only. Verify both directories and CRC before exposing
 // any entry. No extraction to disk and no allocation based on declared sizes.
 export const archiveLimit = limit + 150000;
@@ -298,18 +292,6 @@ export function zipIndex(length: number, read: RangeReader) {
   }
   check(c === end && l === u(end + 16));
   return entries;
-}
-
-export function unarchive(bytes: Uint8Array): Snapshot {
-  const entries = zipIndex(bytes.length, (i, n) => bytes.subarray(i, i + n));
-  const files: Snapshot = Object.create(null);
-  for (const [name, { start, size, crc }] of entries) {
-    const data = bytes.subarray(start, start + size);
-    check(~crcUpdate(-1, data) >>> 0 === crc);
-    files[name] = data;
-  }
-  validate(files);
-  return files;
 }
 
 export function validatePacking(lists: Packing[]) {

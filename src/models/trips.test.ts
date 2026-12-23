@@ -42,6 +42,7 @@ function dive(overrides: Partial<DiveSummary> & { id: number }): DiveSummary {
     suit: '',
     tags: [],
     cylinderDescriptions: [],
+    mediaCount: 0,
     weightDescriptions: [],
     divemode: DiveMode.OC,
     dcModel: '',

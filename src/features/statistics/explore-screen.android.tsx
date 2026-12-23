@@ -8,7 +8,7 @@ export function ExploreScreen() {
   const screen = useExploreScreen();
   return (
     <M3Screen>
-      <M3Section title={t('ui.yourChart')}>
+      <M3Section title={t('statsScreen.yourChart')}>
         {screen.last ? (
           <M3ActionRow
             icon="chart.xyaxis.line"
@@ -20,13 +20,13 @@ export function ExploreScreen() {
         ) : null}
         <M3ActionRow
           icon="slider.horizontal.3"
-          label={t('ui.buildYourOwn')}
-          detail={t('ui.chooseWhatToCompareAndHow')}
+          label={t('statsScreen.buildOwn')}
+          detail={t('statsScreen.buildOwnDetail')}
           opens
           onPress={screen.build}
         />
       </M3Section>
-      <M3Section title={t('ui.questions')}>
+      <M3Section title={t('statsScreen.questions')}>
         {screen.presets.map((preset) => (
           <M3ActionRow
             key={preset.key}

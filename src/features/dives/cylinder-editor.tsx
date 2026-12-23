@@ -61,7 +61,7 @@ export function CylinderEditor({
       {drafts.map((draft, index) => (
         <FormSection key={draft.key} title={t('dive.cylinderNumber', { number: index + 1 })}>
           <SuggestField
-            label={t('ui.type')}
+            label={t('common.type')}
             value={draft.description}
             corpus={descriptions}
             placeholder="AL80"
@@ -92,7 +92,7 @@ export function CylinderEditor({
 
           <View style={styles.pair}>
             <FormField
-              label={t('ui.oxygen')}
+              label={t('diveForm.oxygenPercent')}
               value={draft.o2Text}
               onChangeText={(o2Text) => patchRow(draft.key, { o2Text })}
               keyboardType="decimal-pad"
@@ -100,7 +100,7 @@ export function CylinderEditor({
               style={styles.half}
             />
             <FormField
-              label={t('ui.helium')}
+              label={t('diveForm.heliumPercent')}
               value={draft.heText}
               onChangeText={(heText) => patchRow(draft.key, { heText })}
               keyboardType="decimal-pad"
@@ -150,7 +150,7 @@ export function CylinderEditor({
               accessibilityRole="button"
               onPress={() => onChange(drafts.filter((other) => other.key !== draft.key))}
               style={({ pressed }) => [pressed ? { opacity: 0.6 } : null]}>
-              <Text style={[styles.remove, { color: theme.danger }]}>{t('ui.removeCylinder')}</Text>
+              <Text style={[styles.remove, { color: theme.danger }]}>{t('common.removeCylinder')}</Text>
             </Pressable>
           )}
         </FormSection>
@@ -171,7 +171,7 @@ export function CylinderEditor({
           tintColor={theme.accent}
           fallback={<Text style={{ color: theme.accent }}>+</Text>}
         />
-        <Text style={[styles.addText, { color: theme.accent }]}>{t('ui.addCylinder')}</Text>
+        <Text style={[styles.addText, { color: theme.accent }]}>{t('common.addCylinder')}</Text>
       </Pressable>
     </View>
   );

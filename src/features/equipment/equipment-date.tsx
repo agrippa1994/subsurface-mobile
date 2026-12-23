@@ -27,7 +27,7 @@ export function EquipmentDate({
         )}
         {value ? (
           <DatePicker
-            title={optional ? t('ui.date') : label}
+            title={optional ? t('common.date') : label}
             selection={new Date(value + 'T12:00:00')}
             displayedComponents={['date']}
             modifiers={[datePickerStyle('compact')]}

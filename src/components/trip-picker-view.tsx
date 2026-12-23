@@ -44,10 +44,10 @@ export function TripPickerView({
     <Host style={{ flex: 1 }}>
       <List modifiers={[listStyle('insetGrouped')]}>
         <Section>
-          <Button label={t('ui.newTrip')} systemImage="plus" onPress={onNewTrip} />
+          <Button label={t('trips.action.new')} systemImage="plus" onPress={onNewTrip} />
           {canRemove ? (
             <Button
-              label={t('ui.removeFromTrip')}
+              label={t('trips.action.remove')}
               systemImage="minus.circle"
               role="destructive"
               onPress={onRemove}

@@ -67,7 +67,7 @@ rendered metric or imperial.
   after `loadFromXML` every id is different. Never store one across a load.
 - **`diveSite.uuid`** *is* persisted in the SSRF file and is stable.
 - An id the log does not have comes back as the envelope's `error`. The
-  bindings must resolve ids themselves (`require_dive` in `api.cpp`) and must
+  bindings must resolve ids themselves (`require_dive` in `args.cpp`) and must
   **not** call `divelog.dives.get_by_uniq_id()`: in a DEBUG build that function
   reports the id and then calls `exit(1)` (`core/divelist.cpp:757-765`), which
   terminates the app. Passing a stale id is normal - a screen open across a
@@ -81,15 +81,14 @@ rendered metric or imperial.
 | `replaceLogbook` | `{ source, path, preserveBytes }` | `{ dives, sites, trips }` |
 | `saveToXML` | `{ path }` | `{ path, dives }` |
 | `clear` | `{}` | `{}` |
-| `importSuunto` | `{ path }` or `{ base64 }` | `{ added, merged, failed, dives, sites }` |
 | `importFile` | `{ path }` or `{ base64 }` | `{ added, merged, failed, dives, sites }` |
 | `configure` | `{ xsltDir?, dataDir?, monthNames?, defaultCylinder? }` | `{ xsltDir, dataDir }` |
 | `defaultCylinder` | `{}` | `Cylinder` or `null` |
-| `listDives` | `{}` | `DiveSummary[]` |
+| `listDives` | `{ filter? }` | `DiveSummary[]` |
 | `getDive` | `{ id }` | `Dive` |
 | `getProfile` | `{ id, dcIndex?, gfLow?, gfHigh? }` | `PlotInfo` |
 | `getStatistics` | `{ filter? }` | `StatsSummary` |
-| `statsChart` | `{ config?, change?, filter?, units?, imperial?, plot? }` | `{ config, options, dives, chart? }` |
+| `statsChart` | `{ config?, change?, filter?, units?, plot? }` | `{ config, options, dives, chart? }` |
 | `nitroxPlan` | `{ depthMm, o2Permille, maxPo2Mbar?, salinity?, gfLow?, gfHigh? }` | `NitroxPlan` |
 | `surfaceGf` | `{ id?, ambientMbar?, stepSec?, horizonSec?, gfLow?, gfHigh? }` | `SurfaceGfSeries` |
 | `planDive` | `PlanInput` | `PlanResult` |
@@ -97,7 +96,7 @@ rendered metric or imperial.
 | `gasInfo` | `{ o2Permille, hePermille?, o2Narcotic?, salinity?, surfacePressureMbar?, bestMix? }` | `GasInfo` |
 | `plannerOptions` | none | `{ tanks }` |
 | `plannerSurface` | `{ altitudeMm }` or `{ surfacePressureMbar }` | `{ surfacePressureMbar, altitudeMm }` |
-| `exportDiveCSV` | `{ id, path, format, units?, unitPrefs?, gfLow?, gfHigh? }` | `{ path, format }` |
+| `exportDiveCSV` | `{ id, path, format, units?, gfLow?, gfHigh? }` | `{ path, format }` |
 | `listDiveSites` | `{}` | `DiveSite[]` |
 | `upsertDiveSite` | `DiveSiteInput` | `{ uuid }` |
 | `deleteDiveSite` | `{ uuid }` | `{ sites }` |
@@ -118,7 +117,6 @@ rendered metric or imperial.
 | `previewMerge` | `{ diveIds }` | `{ dive, surfaceIntervalSec, renumberedDives }` |
 | `mergeDives` | `{ diveIds }` | `{ id, dives, trips }` |
 | `makeFirstDiveComputer` | `{ id, dcIndex }` | `Dive` |
-| `getLastError` | `{}` | `string` |
 
 `ArrayBuffer` arguments cross as base64 (`base64` key); a `path` is used
 directly and avoids the copy.
@@ -143,19 +141,15 @@ directly and avoids the copy.
 - **`saveToXML`** writes `path.tmp` via `save_dives()` and `rename(2)`s it over
   the target, so an interrupted write can never truncate the logbook. The SSRF
   file is the source of truth; there is no database.
-- **`importSuunto`** probes the sqlite schema exactly as `core/file.cpp` does
-  (`SampleBlob` -> DM5, `ProfileBlob` -> DM4), parses into a scratch `divelog`
-  and merges with `add_imported_dives(..., merge_all_trips)`. `merged` is
-  `imported - added`. A buffer is staged to a temp file first, because the
-  importers read profile blobs through sqlite and sqlite needs a real file.
-  It is a narrower `importFile`, kept for callers that want the format pinned.
 - **`importFile`** takes any supported file and detects the format from the
   *contents*, not the name:
   - `{`-leading text: the JSON the Suunto app exports, through
     `core/import-suunto-json.cpp`. Its paired `.fit` file is not read (see
     CORE_MANIFEST.md, patch 0007), so on an Ocean nitrox dive the gas mix and
     the gradient factors are missing - and CNS/OTU with them.
-  - `SQLite format 3`: a Suunto DM4/DM5 database, as `importSuunto`.
+  - `SQLite format 3`: a Suunto DM4/DM5 database, told apart by its schema as
+    `core/file.cpp` does (`SampleBlob` -> DM5, `ProfileBlob` -> DM4). A buffer is
+    staged to a temp file first, because sqlite needs a real one.
   - a zip archive (`.sde`, `.dld`, `.zip`): every entry is parsed into the same
     import log by `cpp/bindings/zip-reader.cpp`. An entry that fails to parse is
     counted in `failed` rather than aborting the import.
@@ -213,11 +207,9 @@ directly and avoids the copy.
   (samples, `xml2detailscsv.xslt`), `"summary"` (dive information without the
   profile, `xml2summarycsv.xslt`) or `"profile"` (computed profile panel data,
   `save_profiledata()`). Those writers only export "the selected dives", so the
-  selection is set to exactly this dive first. `units` is the stylesheets'
-  `0` metric / `1` imperial (default metric); `unitPrefs`, a units object (see
-  "Units for core-written text" below), picks each column's unit on its own
-  through the patched stylesheets and wins over `units`; `"profile"` ignores both and writes
-  raw core units, and takes `gfLow`/`gfHigh` exactly as `getProfile` does. The
+  selection is set to exactly this dive first. `units` (see "Units for core-written
+  text" below) picks each column's unit on its own, through the patched stylesheets;
+  `"profile"` ignores it, writes raw core units, and takes `gfLow`/`gfHigh` exactly as `getProfile` does. The
   file is written in place, not atomically - it is an export, not the logbook.
 - **`nitroxPlan`** reads no logbook state. For one nitrox mix and one depth it
   returns `modMm` (at `maxPo2Mbar`, default 1400) and `contingencyModMm` (at
@@ -277,7 +269,7 @@ directly and avoids the copy.
   `init_decompression()` reads the dives before `when`, so a repetitive plan starts
   from the tissues they left, and `surfaceIntervalSec` goes negative on an overlap.
   Every setting is an argument: the call starts from `default_prefs`, applies
-  them, and restores `prefs` on the way out. `units` (or the older `imperial`)
+  them, and restores `prefs` on the way out. `units`
   picks the stop table, 3 m or 10 ft from the depth unit, and the units of the notes. With `dropStone`, the first segment's descent at
   `descrate` is carved out of its time, and a segment shorter than that descent is
   refused. `o2Permille` is taken as given, and 0 is the core's air. A first segment
@@ -305,19 +297,27 @@ directly and avoids the copy.
   would. It is replayed through `var1Changed()` and friends, then `change`, one user choice,
   is applied, so `validate()` is what constrains the choices. `config` in the reply is what
   to persist; it replays to itself. `options` is `getUIState()`: only what these choices
-  allow. `chart` is the data half of `StatsView::plot*()`: `family` (`bar`, `pie`, `box`,
-  `scatter`, or `empty` when nothing is left to draw), axes, and items with the ids of their
-  dives, in the units `units` (or the older `imperial`) asks for, which also pick the binners. `filter` is
+  allow. `chart` is the data half of `StatsView::plot*()`, one shape per `family`
+  (`src/types/stats-chart.ts`): `counts` (dives per bin), `values` (an operation per bin),
+  `segments` (bars split by a second variable), `pie`, `boxes`, `dots` (each dive over a
+  category), `scatter`, or `empty` when nothing is left to draw. Items carry the ids of their
+  dives, in the units `units` asks for, which also pick the binners. `filter` is
   `getStatistics`' and selects dives the same way; `excludePlanned` applies to both. The
   regression is `linear_regression()` and is null when upstream draws none, because the fit
   is not significant. See `cpp/bindings/stats-chart.cpp`.
+- **`filter`** of `listDives`, `getStatistics` and `statsChart` is one and the same
+  (`cpp/bindings/dive-filter.cpp`, `StatsFilter` in `src/types/statistics.ts`), so a list
+  and the statistics for a filter count the same dives. Its fields combine. `tag` and
+  `buddy` are looked for anywhere in the name whatever their case, in Latin, Greek and
+  Cyrillic script. A filter leaves out dives flagged invalid unless it has
+  `includeInvalid`; `listDives` without a filter lists them all.
 - **`getStatistics`** marks the dives matching `filter` as `selected` (that is
   the input the core's statistics code takes) and then calls
   `calculate_stats_summary(true)` and `calculate_stats_selected()`. The
   selection is left in place afterwards; the only other reader is
   `exportDiveCSV`, which sets it itself.
   Three fields on the reply are computed by the bindings rather than by the
-  core, over that same selection (see `extra_statistics()` in `api.cpp`), because
+  core, over that same selection (see `extra_statistics()` in `logbook-stats.cpp`), because
   the core has no equivalent and aggregating them in TypeScript would put half
   the statistics on the other side of the boundary:
   - `timeline`: `{ year, month, dives, totalTimeSec, maxDepthMm }` per calendar
@@ -336,7 +336,7 @@ directly and avoids the copy.
   after "now less that many calendar months", now being the wall clock dives are
   logged in (`time(nullptr) + gettimezoneoffset()`, or `nowWhen` for a test), the
   day clamped to the shorter month as `QDateTime::addMonths` does
-  (`months_before()` in `api.cpp`). `periodStartWhen` on the reply is that start,
+  (`months_before()` in `dive-filter.cpp`). `periodStartWhen` on the reply is that start,
   0 without a period. It combines with every other filter field.
 - **`addDive`** is upstream's `Command::AddDive` without the undo stack and with
   autogrouping off, on a dive built like `dive_table::default_dive()`: a dive
@@ -457,9 +457,8 @@ until `dcDownloadAccept`, and then it still has to be saved.
 | Method | Args | Result |
 | --- | --- | --- |
 | `dcListComputers` | | `[{ vendor, products: [string] }]`: what has BLE, sorted |
-| `dcDetect` | `{ name }` | `{ vendor, product }` or `null`, from a Bluetooth name |
 | `dcDownloadStart` | `{ vendor, product, address, btName?, force?, syncTime? }` | `{}`. Fails if one is running, or the product has no BLE |
-| `dcDownloadStatus` | | `DownloadStatus`, see `src/SsrfCore.types.ts` |
+| `dcDownloadStatus` | | `DownloadStatus`, see `src/types/download.ts` |
 | `dcDownloadCancel` | | `{}`. Takes effect within 50 ms of the stream's next wait |
 | `dcDownloadAccept` | `{ indices: [int] }` | as `importFile`: merges those, drops the others, ends the session |
 | `dcDownloadDiscard` | | `{}` |
@@ -476,12 +475,13 @@ what the screen does once a download has ended.
 A download that failed or was cancelled can still hold the dives that came through.
 
 The host's `repl` also takes `sim.configure`, `sim.status` and `sim.selectService`, for the
-simulated dive computer in `tests/fake-dive-computer.cpp`.
+simulated dive computer in `tests/fake-dive-computer.cpp`, and `host.*`, for what the tests
+look at behind the API (`host_call()` in `tests/main.cpp`).
 
 ## JSON key mapping
 
 Key names are lowerCamelCase versions of the core field names, with the unit as
-a suffix. TypeScript declarations in `src/SsrfCore.types.ts` are the normative
+a suffix. TypeScript declarations in `src/types/` are the normative
 list; the mapping to the C++ structs is:
 
 | JSON | C++ | Header |
@@ -510,7 +510,7 @@ preserved as two flat arrays of `nr * nrCylinders` millibar values:
 "pressures": { "sensor": [ ... ], "interpolated": [ ... ] }
 ```
 
-`plotPressureAt(pi, sampleIndex, cylinder)` in `src/SsrfCore.types.ts` (also
+`plotPressureAt(pi, sampleIndex, cylinder)` in `src/types/profile.ts` (also
 re-exported from `src/index.ts`) does the indexing and the sensor ->
 interpolated fallback. It lives in the types file because it is pure arithmetic
 over a reply: the Node test suite imports it without loading the native module.
@@ -594,8 +594,7 @@ quantity, the app's `Units` (src/models/units.ts):
 
 It sets `prefs.units` for that call only (`units_from_json`, marshal.cpp), and
 `prefs.unit_system` to METRIC, IMPERIAL or PERSONALIZE as desktop derives it. A
-quantity left out keeps the preset (`imperial`, else metric); any other value is an
-error. The older `imperial: true` remains and means every unit imperial.
+quantity left out is metric; any other value is an error.
 
 ## Month names
 

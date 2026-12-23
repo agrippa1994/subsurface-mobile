@@ -1,6 +1,5 @@
 // AI-generated (Claude)
-// The batch behind every multi-dive edit: all or nothing in the log, and no
-// success reported before the file is written. The native module is mocked.
+// The batch behind every multi-dive edit: all or nothing in the log, and written. The native module is mocked.
 
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -34,7 +33,7 @@ const a = '12345678-1234-4123-a123-123456789aaa';
 const dive = (id: number, tags: string[] = []) => ({ id, when: 1000 + id, tags });
 const reviewOf = (dives: typeof native.dives) => ({
   stamp: persist.logbookStamp(),
-  dives: dives.map((d) => ({ id: d.id, when: d.when, gear: [] })),
+  dives: dives.map((d) => ({ id: d.id, when: d.when, gear: [], computers: '' })),
 });
 
 beforeEach(async () => {
@@ -48,8 +47,7 @@ beforeEach(async () => {
 
 it('changes every reviewed dive and writes before it resolves', async () => {
   const done = await assignReviewed(client, reviewOf(native.dives), [a]);
-  expect(done.saved).toBe(true);
-  expect(done.result.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
+  expect(done.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
   expect(core.updateDives).toHaveBeenCalledOnce();
   expect(saveToXML).toHaveBeenCalledOnce();
   expect(native.dives.every((d) => d.tags.includes('gear:' + a))).toBe(true);
@@ -62,15 +60,17 @@ it('reports nothing changed, and saves nothing, when a dive is refused', async (
   expect(saveToXML).not.toHaveBeenCalled();
 });
 
-it('names the changed dives when the disk write fails, and a retry saves them', async () => {
+it('keeps the change when the disk write fails, for the next save to write', async () => {
   saveToXML.mockImplementationOnce(() => {
     throw new Error('disk full');
   });
-  const commit = await assignReviewed(client, reviewOf(native.dives), [a]);
-  expect(commit).toMatchObject({ saved: false, error: new Error('disk full') });
-  expect(commit.result.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
-  // Nothing left to change; the retry still finishes the save.
-  expect(await commitDiveChanges(client, [])).toEqual({ result: [], saved: true });
+  const dives = await assignReviewed(client, reviewOf(native.dives), [a]);
+  expect(dives.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
+  expect(persist.hasPendingChanges()).toBe(true);
+  // Nothing left to change, so nothing is changed again.
+  expect(await commitDiveChanges(client, [])).toEqual([]);
+  expect(core.updateDives).toHaveBeenCalledOnce();
+  await persist.flush();
   expect(saveToXML).toHaveBeenCalledTimes(2);
 });
 
@@ -79,7 +79,7 @@ it('refuses a review made in another logbook or of dives that changed since', as
   native.dives[1].tags = ['gear:' + a];
   await expect(assignReviewed(client, review, [a])).rejects.toThrow(/changed/);
   persist.setPersistTarget('/other.ssrf');
-  await expect(assignReviewed(client, reviewOf([]), [a])).resolves.toMatchObject({ result: [] });
+  await expect(assignReviewed(client, reviewOf([]), [a])).resolves.toEqual([]);
   await expect(assignReviewed(client, review, [a])).rejects.toThrow(/changed/);
   expect(core.updateDives).not.toHaveBeenCalled();
 });
@@ -87,5 +87,5 @@ it('refuses a review made in another logbook or of dives that changed since', as
 it('accepts a review across a harmless refetch', async () => {
   const review = reviewOf(native.dives);
   native.dives = native.dives.map((d) => ({ ...d, notes: 'edited' }));
-  await expect(assignReviewed(client, review, [a])).resolves.toMatchObject({ result: [{ id: 1 }, { id: 2 }, { id: 3 }] });
+  await expect(assignReviewed(client, review, [a])).resolves.toMatchObject([{ id: 1 }, { id: 2 }, { id: 3 }]);
 });

@@ -32,7 +32,6 @@ export default {
   removeTitle: 'Remove dives from Apple Health?',
   removeMessage:
     'Every workout Subsurface wrote is removed from Apple Health, with its samples, and syncing is switched off. Your logbook is not changed.',
-  remove: 'Remove',
   removedTitle: 'Removed',
   removedMessage_one: '{{count}} dive was removed from Apple Health.',
   removedMessage_other: '{{count}} dives were removed from Apple Health.',

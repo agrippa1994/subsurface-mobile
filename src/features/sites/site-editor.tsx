@@ -24,10 +24,9 @@ import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
 import { operationSucceeded } from '@/lib/haptics';
 import { rememberScreenOfLastChange } from '@/lib/logbook-history';
-import { flush } from '@/lib/logbook-persist';
 import { useTheme } from '@/hooks/use-theme';
 import type { DiveSite } from '@/models';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import {
   buildSiteInput,
   EMPTY_SITE_DRAFT,
@@ -82,8 +81,6 @@ export function SiteEditor({ uuid }: { uuid: number }) {
       const input = buildSiteInput(value, original);
       if (!isEmptySiteInput(input)) {
         await saveSite.mutateAsync(input);
-        // The editor is about to close, so the debounce window has to end here.
-        await flush();
       }
       router.back();
     },
@@ -123,7 +120,6 @@ export function SiteEditor({ uuid }: { uuid: number }) {
     }
     void (async () => {
       await deleteSite.mutateAsync(original.uuid);
-      await flush();
       operationSucceeded();
       // Undoing this comes back to the site's own screen, which this closes.
       rememberScreenOfLastChange(`/sites/${original.uuid}`);
@@ -136,15 +132,14 @@ export function SiteEditor({ uuid }: { uuid: number }) {
     return (
       <StatusView
         kind="error"
-        title={t('ui.diveSiteNotFound')}
-        description={t('ui.theLogbookWasReloadedAndThis')}
+        title={t('siteEditor.notFound')}
+        description={t('siteEditor.gone')}
         systemImage="mappin.slash"
       />
     );
   }
 
-  // Whatever the save or the delete threw. Both write the same file, so one
-  // line above the form covers both.
+  // Why the save or the delete was refused: one line above the form covers both.
   const failure = saveSite.error ?? deleteSite.error;
 
   return (
@@ -160,7 +155,7 @@ export function SiteEditor({ uuid }: { uuid: number }) {
             {/* A native bar button item, so Save gets the system confirmation
                 style (prominent liquid glass on iOS 26). */}
             <HeaderAction
-              label={t('ui.save')}
+              label={t('common.save')}
               done
               disabled={isSubmitting}
               onPress={() => void form.handleSubmit()}
@@ -171,15 +166,15 @@ export function SiteEditor({ uuid }: { uuid: number }) {
 
       {failure ? (
         <Text style={[styles.error, { color: theme.danger }]}>
-          {formatErrorLine(describeError(failure))}
+          {errorText(failure)}
         </Text>
       ) : null}
 
-      <FormSection title={t('ui.site')}>
+      <FormSection title={t('common.site')}>
         <form.Field name="name">
           {(field) => (
             <FormField
-              label={t('ui.name')}
+              label={t('common.name')}
               value={field.state.value}
               onChangeText={field.handleChange}
               onBlur={field.handleBlur}
@@ -192,18 +187,18 @@ export function SiteEditor({ uuid }: { uuid: number }) {
         <form.Field name="description">
           {(field) => (
             <FormField
-              label={t('ui.description')}
+              label={t('siteEditor.description')}
               value={field.state.value}
               onChangeText={field.handleChange}
               onBlur={field.handleBlur}
-              placeholder={t('ui.wall5MinutesByBoat')}
+              placeholder={t('siteEditor.descriptionPlaceholder')}
             />
           )}
         </form.Field>
         <form.Field name="notes">
           {(field) => (
             <FormField
-              label={t('ui.notes')}
+              label={t('common.notes')}
               value={field.state.value}
               onChangeText={field.handleChange}
               onBlur={field.handleBlur}
@@ -214,7 +209,7 @@ export function SiteEditor({ uuid }: { uuid: number }) {
       </FormSection>
 
       <FormSection
-        title={t('ui.position')}
+        title={t('siteEditor.position')}
         footer={
           MAPS_AVAILABLE
             ? t('siteEditor.positionMap')
@@ -230,7 +225,7 @@ export function SiteEditor({ uuid }: { uuid: number }) {
           }}>
           {(field) => (
             <FormField
-              label={t('ui.coordinates')}
+              label={t('siteEditor.coordinates')}
               value={field.state.value}
               onChangeText={onCoordinateText}
               onBlur={field.handleBlur}
@@ -253,11 +248,11 @@ export function SiteEditor({ uuid }: { uuid: number }) {
                 lonUdeg={lonUdeg}
                 editable
                 onPick={onPick}
-                title={name || t('ui.diveSite')}
+                title={name || t('common.diveSite')}
               />
               {latUdeg !== null ? (
                 <FormButtonRow
-                  label={t('ui.clearPosition')}
+                  label={t('siteEditor.clearPosition')}
                   onPress={() => {
                     form.setFieldValue('latUdeg', null);
                     form.setFieldValue('lonUdeg', null);
@@ -276,7 +271,7 @@ export function SiteEditor({ uuid }: { uuid: number }) {
 
       {!isNew ? (
         <FormSection>
-          <FormButtonRow label={t('ui.deleteSite')} onPress={onDelete} destructive />
+          <FormButtonRow label={t('siteEditor.deleteSite')} onPress={onDelete} destructive />
         </FormSection>
       ) : null}
 
@@ -304,7 +299,7 @@ function DuplicateWarning({
     return null;
   }
   return (
-    <FormSection title={t('ui.possibleDuplicate')}>
+    <FormSection title={t('siteEditor.possibleDuplicate')}>
       {duplicates.length > 0 ? (
         <Text style={{ color: theme.text }}>
           {t('siteEditor.duplicates', { count: duplicates.length })}

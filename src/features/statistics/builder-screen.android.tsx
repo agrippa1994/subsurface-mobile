@@ -11,7 +11,7 @@ import {
   type VariableField,
 } from './use-builder';
 import { t } from '@/i18n';
-import { variableLabel } from '@/models/stats-chart';
+import { variableLabel } from '@/models/stats-chart-words';
 
 function VariableRow({ field }: { field: VariableField }) {
   return (
@@ -50,9 +50,9 @@ export function BuilderScreen() {
   const router = useRouter();
   return (
     <>
-      <HeaderAction label={t('ui.done')} done onPress={() => router.back()} />
+      <HeaderAction label={t('common.done')} done onPress={() => router.back()} />
       <M3Screen>
-        <M3Section title={t('ui.whatToShow')} footer={builder.description}>
+        <M3Section title={t('builder.whatToShow')} footer={builder.description}>
           {builder.first ? <VariableRow field={builder.first} /> : null}
           {builder.fields.map((field) => (
             <ChoiceRow key={field.key} field={field} />
@@ -63,8 +63,8 @@ export function BuilderScreen() {
           ))}
         </M3Section>
         <M3Section
-          title={t('ui.howToShowIt')}
-          footer={t('ui.theChartCountsTheDivesThe')}>
+          title={t('builder.howToShow')}
+          footer={t('builder.footer')}>
           {builder.display.map((field) => (
             <ChoiceRow key={field.key} field={field} />
           ))}

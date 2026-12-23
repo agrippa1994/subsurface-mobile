@@ -10,6 +10,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CylinderUse, SsrfCoreError } from '../src/models';
 import type { PlanInput, PlanResult, PlanSegmentInput } from '../src/models';
+import { IMPERIAL_UNITS, METRIC_UNITS } from '../src/models/units';
 import { SsrfHost } from './harness/ssrf-host';
 
 let host: SsrfHost;
@@ -37,7 +38,7 @@ function prefs(imperial = false): Partial<PlanInput> {
   const rate30 = Math.trunc((30 * 304.8) / 60);
   const rate10 = Math.trunc((10 * 304.8) / 60);
   return {
-    imperial,
+    units: imperial ? IMPERIAL_UNITS : METRIC_UNITS,
     ascrate50: rate30,
     ascrate75: rate30,
     ascratestops: rate30,
@@ -307,7 +308,7 @@ describe('planDive around the core', () => {
   it('leaves the preferences as it found them', async () => {
     await host.nitroxPlan({ depthMm: 30000, o2Permille: 320 });
     const before = await host.nitroxPlan({ depthMm: 30000, o2Permille: 320 });
-    await host.planDive(simple({ imperial: true, decoMode: 2, gfLow: 10, gfHigh: 20 }));
+    await host.planDive(simple({ units: IMPERIAL_UNITS, decoMode: 2, gfLow: 10, gfHigh: 20 }));
     const after = await host.nitroxPlan({ depthMm: 30000, o2Permille: 320 });
     expect(after).toEqual(before);
   });
@@ -426,7 +427,7 @@ describe('planDive around the core', () => {
 
   it('prints the notes in the units asked for', async () => {
     const metric = await host.planDive(simple());
-    const imperial = await host.planDive(simple({ imperial: true }));
+    const imperial = await host.planDive(simple({ units: IMPERIAL_UNITS }));
     expect(metric.notes).toMatch(/\d\s*m\b/);
     expect(imperial.notes).toMatch(/\d\s*ft\b/);
     expect(imperial.notes).toContain('psi');

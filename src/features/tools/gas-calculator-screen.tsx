@@ -20,9 +20,9 @@ export function GasCalculatorScreen() {
   return (
     <Host style={{ flex: 1 }} useViewportSizeMeasurement>
       <Form>
-        <Section title={t('ui.gas')} footer={<Text>{calculatorDisclaimer()}</Text>}>
+        <Section title={t('toolsScreen.gas')} footer={<Text>{calculatorDisclaimer()}</Text>}>
           <Picker
-            label={t('ui.mix')}
+            label={t('toolsScreen.mix')}
             selection={isPreset ? screen.mix : 'Custom'}
             onSelectionChange={(value: string) => screen.setPreset(value)}
             modifiers={[pickerStyle('menu')]}
@@ -49,7 +49,7 @@ export function GasCalculatorScreen() {
             onValueChange={screen.setHe}
           />
           <Picker
-            label={t('ui.water')}
+            label={t('common.water')}
             selection={input.water}
             onSelectionChange={(value: string) => screen.setWater(value as Water)}
             modifiers={[pickerStyle('segmented')]}
@@ -60,21 +60,21 @@ export function GasCalculatorScreen() {
               </Text>
             ))}
           </Picker>
-          <Toggle label={t('ui.oxygenIsNarcotic')} isOn={screen.o2Narcotic} onIsOnChange={screen.setO2Narcotic} />
+          <Toggle label={t('plannerSettings.label.o2Narcotic')} isOn={screen.o2Narcotic} onIsOnChange={screen.setO2Narcotic} />
           {screen.hypoxic ? (
             <Text modifiers={[foregroundStyle(theme.danger)]}>{screen.hypoxic}</Text>
           ) : null}
         </Section>
 
         {screen.error ? (
-          <Section title={t('ui.result')}>
+          <Section title={t('toolsScreen.result')}>
             <Text>{screen.error}</Text>
           </Section>
         ) : (
           <Section
             title={`pO₂ · MOD · ${screen.narcoticLabel}`}
             footer={
-              <Text>{t('ui.modRoundedDownEndOrEad')}</Text>
+              <Text>{t('gasCalculator.footer')}</Text>
             }
           >
             {screen.rows.map((row) => (
@@ -98,7 +98,7 @@ export function GasCalculatorScreen() {
         )}
 
         <Section
-          title={t('ui.bestMix')}
+          title={t('toolsScreen.bestMix')}
           footer={
             <Text>{t('toolsScreen.bestMixFooter', { po2: screen.bottomPo2Text })}</Text>
           }
@@ -110,7 +110,7 @@ export function GasCalculatorScreen() {
             onValueChange={screen.setBestDepth}
           />
           {screen.bestMix ? (
-            <LabeledContent label={t('ui.bestMix')}>
+            <LabeledContent label={t('toolsScreen.bestMix')}>
               <Text>{screen.bestMix}</Text>
             </LabeledContent>
           ) : null}

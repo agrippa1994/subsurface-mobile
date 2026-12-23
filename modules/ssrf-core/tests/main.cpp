@@ -9,10 +9,13 @@
 //   ssrf-smoke repl                line protocol on stdin, one JSON reply per line
 
 #include "../cpp/bindings/api.h"
+#include "../cpp/bindings/download.h"
 #include "../cpp/bindings/methods.h"
 #include "fake-dive-computer.h"
 #include "selection.h"
 #include "core/dive.h"
+#include "core/divelist.h"
+#include "core/divelog.h"
 
 #include <nlohmann/json.hpp>
 
@@ -145,6 +148,36 @@ int run_api(const char *path)
 	return failures ? 1 : 0;
 }
 
+// What the tests ask of the build that the app has no use for.
+std::string host_call(const std::string &method, const json &args)
+{
+	json result;
+	if (method == "host.selection") {
+		const auto selected = getDiveSelection();
+		result = { { "count", amount_selected }, { "id", selected.empty() ? -1 : selected.front()->id } };
+	} else if (method == "host.methods") {
+		result = json::object();
+		for (const ssrf::method &m : ssrf::methods())
+			result[m.name] = ssrf::effect_name(m.acts);
+	} else if (method == "host.detect") {
+		// The dive computer behind a Bluetooth name, which a scan looks up by itself.
+		result = ssrf::dc_detect(args);
+	} else if (method == "host.desktopCsv") {
+		// The CSV of one dive as upstream writes it, in one unit system for all.
+		for (auto &d : divelog.dives)
+			d->selected = d->id == args.at("id").get<int>();
+		const std::string path = args.at("path");
+		const std::string stylesheet = args.at("stylesheet");
+		const auto [error, message] = export_dives_xslt(path.c_str(), true, args.at("units").get<int>(),
+								stylesheet.c_str(), false);
+		if (error)
+			return json{ { "ok", false }, { "error", message } }.dump();
+	} else {
+		return json{ { "ok", false }, { "error", "unknown method " + method } }.dump();
+	}
+	return json{ { "ok", true }, { "result", result } }.dump();
+}
+
 // Long-lived driver for the vitest harness (task 06). The divelog lives in the
 // process, so tests that load a file and then query it must share one process;
 // spawning a binary per call would also cost more than the tests themselves.
@@ -161,21 +194,10 @@ int run_repl()
 		size_t tab = line.find('\t');
 		std::string method = line.substr(0, tab);
 		std::string args = tab == std::string::npos ? "{}" : line.substr(tab + 1);
-		if (method == "host.selection") {
-			const auto selected = getDiveSelection();
-			json state = {{"count", amount_selected}, {"id", selected.empty() ? -1 : selected.front()->id}};
-			std::cout << json({{"ok", true}, {"result", state}}).dump() << std::endl;
-			continue;
-		}
-		if (method == "host.methods") {
-			json table = json::object();
-			for (const ssrf::method &m : ssrf::methods())
-				table[m.name] = ssrf::effect_name(m.acts);
-			std::cout << json({{"ok", true}, {"result", table}}).dump() << std::endl;
-			continue;
-		}
-		// sim.* drives the simulated dive computer; everything else is the API.
-		std::string reply = method.rfind("sim.", 0) == 0 ? fake_dive_computer_call(method, args) : ssrf::call(method.c_str(), args);
+		// sim.* drives the simulated dive computer, host.* looks behind the API.
+		std::string reply = method.rfind("sim.", 0) == 0 ? fake_dive_computer_call(method, args) :
+				    method.rfind("host.", 0) == 0 ? host_call(method, json::parse(args)) :
+								    ssrf::call(method, args);
 		// A reply must stay one line; the envelope is compact JSON already,
 		// but a core error string could in principle carry a raw newline.
 		for (char &c : reply) {

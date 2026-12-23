@@ -10,4 +10,11 @@ export default {
   notesPlaceholder: 'Operator, boat, who came along',
   readFailed: 'The trips could not be read',
   searchPlaceholder: 'Location or date',
+  addNotes: 'Add Notes',
+  addLocation: 'Add a Location',
+  summary: 'Summary',
+  ungroupFooter: 'The trip goes away. Its dives stay in your logbook.',
+  ungroup: 'Ungroup Trip',
+  opening: 'Opening trip',
+  reading: 'Reading trips',
 };

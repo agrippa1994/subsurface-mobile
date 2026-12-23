@@ -13,7 +13,7 @@ import { TripPickerView } from '@/components/trip-picker-view';
 import { useTripActions } from '@/features/dives/use-trip-actions';
 import type { DiveStackPath } from '@/features/dives/detail/stack-path';
 import { useTheme } from '@/hooks/use-theme';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import { nearestTrips, parseDiveIds, searchTrips, tripPickerTitle } from '@/models/trips';
 import { useDives, useTrips } from '@/queries/logbook';
 import { t } from '@/i18n';
@@ -43,20 +43,20 @@ export function TripPickScreen({ stackPath }: { stackPath: DiveStackPath }) {
       <StatusView
         kind="error"
         title={t('tripScreen.readFailed')}
-        description={formatErrorLine(describeError(failure))}
+        description={errorText(failure)}
         systemImage="exclamationmark.triangle"
       />
     );
   }
   if (divesQuery.isPending || tripsQuery.isPending) {
-    return <StatusView kind="loading" title={t('ui.readingTrips')} />;
+    return <StatusView kind="loading" title={t('tripScreen.reading')} />;
   }
 
   return (
     // An opaque ground: on the sheet's glass the list behind blurs through the rows.
     <View style={{ flex: 1, backgroundColor: theme.background }}>
       <Stack.Screen options={{ title: tripPickerTitle(dives) }} />
-      <HeaderAction label={t('ui.cancel')} icon="xmark" onPress={() => router.back()} />
+      <HeaderAction label={t('common.cancel')} icon="xmark" onPress={() => router.back()} />
       <Stack.SearchBar
         placeholder={t('tripScreen.searchPlaceholder')}
         autoCapitalize="none"

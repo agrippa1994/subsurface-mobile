@@ -63,17 +63,17 @@ export function SsiBrowserHeader(props: SsiBrowserHeaderProps) {
     ...(props.onMySites
       ? [
           section(t('ssiBrowser.show'), [
-            action(t('ui.myDiveSites'), () => props.onMySites?.()),
+            action(t('sitesScreen.mySites'), () => props.onMySites?.()),
             action(t('sitesScreen.ssiSites'), () => {}, true),
           ]),
         ]
       : []),
     ...(props.view === 'list'
       ? [
-          section(t('ui.sortBy'), [
-            action(t('ui.name'), () => props.onSortChange('name'), props.sort === 'name'),
-            action(t('ui.nearest'), () => props.onSortChange('nearest'), props.sort === 'nearest'),
-            action(t('ui.recentlyUsed'), () => props.onSortChange('recent'), props.sort === 'recent'),
+          section(t('ssiBrowser.sortBy'), [
+            action(t('common.name'), () => props.onSortChange('name'), props.sort === 'name'),
+            action(t('ssiBrowser.nearest'), () => props.onSortChange('nearest'), props.sort === 'nearest'),
+            action(t('ssiBrowser.recentlyUsed'), () => props.onSortChange('recent'), props.sort === 'recent'),
           ]),
         ]
       : []),
@@ -88,7 +88,7 @@ export function SsiBrowserHeader(props: SsiBrowserHeaderProps) {
     });
   right.push({
     type: 'button',
-    label: props.view === 'map' ? t('ui.goToMyLocation') : t('ssiBrowser.sortNearest'),
+    label: props.view === 'map' ? t('sitesScreen.myLocation') : t('ssiBrowser.sortNearest'),
     icon: { type: 'sfSymbol', name: props.locating ? 'location.fill' : 'location' },
     onPress: props.onLocate,
   });
@@ -108,7 +108,7 @@ export function SsiBrowserHeader(props: SsiBrowserHeaderProps) {
       onPress: () => props.onBack?.(),
     });
   if (props.onClose)
-    left.push({ type: 'button', label: t('ui.cancel'), onPress: () => props.onClose?.() });
+    left.push({ type: 'button', label: t('common.cancel'), onPress: () => props.onClose?.() });
   const fallbackButton = (label: string, onPress: () => void) => (
     <Pressable
       key={label}
@@ -149,7 +149,7 @@ export function SsiBrowserHeader(props: SsiBrowserHeaderProps) {
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               {props.mapsAvailable && props.view === 'map' ? (
                 <HeaderIconButton
-                  label={t('ui.goToMyLocation')}
+                  label={t('sitesScreen.myLocation')}
                   icon={props.locating ? 'location.fill' : 'location'}
                   onPress={props.onLocate}
                 />
@@ -161,19 +161,19 @@ export function SsiBrowserHeader(props: SsiBrowserHeaderProps) {
                   onPress={() => props.onViewChange(props.view === 'map' ? 'list' : 'map')}
                 />
               ) : null}
-              {fallbackButton(t('ui.options'), () =>
+              {fallbackButton(t('common.options'), () =>
                 Alert.alert(t('sitesScreen.options'), undefined, [
                   {
-                    text: t('ui.sortBy'),
+                    text: t('ssiBrowser.sortBy'),
                     onPress: () =>
-                      Alert.alert(t('ui.sortBy'), undefined, [
-                        { text: t('ui.name'), onPress: () => props.onSortChange('name') },
-                        { text: t('ui.nearest'), onPress: () => props.onSortChange('nearest') },
-                        { text: t('ui.recentlyUsed'), onPress: () => props.onSortChange('recent') },
+                      Alert.alert(t('ssiBrowser.sortBy'), undefined, [
+                        { text: t('common.name'), onPress: () => props.onSortChange('name') },
+                        { text: t('ssiBrowser.nearest'), onPress: () => props.onSortChange('nearest') },
+                        { text: t('ssiBrowser.recentlyUsed'), onPress: () => props.onSortChange('recent') },
                       ]),
                   },
-                  ...(props.onMySites ? [{ text: t('ui.myDiveSites'), onPress: props.onMySites }] : []),
-                  { text: t('ui.cancel'), style: 'cancel' as const },
+                  ...(props.onMySites ? [{ text: t('sitesScreen.mySites'), onPress: props.onMySites }] : []),
+                  { text: t('common.cancel'), style: 'cancel' as const },
                 ]),
               )}
             </View>

@@ -180,14 +180,3 @@ export function planNoteWarnings(html: string): string[] {
   }
   return out;
 }
-
-/** The notes as plain text: what an accessibility label or a copy can carry. */
-export function planNotesText(blocks: readonly NoteBlock[]): string {
-  return blocks
-    .map((block) =>
-      block.kind === 'line'
-        ? block.spans.map((span) => span.text).join('')
-        : [block.header, ...block.rows].map((cells) => cells.join(' ').trim()).join('\n'),
-    )
-    .join('\n');
-}

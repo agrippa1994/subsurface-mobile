@@ -75,10 +75,13 @@ it('keeps a custom legacy path and commits sibling files including attachment re
   const empty = repository({}).read;
   const local = '/local/logbook.ssrf';
   const book = manifest(files['manifest.json']);
-  const pairs = await additionalFiles(empty, 'old', 'book/legacy.xml', local, book);
-  expect(pairs).toContain('book/manifest.json');
-  expect(pairs).toContain('/local/' + picture);
-  expect(pairs.some((p) => p.endsWith('.zip'))).toBe(false);
+  const changes = await additionalFiles(empty, 'old', 'book/legacy.xml', local, book);
+  expect(changes).toContainEqual({
+    pathInRepo: 'book/manifest.json',
+    source: '/local/manifest.json',
+  });
+  expect(changes).toContainEqual({ pathInRepo: 'book/' + picture, source: '/local/' + picture });
+  expect(changes.some(({ pathInRepo }) => pathInRepo.endsWith('.zip'))).toBe(false);
 
   expect(readBook((await fetched(committed))!.uri)).toEqual(files);
   await expect(fetched(committed, 'book/other.xml')).rejects.toThrow();
@@ -90,7 +93,7 @@ it('keeps a custom legacy path and commits sibling files including attachment re
     local,
     without,
   );
-  expect(removal.slice(-2)).toEqual(['book/' + picture, '']);
+  expect(removal.at(-1)).toEqual({ pathInRepo: 'book/' + picture, source: null });
   // Nothing that was read on the way is left behind.
   expect(readdirSync(root.path)).not.toContain('scratch');
 });

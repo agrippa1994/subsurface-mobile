@@ -10,7 +10,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { DiveSummary, StatsSummary } from '../src/models';
+import type { DiveSummary, StatsFilter, StatsSummary } from '../src/models';
 import {
   depthHistogram,
   divesOverTime,
@@ -208,6 +208,42 @@ describe('filters recompute in the module', () => {
     const again = await host.getStatistics();
     expect(again.matched).toBe(18);
     expect(again.total.totalTimeSec).toBe(summary.total.totalTimeSec);
+  });
+});
+
+describe('the filter of the list and of the statistics', () => {
+  const search = new SsrfHost();
+  const named = { durationSec: 1800, maxDepthMm: 18000 };
+
+  beforeAll(async () => {
+    const day = 86400;
+    const start = 1_700_000_000;
+    await search.addDive({ when: start, ...named, buddy: 'JÜRGEN MÜLLER', tags: ['HÖHLE'] });
+    await search.addDive({ when: start + day, ...named, diveguide: 'Αλέξης', tags: ['Grotte'] });
+    const { id } = await search.addDive({ when: start + 2 * day, ...named, buddy: 'Юрий Ёлкин' });
+    await search.updateDive(id, { invalid: true });
+  });
+
+  afterAll(() => search.close());
+
+  it.each([
+    [{ buddy: 'jürgen' }, 1],
+    [{ tag: 'höhle' }, 1],
+    [{ tag: 'HÖHLE' }, 1],
+    [{ buddy: 'ΑΛΈΞΗΣ' }, 1],
+    [{ buddy: 'ёлкин' }, 0],
+    [{ buddy: 'ёлкин', includeInvalid: true }, 1],
+    [{ tag: 'hohle' }, 0],
+    [{ buddy: 'müller', tag: 'grotte' }, 0],
+    [{}, 2],
+    [{ includeInvalid: true }, 3],
+  ])('%o matches %i in both', async (filter: StatsFilter, count) => {
+    expect(await search.listDives(filter)).toHaveLength(count);
+    expect((await search.getStatistics(filter)).matched).toBe(count);
+  });
+
+  it('is not needed to list every dive', async () => {
+    expect(await search.listDives()).toHaveLength(3);
   });
 });
 

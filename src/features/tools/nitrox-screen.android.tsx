@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Nitrox calculator, Android variant, in Compose. The numbers are the core's - see
-// src/models/nitrox.ts and `nitroxPlan` in cpp/bindings/api.cpp.
+// src/models/nitrox.ts and `nitroxPlan` in cpp/bindings/nitrox.cpp.
 import { useMaterialColors } from '@expo/ui/jetpack-compose';
 
 import {
@@ -25,7 +25,7 @@ export function NitroxScreen() {
 
   return (
     <M3Screen>
-      <M3Section title={t('ui.dive')} footer={calculatorDisclaimer()}>
+      <M3Section title={t('common.dive')} footer={calculatorDisclaimer()}>
         <M3StepperRow
           label={screen.depthTitle}
           value={screen.depth}
@@ -34,10 +34,10 @@ export function NitroxScreen() {
           step={screen.depthRange.step}
           onChange={screen.setDepth}
         />
-        <M3SegmentedRow label={t('ui.water')} options={WATER_OPTIONS} value={input.water} onChange={screen.setWater} />
+        <M3SegmentedRow label={t('common.water')} options={WATER_OPTIONS} value={input.water} onChange={screen.setWater} />
       </M3Section>
 
-      <M3Section title={t('ui.gas')}>
+      <M3Section title={t('toolsScreen.gas')}>
         <M3StepperRow
           label={screen.mixTitle}
           value={input.o2Percent}
@@ -47,7 +47,7 @@ export function NitroxScreen() {
           onChange={screen.setO2Percent}
         />
         <M3SegmentedRow
-          label={t('ui.maxPo2')}
+          label={t('nitrox.maxPo2')}
           options={PO2_OPTIONS}
           value={input.maxPo2Mbar}
           onChange={screen.setMaxPo2Mbar}
@@ -56,7 +56,7 @@ export function NitroxScreen() {
 
       {figures ? (
         <>
-          <M3Section title={t('ui.depthLimits')} footer={figures.limitsNote}>
+          <M3Section title={t('nitrox.depthLimits')} footer={figures.limitsNote}>
             {figures.limits.map((figure, index) => (
               <M3ValueRow inline key={index} {...figure} />
             ))}
@@ -75,7 +75,7 @@ export function NitroxScreen() {
           </M3Section>
         </>
       ) : (
-        <M3Section title={t('ui.result')}>
+        <M3Section title={t('toolsScreen.result')}>
           <M3Note>{screen.error}</M3Note>
         </M3Section>
       )}

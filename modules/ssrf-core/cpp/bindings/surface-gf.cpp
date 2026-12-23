@@ -26,7 +26,8 @@
 // uses for a surface interval between two dives.
 #include "surface-gf.h"
 
-#include "api-errors.h"
+#include "args.h"
+#include "gradient-factors.h"
 
 #include "core/deco.h"
 #include "core/dive.h"
@@ -73,20 +74,6 @@ constexpr double CLEAN_EXCESS_FRACTION = 0.02;
 // Same step the profile takes between two plotted points (profile.cpp).
 constexpr int PROFILE_STEP_SEC = 20;
 
-int int_arg(const json &args, const char *key, int fallback, int min, int max)
-{
-	auto it = args.find(key);
-	if (it == args.end() || it->is_null())
-		return fallback;
-	if (!it->is_number())
-		fail(std::string("argument '") + key + "' must be a number");
-	double value = it->get<double>();
-	if (!std::isfinite(value) || value < min || value > max)
-		fail(std::string("argument '") + key + "' must be between " + std::to_string(min) + " and " +
-		     std::to_string(max));
-	return static_cast<int>(std::lround(value));
-}
-
 // The dive with `id`, or without one the most recent dive that counts: valid
 // and not in the future of every other. "Most recent" by end time, which is
 // what starts the surface interval.
@@ -96,11 +83,7 @@ const struct dive &reference_dive(const json &args)
 	if (it != args.end() && !it->is_null()) {
 		if (!it->is_number_integer())
 			fail("argument 'id' must be an integer");
-		int id = it->get<int>();
-		for (const auto &d : divelog.dives)
-			if (d->id == id)
-				return *d;
-		fail("no dive with id " + std::to_string(id));
+		return require_dive(it->get<int>());
 	}
 	const struct dive *latest = nullptr;
 	for (const auto &d : divelog.dives) {
@@ -204,11 +187,12 @@ json round2(double value)
 
 json surface_gf(const json &args)
 {
+	apply_gradient_factors(args);
 	const struct dive &d = reference_dive(args);
 	int dive_surface_mbar = d.get_surface_pressure().mbar;
-	int ambient_mbar = int_arg(args, "ambientMbar", dive_surface_mbar, MIN_AMBIENT_MBAR, MAX_AMBIENT_MBAR);
-	int step = int_arg(args, "stepSec", DEFAULT_STEP_SEC, MIN_STEP_SEC, MAX_STEP_SEC);
-	int horizon = int_arg(args, "horizonSec", 0, 0, MAX_HORIZON_SEC);
+	int ambient_mbar = get_int(args, "ambientMbar", dive_surface_mbar, MIN_AMBIENT_MBAR, MAX_AMBIENT_MBAR);
+	int step = get_int(args, "stepSec", DEFAULT_STEP_SEC, MIN_STEP_SEC, MAX_STEP_SEC);
+	int horizon = get_int(args, "horizonSec", 0, 0, MAX_HORIZON_SEC);
 
 	struct deco_state ds;
 	int surface_interval = 0;

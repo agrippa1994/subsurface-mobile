@@ -29,7 +29,7 @@ import {
   summaryTiles,
   type StatTile,
 } from '@/models/statistics';
-import { chartHeadline } from '@/models/stats-chart';
+import { chartHeadline } from '@/models/stats-chart-words';
 import { useSettings, useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
 
@@ -56,14 +56,14 @@ export function StatisticsScreen() {
   );
 
   if (screen.loading) {
-    return <StatusView kind="loading" title={t('ui.openingLogbook')} />;
+    return <StatusView kind="loading" title={t('common.openingLogbook')} />;
   }
 
   if (screen.error || !summary) {
     return (
       <StatusView
         kind="error"
-        title={t('ui.statisticsAreUnavailable')}
+        title={t('statsScreen.unavailable')}
         description={screen.error ?? t('errors.unreadable')}
         systemImage="exclamationmark.triangle"
       />
@@ -74,8 +74,8 @@ export function StatisticsScreen() {
     return (
       <StatusView
         kind="empty"
-        title={t('ui.nothingToCountYet')}
-        description={t('ui.statisticsAppearOnceTheLogbookHolds')}
+        title={t('statsScreen.empty')}
+        description={t('statsScreen.emptyDetail')}
         systemImage="chart.bar"
       />
     );
@@ -107,18 +107,18 @@ export function StatisticsScreen() {
 
       <BarChart title={timeLabel} bars={overTime} />
       <BarChart
-        title={t('ui.divesByMaximumDepth')}
+        title={t('statsScreen.divesByDepth')}
         bars={depths}
         axisUnit={units.depth}
       />
-      <BarChart title={t('ui.divesByDuration')} bars={durations} axisUnit="min" />
+      <BarChart title={t('statsScreen.divesByDuration')} bars={durations} axisUnit="min" />
       <BarChart
         title={perYear ? t('statsScreen.sacPerYear') : t('statsScreen.sacPerMonth')}
         bars={sacs}
         axisUnit={sacAxisUnit(units)}
         integer={false}
-        hint={t('ui.tapABarForItsAverage')}
-        emptyText={t('ui.noDivesWithAKnownSac')}
+        hint={t('statsScreen.tapBar')}
+        emptyText={t('statsScreen.noSac')}
       />
     </ScrollView>
   );

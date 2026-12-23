@@ -6,10 +6,10 @@
 // is always of the inputs on screen: there is no moment for a stale one to be shown,
 // which is why this is not debounced. A plan takes milliseconds at the depths and
 // times the screen allows (docs/tasks/15-dive-planner.md has the measurements).
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 
-import type { DiveSummary, PlanInput, PlanResult, Units } from '@/models';
-import { describeError } from '@/models/errors';
+import { askPlan } from '@/lib/calculators';
+import type { DiveSummary, PlanInput, PlanResult } from '@/models';
 import {
   draftProblem,
   planFailure,
@@ -18,11 +18,14 @@ import {
   planTankFrom,
   type PlanDraft,
 } from '@/models/planner';
-import { DEFAULT_PLANNER_SETTINGS, type PlannerSettings } from '@/models/planner-settings';
 import { useDives } from '@/queries/logbook';
-import { useDefaultCylinder, useGradientFactors, useSettings, useUpdateSettings } from '@/queries/settings';
+import {
+  useDefaultCylinder,
+  useGradientFactors,
+  usePlannerSettings,
+  useUnits,
+} from '@/queries/settings';
 
-import { planDive } from '../../../modules/ssrf-core/src';
 import { resetPlanDraft, updatePlanDraft, usePlanDraft } from './planner-store';
 
 export type PlanOutcome =
@@ -37,9 +40,8 @@ export type PlanOutcome =
 const NO_DIVES: readonly DiveSummary[] = [];
 
 export function usePlanner() {
-  const settings = useSettings();
-  const units: Units = settings.units;
-  const planner: PlannerSettings = settings.planner;
+  const units = useUnits();
+  const { planner, setPlanner, restorePlanner } = usePlannerSettings();
   const gf = useGradientFactors();
   const dives = useDives().data ?? NO_DIVES;
   // The plan's cylinders start from the default cylinder in Settings, if any.
@@ -57,29 +59,17 @@ export function usePlanner() {
     if (problem !== null) {
       return { kind: 'problem', message: problem };
     }
-    try {
-      const result = planDive(input);
-      return planHasResult(result)
-        ? { kind: 'planned', result }
-        : { kind: 'failed', message: planFailure(result), result };
-    } catch (error) {
-      return { kind: 'error', message: describeError(error).message };
+    const { value: result, error } = askPlan(input);
+    if (error !== null) {
+      return { kind: 'error', message: error };
     }
+    return planHasResult(result)
+      ? { kind: 'planned', result }
+      : { kind: 'failed', message: planFailure(result), result };
     // The dives are not read here, but the core reads them: a dive added or removed
     // in the logbook changes the tissues this plan starts from.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, planner, units, input, dives]);
-
-  const update = useUpdateSettings();
-  const setPlanner = useCallback(
-    (patch: Partial<PlannerSettings>) =>
-      update.mutate({ planner: { ...planner, ...patch } }),
-    [update, planner],
-  );
-  const restorePlanner = useCallback(
-    () => update.mutate({ planner: DEFAULT_PLANNER_SETTINGS }),
-    [update],
-  );
 
   return {
     draft,

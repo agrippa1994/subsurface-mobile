@@ -5,7 +5,6 @@ const toolsScreen: typeof en = {
   oxygen: 'Sauerstoff',
   helium: 'Helium',
   bestMixFooter: 'Der höchste Sauerstoffanteil, den der Grund-pO₂ von {{po2}} erlaubt, und das Helium, das die END für das beste Gemisch verlangt. Beides steht in den Planer-Einstellungen.',
-  gasRowSpoken: 'pO2 {{po2}}, maximale Tiefe {{mod}}, {{label}} {{narcotic}}',
   roundedFoot: 'Auf den ganzen Fuß abgerundet. Das beste Gemisch ist das reichhaltigste, das der max. pO2 in der geplanten Tiefe erlaubt.',
   roundedMetre: 'Auf den ganzen Meter abgerundet. Das beste Gemisch ist das reichhaltigste, das der max. pO2 in der geplanten Tiefe erlaubt.',
   modAt: 'MOD bei {{po2}}',
@@ -14,7 +13,6 @@ const toolsScreen: typeof en = {
   ndlAt: 'Nullzeit auf {{depth}}',
   ndlFooter: 'Bühlmann ZHL-16C mit den Gradientenfaktoren {{gfLow}}/{{gfHigh}} aus den Einstellungen, für einen Rechtecktauchgang: auf die Tiefe abtauchen und dort bleiben. Eine Planungshilfe, kein Ersatz für einen Tauchcomputer.',
   unavailable: 'Die Berechnung ist nicht verfügbar.',
-  maxPo2Bar: 'Max. pO2 (bar)',
   filledTo: 'Gefüllt auf',
   surfacePressure: 'Oberflächendruck',
   warnings_one: 'Warnung',
@@ -28,11 +26,15 @@ const toolsScreen: typeof en = {
   setpoint: 'Setpoint',
   startDate: 'Startdatum',
   startTime: 'Startzeit',
-  day: 'Tag',
   stopOn: '{{depth}} mit {{gas}}',
   closedLoop: 'Abschnitte im geschlossenen Kreislauf werden nicht von den Flaschen abgezogen.',
   planProfile: 'Profil des Plans: {{runtime}}, {{depth}}',
   addToLogbook: 'Zum Logbuch hinzufügen',
+  bestMix: 'Bestes Gemisch',
+  gas: 'Gas',
+  mix: 'Gemisch',
+  result: 'Ergebnis',
+  planning: 'Planung',
 };
 
 export default toolsScreen;

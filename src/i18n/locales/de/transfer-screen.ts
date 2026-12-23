@@ -16,6 +16,8 @@ const transferScreen: typeof en = {
   exportSaved: 'Export gesichert',
   exportFailed: 'Export fehlgeschlagen',
   incoming: 'Diese Tauchgänge zu deinem Logbuch hinzufügen oder stattdessen die Datei öffnen? Öffnen ersetzt dein Logbuch und kann nicht widerrufen werden.',
+  restoreMessage:
+    'Sicherung wiederherstellen? Alle aktuellen Tauchgänge, Ausrüstungsgegenstände, Konfigurationen und Anhänge werden ersetzt. Dies kann in der App nicht rückgängig gemacht werden.',
 };
 
 export default transferScreen;

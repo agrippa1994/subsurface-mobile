@@ -17,15 +17,14 @@ import { ActionButton } from '@/components/action-button';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDiveDate } from '@/models/date-format';
 import { t } from '@/i18n';
+import { alertFailure } from '@/lib/alerts';
 import type { EquipmentBook } from '@/lib/logbook-file';
 import { logbookStamp, sameLogbook } from '@/lib/logbook-persist';
 import type { DiveSummary } from '@/models';
-import { gearIds } from '@/models/gear';
-import type { GearReview } from '@/lib/dive-changes';
+import { reviewDives, type GearReview } from '@/lib/dive-changes';
 import { useAssignGear } from '@/queries/logbook-mutations';
-import { getDive } from '../../../modules/ssrf-core/src';
 import { ItemChoices } from './configuration-form';
-import { Entry, Page, showError } from './ui';
+import { Entry, Page } from './ui';
 
 const title = (d: DiveSummary) => `#${d.number} · ${formatDiveDate(d.when)} ${d.siteName}`.trim();
 
@@ -33,7 +32,7 @@ type Review = GearReview & {
   /** The inventory the review was made against. */
   inventory: string;
   ids: string[];
-  rows: { id: number; title: string; computers: string }[];
+  titles: ReadonlyMap<number, string>;
 };
 
 export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSummary[] }) {
@@ -84,25 +83,13 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
       const byId = new Map(dives.map((d) => [d.id, d]));
       const chosen = [...selected].map((id) => byId.get(id)).filter((d) => d !== undefined);
       setReview({
-        stamp: logbookStamp(),
+        ...reviewDives(chosen),
         inventory: book.revision,
         ids,
-        dives: chosen.map((d) => ({ id: d.id, when: d.when, gear: gearIds(d.tags) })),
-        rows: chosen.map((d) => ({
-          id: d.id,
-          title: title(d),
-          // Device ids are only in the full dive; read them for the chosen few.
-          computers: getDive(d.id)
-            .dcs.map((dc) =>
-              [dc.model, dc.deviceId ? t('gear.assign.device', { id: dc.deviceId }) : '']
-                .filter(Boolean)
-                .join(' · '),
-            )
-            .join(', '),
-        })),
+        titles: new Map(chosen.map((d) => [d.id, title(d)])),
       });
     } catch (error) {
-      showError(error);
+      alertFailure(t('gear.saveFailed'), error);
     }
   };
 
@@ -114,11 +101,11 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
           <Text style={{ color: theme.text, fontSize: 16 }}>{names.join(', ')}</Text>
         </Section>
         <Section title={t('gear.assign.reviewTitle')} footer={t('gear.assign.reviewFooter')}>
-          {review.rows.map((row) => (
-            <View key={row.id} style={{ gap: 2 }}>
-              <Text style={{ color: theme.text, fontSize: 16 }}>{row.title}</Text>
-              {!!row.computers && (
-                <Text style={{ color: theme.textSecondary, fontSize: 14 }}>{row.computers}</Text>
+          {review.dives.map(({ id, computers }) => (
+            <View key={id} style={{ gap: 2 }}>
+              <Text style={{ color: theme.text, fontSize: 16 }}>{review.titles.get(id)}</Text>
+              {!!computers && (
+                <Text style={{ color: theme.textSecondary, fontSize: 14 }}>{computers}</Text>
               )}
             </View>
           ))}
@@ -135,7 +122,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
                     onSuccess: () => router.back(),
                     onError: (error) => {
                       setReview(null);
-                      showError(error);
+                      alertFailure(t('gear.saveFailed'), error);
                     },
                   },
                 );

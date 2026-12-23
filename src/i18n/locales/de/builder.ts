@@ -11,6 +11,9 @@ const builder: typeof en = {
   calculate: 'Berechnen',
   order: 'Reihenfolge',
   chart: 'Diagramm',
+  howToShow: 'Darstellung',
+  footer: 'Das Diagramm zählt die Tauchgänge, die der Filter auf dem Diagrammbildschirm auswählt.',
+  whatToShow: 'Was angezeigt wird',
 };
 
 export default builder;

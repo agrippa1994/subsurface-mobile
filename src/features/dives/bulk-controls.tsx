@@ -37,10 +37,10 @@ export function Row({
 
 export function fieldLabels(): Record<BulkField, string> {
   return {
-    buddy: t('ui.buddy'),
-    diveguide: t('ui.divemaster'),
-    suit: t('ui.suit'),
-    rating: t('ui.rating'),
+    buddy: t('dive.field.buddy'),
+    diveguide: t('dive.field.divemaster'),
+    suit: t('dive.field.suit'),
+    rating: t('dive.field.rating'),
     siteUuid: t('bulk.site'),
     addTags: t('bulk.addTags'),
     removeTags: t('bulk.removeTags'),

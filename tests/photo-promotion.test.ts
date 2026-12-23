@@ -36,8 +36,8 @@ vi.mock('@/lib/logbook-persist', () => ({
   logbookStamp: () => mock.session,
   sameLogbook: (stamp: number) => stamp === mock.session,
   unchangedSince: () => true,
-  flush: vi.fn(),
-  schedulePersist: mock.persist,
+  flush: vi.fn(async () => {}),
+  markChanged: mock.persist,
 }));
 vi.mock('@/lib/dive-photos', () => ({
   photos: { access: async () => 'full', lookup: mock.lookup },

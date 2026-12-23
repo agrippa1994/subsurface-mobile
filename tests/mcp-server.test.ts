@@ -46,7 +46,7 @@ beforeAll(async () => {
       return item;
     },
     editDives: (changes) => host.updateDives(changes),
-    listDives: () => host.listDives(),
+    listDives: (filter) => host.listDives(filter),
     getDive: (id) => host.getDive(id),
     listDiveSites: () => host.listDiveSites(),
     getStatistics: (filter) => host.getStatistics(filter),

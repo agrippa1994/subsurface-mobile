@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import type { DiveSummary } from '../src/models';
+import { IMPERIAL_UNITS } from '../src/models/units';
 import { fixture, tempDir } from './harness/fixtures';
 import { SsrfHost } from './harness/ssrf-host';
 
@@ -85,11 +86,11 @@ describe('exportDiveCSV', () => {
     const dir = tempDir();
 
     const details = join(dir, 'details.csv');
-    await host.exportDiveCSV(dive.id, details, { format: 'details', imperial: true });
+    await host.exportDiveCSV(dive.id, details, { format: 'details', units: IMPERIAL_UNITS });
     expect(lines(details)[0]).toContain('"sample depth (ft)"');
 
     const summary = join(dir, 'summary.csv');
-    await host.exportDiveCSV(dive.id, summary, { format: 'summary', imperial: true });
+    await host.exportDiveCSV(dive.id, summary, { format: 'summary', units: IMPERIAL_UNITS });
     expect(lines(summary)[0]).toContain('maxdepth [ft]');
   });
 

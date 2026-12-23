@@ -8,8 +8,8 @@ import { File } from 'expo-file-system';
 import { Alert } from 'react-native';
 
 import { t } from '@/i18n';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { alertFailure, confirm } from '@/lib/alerts';
+import { operationSucceeded } from '@/lib/haptics';
 import {
   useImportWalletIdentity,
   useRemoveWalletIdentity,
@@ -20,11 +20,6 @@ export function useWalletSetup() {
   const identity = useWalletIdentity();
   const importIdentity = useImportWalletIdentity();
   const removeIdentity = useRemoveWalletIdentity();
-
-  const failed = (title: string, error: unknown) => {
-    operationFailed();
-    Alert.alert(title, formatErrorLine(describeError(error)));
-  };
 
   /** Resolves true once a certificate is stored. */
   const importCertificate = (): Promise<boolean> =>
@@ -44,7 +39,7 @@ export function useWalletSetup() {
         try {
           p12Base64 = copy.base64Sync();
         } catch (error) {
-          failed(t('certificates.wallet.importFailed'), error);
+          alertFailure(t('certificates.wallet.importFailed'), error);
           resolve(false);
           return;
         } finally {
@@ -58,9 +53,9 @@ export function useWalletSetup() {
           t('certificates.wallet.passwordTitle'),
           t('certificates.wallet.passwordMessage'),
           [
-            { text: t('ui.cancel'), style: 'cancel', onPress: () => resolve(false) },
+            { text: t('common.cancel'), style: 'cancel', onPress: () => resolve(false) },
             {
-              text: t('ui.import'),
+              text: t('common.import'),
               onPress: (password?: string) =>
                 importIdentity.mutate(
                   { p12Base64, password: password ?? '' },
@@ -70,7 +65,7 @@ export function useWalletSetup() {
                       resolve(true);
                     },
                     onError: (error) => {
-                      failed(t('certificates.wallet.importFailed'), error);
+                      alertFailure(t('certificates.wallet.importFailed'), error);
                       resolve(false);
                     },
                   },
@@ -84,27 +79,28 @@ export function useWalletSetup() {
 
   /** Explains what is needed, then imports. */
   const setUp = (): Promise<boolean> =>
-    new Promise((resolve) => {
-      Alert.alert(t('certificates.wallet.setUpTitle'), t('certificates.wallet.setUpMessage'), [
-        { text: t('ui.cancel'), style: 'cancel', onPress: () => resolve(false) },
-        { text: t('certificates.wallet.choose'), onPress: () => void importCertificate().then(resolve) },
-      ]);
-    });
+    new Promise((resolve) =>
+      confirm({
+        title: t('certificates.wallet.setUpTitle'),
+        message: t('certificates.wallet.setUpMessage'),
+        action: t('certificates.wallet.choose'),
+        quiet: true,
+        onConfirm: () => void importCertificate().then(resolve),
+        onCancel: () => resolve(false),
+      }),
+    );
 
-  const confirmRemove = () => {
-    warned();
-    Alert.alert(t('certificates.wallet.removeTitle'), t('certificates.wallet.removeMessage'), [
-      { text: t('ui.cancel'), style: 'cancel' },
-      {
-        text: t('ui.remove'),
-        style: 'destructive',
-        onPress: () =>
-          removeIdentity.mutate(undefined, {
-            onError: (error) => failed(t('certificates.wallet.importFailed'), error),
-          }),
-      },
-    ]);
-  };
+  const confirmRemove = () =>
+    confirm({
+      title: t('certificates.wallet.removeTitle'),
+      message: t('certificates.wallet.removeMessage'),
+      action: t('common.remove'),
+      destructive: true,
+      onConfirm: () =>
+        removeIdentity.mutate(undefined, {
+          onError: (error) => alertFailure(t('certificates.wallet.importFailed'), error),
+        }),
+    });
 
   return {
     identity: identity.data ?? null,

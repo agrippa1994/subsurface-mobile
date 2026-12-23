@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Git sync settings and their (de)serialization.
 //
-// Kept in a JSON file of its own next to the logbook (src/lib/git-sync-store.ts).
+// Kept in a JSON file of its own next to the logbook (src/lib/git/store.ts).
 // Nothing here is secret - the private key is in the keychain - but it is also
 // not a preference anyone wants exported with the settings.
 

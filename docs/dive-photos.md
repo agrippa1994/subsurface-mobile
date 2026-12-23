@@ -30,7 +30,7 @@ The in-memory cloud-to-local cache can be lost without losing associations. Mapp
 
 On logbook open and each return to the foreground, iOS checks local-only links in batches of up to 200 distinct identifiers. It uses existing Photos permissions and requests metadata only. A cloud identifier can be available before upload finishes. Promotion confirms that PhotoKit returned an identifier, not that another device has received the asset.
 
-The app replaces eligible filenames in one undoable change and schedules the usual XML save. Current offsets and GPS are retained. Backgrounding or replacing the logbook cancels pending results. A pending redo defers promotion until a later retry. If the cloud link is already present on a dive, both records stay untouched to preserve their separate timings.
+The app replaces eligible filenames in one undoable change and saves the logbook. Current offsets and GPS are retained. Backgrounding or replacing the logbook cancels pending results. A pending redo defers promotion until a later retry. If the cloud link is already present on a dive, both records stay untouched to preserve their separate timings.
 
 Unresolved items remain local. If an upload finishes while the app stays open, the next foreground transition retries the mapping. A device with access to the original local asset must save the promoted XML before another device can use the updated link.
 

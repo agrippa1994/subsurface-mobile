@@ -8,7 +8,6 @@ export default {
     overlap: 'Choose one dive',
     scanning: 'Checking dive times…',
     changed: 'The logbook changed. Search again to refresh the matches.',
-    unsaved: 'The changes are in memory. Retry saving before closing the app.',
     about: 'About linked photos and videos',
     title: 'Photos and videos',
     unavailable: 'Unavailable',
@@ -100,4 +99,7 @@ export default {
     tags: 'Tags',
     weight: 'Weight',
   },
+  opening: 'Opening dive',
+  computer: 'Computer',
+  computerHint: 'Shows the profile and details from another computer',
 };

@@ -12,6 +12,13 @@ const tripScreen: typeof en = {
   notesPlaceholder: 'Anbieter, Boot, wer dabei war',
   readFailed: 'Die Reisen konnten nicht gelesen werden',
   searchPlaceholder: 'Ort oder Datum',
+  addNotes: 'Notizen hinzufügen',
+  addLocation: 'Ort hinzufügen',
+  summary: 'Übersicht',
+  ungroupFooter: 'Die Reise wird entfernt. Ihre Tauchgänge bleiben in deinem Logbuch.',
+  ungroup: 'Reise auflösen',
+  opening: 'Reise wird geöffnet',
+  reading: 'Reisen werden gelesen',
 };
 
 export default tripScreen;

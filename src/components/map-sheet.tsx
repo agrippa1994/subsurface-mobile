@@ -202,7 +202,7 @@ function SheetBody<T>({
               }}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={t('ui.resizeTheList')}
+                accessibilityLabel={t('common.resizeList')}
                 accessibilityValue={{ text: detentName(detent) }}
                 onPress={() => moveTo(nextDetent(detent))}
                 style={styles.grabberArea}>

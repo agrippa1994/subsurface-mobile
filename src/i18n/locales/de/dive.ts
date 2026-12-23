@@ -10,7 +10,6 @@ const dive: typeof en = {
     overlap: 'Einen Tauchgang wählen',
     scanning: 'Tauchzeiten prüfen …',
     changed: 'Das Logbuch hat sich geändert. Bitte suche erneut.',
-    unsaved: 'Die Änderungen sind noch im Arbeitsspeicher. Versuche vor dem Schließen der App erneut zu speichern.',
     about: 'Über verknüpfte Fotos und Videos',
     editTime: 'Zeit bearbeiten',
     adjusted: 'Zeitkorrektur {{seconds}} s',
@@ -102,6 +101,9 @@ const dive: typeof en = {
     tags: 'Tags',
     weight: 'Gewicht',
   },
+  opening: 'Tauchgang wird geöffnet',
+  computer: 'Computer',
+  computerHint: 'Zeigt Profil und Details eines anderen Computers',
 };
 
 export default dive;

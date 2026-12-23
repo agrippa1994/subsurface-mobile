@@ -20,10 +20,10 @@ export function DiveSelectionBar({
     <Stack.Toolbar placement="left">
       <Stack.Toolbar.Menu
         icon="suitcase"
-        accessibilityLabel={t('ui.tripActionsForTheSelectedDives')}
+        accessibilityLabel={t('diveList.tripActionsHint')}
         disabled={dives.length === 0}>
         <Stack.Toolbar.MenuAction icon="plus" onPress={onNewTrip}>
-          {t('ui.newTrip')}
+          {t('trips.action.new')}
         </Stack.Toolbar.MenuAction>
         <Stack.Toolbar.MenuAction icon="text.badge.plus" onPress={onAddToTrip}>
           {`${t('trips.action.add')}...`}
@@ -32,7 +32,7 @@ export function DiveSelectionBar({
           icon="minus.circle"
           disabled={!dives.some((dive) => dive.tripId !== 0)}
           onPress={onRemoveFromTrip}>
-          {t('ui.removeFromTrip')}
+          {t('trips.action.remove')}
         </Stack.Toolbar.MenuAction>
       </Stack.Toolbar.Menu>
     </Stack.Toolbar>

@@ -378,8 +378,7 @@ void push(const std::string &repository, const std::string &branch, const remote
 
 	check_remote(git_remote_push(origin.get(), &refspecs, &options), "Push failed", context);
 	if (!context.push_rejection.empty())
-		throw error{ error_code::push_rejected, "The server refused the push (" + context.push_rejection + ").",
-			     {}, {}, context.push_rejection };
+		throw error{ error_code::push_rejected, "The server refused the push (" + context.push_rejection + ")." };
 }
 
 commit_result commit_file(const std::string &repository, const commit_request &request)

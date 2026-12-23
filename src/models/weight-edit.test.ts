@@ -48,6 +48,7 @@ function dive(weightsystems: WeightSystem[]): Dive {
     dcModel: 'Suunto D5',
     planned: false,
     invalid: false,
+    mediaCount: 0,
     cylinderDescriptions: [],
     weightDescriptions: weightsystems.map((w) => w.description).filter((d) => d !== ''),
     notes: '',

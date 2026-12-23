@@ -37,6 +37,7 @@ import { selectionChanged } from '@/lib/haptics';
 import { t } from '@/i18n';
 
 export { fieldError } from './field-error';
+export { FormValueRow } from './form-value-row';
 
 export function FormSection({
   title,

@@ -21,7 +21,7 @@ export default function DiveAtTimeScreen() {
     return <Redirect href="/dives" />;
   }
   if (!dives) {
-    return <StatusView kind="loading" title={t('ui.openingDive')} />;
+    return <StatusView kind="loading" title={t('dive.opening')} />;
   }
   const start = Number(when);
   // Newest first, so of two dives logged at the same second the one a widget

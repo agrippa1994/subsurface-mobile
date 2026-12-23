@@ -17,8 +17,10 @@ if(NOT EXISTS "${VENDOR}/${ANDROID_ABI}/libgit2.a")
 endif()
 
 set(CPP "${CMAKE_CURRENT_SOURCE_DIR}/../cpp")
-add_library(gitsync SHARED "${CPP}/git-sync-core.cpp" src/main/cpp/git-sync-jni.cpp)
-target_include_directories(gitsync PRIVATE "${CPP}" "${VENDOR}/include")
+# nlohmann/json.hpp, which ssrf-core vendors.
+set(JSON "${CMAKE_CURRENT_SOURCE_DIR}/../../ssrf-core/cpp/third_party")
+add_library(gitsync SHARED "${CPP}/git-sync-core.cpp" "${CPP}/git-sync-call.cpp" src/main/cpp/git-sync-jni.cpp)
+target_include_directories(gitsync PRIVATE "${CPP}" "${JSON}" "${VENDOR}/include")
 
 foreach(lib git2 ssh2 crypto)
   add_library(${lib} STATIC IMPORTED)

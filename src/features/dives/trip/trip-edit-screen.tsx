@@ -1,8 +1,7 @@
 // AI-generated (Claude)
 // The trip editor: location and notes, the two things a trip has of its own.
 //
-// The usual form: the draft is turned into the smallest patch on save, which is
-// on disk before the editor closes.
+// The usual form: the draft is turned into the smallest patch on save.
 import { useForm } from '@tanstack/react-form';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, Text } from 'react-native';
@@ -12,9 +11,8 @@ import { HeaderAction } from '@/components/header-action';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { flush } from '@/lib/logbook-persist';
 import type { Trip } from '@/models';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import { buildTripPatch, tripDraftFrom } from '@/models/trips';
 import { useTrips } from '@/queries/logbook';
 import { useUpdateTrip } from '@/queries/logbook-mutations';
@@ -31,13 +29,13 @@ export function TripEditScreen() {
       <StatusView
         kind="error"
         title={t('tripScreen.openFailed')}
-        description={formatErrorLine(describeError(tripsQuery.error))}
+        description={errorText(tripsQuery.error)}
         systemImage="exclamationmark.triangle"
       />
     );
   }
   if (tripsQuery.isPending) {
-    return <StatusView kind="loading" title={t('ui.openingTrip')} />;
+    return <StatusView kind="loading" title={t('tripScreen.opening')} />;
   }
   if (!trip) {
     return (
@@ -63,7 +61,6 @@ function TripEditForm({ trip }: { trip: Trip }) {
       const patch = buildTripPatch(trip, value);
       if (Object.keys(patch).length > 0) {
         await updateTrip.mutateAsync({ id: trip.id, patch });
-        await flush();
       }
       router.back();
     },
@@ -92,7 +89,7 @@ function TripEditForm({ trip }: { trip: Trip }) {
 
       {updateTrip.error ? (
         <Text selectable style={[styles.error, { color: theme.danger }]}>
-          {fieldError([formatErrorLine(describeError(updateTrip.error))])}
+          {fieldError([errorText(updateTrip.error)])}
         </Text>
       ) : null}
 

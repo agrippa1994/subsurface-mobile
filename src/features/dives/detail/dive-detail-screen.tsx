@@ -42,7 +42,7 @@ import { MANUAL_DC_MODEL } from '@/models/dive-basics';
 import { profileCalculationNote } from '@/models/disclaimer';
 import { toDiveRow } from '@/models/dive-list';
 import { buildProfilePlot } from '@/models/profile-plot';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import { useDive, useProfile, useSites } from '@/queries/logbook';
 import { useProfileSeries, useUnits } from '@/queries/settings';
 import { isSyncedToSsi, useSsiAccount } from '@/queries/ssi';
@@ -114,14 +114,14 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
       <StatusView
         kind="error"
         title={t('dive.notFound')}
-        description={formatErrorLine(describeError(failure))}
+        description={errorText(failure)}
         systemImage="questionmark.circle"
       />
     );
   }
 
   if (!dive || !profile) {
-    return <StatusView kind="loading" title={t('ui.openingDive')} />;
+    return <StatusView kind="loading" title={t('dive.opening')} />;
   }
 
   const row = toDiveRow(dive, units);
@@ -273,8 +273,8 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
         {dive.sac > 0 ? (
           <Row label={t('dive.field.sac')} value={`${formatVolume(dive.sac, units)}/min`} />
         ) : null}
-        {dive.otu > 0 ? <Row label={t('ui.otu')} value={String(Math.round(dive.otu))} /> : null}
-        {dive.maxcns > 0 ? <Row label={t('ui.cns')} value={`${Math.round(dive.maxcns)} %`} /> : null}
+        {dive.otu > 0 ? <Row label={t('common.otu')} value={String(Math.round(dive.otu))} /> : null}
+        {dive.maxcns > 0 ? <Row label={t('common.cns')} value={`${Math.round(dive.maxcns)} %`} /> : null}
         {dive.rating > 0 ? <StarRow label={t('dive.field.rating')} value={dive.rating} /> : null}
         {dive.visibility > 0 ? <StarRow label={t('dive.field.visibility')} value={dive.visibility} /> : null}
       </Section>
@@ -366,7 +366,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
       {/* A plan never happened, and an SSI logbook is of dives that did. */}
       {dive.planned ? null : (
       <Section
-        title={t('ui.ssi')}
+        title={t('nav.ssi')}
         footer={
           ssiAccount.data === null
             ? t('dive.ssi.signIn')

@@ -14,16 +14,16 @@ import { formatDiveDate } from '@/models/date-format';
 import {
   altitudeStepMm,
   ALTITUDE_RANGE_MM,
-  belowText,
-  cursorReadout,
   formatAltitude,
-  gfAxisMax,
-  plannedEntry,
-  plannedFromPreset,
-  timelineWindow,
   type PressureSource,
+} from '@/models/surface-gf-pressure';
+import { belowText, plannedEntry, plannedFromPreset } from '@/models/surface-gf';
+import {
+  cursorReadout,
+  gfAxisMax,
+  timelineWindow,
   type TimelineSpanKey,
-} from '@/models/surface-gf';
+} from '@/models/surface-gf-chart';
 import { useDives } from '@/queries/logbook';
 import { useUnits } from '@/queries/settings';
 import { useSetSurfaceGfSettings, useSurfaceGfSettings } from '@/queries/surface-gf';

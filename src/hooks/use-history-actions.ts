@@ -5,16 +5,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
-import { Alert } from 'react-native';
 
-import { operationFailed, operationSucceeded } from '@/lib/haptics';
+import { alertFailure } from '@/lib/alerts';
+import { operationSucceeded } from '@/lib/haptics';
 import {
   logbookHistory,
   screenToReopen,
   stepHistory,
   subscribeLogbookHistory,
 } from '@/lib/logbook-history';
-import { describeError, formatErrorLine } from '@/models/errors';
 import { redoTitle, undoTitle, type HistoryDirection } from '@/models/logbook-history';
 import type { HistoryState } from '@/models';
 import { t } from '@/i18n';
@@ -39,10 +38,9 @@ export function useHistoryActions(): { step: (direction: HistoryDirection) => vo
             router.navigate(screen as Href);
           }
         } catch (error) {
-          operationFailed();
-          Alert.alert(
+          alertFailure(
             direction === 'undo' ? t('history.undoFailed') : t('history.redoFailed'),
-            formatErrorLine(describeError(error)),
+            error,
           );
         }
       })();

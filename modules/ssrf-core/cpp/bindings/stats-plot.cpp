@@ -30,14 +30,16 @@ json dive_ids(const std::vector<dive *> &dives)
 	return ids;
 }
 
-json base_chart(const char *family, const QString &title, bool horizontal)
+// What a chart consists of follows from its family: StatsChart in src/types/stats-chart.ts
+// names the fields of each, and tests/contract.test.ts holds the two together.
+json new_chart(const char *family, const QString &title)
 {
-	return json{ { "family", family }, { "title", title.str() }, { "horizontal", horizontal }, { "stacked", false }, { "histogram", false } };
+	return json{ { "family", family }, { "title", title.str() } };
 }
 
 json empty_chart(const QString &title)
 {
-	return base_chart("empty", title, false);
+	return new_chart("empty", title);
 }
 
 json count_axis(int max)
@@ -200,7 +202,8 @@ json plot_bar_chart(const std::vector<dive *> &dives, ChartSubType subType, Char
 	bool isStacked = histogram || subType == ChartSubType::VerticalStacked || subType == ChartSubType::HorizontalStacked;
 	bool isHorizontal = subType == ChartSubType::HorizontalGrouped || subType == ChartSubType::HorizontalStacked;
 
-	json out = base_chart("bar", title, isHorizontal);
+	json out = new_chart("segments", title);
+	out["horizontal"] = isHorizontal;
 	out["histogram"] = histogram;
 	out["stacked"] = isStacked;
 	out["catAxis"] = bin_axis(category, binner, histogram, *categoryBins.back().bin);
@@ -212,7 +215,6 @@ json plot_bar_chart(const std::vector<dive *> &dives, ChartSubType subType, Char
 	json items = json::array();
 	for (const auto &[hbin, binDives, total] : data.hbins) {
 		json item = bin_item(binner, histogram, *hbin, items.size(), total);
-		item["total"] = total;
 		item["segments"] = segments_json(binDives);
 		items.push_back(std::move(item));
 	}
@@ -243,7 +245,8 @@ json plot_value_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 			values.add(res.get(operation));
 	}
 
-	json out = base_chart("bar", title, subType == ChartSubType::Horizontal);
+	json out = new_chart("values", title);
+	out["horizontal"] = subType == ChartSubType::Horizontal;
 	out["histogram"] = histogram;
 	out["catAxis"] = bin_axis(category, binner, histogram, *categoryBins.back().bin);
 	// A categorical value chart starts at 0; a histogram only reaches below it when
@@ -253,11 +256,8 @@ json plot_value_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 	json items = json::array();
 	for (const auto &[bin, res] : categoryBins) {
 		json item = bin_item(binner, histogram, *bin, items.size(), res.dives.size());
-		item["value"] = nullptr;
-		if (res.isValid()) {
-			item["value"] = number(res.get(operation));
-			item["operations"] = results_json(res);
-		}
+		item["value"] = res.isValid() ? number(res.get(operation)) : json(nullptr);
+		item["operations"] = res.isValid() ? results_json(res) : json(nullptr);
 		item["dives"] = dive_ids(res.dives);
 		items.push_back(std::move(item));
 	}
@@ -282,7 +282,8 @@ json plot_count_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 		most = std::max(most, binDives.size());
 	}
 
-	json out = base_chart("bar", title, subType == ChartSubType::Horizontal);
+	json out = new_chart("counts", title);
+	out["horizontal"] = subType == ChartSubType::Horizontal;
 	out["histogram"] = histogram;
 	out["catAxis"] = bin_axis(category, binner, histogram, *categoryBins.back().bin);
 	out["valAxis"] = count_axis(static_cast<int>(most));
@@ -291,16 +292,14 @@ json plot_count_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 	for (const auto &[bin, binDives] : categoryBins) {
 		json item = bin_item(binner, histogram, *bin, items.size(), binDives.size());
 		item["total"] = static_cast<int>(total);
-		item["value"] = static_cast<int>(binDives.size());
 		item["dives"] = dive_ids(binDives);
 		items.push_back(std::move(item));
 	}
 	out["items"] = items;
 
-	if (histogram && category.type() == StatsVariable::Type::Numeric) {
-		out["mean"] = number(category.mean(dives));
-		out["median"] = number(category.quartiles(dives).q2);
-	}
+	const bool numeric = histogram && category.type() == StatsVariable::Type::Numeric;
+	out["mean"] = numeric ? number(category.mean(dives)) : json(nullptr);
+	out["median"] = numeric ? number(category.quartiles(dives).q2) : json(nullptr);
 	return out;
 }
 
@@ -395,7 +394,7 @@ json plot_pie_chart(const std::vector<dive *> &dives, ChartSortMode sortMode,
 		series.push_back(name.str());
 	}
 
-	json out = base_chart("pie", title, false);
+	json out = new_chart("pie", title);
 	out["series"] = series;
 	out["items"] = items;
 	return out;
@@ -416,7 +415,7 @@ json plot_box_chart(const std::vector<dive *> &dives, bool histogram,
 		values.add(q.max);
 	}
 
-	json out = base_chart("box", title, false);
+	json out = new_chart("boxes", title);
 	out["histogram"] = histogram;
 	out["catAxis"] = bin_axis(category, binner, histogram, *categoryBins.back().bin);
 	out["valAxis"] = value_axis(value, values.min(), values.max());
@@ -458,12 +457,14 @@ json plot_discrete_scatter(const std::vector<dive *> &dives, const StatsVariable
 		json item = bin_item(binner, false, *bin, items.size(), array.size());
 		item["dives"] = dive_ids(binDives);
 		StatsQuartiles quartiles = StatsVariable::quartiles(array);
+		item["quartiles"] = nullptr;
 		if (quartiles.isValid())
 			item["quartiles"] = { { "q1", quartiles.q1 }, { "q2", quartiles.q2 }, { "q3", quartiles.q3 } };
 		items.push_back(std::move(item));
 	}
 
-	json out = base_chart("scatter", title, false);
+	json out = new_chart("dots", title);
+	out["histogram"] = false;
 	out["catAxis"] = bin_axis(category, binner, false, *categoryBins.back().bin);
 	out["valAxis"] = value_axis(value, values.min(), values.max());
 	out["points"] = { { "x", xs }, { "y", ys }, { "dives", ids } };
@@ -555,14 +556,13 @@ json plot_scatter(const std::vector<dive *> &dives, const StatsVariable &categor
 		ids.push_back(d->id);
 	}
 
-	json out = base_chart("scatter", title, false);
+	json out = new_chart("scatter", title);
 	bool dates = category.type() == StatsVariable::Type::Continuous;
 	out["catAxis"] = dates ? json{ { "kind", "date" }, { "title", category.nameWithUnit().str() }, { "min", points.front().x }, { "max", points.back().x } }
 			       : value_axis(category, points.front().x, points.back().x);
 	out["valAxis"] = value_axis(value, values.min(), values.max());
 	out["points"] = { { "x", xs }, { "y", ys }, { "dives", ids } };
 	out["regression"] = regression_json(points);
-	out["items"] = json::array();
 	return out;
 }
 

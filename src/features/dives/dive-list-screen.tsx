@@ -23,7 +23,6 @@
 // does in Mail. What is around the list is dive-list-chrome.tsx's.
 import { usePathname, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Alert } from 'react-native';
 
 import { ADD_DIVE_IN_HEADER, AddDiveButton } from '@/components/add-dive-button';
 import { DiveListSkeleton, DiveListView } from '@/components/dive-list-view';
@@ -35,29 +34,24 @@ import { BulkActions, BulkEditor } from './bulk-editor';
 import { DiveListChrome } from './dive-list-chrome';
 import { useDiveSelection } from './use-dive-selection';
 import { MatchMedia } from '@/features/dives/match-media';
+import { alertFailure } from '@/lib/alerts';
 import { photos } from '@/lib/dive-photos';
-import { useMediaCounts } from '@/features/dives/use-media-counts';
 import { useDiveMerge } from '@/features/dives/use-dive-merge';
 import { SurfaceGfCardView } from '@/features/surface-gf/surface-gf-card';
 import { useSurfaceGfCard } from '@/features/surface-gf/use-surface-gf';
 import { useRunTripAction, useTripActions } from '@/features/dives/use-trip-actions';
-import { operationFailed, operationSucceeded } from '@/lib/haptics';
+import { operationSucceeded } from '@/lib/haptics';
 import { filteredIds } from '@/models/bulk-edit';
-import { flush } from '@/lib/logbook-persist';
 import type { DiveSummary } from '@/models';
 import { openDiveId as openDiveIdOf } from '@/models/adaptive-layout';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import {
   buildDiveSearchIndex,
   groupDivesByTrip,
   searchDives,
   searchResultsText,
 } from '@/models/dive-list';
-import {
-  adjacentTripsByDive,
-  formatDiveIds,
-  tripActionsFor,
-} from '@/models/trips';
+import { adjacentTripsByDive, formatDiveIds, tripActionsFor } from '@/models/trips';
 import { useDives, useLogbook, useTrips } from '@/queries/logbook';
 import { useDeleteDive } from '@/queries/logbook-mutations';
 import { useUnits } from '@/queries/settings';
@@ -96,11 +90,11 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
   // keeps room for Select and undo.
   const addAction = useMemo<HeaderActionProps>(
     () => ({
-      label: t('ui.addDive'),
+      label: t('diveList.addDive'),
       icon: 'plus',
       items: [
         { label: t('diveList.addManually'), icon: 'square.and.pencil', onPress: openAdd },
-        { label: t('ui.downloadFromDiveComputer'), icon: 'arrow.down.circle', onPress: openDownload },
+        { label: t('common.downloadFromComputer'), icon: 'arrow.down.circle', onPress: openDownload },
         ...(photos && dives.length > 0
           ? [{
               label: t('dive.media.bulk'),
@@ -114,9 +108,7 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
   );
 
   const [query, setQuery] = useState('');
-  // Enrich only the displayed rows so arriving counts keep multi-selection intact.
-  const displayDives = useMediaCounts(dives, divesQuery.dataUpdatedAt);
-  const searchIndex = useMemo(() => buildDiveSearchIndex(displayDives), [displayDives]);
+  const searchIndex = useMemo(() => buildDiveSearchIndex(dives), [dives]);
   const searching = query.trim() !== '';
   const matches = useMemo(() => searchDives(searchIndex, query), [searchIndex, query]);
   const sections = useMemo(() => groupDivesByTrip(matches), [matches]);
@@ -147,13 +139,9 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
       void (async () => {
         try {
           await deleteDive.mutateAsync(dive.id);
-          // Same as the editor: a force-quit right after must still find the
-          // dive gone from disk.
-          await flush();
           operationSucceeded();
         } catch (error) {
-          operationFailed();
-          Alert.alert(t('alerts.deleteFailed'), formatErrorLine(describeError(error)));
+          alertFailure(t('alerts.deleteFailed'), error);
         }
       })();
     },
@@ -171,10 +159,10 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
     return (
       <StatusView
         kind="error"
-        title={t('ui.theLogbookCouldNotBeOpened')}
-        description={formatErrorLine(describeError(logbook.error))}
+        title={t('diveList.openFailed')}
+        description={errorText(logbook.error)}
         systemImage="exclamationmark.triangle"
-        actionLabel={t('ui.tryAgain')}
+        actionLabel={t('common.tryAgain')}
         onAction={() => void logbook.refetch()}
       />
     );
@@ -196,10 +184,10 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
       <DiveListChrome {...chrome} history actions={[addAction, statisticsAction]}>
         <StatusView
           kind="empty"
-          title={t('ui.noDivesYet')}
-          description={t('ui.downloadThemFromYourDiveComputer')}
+          title={t('common.noDivesYet')}
+          description={t('diveList.emptyDetail')}
           systemImage="water.waves"
-          actionLabel={t('ui.downloadFromDiveComputer')}
+          actionLabel={t('common.downloadFromComputer')}
           onAction={openDownload}
           secondaryActionLabel={t('diveList.addManually')}
           onSecondaryAction={openAdd}
@@ -214,7 +202,7 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
       <DiveListChrome {...chrome} search>
         <StatusView
           kind="empty"
-          title={t('ui.noMatchingDives')}
+          title={t('diveList.noMatches')}
           description={t('diveList.noMatch', { query: query.trim() })}
           systemImage="magnifyingglass"
         />
@@ -228,19 +216,19 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
         ...(editInHeader
           ? [
               {
-                label: t('ui.edit'),
+                label: t('common.edit'),
                 icon: 'pencil' as const,
                 disabled: selection.dives.length === 0,
                 onPress: selection.edit,
               },
             ]
           : []),
-        { label: t('ui.done'), done: true, onPress: selection.clear },
+        { label: t('common.done'), done: true, onPress: selection.clear },
       ]
     : [
         ...(ADD_DIVE_IN_HEADER || pane ? [addAction] : []),
         statisticsAction,
-        { label: t('ui.select'), onPress: () => selection.select() },
+        { label: t('common.select'), onPress: () => selection.select() },
       ];
   const SelectionTripActions = pane ? DiveSelectionRow : DiveSelectionBar;
 

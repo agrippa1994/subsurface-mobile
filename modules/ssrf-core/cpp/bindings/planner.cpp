@@ -17,8 +17,9 @@
 // every method that reads them sets them first (apply_gradient_factors).
 #include "planner.h"
 
-#include "api-errors.h"
+#include "args.h"
 #include "marshal.h"
+#include "restored.h"
 
 #include "core/deco.h"
 #include "core/dive.h"
@@ -55,103 +56,53 @@ constexpr int PLAN_MIN_SURFACE_MBAR = 689; // desktop's ATMPressure range
 constexpr int PLAN_MAX_SURFACE_MBAR = 1100;
 constexpr int PLAN_MIN_SETPOINT_MBAR = 160; // DivePlannerPointsModel::setData
 
-int int_arg(const json &args, const char *key, int fallback, int min, int max)
-{
-	auto it = args.find(key);
-	if (it == args.end() || it->is_null())
-		return fallback;
-	if (!it->is_number())
-		fail(std::string("argument '") + key + "' must be a number");
-	double value = it->get<double>();
-	if (value < min || value > max)
-		fail(std::string("argument '") + key + "' must be between " + std::to_string(min) + " and " + std::to_string(max));
-	return static_cast<int>(value);
-}
-
-int required_int(const json &args, const char *key, int min, int max)
-{
-	if (!args.contains(key))
-		fail(std::string("missing required numeric argument '") + key + "'");
-	return int_arg(args, key, 0, min, max);
-}
-
-bool bool_arg(const json &args, const char *key, bool fallback)
-{
-	auto it = args.find(key);
-	if (it == args.end() || it->is_null())
-		return fallback;
-	if (!it->is_boolean())
-		fail(std::string("argument '") + key + "' must be a boolean");
-	return it->get<bool>();
-}
-
-const json &array_arg(const json &args, const char *key)
-{
-	auto it = args.find(key);
-	if (it == args.end() || !it->is_array() || it->empty())
-		fail(std::string("argument '") + key + "' must be a non-empty array");
-	return *it;
-}
-
-// Puts prefs back whatever way the call ends.
-struct prefs_scope {
-	preferences saved;
-	prefs_scope() : saved(prefs) { prefs = default_prefs; }
-	~prefs_scope() { prefs = saved; }
-	prefs_scope(const prefs_scope &) = delete;
-	prefs_scope &operator=(const prefs_scope &) = delete;
-};
-
 // Every setting the legacy planner's setup page has, in the core's units.
 void apply_planner_prefs(const json &args)
 {
 	// The notes print through get_depth_units() and friends, and plan() picks its
-	// stop table (3 m or 10 ft steps) from the length unit. `units` names each
-	// quantity on its own; `imperial` is the older all-or-nothing switch.
-	if (bool_arg(args, "imperial", false))
-		prefs.units = IMPERIAL_units;
+	// stop table (3 m or 10 ft steps) from the length unit.
 	if (args.contains("units"))
 		prefs.units = units_from_json(args.at("units"), prefs.units);
 	prefs.unit_system = static_cast<unit_system_values>(unit_system_of(prefs.units));
 
-	int deco_mode_arg = int_arg(args, "decoMode", BUEHLMANN, BUEHLMANN, VPMB);
+	int deco_mode_arg = get_int(args, "decoMode", BUEHLMANN, BUEHLMANN, VPMB);
 	prefs.planner_deco_mode = static_cast<deco_mode>(deco_mode_arg);
 
 	// All rates in mm/s, as the core keeps them. A rate of 0 would never reach the
 	// surface, so 1 is the floor.
-	prefs.ascrate75 = int_arg(args, "ascrate75", prefs.ascrate75, 1, 2000);
-	prefs.ascrate50 = int_arg(args, "ascrate50", prefs.ascrate50, 1, 2000);
-	prefs.ascratestops = int_arg(args, "ascratestops", prefs.ascratestops, 1, 2000);
-	prefs.ascratelast6m = int_arg(args, "ascratelast6m", prefs.ascratelast6m, 1, 2000);
-	prefs.descrate = int_arg(args, "descrate", prefs.descrate, 1, 2000);
-	prefs.drop_stone_mode = bool_arg(args, "dropStone", prefs.drop_stone_mode);
+	prefs.ascrate75 = get_int(args, "ascrate75", prefs.ascrate75, 1, 2000);
+	prefs.ascrate50 = get_int(args, "ascrate50", prefs.ascrate50, 1, 2000);
+	prefs.ascratestops = get_int(args, "ascratestops", prefs.ascratestops, 1, 2000);
+	prefs.ascratelast6m = get_int(args, "ascratelast6m", prefs.ascratelast6m, 1, 2000);
+	prefs.descrate = get_int(args, "descrate", prefs.descrate, 1, 2000);
+	prefs.drop_stone_mode = get_bool(args, "dropStone", prefs.drop_stone_mode);
 
-	prefs.last_stop = bool_arg(args, "lastStop6m", prefs.last_stop);
-	prefs.doo2breaks = bool_arg(args, "o2Breaks", prefs.doo2breaks);
-	prefs.switch_at_req_stop = bool_arg(args, "switchAtRequiredStop", prefs.switch_at_req_stop);
-	prefs.min_switch_duration = int_arg(args, "minSwitchSec", prefs.min_switch_duration, 0, 600);
-	prefs.surface_segment = int_arg(args, "surfaceSegmentSec", prefs.surface_segment, 0, 3600);
-	prefs.reserve_gas = int_arg(args, "reserveGasMbar", prefs.reserve_gas, 0, 300000);
-	prefs.safetystop = bool_arg(args, "safetyStop", prefs.safetystop);
+	prefs.last_stop = get_bool(args, "lastStop6m", prefs.last_stop);
+	prefs.doo2breaks = get_bool(args, "o2Breaks", prefs.doo2breaks);
+	prefs.switch_at_req_stop = get_bool(args, "switchAtRequiredStop", prefs.switch_at_req_stop);
+	prefs.min_switch_duration = get_int(args, "minSwitchSec", prefs.min_switch_duration, 0, 600);
+	prefs.surface_segment = get_int(args, "surfaceSegmentSec", prefs.surface_segment, 0, 3600);
+	prefs.reserve_gas = get_int(args, "reserveGasMbar", prefs.reserve_gas, 0, 300000);
+	prefs.safetystop = get_bool(args, "safetyStop", prefs.safetystop);
 
-	prefs.bottomsac = int_arg(args, "bottomSacMl", prefs.bottomsac, 100, 100000);
-	prefs.decosac = int_arg(args, "decoSacMl", prefs.decosac, 100, 100000);
-	prefs.sacfactor = int_arg(args, "sacFactor", prefs.sacfactor, 100, 990);
-	prefs.problemsolvingtime = int_arg(args, "problemSolvingMin", prefs.problemsolvingtime, 0, 30);
-	prefs.bottompo2 = int_arg(args, "bottomPo2Mbar", prefs.bottompo2, 100, 2500);
-	prefs.decopo2 = int_arg(args, "decoPo2Mbar", prefs.decopo2, 100, 2500);
-	prefs.defaultsetpoint = int_arg(args, "defaultSetpointMbar", prefs.defaultsetpoint, PLAN_MIN_SETPOINT_MBAR, 2000);
-	prefs.bestmixend = depth_t{ .mm = int_arg(args, "bestMixEndMm", prefs.bestmixend.mm, 1000, 100000) };
-	prefs.o2narcotic = bool_arg(args, "o2Narcotic", prefs.o2narcotic);
-	prefs.dobailout = bool_arg(args, "doBailout", prefs.dobailout);
+	prefs.bottomsac = get_int(args, "bottomSacMl", prefs.bottomsac, 100, 100000);
+	prefs.decosac = get_int(args, "decoSacMl", prefs.decosac, 100, 100000);
+	prefs.sacfactor = get_int(args, "sacFactor", prefs.sacfactor, 100, 990);
+	prefs.problemsolvingtime = get_int(args, "problemSolvingMin", prefs.problemsolvingtime, 0, 30);
+	prefs.bottompo2 = get_int(args, "bottomPo2Mbar", prefs.bottompo2, 100, 2500);
+	prefs.decopo2 = get_int(args, "decoPo2Mbar", prefs.decopo2, 100, 2500);
+	prefs.defaultsetpoint = get_int(args, "defaultSetpointMbar", prefs.defaultsetpoint, PLAN_MIN_SETPOINT_MBAR, 2000);
+	prefs.bestmixend = depth_t{ .mm = get_int(args, "bestMixEndMm", prefs.bestmixend.mm, 1000, 100000) };
+	prefs.o2narcotic = get_bool(args, "o2Narcotic", prefs.o2narcotic);
+	prefs.dobailout = get_bool(args, "doBailout", prefs.dobailout);
 
-	prefs.display_runtime = bool_arg(args, "displayRuntime", prefs.display_runtime);
-	prefs.display_duration = bool_arg(args, "displayDuration", prefs.display_duration);
-	prefs.display_transitions = bool_arg(args, "displayTransitions", prefs.display_transitions);
-	prefs.verbatim_plan = bool_arg(args, "verbatim", prefs.verbatim_plan);
-	prefs.display_variations = bool_arg(args, "displayVariations", prefs.display_variations);
+	prefs.display_runtime = get_bool(args, "displayRuntime", prefs.display_runtime);
+	prefs.display_duration = get_bool(args, "displayDuration", prefs.display_duration);
+	prefs.display_transitions = get_bool(args, "displayTransitions", prefs.display_transitions);
+	prefs.verbatim_plan = get_bool(args, "verbatim", prefs.verbatim_plan);
+	prefs.display_variations = get_bool(args, "displayVariations", prefs.display_variations);
 	// The counterdiffusion warning sits behind this one, so a planner must have it on.
-	prefs.show_icd = bool_arg(args, "showIcd", true);
+	prefs.show_icd = get_bool(args, "showIcd", true);
 }
 
 // get_local_divemode() in the Qt model: which mode a segment is really in, given
@@ -192,13 +143,13 @@ std::vector<int> first_gas_order(int count, int first)
 // DivePlannerPointsModel::calculatePlan up to the call of plan().
 built_plan build_plan(const json &args)
 {
-	const json &cylinders = array_arg(args, "cylinders");
-	const json &segments = array_arg(args, "segments");
+	const json &cylinders = require_array(args, "cylinders");
+	const json &segments = require_array(args, "segments");
 
-	int dive_mode_arg = int_arg(args, "diveMode", OC, OC, PSCR);
+	int dive_mode_arg = get_int(args, "diveMode", OC, OC, PSCR);
 	divemode_t dive_mode = static_cast<divemode_t>(dive_mode_arg);
-	int salinity = int_arg(args, "salinity", SEAWATER_SALINITY, FRESHWATER_SALINITY, SEAWATER_SALINITY);
-	int surface_mbar = int_arg(args, "surfacePressureMbar", 1013, PLAN_MIN_SURFACE_MBAR, PLAN_MAX_SURFACE_MBAR);
+	int salinity = get_int(args, "salinity", SEAWATER_SALINITY, FRESHWATER_SALINITY, SEAWATER_SALINITY);
+	int surface_mbar = get_int(args, "surfacePressureMbar", 1013, PLAN_MIN_SURFACE_MBAR, PLAN_MAX_SURFACE_MBAR);
 
 	built_plan out;
 	out.d = std::make_unique<struct dive>();
@@ -212,7 +163,7 @@ built_plan build_plan(const json &args)
 	plan.when = timestamp;
 	d.dcs[0].divemode = dive_mode;
 
-	const int first_gas = required_int(segments.front(), "cylinder", 0, static_cast<int>(cylinders.size()) - 1);
+	const int first_gas = require_int(segments.front(), "cylinder", 0, static_cast<int>(cylinders.size()) - 1);
 	out.input_index = first_gas_order(static_cast<int>(cylinders.size()), first_gas);
 	std::vector<int> new_index(cylinders.size());
 	for (size_t i = 0; i < out.input_index.size(); i++)
@@ -222,20 +173,20 @@ built_plan build_plan(const json &args)
 		const json &entry = cylinders[input];
 		cylinder_t cyl;
 		cyl.type.description = entry.value("description", std::string());
-		cyl.type.size = volume_t{ .mliter = int_arg(entry, "sizeMl", 0, 0, 1000000) };
-		cyl.type.workingpressure = pressure_t{ .mbar = int_arg(entry, "pressureMbar", 0, 0, 1000000) };
+		cyl.type.size = volume_t{ .mliter = get_int(entry, "sizeMl", 0, 0, 1000000) };
+		cyl.type.workingpressure = pressure_t{ .mbar = get_int(entry, "pressureMbar", 0, 0, 1000000) };
 		// Taken as given. 0 is the core's own "air" (20.9%, gas.h), which is what the
 		// desktop's sanitize_gasmix() makes of anything from 20.8 to 21: the screens send
 		// that, and testplan.cpp's plans are on an exact 21.0%, which comes out different.
-		int o2 = required_int(entry, "o2Permille", 0, 1000);
-		int he = int_arg(entry, "hePermille", 0, 0, 990);
+		int o2 = require_int(entry, "o2Permille", 0, 1000);
+		int he = get_int(entry, "hePermille", 0, 0, 990);
 		if (o2 != 0 && o2 < 10)
 			fail("argument 'o2Permille' must be 0 for air, or at least 10");
 		if (o2 + he > 1000)
 			fail("a gas cannot hold more than 100% oxygen and helium");
 		cyl.gasmix.o2 = fraction_t{ .permille = o2 };
 		cyl.gasmix.he = fraction_t{ .permille = he };
-		cyl.cylinder_use = static_cast<cylinderuse>(int_arg(entry, "use", OC_GAS, OC_GAS, TRAVEL_OC));
+		cyl.cylinder_use = static_cast<cylinderuse>(get_int(entry, "use", OC_GAS, OC_GAS, TRAVEL_OC));
 		d.cylinders.add(d.cylinders.size(), cyl);
 	}
 
@@ -258,15 +209,15 @@ built_plan build_plan(const json &args)
 	int entered = 0;
 	bool first_segment = true;
 	for (const json &segment : segments) {
-		int depth_mm = required_int(segment, "depthMm", PLAN_MIN_DEPTH_MM, PLAN_MAX_DEPTH_MM);
-		int duration = required_int(segment, "durationSec", 1, PLAN_MAX_ENTERED_SEC);
-		int cylinder = new_index.at(required_int(segment, "cylinder", 0, static_cast<int>(cylinders.size()) - 1));
-		divemode_t selected = static_cast<divemode_t>(int_arg(segment, "diveMode", dive_mode, OC, PSCR));
+		int depth_mm = require_int(segment, "depthMm", PLAN_MIN_DEPTH_MM, PLAN_MAX_DEPTH_MM);
+		int duration = require_int(segment, "durationSec", 1, PLAN_MAX_ENTERED_SEC);
+		int cylinder = new_index.at(require_int(segment, "cylinder", 0, static_cast<int>(cylinders.size()) - 1));
+		divemode_t selected = static_cast<divemode_t>(get_int(segment, "diveMode", dive_mode, OC, PSCR));
 		divemode_t mode = local_divemode(dive_mode, d.cylinders[cylinder].cylinder_use, selected);
 		// Only a closed loop has a setpoint: a non-zero one is how create_dive_from_plan
 		// tells a leg it must not count against the cylinders.
 		int setpoint = mode == CCR ?
-			std::max(int_arg(segment, "setpointMbar", prefs.defaultsetpoint, 0, 2000), PLAN_MIN_SETPOINT_MBAR) : 0;
+			std::max(get_int(segment, "setpointMbar", prefs.defaultsetpoint, 0, 2000), PLAN_MIN_SETPOINT_MBAR) : 0;
 		depth_t depth{ .mm = depth_mm };
 
 		entered += duration;
@@ -288,11 +239,11 @@ built_plan build_plan(const json &args)
 			plan_add_segment(plan, duration, depth, cylinder, setpoint, true, mode);
 	}
 
-	plan.gflow = static_cast<short>(int_arg(args, "gfLow", 30, 1, 150));
-	plan.gfhigh = static_cast<short>(int_arg(args, "gfHigh", 75, 1, 150));
+	plan.gflow = static_cast<short>(get_int(args, "gfLow", 30, 1, 150));
+	plan.gfhigh = static_cast<short>(get_int(args, "gfHigh", 75, 1, 150));
 	if (plan.gflow > plan.gfhigh)
 		fail("argument 'gfLow' must not be above 'gfHigh'");
-	plan.vpmb_conservatism = static_cast<short>(int_arg(args, "vpmbConservatism", 0, 0, 4));
+	plan.vpmb_conservatism = static_cast<short>(get_int(args, "vpmbConservatism", 0, 0, 4));
 	plan.bottomsac = prefs.bottomsac;
 	plan.decosac = prefs.decosac;
 
@@ -467,7 +418,8 @@ json waypoints_to_json(const struct diveplan &plan)
 
 json plan_dive(const json &args)
 {
-	prefs_scope scope;
+	restored scope(prefs);
+	prefs = default_prefs;
 	apply_planner_prefs(args);
 	planned_dive result = run_plan(args, false);
 	struct dive &d = *result.built.d;
@@ -520,7 +472,8 @@ json plan_dive(const json &args)
 
 json save_plan(const json &args)
 {
-	prefs_scope scope;
+	restored scope(prefs);
+	prefs = default_prefs;
 	apply_planner_prefs(args);
 	// Planned again at the point of saving, and with the disclaimer in the notes, so
 	// what lands in the log can neither be stale nor lose the warning on the way.
@@ -529,7 +482,7 @@ json save_plan(const json &args)
 		fail(std::string("this plan cannot be saved: ") + error_name(result.error));
 
 	// Command::AddDive, without the undo stack and with autogrouping off, which is
-	// the app's rule (see disable_autogroup in api.cpp).
+	// the app's rule (see disable_autogroup in logbook-io.cpp).
 	std::unique_ptr<struct dive> d = std::move(result.built.d);
 	d->maxdepth = 0_m;
 	d->dcs[0].maxdepth = 0_m;
@@ -548,21 +501,22 @@ json save_plan(const json &args)
 // (10 m per bar, 0.79) would not at altitude or in fresh water.
 json gas_info(const json &args)
 {
-	prefs_scope scope;
+	restored scope(prefs);
+	prefs = default_prefs;
 
-	int o2 = required_int(args, "o2Permille", 10, 1000);
-	int he = int_arg(args, "hePermille", 0, 0, 990);
+	int o2 = require_int(args, "o2Permille", 10, 1000);
+	int he = get_int(args, "hePermille", 0, 0, 990);
 	if (o2 + he > 1000)
 		fail("a gas cannot hold more than 100% oxygen and helium");
-	bool o2_narcotic = bool_arg(args, "o2Narcotic", true);
+	bool o2_narcotic = get_bool(args, "o2Narcotic", true);
 	prefs.o2narcotic = o2_narcotic;
 
 	struct dive d;
 	make_planner_dc(&d.dcs[0]);
-	pressure_t surface{ .mbar = int_arg(args, "surfacePressureMbar", 1013, PLAN_MIN_SURFACE_MBAR, PLAN_MAX_SURFACE_MBAR) };
+	pressure_t surface{ .mbar = get_int(args, "surfacePressureMbar", 1013, PLAN_MIN_SURFACE_MBAR, PLAN_MAX_SURFACE_MBAR) };
 	d.surface_pressure = surface;
 	d.dcs[0].surface_pressure = surface;
-	d.dcs[0].salinity = int_arg(args, "salinity", SEAWATER_SALINITY, FRESHWATER_SALINITY, SEAWATER_SALINITY);
+	d.dcs[0].salinity = get_int(args, "salinity", SEAWATER_SALINITY, FRESHWATER_SALINITY, SEAWATER_SALINITY);
 
 	struct gasmix mix{ fraction_t{ .permille = o2 }, fraction_t{ .permille = he } };
 	sanitize_gasmix(mix);
@@ -597,9 +551,9 @@ json gas_info(const json &args)
 	// cylinder table, and the planner setting "Best mix END").
 	auto best = args.find("bestMix");
 	if (best != args.end() && best->is_object()) {
-		depth_t depth{ .mm = required_int(*best, "depthMm", PLAN_MIN_DEPTH_MM, PLAN_MAX_DEPTH_MM) };
-		prefs.bottompo2 = int_arg(*best, "bottomPo2Mbar", prefs.bottompo2, 100, 2500);
-		prefs.bestmixend = depth_t{ .mm = int_arg(*best, "bestMixEndMm", prefs.bestmixend.mm, 1000, 100000) };
+		depth_t depth{ .mm = require_int(*best, "depthMm", PLAN_MIN_DEPTH_MM, PLAN_MAX_DEPTH_MM) };
+		prefs.bottompo2 = get_int(*best, "bottomPo2Mbar", prefs.bottompo2, 100, 2500);
+		prefs.bestmixend = depth_t{ .mm = get_int(*best, "bestMixEndMm", prefs.bestmixend.mm, 1000, 100000) };
 		fraction_t best_o2 = d.best_o2(depth, true);
 		fraction_t best_he = d.best_he(depth, o2_narcotic, best_o2);
 		// best_he() does not know about the oxygen when O2 counts as narcotic, so the
@@ -627,9 +581,9 @@ json planner_surface(const json &args)
 	// to the range the planner takes, and never below sea level.
 	pressure_t pressure;
 	if (args.contains("altitudeMm")) {
-		pressure = altitude_to_pressure(required_int(args, "altitudeMm", 0, 10000000));
+		pressure = altitude_to_pressure(require_int(args, "altitudeMm", 0, 10000000));
 	} else {
-		pressure = pressure_t{ .mbar = required_int(args, "surfacePressureMbar", 1, 2000) };
+		pressure = pressure_t{ .mbar = require_int(args, "surfacePressureMbar", 1, 2000) };
 	}
 	pressure.mbar = std::clamp(pressure.mbar, PLAN_MIN_SURFACE_MBAR, PLAN_MAX_SURFACE_MBAR);
 	depth_t altitude = pressure_to_altitude(pressure);

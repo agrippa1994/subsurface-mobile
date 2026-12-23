@@ -4,28 +4,27 @@ import { describe, expect, it } from 'vitest';
 import type { SurfaceGfSeries } from './index';
 import {
   altitudeToMbar,
-  belowText,
   DEFAULT_SURFACE_GF_SETTINGS,
   formatAltitude,
+  parseSurfaceGfSettings,
+  resolveAmbient,
+} from './surface-gf-pressure';
+import {
+  belowText,
   formatClock,
   formatDuration,
   formatGf,
-  gfAxisMax,
-  hourTicks,
-  cursorReadout,
-  timelineWindow,
   gfAt,
-  parseSurfaceGfSettings,
   phaseAt,
   plannedEntry,
   plannedFromPreset,
-  resolveAmbient,
   samplePoints,
   surfaceGfCard,
   timeBelow,
   toTimeline,
   type SurfaceGfTimeline,
 } from './surface-gf';
+import { gfAxisMax, hourTicks, cursorReadout, timelineWindow } from './surface-gf-chart';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;

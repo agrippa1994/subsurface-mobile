@@ -17,8 +17,9 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ThemedText } from '@/components/themed-text';
 import { ChartColors, type ChartPalette } from '@/constants/chart-theme';
 import { Spacing } from '@/constants/theme';
-import type { StatsChart, StatsChartConfig } from '@/models';
-import { binLabel, formatStat, type ChartSelection } from '@/models/stats-chart';
+import type { StatsChart, StatsChartConfig, StatsPie } from '@/models';
+import { binLabel, formatStat } from '@/models/stats-chart-words';
+import type { ChartSelection } from '@/models/stats-chart-readout';
 import {
   bandOutline,
   buildScene,
@@ -68,12 +69,12 @@ export function StatsChartView({ chart, config, height, summary, selection, onSe
     return Gesture.Race(scrub, tap);
   }, [scene, onSelect]);
 
-  const yTitle = chart.valAxis?.title;
-  const xTitle = chart.catAxis?.title;
+  const yTitle = 'valAxis' in chart ? chart.valAxis.title : '';
+  const xTitle = 'catAxis' in chart ? chart.catAxis.title : '';
 
   return (
     <View style={styles.container}>
-      {yTitle && chart.family !== 'pie' ? (
+      {yTitle ? (
         <ThemedText type="small" themeColor="textSecondary" style={styles.yTitle} numberOfLines={1}>
           {yTitle}
         </ThemedText>
@@ -92,7 +93,7 @@ export function StatsChartView({ chart, config, height, summary, selection, onSe
           </Canvas>
           <AxisLabels scene={scene} />
           {config.features.labels ? <ValueLabels scene={scene} /> : null}
-          {xTitle && chart.family !== 'pie' ? (
+          {xTitle ? (
             <ThemedText type="small" themeColor="textSecondary" style={styles.xTitle} numberOfLines={1}>
               {xTitle}
             </ThemedText>
@@ -328,64 +329,71 @@ function AxisLabels({ scene }: { scene: ChartScene }) {
 
 /** Upstream's labels: a count above a column, a percentage in a slice. */
 function ValueLabels({ scene }: { scene: ChartScene }) {
-  const { chart, bars, pie, plot } = scene;
-  if (pie) {
-    const total = pie.slices.length;
-    return (
-      <>
-        {pie.slices.map((slice) => {
-          const item = chart.items?.[slice.item];
-          const share = item && item.total ? (item.count * 100) / item.total : 0;
-          if (share < 7 || total === 0) {
-            return null;
-          }
-          const angle = (slice.from + slice.to) / 2;
-          const x = pie.cx + Math.sin(angle) * pie.r * 0.68;
-          const y = pie.cy - Math.cos(angle) * pie.r * 0.68;
-          return (
-            <ThemedText
-              key={slice.item}
-              type="small"
-              style={[styles.pieLabel, { left: x - 30, top: y - 8 }]}
-              numberOfLines={1}>
-              {`${share.toFixed(0)}%`}
-            </ThemedText>
-          );
-        })}
-      </>
-    );
+  const { chart } = scene;
+  switch (chart.family) {
+    case 'pie':
+      return <SliceLabels scene={scene} chart={chart} />;
+    case 'counts':
+      return <BarLabels scene={scene} text={(mark) => String(chart.items[mark.item].count)} />;
+    case 'values':
+      return (
+        <BarLabels
+          scene={scene}
+          text={(mark) => formatStat(chart.items[mark.item].value ?? 0, chart.valAxis.decimals)}
+        />
+      );
+    case 'segments':
+      return chart.stacked ? null : (
+        <BarLabels
+          scene={scene}
+          text={(mark) => String(chart.items[mark.item].segments[mark.series].count)}
+        />
+      );
+    default:
+      return null;
   }
-  if (chart.family !== 'bar' || chart.stacked || scene.barWidth < MIN_LABELLED_BAR) {
+}
+
+function SliceLabels({ scene: { pie }, chart }: { scene: ChartScene; chart: StatsPie }) {
+  return pie?.slices.map((slice) => {
+    const { count, total } = chart.items[slice.item];
+    const share = total > 0 ? (count * 100) / total : 0;
+    if (share < 7) {
+      return null;
+    }
+    const angle = (slice.from + slice.to) / 2;
+    const x = pie.cx + Math.sin(angle) * pie.r * 0.68;
+    const y = pie.cy - Math.cos(angle) * pie.r * 0.68;
+    return (
+      <ThemedText
+        key={slice.item}
+        type="small"
+        style={[styles.pieLabel, { left: x - 30, top: y - 8 }]}
+        numberOfLines={1}>
+        {`${share.toFixed(0)}%`}
+      </ThemedText>
+    );
+  });
+}
+
+/** A figure above every bar, where they are wide enough. A bin without a value has no bar. */
+function BarLabels({ scene, text }: { scene: ChartScene; text: (mark: BarMark) => string }) {
+  if (scene.barWidth < MIN_LABELLED_BAR) {
     return null;
   }
-  const decimals = chart.valAxis?.kind === 'value' ? chart.valAxis.decimals : 0;
-  return (
-    <>
-      {bars.flat().map((mark) => {
-        const item = chart.items?.[mark.item];
-        if (!item) {
-          return null;
-        }
-        const value = item.segments ? item.segments[mark.series]?.count : item.value;
-        if (value === null || value === undefined) {
-          return null;
-        }
-        return (
-          <ThemedText
-            key={`${mark.item}/${mark.series}`}
-            type="small"
-            themeColor="textSecondary"
-            numberOfLines={1}
-            style={[
-              styles.valueLabel,
-              { left: mark.x + mark.width / 2 - 30, top: Math.max(plot.top - 2, mark.y - 16) },
-            ]}>
-            {formatStat(value, decimals)}
-          </ThemedText>
-        );
-      })}
-    </>
-  );
+  return scene.bars.flat().map((mark) => (
+    <ThemedText
+      key={`${mark.item}/${mark.series}`}
+      type="small"
+      themeColor="textSecondary"
+      numberOfLines={1}
+      style={[
+        styles.valueLabel,
+        { left: mark.x + mark.width / 2 - 30, top: Math.max(scene.plot.top - 2, mark.y - 16) },
+      ]}>
+      {text(mark)}
+    </ThemedText>
+  ));
 }
 
 /**
@@ -395,7 +403,7 @@ function ValueLabels({ scene }: { scene: ChartScene }) {
  */
 export function StatsLegend({ chart }: { chart: StatsChart }) {
   const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
-  const names = chart.series ?? [];
+  const names = 'series' in chart ? chart.series : [];
   if (names.length < 2) {
     return null;
   }
@@ -419,10 +427,18 @@ export function StatsLegend({ chart }: { chart: StatsChart }) {
 /** The markers a numeric histogram can carry, spelled out next to it. */
 export function StatsMarkers({ chart, config }: { chart: StatsChart; config: StatsChartConfig }) {
   const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
-  const axis = chart.catAxis?.title.match(/\[(.*)\]$/)?.[1] ?? '';
+  if (chart.family !== 'counts') {
+    return null;
+  }
+  const { mean, median } = chart;
+  const axis = chart.catAxis.title.match(/\[(.*)\]$/)?.[1] ?? '';
   const markers = [
-    config.features.mean && chart.mean != null ? { label: t('stats.readout.mean'), value: chart.mean, color: colors.trend } : null,
-    config.features.median && chart.median != null ? { label: t('stats.readout.median'), value: chart.median, color: colors.median } : null,
+    config.features.mean && mean !== null
+      ? { label: t('stats.readout.mean'), value: mean, color: colors.trend }
+      : null,
+    config.features.median && median !== null
+      ? { label: t('stats.readout.median'), value: median, color: colors.median }
+      : null,
   ].filter((marker) => marker !== null);
   if (markers.length === 0) {
     return null;

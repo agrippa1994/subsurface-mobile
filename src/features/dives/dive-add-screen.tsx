@@ -7,52 +7,19 @@
 
 import { type NavigationAction, useNavigation, usePreventRemove, useRouter } from 'expo-router';
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
-import { Alert, ScrollView, type ScrollViewInstance } from 'react-native';
+import { ScrollView, type ScrollViewInstance } from 'react-native';
 import { useStore } from '@tanstack/react-form';
 
 import { HeaderAction, HeaderCancel } from '@/components/header-action';
-import {
-  DiveFormSections,
-  diveFormStyles,
-  useDiveForm,
-  type DiveFormValues,
-} from './dive-form';
+import { DiveFormSections, diveFormStyles, useDiveForm } from './dive-form';
 import { useTheme } from '@/hooks/use-theme';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { previewNewDive } from '../../../modules/ssrf-core/src';
-import type { NewDiveInput, Units } from '@/models';
-import { buildCylinderPatches, newCylinderDraft, validateCylinderDrafts } from '@/models/cylinder-edit';
-import {
-  buildNewDiveBasics,
-  localNowWhen,
-  newDiveBasicsDraft,
-  validateDiveBasics,
-  type DiveBasicsRules,
-} from '@/models/dive-basics';
-import { BLANK_DIVE_DRAFT, buildDivePatch } from '@/models/dive-edit';
-import { buildWeightPatches } from '@/models/weight-edit';
+import { confirm } from '@/lib/alerts';
+import { operationFailed, operationSucceeded } from '@/lib/haptics';
+import { newDiveFormValues, newDiveInput } from '@/models/dive-form';
+import { localNowWhen, type DiveBasicsRules } from '@/models/dive-basics';
 import { useAddDive } from '@/queries/logbook-mutations';
 import { useDefaultCylinder, useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
-
-/** What the cylinder and weight patches compare against: a dive with neither. */
-const NOTHING_YET = { cylinders: [], weightsystems: [] };
-
-function newDiveInput(values: DiveFormValues, units: Units): NewDiveInput {
-  const input: NewDiveInput = {
-    ...buildDivePatch(BLANK_DIVE_DRAFT, values),
-    ...buildNewDiveBasics(values, units),
-  };
-  const cylinders = buildCylinderPatches(NOTHING_YET, values.cylinders, units);
-  if (cylinders !== null) {
-    input.cylinders = cylinders;
-  }
-  const weights = buildWeightPatches(NOTHING_YET, values.weights, units);
-  if (weights !== null) {
-    input.weightsystems = weights;
-  }
-  return input;
-}
 
 export function AddDiveScreen() {
   const router = useRouter();
@@ -80,14 +47,7 @@ export function AddDiveScreen() {
   const [savedId, setSavedId] = useState<number | null>(null);
 
   const form = useDiveForm({
-    initial: {
-      ...BLANK_DIVE_DRAFT,
-      ...newDiveBasicsDraft(now),
-      tagText: '',
-      // The default cylinder from Settings, as the core's own new dive has it.
-      cylinders: template ? [newCylinderDraft(template, units)] : [],
-      weights: [],
-    },
+    initial: newDiveFormValues(now, units, template),
     rules,
     units,
     onSave: async (values) => {
@@ -117,15 +77,14 @@ export function AddDiveScreen() {
 
   const [discardAction, setDiscardAction] = useState<NavigationAction | null>(null);
   usePreventRemove(!untouched && savedId === null && !discardAction, ({ data }) => {
-    warned();
-    Alert.alert(t('diveForm.discardTitle'), t('diveForm.discardMessage'), [
-      { text: t('diveForm.keepEditing'), style: 'cancel' },
-      {
-        text: t('diveForm.discard'),
-        style: 'destructive',
-        onPress: () => setDiscardAction(data.action),
-      },
-    ]);
+    confirm({
+      title: t('diveForm.discardTitle'),
+      message: t('diveForm.discardMessage'),
+      action: t('common.discard'),
+      keep: t('diveForm.keepEditing'),
+      destructive: true,
+      onConfirm: () => setDiscardAction(data.action),
+    });
   });
 
   // In an effect, since the guard above has to have let go first.
@@ -136,22 +95,6 @@ export function AddDiveScreen() {
       router.replace(`/dives/${savedId}`);
     }
   }, [discardAction, navigation, router, savedId]);
-
-  const previewSac = (values: DiveFormValues): number => {
-    if (
-      values.cylinders.length === 0 ||
-      Object.keys(validateDiveBasics(values, units, rules)).length > 0 ||
-      Object.keys(validateCylinderDrafts(values.cylinders, units)).length > 0
-    ) {
-      return 0;
-    }
-    try {
-      return previewNewDive(newDiveInput(values, units)).sac;
-    } catch {
-      // A preview is a convenience, as in the editor.
-      return 0;
-    }
-  };
 
   return (
     <ScrollView
@@ -177,7 +120,6 @@ export function AddDiveScreen() {
         form={form}
         rules={rules}
         units={units}
-        previewSac={previewSac}
         errors={[addDive.error]}
       />
     </ScrollView>

@@ -24,8 +24,8 @@ and native summaries before committing one native history entry. Equipment
 choices capture the inventory revision on the first tap. If the inventory
 changes, choose the items again. Other edits are independent of inventory.
 The review keeps the original labels and distinguishes duplicate names by ID.
-A stale selection must be made again. A failed disk write leaves the change
-in memory for a save retry or Undo. Do not apply a time correction twice.
+A stale selection must be made again. A failed disk write leaves the change in
+memory, as for every edit: the app says so and offers to save again.
 
 The change goes through the core's updateDives, with `before` and `exclusive`
 (see modules/ssrf-core/cpp/API.md). For a device smoke test, filter a log with mixed sites and gear, select all, change the

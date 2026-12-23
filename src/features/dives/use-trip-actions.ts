@@ -1,17 +1,15 @@
 // AI-generated (Claude)
-// The trip operations as the screens ask for them: the mutation, the save and the
-// feedback, in one place so the list, a dive and a trip behave alike.
+// The trip operations as the screens ask for them: the mutation and the feedback, in one
+// place so the list, a dive and a trip behave alike.
 //
 // None of them asks first. They all undo, with a trip's location and notes coming
 // back with it, and the toast says what happened (see src/lib/logbook-history.ts).
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';
-import { Alert } from 'react-native';
 
-import { operationFailed, selectionChanged } from '@/lib/haptics';
-import { flush } from '@/lib/logbook-persist';
+import { alertFailure } from '@/lib/alerts';
+import { selectionChanged } from '@/lib/haptics';
 import type { DiveSummary, Trip } from '@/models';
-import { describeError, formatErrorLine } from '@/models/errors';
 import {
   useAddDivesToTrip,
   useCreateTrip,
@@ -30,16 +28,13 @@ export type TripActions = {
   removeFromTrip: (dives: readonly DiveSummary[], onDone?: () => void) => void;
 };
 
-/** Saved straight away: the screen behind may be closed the moment this returns. */
 async function apply<T>(work: () => Promise<T>, onDone?: (result: T) => void): Promise<void> {
   try {
     const result = await work();
-    await flush();
     selectionChanged();
     onDone?.(result);
   } catch (error) {
-    operationFailed();
-    Alert.alert(t('alerts.tripFailed'), formatErrorLine(describeError(error)));
+    alertFailure(t('alerts.tripFailed'), error);
   }
 }
 

@@ -16,7 +16,7 @@ export function ToolsScreen() {
         <M3Section
           key={title}
           title={t(title)}
-          footer={title === 'ui.planning' ? toolsDisclaimer() : undefined}
+          footer={title === 'toolsScreen.planning' ? toolsDisclaimer() : undefined}
         >
           {tools.map((tool) => (
             <M3ActionRow

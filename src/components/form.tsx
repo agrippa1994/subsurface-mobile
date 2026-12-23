@@ -87,6 +87,7 @@ export const FormField = forwardRef<TextInputInstance, FormFieldProps>(function 
 });
 
 export { fieldError } from './field-error';
+export { FormValueRow } from './form-value-row';
 
 /**
  * A row of chips, one selected. Used where a picker would be overkill and a

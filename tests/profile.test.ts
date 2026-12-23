@@ -36,7 +36,7 @@ const SAMPLE_LOG = join(REPO_ROOT, 'assets/sample/sample-log.ssrf');
 describe('Suunto import', () => {
   it('imports a DM4 database', async () => {
     await host.clear();
-    const result = await host.importSuunto(fixture('TestDiveDM4.db'));
+    const result = await host.importFile(fixture('TestDiveDM4.db'));
     expect(result.added).toBe(1);
     expect(result.failed).toBe(0);
     expect(await host.listDives()).toHaveLength(1);
@@ -44,7 +44,7 @@ describe('Suunto import', () => {
 
   it('imports a DM5 database', async () => {
     await host.clear();
-    const result = await host.importSuunto(fixture('TestDiveDM5.db'));
+    const result = await host.importFile(fixture('TestDiveDM5.db'));
     expect(result.added).toBe(4);
     expect(result.failed).toBe(0);
     expect(await host.listDives()).toHaveLength(4);
@@ -52,22 +52,18 @@ describe('Suunto import', () => {
 
   it('merges rather than duplicates on a second import', async () => {
     await host.clear();
-    await host.importSuunto(fixture('TestDiveDM5.db'));
-    const again = await host.importSuunto(fixture('TestDiveDM5.db'));
+    await host.importFile(fixture('TestDiveDM5.db'));
+    const again = await host.importFile(fixture('TestDiveDM5.db'));
     expect(again.added).toBe(0);
     expect(again.merged).toBe(4);
     expect(await host.listDives()).toHaveLength(4);
-  });
-
-  it('rejects a file that is not a Suunto database', async () => {
-    await expect(host.importSuunto(fixture('test29.xml'))).rejects.toThrow();
   });
 });
 
 describe('profiles of imported dives', () => {
   beforeAll(async () => {
     await host.clear();
-    await host.importSuunto(fixture('TestDiveDM5.db'));
+    await host.importFile(fixture('TestDiveDM5.db'));
   });
 
   it('agree with the dive summary', async () => {

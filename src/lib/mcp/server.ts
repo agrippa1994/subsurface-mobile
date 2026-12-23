@@ -18,6 +18,7 @@ import { uuid } from 'expo';
 import { serialQueue } from '@/lib/serial';
 import { commitDiveChanges } from '@/lib/dive-changes';
 import {
+  flush,
   logbookStamp,
   persistTarget,
   sameLogbook,
@@ -31,7 +32,11 @@ import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
-import { startServer, type HttpRequest } from '../../../modules/http-server/src';
+import {
+  networkAddresses,
+  startServer,
+  type HttpRequest,
+} from '../../../modules/http-server/src';
 import {
   exportDiveCSV,
   getDive,
@@ -43,7 +48,7 @@ import { recordProblem } from '@/lib/diagnostics';
 import { equipmentBook, saveEquipment, savePacking, toNativePath } from '@/lib/logbook-file';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
-import { MCP_DEFAULT_PORT } from '@/models/mcp/address';
+import { labelAddresses, MCP_DEFAULT_PORT } from '@/models/mcp/address';
 import { createMcpHandler } from '@/models/mcp/protocol';
 import type { McpLogbook } from '@/models/mcp/tools';
 import { DEFAULT_SETTINGS, type Settings } from '@/models/settings';
@@ -151,17 +156,18 @@ function requestBook(epoch: number, admitted: LogbookStamp): McpLogbook {
     async editDives(changes) {
       check();
       try {
-        const commit = await commitDiveChanges(queryClient, changes).catch((error: unknown) => {
+        const dives = await commitDiveChanges(queryClient, changes).catch((error: unknown) => {
           throw Error(`${message(error)}. No dives were changed.`);
         });
-        // What the client is told, so that it knows whether to retry.
-        if (!commit.saved) {
-          const ids = commit.result.map((dive) => dive.id).join(', ');
+        // A client that is told "done" must not be ahead of the file. With nothing left to
+        // change, this is the retry that finishes a save which failed.
+        await flush().catch((error: unknown) => {
+          const ids = dives.map((dive) => dive.id).join(', ');
           throw Error(
-            `Changed dives ${ids} in the app, but saving failed: ${message(commit.error)}. Retry to save.`,
+            `Changed dives ${ids} in the app, but saving failed: ${message(error)}. Retry to save.`,
           );
-        }
-        return commit.result;
+        });
+        return dives;
       } finally {
         seen = logbookStamp();
       }
@@ -292,6 +298,9 @@ function subscribe(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }
+
+/** The addresses this device can be reached at now, Wi-Fi first. */
+export const serverAddresses = () => labelAddresses(networkAddresses());
 
 export function useMcpServer(): McpServerState {
   return useSyncExternalStore(subscribe, () => state);

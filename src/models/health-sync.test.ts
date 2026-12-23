@@ -63,6 +63,7 @@ function dive(overrides: Partial<Dive> = {}): Dive {
     suit: '5mm',
     tags: ['reef', 'boat'],
     cylinderDescriptions: [],
+    mediaCount: 0,
     weightDescriptions: [],
     divemode: DiveMode.OC,
     dcModel: 'Shearwater Perdix 2',

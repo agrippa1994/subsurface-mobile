@@ -73,7 +73,7 @@ export function PlanWarnings({ screen: { outcome, view } }: Screen) {
   return (
     <>
       {outcome.kind !== 'planned' ? (
-        <Section title={t('ui.noPlan')}>
+        <Section title={t('plannerScreen.noPlan')}>
           <HStack spacing={8} alignment="top">
             <Image systemName="exclamationmark.triangle.fill" size={18} color={theme.danger} />
             <Text modifiers={[foregroundStyle(theme.danger)]}>{outcome.message}</Text>
@@ -141,7 +141,7 @@ function Level({ screen, segment, index }: Screen & { segment: PlanSegmentDraft;
       />
       {draft.cylinders.length > 1 ? (
         <Picker
-          label={t('ui.gas')}
+          label={t('toolsScreen.gas')}
           selection={segment.cylinderKey}
           onSelectionChange={(value: string) => screen.setSegmentGas(segment.key, value)}
           modifiers={[pickerStyle('menu')]}
@@ -165,14 +165,14 @@ function Level({ screen, segment, index }: Screen & { segment: PlanSegmentDraft;
       ) : null}
       {screen.isPscr ? (
         <Toggle
-          label={t('ui.onTheLoop')}
+          label={t('plannerScreen.onTheLoop')}
           isOn={segment.onLoop}
           onIsOnChange={(value) => screen.setOnLoop(segment.key, value)}
         />
       ) : null}
       {draft.segments.length > 1 ? (
         <Button
-          label={t('ui.removeLevel')}
+          label={t('plannerScreen.removeLevel')}
           role="destructive"
           onPress={() => screen.removeLevel(segment.key)}
         />
@@ -192,10 +192,10 @@ export function PlanInputs({ screen }: Screen) {
       ))}
 
       <Section>
-        <Button label={t('ui.addLevel')} systemImage="plus" onPress={screen.addLevel} />
+        <Button label={t('plannerScreen.addLevel')} systemImage="plus" onPress={screen.addLevel} />
       </Section>
 
-      <Section title={t('ui.cylinders')}>
+      <Section title={t('common.cylinders')}>
         {draft.cylinders.map((cylinder) => (
           <Button key={cylinder.key} onPress={() => screen.openCylinder(cylinder.key)}>
             <HStack>
@@ -212,18 +212,18 @@ export function PlanInputs({ screen }: Screen) {
             </HStack>
           </Button>
         ))}
-        <Button label={t('ui.addCylinder')} systemImage="plus" onPress={screen.addCylinderAndOpen} />
+        <Button label={t('common.addCylinder')} systemImage="plus" onPress={screen.addCylinderAndOpen} />
       </Section>
 
-      <Section title={t('ui.dive')}>
+      <Section title={t('common.dive')}>
         <DatePicker
-          title={t('ui.start')}
+          title={t('plannerScreen.start')}
           selection={whenToDate(draft.when)}
           displayedComponents={['date', 'hourAndMinute']}
           onDateChange={(date) => screen.setDraft((d) => ({ ...d, when: whenFromDate(date) }))}
         />
         <Picker
-          label={t('ui.decoModel')}
+          label={t('plannerScreen.decoModel')}
           selection={planner.decoMode}
           onSelectionChange={(value: number) => screen.setPlanner({ decoMode: value as PlanDecoMode })}
           modifiers={[pickerStyle('menu')]}
@@ -235,7 +235,7 @@ export function PlanInputs({ screen }: Screen) {
           ))}
         </Picker>
         <Picker
-          label={t('ui.diveMode')}
+          label={t('plannerScreen.diveMode')}
           selection={draft.diveMode}
           onSelectionChange={(value: number) => screen.setMode(value as PlanDiveMode)}
           modifiers={[pickerStyle('menu')]}
@@ -249,14 +249,14 @@ export function PlanInputs({ screen }: Screen) {
         {screen.isCcr || screen.isPscr ? (
           planner.decoMode !== PlanDecoMode.Recreational ? (
             <Toggle
-              label={t('ui.decoOnOpenCircuitBailout')}
+              label={t('plannerScreen.bailout')}
               isOn={planner.doBailout}
               onIsOnChange={(doBailout) => screen.setPlanner({ doBailout })}
             />
           ) : null
         ) : null}
         <Picker
-          label={t('ui.water')}
+          label={t('common.water')}
           selection={draft.water}
           onSelectionChange={(value: string) =>
             screen.setDraft((d) => ({ ...d, water: value as Water }))
@@ -287,7 +287,7 @@ export function PlanResults({ screen }: Screen) {
   return (
   <>
     {view.stops.length > 0 ? (
-      <Section title={t('ui.stops')}>
+      <Section title={t('plannerScreen.stops')}>
         {view.stops.map((stop) => (
           <LabeledContent
             key={`${stop.depthMm}-${stop.endSec}`}
@@ -300,7 +300,7 @@ export function PlanResults({ screen }: Screen) {
     ) : null}
 
     <Section
-      title={t('ui.gas')}
+      title={t('toolsScreen.gas')}
       footer={screen.isCcr ? <Text>{t('toolsScreen.closedLoop')}</Text> : undefined}
     >
       {view.gasRows.map((row) => (
@@ -335,16 +335,16 @@ export function PlanResults({ screen }: Screen) {
             ))}
         </VStack>
       ))}
-      <LabeledContent label={t('ui.cns')}>
+      <LabeledContent label={t('common.cns')}>
         <Text modifiers={[monospacedDigit()]}>{`${result.cns}%`}</Text>
       </LabeledContent>
-      <LabeledContent label={t('ui.otu')}>
+      <LabeledContent label={t('common.otu')}>
         <Text modifiers={[monospacedDigit()]}>{String(result.otu)}</Text>
       </LabeledContent>
     </Section>
 
     {view.plot && result.profile ? (
-      <Section title={t('ui.profile')} footer={view.interval ? <Text>{view.interval}</Text> : undefined}>
+      <Section title={t('common.profile')} footer={view.interval ? <Text>{view.interval}</Text> : undefined}>
         <RNHostView matchContents>
           <View style={{ width: screen.chartWidth }} accessibilityLabel={t('toolsScreen.planProfile', { runtime: view.headline.runtime, depth: formatDepth(result.maxDepthMm, units) })}>
             {/* Keyed: its zoom is held in state, and must not outlive the time axis of an older plan. */}
@@ -355,7 +355,7 @@ export function PlanResults({ screen }: Screen) {
     ) : null}
 
     <Section>
-      <Button label={t('ui.fullPlanNotes')} systemImage="doc.text" onPress={screen.openNotes} />
+      <Button label={t('plannerScreen.fullNotes')} systemImage="doc.text" onPress={screen.openNotes} />
     </Section>
   </>
   );
@@ -364,8 +364,8 @@ export function PlanResults({ screen }: Screen) {
 export function PlanEnding({ screen }: Screen) {
   return (
     <Section footer={<Text>{planDisclaimer()}</Text>}>
-      <Button label={t('ui.plannerSettings')} systemImage="gearshape" onPress={screen.openSettings} />
-      <Button label={t('ui.startOver')} role="destructive" onPress={screen.resetDraft} />
+      <Button label={t('nav.plannerSettings')} systemImage="gearshape" onPress={screen.openSettings} />
+      <Button label={t('plannerScreen.startOver')} role="destructive" onPress={screen.resetDraft} />
     </Section>
   );
 }

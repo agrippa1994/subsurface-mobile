@@ -18,4 +18,17 @@ export default {
   addBuddy: 'Add {{name}}',
   pro: 'SSI pro',
   failed: 'Could not sync to SSI',
+  buddiesFooter:
+    'From your own SSI buddy list. This logbook\'s buddy field is not used: it holds names, and SSI files buddies by id.',
+  noCatalogue: 'No dive site catalogue',
+  notSignedIn: 'Not signed in to SSI',
+  buddies: 'SSI buddies',
+  site: 'SSI dive site',
+  searchBuddies: 'Search your SSI buddies',
+  notSignedInDetail:
+    'Sign in under Settings, SSI, and this dive can go straight to your SSI logbook.',
+  siteHere: 'Site in this logbook',
+  again: 'Sync again',
+  catalogueDetail:
+    'This happens once and takes about a minute. The catalogue is kept on this device afterwards.',
 };

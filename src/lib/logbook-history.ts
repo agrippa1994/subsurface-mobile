@@ -15,7 +15,7 @@ import {
   type HistoryEntry,
   type HistoryState,
 } from '../../modules/ssrf-core/src';
-import { commitLogbook, orThrow } from '@/lib/logbook-write';
+import { commitLogbook } from '@/lib/logbook-write';
 import { reconcileMerges } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import type { HistoryDirection } from '@/models/logbook-history';
@@ -115,8 +115,7 @@ export async function stepHistory(
 }
 
 async function takeStep(client: QueryClient, direction: HistoryDirection): Promise<HistoryEntry> {
-  const commit = await commitLogbook(client, () => background[direction](), {
-    save: 'now',
+  const { entry } = await commitLogbook(client, () => background[direction](), {
     refresh: ({ idsKept }) => (idsKept ? 'reread' : 'reset'),
     applied: () => {
       reconcileMerges(new Set(listDives().map((dive) => dive.id)));
@@ -126,6 +125,5 @@ async function takeStep(client: QueryClient, direction: HistoryDirection): Promi
       client.removeQueries({ queryKey: queryKeys.logData(), type: 'inactive' });
     },
   });
-  const { entry } = orThrow(commit);
   return entry;
 }

@@ -24,4 +24,7 @@ export default {
     noRepository: 'Set up the repository first.',
     noKey: 'Generate or import an SSH key first.',
   },
+  invalidBackup: 'Invalid, oversized or unsupported backup.',
+  bookConflict:
+    'Logbook identity or equipment differs. Export a backup and reconcile the files before syncing.',
 };

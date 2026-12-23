@@ -126,15 +126,19 @@ describe('CSV export', () => {
     expect(line).toContain('"sample pressure (psi)"');
   });
 
-  it('writes the same file for a preset as the old switch does', async () => {
+  it('writes the same file for a preset as desktop does', async () => {
     const id = await firstDiveWithSamples();
     const dir = tempDir();
     for (const format of ['details', 'summary'] as const) {
-      const viaSwitch = join(dir, `${format}-switch.csv`);
-      const viaUnits = join(dir, `${format}-units.csv`);
-      await host.exportDiveCSV(id, viaSwitch, { format, imperial: true });
-      await host.exportDiveCSV(id, viaUnits, { format, units: IMPERIAL_UNITS });
-      expect(readFileSync(viaUnits, 'utf8')).toBe(readFileSync(viaSwitch, 'utf8'));
+      // Desktop knows two unit systems, and numbers them.
+      for (const [system, units] of [METRIC_UNITS, IMPERIAL_UNITS].entries()) {
+        const desktop = join(dir, `${format}-${system}-desktop.csv`);
+        const ours = join(dir, `${format}-${system}.csv`);
+        const stylesheet = `xml2${format}csv.xslt`;
+        await host.call('host.desktopCsv', { id, path: desktop, stylesheet, units: system });
+        await host.exportDiveCSV(id, ours, { format, units });
+        expect(readFileSync(ours, 'utf8')).toBe(readFileSync(desktop, 'utf8'));
+      }
     }
   });
 });

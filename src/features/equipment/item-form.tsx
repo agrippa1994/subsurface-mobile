@@ -17,12 +17,13 @@ import {
   FormButtonRow as Row,
 } from '@/components/form';
 import { t } from '@/i18n';
+import { alertFailure } from '@/lib/alerts';
 import { pickAttachment, type Source } from '@/lib/equipment-photo';
 import type { EquipmentBook } from '@/lib/logbook-file';
 import { useSaveEquipment } from '@/queries/equipment';
 import { statuses, type Attribute, type Equipment, type Service } from '@/models/portable';
 import { localDay } from '@/models/equipment';
-import { Photos, choose, receiptPaths, showError, statusLabel } from './ui';
+import { Photos, choose, receiptPaths, statusLabel } from './ui';
 import { StatusField } from './status-field';
 import { EquipmentDate } from './equipment-date';
 
@@ -195,7 +196,7 @@ export function ItemForm({
       router.back();
     } catch (error) {
       setBusy(false);
-      showError(error);
+      alertFailure(t('gear.saveFailed'), error);
     }
   };
 
@@ -208,7 +209,7 @@ export function ItemForm({
       setAdded((prev) => ({ ...prev, [picked.path]: picked.file }));
       setItem((prev) => ({ ...prev, files: [...(prev.files ?? []), picked.path] }));
     } catch (error) {
-      Alert.alert(t('gear.photo.failed'), error instanceof Error ? error.message : String(error));
+      alertFailure(t('gear.photo.failed'), error);
     } finally {
       setBusy(false);
     }
@@ -242,7 +243,7 @@ export function ItemForm({
       {header}
       <Section>
         <Field
-          label={t('gear.name')}
+          label={t('common.name')}
           autoFocus={mode === 'create'}
           returnKeyType="done"
           value={item.name}

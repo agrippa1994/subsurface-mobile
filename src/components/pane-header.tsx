@@ -55,7 +55,7 @@ export function PaneHeader({
                     // As the portable header action asks. A native bar menu needs the
                     // navigation bar this pane does not have.
                     Alert.alert(label, undefined, [
-                      { text: t('ui.cancel'), style: 'cancel' },
+                      { text: t('common.cancel'), style: 'cancel' },
                       ...items.map((item) => ({ text: item.label, onPress: item.onPress })),
                     ]);
                   } else {

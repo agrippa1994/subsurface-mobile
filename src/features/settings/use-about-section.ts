@@ -62,13 +62,13 @@ export function useAboutSection(): AboutSection {
       target.create();
       target.write(log);
       if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert(t('ui.problemLog'), log);
+        Alert.alert(t('settingsScreen.problemLog'), log);
         return;
       }
       await Sharing.shareAsync(target.uri, {
         UTI: 'public.plain-text',
         mimeType: 'text/plain',
-        dialogTitle: t('ui.shareTheProblemLog'),
+        dialogTitle: t('settingsScreen.shareProblemLog'),
       });
     })();
   }, []);

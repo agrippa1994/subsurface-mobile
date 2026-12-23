@@ -7,6 +7,7 @@
 // is decided there too.
 
 import type { StatsChartOptions, StatsFeature } from '@/models';
+import { drawnAsRows } from '@/models/stats-chart-rows';
 import {
   binnerLabel,
   chartDescription,
@@ -19,7 +20,7 @@ import {
   sortLabel,
   variableLabel,
   type VariableGroup,
-} from '@/models/stats-chart';
+} from '@/models/stats-chart-words';
 
 import { useChartScreen, type ChartScreen } from './use-chart-screen';
 import { t } from '@/i18n';
@@ -133,7 +134,7 @@ function builderFields(screen: ChartScreen) {
     display,
     // Rows always say their value, so there is nothing for that switch to do.
     features: options.features
-      .filter((feature) => !(feature.key === 'labels' && screen.chart?.horizontal))
+      .filter((feature) => !(feature.key === 'labels' && screen.chart !== null && drawnAsRows(screen.chart)))
       .map((feature) => ({
         key: feature.key,
         label: featureLabel(feature.key),

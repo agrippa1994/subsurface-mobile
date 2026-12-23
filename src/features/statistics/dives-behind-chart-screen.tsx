@@ -31,8 +31,8 @@ export function DivesBehindChartScreen() {
       {dives.length === 0 ? (
         <StatusView
           kind="empty"
-          title={t('ui.noDives')}
-          description={t('ui.theseDivesAreNoLongerIn')}
+          title={t('statsScreen.noDives')}
+          description={t('statsScreen.divesGone')}
           systemImage="chart.bar"
         />
       ) : (

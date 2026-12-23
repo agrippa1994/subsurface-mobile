@@ -51,8 +51,8 @@ describe.skipIf(!enabled)('AddressSanitizer', () => {
       }
 
       await host.clear();
-      await host.importSuunto(fixture('TestDiveDM5.db'));
-      await host.importSuunto(fixture('TestDiveDM4.db'));
+      await host.importFile(fixture('TestDiveDM5.db'));
+      await host.importFile(fixture('TestDiveDM4.db'));
 
       // Every format importFile detects (task 11), each through its own path:
       // the zip reader, the blob decoder, the Suunto JSON importer and the

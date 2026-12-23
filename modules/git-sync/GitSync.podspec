@@ -39,9 +39,14 @@ Pod::Spec.new do |s|
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
-    # libgit2's headers, reached by search path rather than listed as pod
-    # headers so they stay out of the module umbrella.
-    'HEADER_SEARCH_PATHS' => '"$(PODS_TARGET_SRCROOT)/cpp" "$(PODS_TARGET_SRCROOT)/ios/vendor/include"',
+    # libgit2's headers and nlohmann/json.hpp, which ssrf-core vendors, reached by
+    # search path rather than listed as pod headers so they stay out of the module
+    # umbrella.
+    'HEADER_SEARCH_PATHS' => [
+      '"$(PODS_TARGET_SRCROOT)/cpp"',
+      '"$(PODS_TARGET_SRCROOT)/../ssrf-core/cpp/third_party"',
+      '"$(PODS_TARGET_SRCROOT)/ios/vendor/include"',
+    ].join(' '),
     'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',
     'CLANG_CXX_LIBRARY' => 'libc++',
   }.merge(git2_ldflags.call('$(PODS_TARGET_SRCROOT)'))

@@ -23,13 +23,13 @@ export function DiveSelectionBar({
       <Surface color={palette.surfaceContainer} modifiers={[fillMaxWidth()]}>
         <Row horizontalArrangement="spaceBetween" modifiers={[fillMaxWidth(), padding(8, 4, 8, 4)]}>
           <TextButton enabled={!none} onClick={onNewTrip}>
-            <Text>{t('ui.newTrip')}</Text>
+            <Text>{t('trips.action.new')}</Text>
           </TextButton>
           <TextButton enabled={!none} onClick={onAddToTrip}>
             <Text>{t('trips.action.add')}</Text>
           </TextButton>
           <TextButton enabled={dives.some((dive) => dive.tripId !== 0)} onClick={onRemoveFromTrip}>
-            <Text>{t('ui.remove')}</Text>
+            <Text>{t('common.remove')}</Text>
           </TextButton>
         </Row>
       </Surface>

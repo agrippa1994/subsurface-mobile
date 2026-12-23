@@ -7,6 +7,7 @@ import type { EquipmentBook } from '@/lib/logbook-file';
 import { compose, propose, type Line } from '@/models/packing';
 import { useTheme } from '@/hooks/use-theme';
 import { Field, Label, Row, styles, TextLink, tr } from './ui';
+import { t } from '@/i18n';
 export type Source = 'templates' | 'configs' | 'gear';
 export function SourcePicker({
   picker,
@@ -53,7 +54,7 @@ export function SourcePicker({
       >
         <View style={[styles.line, styles.spread]}>
           <Label style={[styles.fill, { fontWeight: '700', fontSize: 21 }]}>{tr(picker)}</Label>
-          <TextLink label={tr('cancel')} onPress={close} />
+          <TextLink label={t('common.cancel')} onPress={close} />
         </View>
         <Field name="search" value={search} onChangeText={setSearch} />
         <FlatList<{
