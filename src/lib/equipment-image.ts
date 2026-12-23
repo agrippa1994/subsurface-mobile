@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import type { ImageRef } from 'expo-image-manipulator';
 
 export const imageBounds = { maxWidth: 2560, maxHeight: 2560 };

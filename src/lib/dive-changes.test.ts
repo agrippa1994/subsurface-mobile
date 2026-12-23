@@ -2,6 +2,7 @@
 // The batch behind every multi-dive edit: all or nothing in the log, and no
 // success reported before the file is written. The native module is mocked.
 
+import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Dive } from '@/models';
 
@@ -24,14 +25,15 @@ vi.mock('../../modules/ssrf-core/src', () => ({
   }),
 }));
 
-const { assignReviewed, commitDiveChanges, DiveWriteError } = await import('./dive-changes');
+const { assignReviewed, commitDiveChanges } = await import('./dive-changes');
 const persist = await import('./logbook-persist');
 const core = await import('../../modules/ssrf-core/src');
 
+const client = new QueryClient();
 const a = '12345678-1234-4123-a123-123456789aaa';
 const dive = (id: number, tags: string[] = []) => ({ id, when: 1000 + id, tags });
 const reviewOf = (dives: typeof native.dives) => ({
-  session: persist.logbookRevision().session,
+  stamp: persist.logbookStamp(),
   dives: dives.map((d) => ({ id: d.id, when: d.when, gear: [] })),
 });
 
@@ -45,8 +47,9 @@ beforeEach(async () => {
 });
 
 it('changes every reviewed dive and writes before it resolves', async () => {
-  const done = await assignReviewed(reviewOf(native.dives), [a]);
-  expect(done.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
+  const done = await assignReviewed(client, reviewOf(native.dives), [a]);
+  expect(done.saved).toBe(true);
+  expect(done.result.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
   expect(core.updateDives).toHaveBeenCalledOnce();
   expect(saveToXML).toHaveBeenCalledOnce();
   expect(native.dives.every((d) => d.tags.includes('gear:' + a))).toBe(true);
@@ -54,9 +57,7 @@ it('changes every reviewed dive and writes before it resolves', async () => {
 
 it('reports nothing changed, and saves nothing, when a dive is refused', async () => {
   native.fail.add(2);
-  const error = await assignReviewed(reviewOf(native.dives), [a]).catch((e: unknown) => e);
-  expect(error).toBeInstanceOf(DiveWriteError);
-  expect((error as InstanceType<typeof DiveWriteError>).kind).toBe('refused');
+  await expect(assignReviewed(client, reviewOf(native.dives), [a])).rejects.toThrow('core refused');
   expect(native.dives.every((d) => d.tags.length === 0)).toBe(true);
   expect(saveToXML).not.toHaveBeenCalled();
 });
@@ -65,28 +66,26 @@ it('names the changed dives when the disk write fails, and a retry saves them', 
   saveToXML.mockImplementationOnce(() => {
     throw new Error('disk full');
   });
-  const error = (await assignReviewed(reviewOf(native.dives), [a]).catch(
-    (e: unknown) => e,
-  )) as InstanceType<typeof DiveWriteError>;
-  expect(error.kind).toBe('not-saved');
-  expect(error.ids).toEqual([1, 2, 3]);
+  const commit = await assignReviewed(client, reviewOf(native.dives), [a]);
+  expect(commit).toMatchObject({ saved: false, error: new Error('disk full') });
+  expect(commit.result.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
   // Nothing left to change; the retry still finishes the save.
-  expect(await commitDiveChanges([])).toEqual([]);
+  expect(await commitDiveChanges(client, [])).toEqual({ result: [], saved: true });
   expect(saveToXML).toHaveBeenCalledTimes(2);
 });
 
 it('refuses a review made in another logbook or of dives that changed since', async () => {
   const review = reviewOf(native.dives);
   native.dives[1].tags = ['gear:' + a];
-  await expect(assignReviewed(review, [a])).rejects.toThrow(/changed/);
+  await expect(assignReviewed(client, review, [a])).rejects.toThrow(/changed/);
   persist.setPersistTarget('/other.ssrf');
-  await expect(assignReviewed(reviewOf([]), [a])).resolves.toEqual([]);
-  await expect(assignReviewed(review, [a])).rejects.toThrow(/changed/);
+  await expect(assignReviewed(client, reviewOf([]), [a])).resolves.toMatchObject({ result: [] });
+  await expect(assignReviewed(client, review, [a])).rejects.toThrow(/changed/);
   expect(core.updateDives).not.toHaveBeenCalled();
 });
 
 it('accepts a review across a harmless refetch', async () => {
   const review = reviewOf(native.dives);
   native.dives = native.dives.map((d) => ({ ...d, notes: 'edited' }));
-  await expect(assignReviewed(review, [a])).resolves.toHaveLength(3);
+  await expect(assignReviewed(client, review, [a])).resolves.toMatchObject({ result: [{ id: 1 }, { id: 2 }, { id: 3 }] });
 });

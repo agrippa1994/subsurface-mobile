@@ -1,0 +1,54 @@
+// AI-generated (Claude)
+// The dive planner. The result is pinned above a native form, so a change to the plan
+// shows what it did without scrolling, and the controls never move. The figures are the
+// core's, see src/models/planner.ts and cpp/bindings/planner.cpp. In landscape the plan and
+// the result sit side by side.
+import { Stack } from 'expo-router';
+import { View } from 'react-native';
+
+import { HeaderActions } from '@/components/header-action';
+import { PlanSummaryBar } from '@/components/plan-summary-bar';
+import { t } from '@/i18n';
+import { PlanEnding, PlanInputs, PlanResults, PlanSections, PlanWarnings } from './planner-sections';
+import { usePlannerScreen } from './use-planner-screen';
+
+export function PlannerScreen() {
+  const screen = usePlannerScreen();
+  const outcome = (
+    <>
+      <PlanWarnings screen={screen} />
+      <PlanResults screen={screen} />
+      <PlanEnding screen={screen} />
+    </>
+  );
+  return (
+    <>
+      <Stack.Screen options={{ title: t('nav.divePlanner') }} />
+      <HeaderActions
+        actions={[
+          {
+            label: t('toolsScreen.addToLogbook'),
+            icon: 'square.and.arrow.down',
+            disabled: !screen.view?.canSave || screen.saving,
+            onPress: screen.savePlan,
+          },
+          { label: t('ui.plannerSettings'), icon: 'gearshape', onPress: screen.openSettings },
+        ]}
+      />
+      <View style={{ flex: 1, flexDirection: 'row' }}>
+        {screen.twoPanes ? (
+          <PlanSections key="inputs">
+            <PlanInputs screen={screen} />
+          </PlanSections>
+        ) : null}
+        <View style={{ flex: 1 }}>
+          <PlanSummaryBar {...screen.summaryBar} />
+          <PlanSections>
+            {screen.twoPanes ? null : <PlanInputs screen={screen} />}
+            {outcome}
+          </PlanSections>
+        </View>
+      </View>
+    </>
+  );
+}

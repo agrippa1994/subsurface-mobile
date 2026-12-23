@@ -1,15 +1,10 @@
 // AI-generated (Claude)
 // Changing the logbook.
 //
-// Every mutation applies the change in the module, tells the cache what it
-// invalidated and schedules a save - the SSRF file is the source of truth, so
-// nothing is a change until it is on disk. Invalidation is wholesale on purpose
-// (`['log','data']`, not one key): the module owns the divelog, so the only
-// honest thing the cache can do after a mutation is re-read it.
-//
-// The load-shaped mutations go further and *reset* the derived subtree instead
-// of invalidating it, because dive ids are process-local and a cached
-// ['log','data','dive',7] would survive pointing at a different dive.
+// Every mutation goes through commitLogbook (src/lib/logbook-write.ts), which applies the
+// change, saves it and has everything read again. What is said here is which change it is,
+// whether the file has to be written before the screen hears of it, and whether dive ids
+// survive.
 //
 // Anything that changes the divelog first waits for the working logbook to be
 // loaded (`ensureLogbookLoaded` / `settleLogbook`). The module holds a single
@@ -75,37 +70,11 @@ import {
 import { commitBulk } from '@/lib/bulk-write';
 import type { BulkReview } from '@/models/bulk-review';
 import { assignReviewed, type GearReview } from '@/lib/dive-changes';
-import {
-  flush,
-  recordRemovedDives,
-  schedulePersist,
-  setPersistTarget,
-} from '@/lib/logbook-persist';
+import { flush, recordRemovedDives, setPersistTarget } from '@/lib/logbook-persist';
+import { commitLogbook, orThrow, refreshLogbook } from '@/lib/logbook-write';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import { ensureLogbookLoaded, primeHistorySoon, settleLogbook, type Logbook } from '@/lib/logbook-load';
-
-// Call synchronously at the native boundary, before React Query or UI callbacks run.
-function changed<T>(result: T): T {
-  schedulePersist();
-  return result;
-}
-
-/** After an edit: re-read everything derived, leaving the load itself alone. */
-function invalidateData(client: QueryClient): Promise<void> {
-  return client.invalidateQueries({ queryKey: queryKeys.logData() });
-}
-
-/**
- * After a load or merge: drop every id-bearing answer that belonged to the old
- * divelog. Reset rather than removed: `removeQueries` only empties the cache, so
- * a mounted screen (the dive list sits in its tab the whole time) keeps showing
- * what it last read until something else re-renders it. A reset clears the data
- * just the same and refetches whatever is on screen.
- */
-export function resetData(client: QueryClient): Promise<void> {
-  return client.resetQueries({ queryKey: queryKeys.logData() });
-}
 
 /**
  * After a load: point the cache at the new logbook and reset everything read
@@ -116,17 +85,22 @@ export async function adoptLogbook(client: QueryClient, logbook: Logbook): Promi
   setPersistTarget(logbook.path);
   client.setQueryData(queryKeys.log(), logbook);
   primeHistorySoon();
-  await resetData(client);
+  await refreshLogbook(client, 'reset');
 }
 
-/** A change to the loaded log: applied, marked for saving, and everything derived re-read. */
+/** A change to the loaded log, saved by the debounce. */
 function useEdit<Variables, Result>(
   apply: (variables: Variables) => Result,
+  applied?: (result: Result, variables: Variables, client: QueryClient) => void | Promise<void>,
 ): UseMutationResult<Result, Error, Variables> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (variables: Variables) => changed(apply(variables)),
-    onSuccess: () => invalidateData(client),
+    mutationFn: async (variables: Variables) => {
+      const commit = await commitLogbook(client, () => apply(variables), {
+        applied: (result) => applied?.(result, variables, client),
+      });
+      return commit.result;
+    },
   });
 }
 
@@ -142,8 +116,7 @@ function useEdit<Variables, Result>(
  * persist target is set by the same load and was still null when the import asked
  * for a save.
  *
- * Dives can be renumbered, so this resets the derived subtree rather than
- * invalidating it.
+ * Dives can be renumbered, so this resets what was read rather than re-reading it.
  */
 function useMergeIn<Variables, Result>(
   apply: (variables: Variables) => Result | Promise<Result>,
@@ -152,11 +125,9 @@ function useMergeIn<Variables, Result>(
   return useMutation({
     mutationFn: async (variables: Variables) => {
       await ensureLogbookLoaded(client);
-      return changed(await apply(variables));
-    },
-    onSuccess: async () => {
-      await resetData(client);
-      await flush();
+      return orThrow(
+        await commitLogbook(client, () => apply(variables), { save: 'now', refresh: 'reset' }),
+      );
     },
   });
 }
@@ -174,11 +145,7 @@ export function useAddDive(): UseMutationResult<Dive, Error, NewDiveInput> {
     mutationFn: async (input: NewDiveInput) => {
       // As an import: it must not land in a logbook still being loaded.
       await ensureLogbookLoaded(client);
-      return changed(addDive(input));
-    },
-    onSuccess: async () => {
-      await invalidateData(client);
-      await flush();
+      return orThrow(await commitLogbook(client, () => addDive(input), { save: 'now' }));
     },
   });
 }
@@ -189,18 +156,10 @@ export function useAddDive(): UseMutationResult<Dive, Error, NewDiveInput> {
  * closing screen would only come back as "no dive with id".
  */
 export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, number> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: number) => {
-      const result = changed(deleteDive(id));
-      recordRemovedDives([id]);
-      return result;
-    },
-    onSuccess: async (_result, id) => {
-      client.removeQueries({ queryKey: queryKeys.dive(id) });
-      client.removeQueries({ queryKey: queryKeys.diveProfiles(id) });
-      await invalidateData(client);
-    },
+  return useEdit(deleteDive, (_result, id, client) => {
+    recordRemovedDives([id]);
+    client.removeQueries({ queryKey: queryKeys.dive(id) });
+    client.removeQueries({ queryKey: queryKeys.diveProfiles(id) });
   });
 }
 
@@ -211,21 +170,13 @@ export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, numb
  * tells that screen to move on (see src/lib/merged-dives.ts).
  */
 export function useMergeDives(): UseMutationResult<MergeResult, Error, number[]> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (ids: number[]) => {
-      const result = changed(mergeDives(ids));
-      recordRemovedDives(ids);
-      return result;
-    },
-    onSuccess: async (result, ids) => {
-      recordMerge(ids, result.id);
-      for (const id of ids) {
-        client.removeQueries({ queryKey: queryKeys.dive(id), type: 'inactive' });
-        client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
-      }
-      await invalidateData(client);
-    },
+  return useEdit(mergeDives, (result, ids, client) => {
+    recordRemovedDives(ids);
+    recordMerge(ids, result.id);
+    for (const id of ids) {
+      client.removeQueries({ queryKey: queryKeys.dive(id), type: 'inactive' });
+      client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
+    }
   });
 }
 
@@ -241,17 +192,15 @@ export function useMakeFirstDiveComputer(): UseMutationResult<
   Error,
   { id: number; dcIndex: number; onApplied?: () => Promise<void> }
 > {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async ({ id, dcIndex }) => changed(makeFirstDiveComputer(id, dcIndex)),
-    onSuccess: async (dive, { id, onApplied }) => {
+  return useEdit(
+    ({ id, dcIndex }) => makeFirstDiveComputer(id, dcIndex),
+    async (dive, { id, onApplied }, client) => {
       client.setQueryData(queryKeys.dive(id), dive);
       // Every index now names another computer: none of the cached plots is kept.
       client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
       await onApplied?.();
-      await invalidateData(client);
     },
-  });
+  );
 }
 
 export function useSaveSite(): UseMutationResult<number, Error, DiveSiteInput> {
@@ -297,11 +246,7 @@ export function useUngroupDives(): UseMutationResult<void, Error, void> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      changed(ungroupDives());
-    },
-    onSuccess: async () => {
-      await invalidateData(client);
-      await flush();
+      orThrow(await commitLogbook(client, ungroupDives, { save: 'now' }));
     },
   });
 }
@@ -401,9 +346,8 @@ export function useAssignGear(): UseMutationResult<
   return useMutation({
     mutationFn: async ({ review, ids }) => {
       await ensureLogbookLoaded(client);
-      return assignReviewed(review, ids);
+      return orThrow(await assignReviewed(client, review, ids));
     },
-    onSettled: () => invalidateData(client),
   });
 }
 
@@ -412,11 +356,8 @@ export function useBulkEdit(onSaveFailure: () => void) {
   return useMutation({
     mutationFn: async (review: BulkReview) => {
       await ensureLogbookLoaded(client);
-      return commitBulk(review, () => equipmentBook().revision);
-    },
-    onSuccess: (status) => {
-      if (status === 'unsaved') onSaveFailure();
-      return invalidateData(client);
+      const commit = await commitBulk(client, review, () => equipmentBook().revision);
+      if (!commit.saved) onSaveFailure();
     },
   });
 }

@@ -127,3 +127,23 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   | --- | --- | --- | --- |
   | 186 dives, 15 flings | 0.5 s | 1.0 to 1.4 s | 0.5 s |
   | 3,000 dives in trips, 30 flings | 9.6 s, 1.7 GB | not measured | 1.6 s, 352 MB |
+
+- 2026-12-23 - **One place for each thing.** A cleanup of the whole app, without new features:
+  - A method of the core is one row of a table in `api.cpp` (`methods.h`): what it does to the
+    log, what its undo needs. `bulkEdit` and `linkDiveMedia` are gone; `updateDives` does both.
+  - Every change to the logbook goes through `commitLogbook` (`src/lib/logbook-write.ts`), and
+    every "has it changed since?" through `logbookStamp`.
+  - The git client is shared C++ (`modules/git-sync/cpp`), as the core is. The two bridges
+    only convert.
+  - Units, settings, the profile's optional curves and the editors' patches are each declared
+    in one table. `stats-chart.cpp`, `ssrf-import.ts` and the Health sync are split.
+  - Whole screens moved from `src/app` to `src/features`. The planner has one screen for both
+    platforms, over sections of each.
+
+  Seen on the way: a photo match no longer reports a part of its links as saved, which only
+  development builds without `linkDiveMedia` could cause.
+
+  Fixed on the way: on Android, a file opened from another app could stop every later import.
+  React Native loses an alert that is asked for while the app is still paused behind the
+  "Open with" chooser, and the import waited for its answer. `src/lib/when-active.ts` waits
+  for the app to be in front first.

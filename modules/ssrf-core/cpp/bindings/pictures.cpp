@@ -136,32 +136,4 @@ picture_table patched_pictures(const struct dive &d, const json &media)
 	return pictures;
 }
 
-// Stage every affected table before committing any changes. The history
-// wrapper captures one undo step for the entire reviewed selection.
-json link_dive_media(const json &args, struct dive &(*require_dive)(int))
-{
-	const auto &groups = args.at("groups");
-	if (!groups.is_array())
-		throw api_error("Expected dive groups");
-	std::vector<std::pair<struct dive *, picture_table>> staged;
-	std::set<int> ids;
-	std::set<std::string> filenames;
-	for (const auto &d : divelog.dives)
-		for (const auto &pic : d->pictures)
-			filenames.insert(pic.filename);
-	for (const auto &group : groups) {
-		int id = static_cast<int>(group.at("id").get<int>());
-		if (!ids.insert(id).second || group.contains("remove"))
-			throw api_error("Invalid dive group");
-		auto &d = require_dive(id);
-		for (const auto &item : group.at("add"))
-			if (!filenames.insert(item.at("filename").get<std::string>()).second)
-				throw api_error("Media already linked");
-		staged.emplace_back(&d, patched_pictures(d, group));
-	}
-	for (auto &[d, pictures] : staged)
-		d->pictures.swap(pictures);
-	return staged.size();
-}
-
 } // namespace ssrf

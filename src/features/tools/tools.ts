@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // The tools the Tools tab lists. A new tool is a screen under
-// src/app/(tabs)/tools/ plus one entry here; the list renders from this table.
+// src/app/(tabs)/tools/, its screen here, plus one entry here; the list renders from this table.
 
 import type { Href } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';

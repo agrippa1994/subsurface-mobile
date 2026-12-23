@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import type { DiveSummary, HistoryStepResult, PlanInput } from '../src/models';
 import { DIVES_DIR, fixture } from './harness/fixtures';
+import { toDiveEdit, type BulkRow } from '../src/models/bulk-edit';
 import { photoURI } from '../src/models/dive-photos';
 import { SsrfHost } from './harness/ssrf-host';
 
@@ -58,6 +59,9 @@ describe('undo and redo', () => {
   }
 
   const dives = () => host.listDives();
+  /** As src/lib/bulk-write.ts does it. */
+  const bulkEdit = (rows: BulkRow[]) =>
+    host.updateDives(rows.map(toDiveEdit), { exclusive: true, historyKind: 'bulkEdit' });
 
   beforeAll(async () => {
     await host.configure();
@@ -74,10 +78,10 @@ describe('undo and redo', () => {
       patch: { buddy: 'Bulk buddy', addTags: ['Bulk'] },
     }));
     const before = await saved();
-    await expect(host.call('bulkEdit', { rows: [...rows, rows[0]] })).rejects.toThrow();
+    await expect(bulkEdit([...rows, rows[0]])).rejects.toThrow('twice');
     expect(await saved()).toBe(before);
     expect((await host.getHistoryState()).undoDepth).toBe(0);
-    await expectReversible('bulkEdit', () => host.call('bulkEdit', { rows }));
+    await expectReversible('bulkEdit', () => bulkEdit(rows));
   });
 
   it('patches several dives as one step, and none if one is refused', async () => {
@@ -126,24 +130,22 @@ describe('undo and redo', () => {
     expect((await dives()).map((dive) => dive.when)).toEqual(order);
   });
 
-  it('rejects late malformed rows and protects reserved tags', async () => {
+  it('rejects late malformed rows, and a number another dive has', async () => {
     const [a, b] = await dives();
     const before = await saved();
     for (const patch of [
       { rating: 6 },
-      { tags: [] },
-      { removeTags: ['gear:12345678-1234-4123-a123-123456789aaa'] },
-      { addGear: ['invalid'] },
+      { visibility: -1 },
+      { number: -1 },
+      { siteUuid: 4242424 },
       { when: 0 },
       { number: a.number },
     ]) {
       await expect(
-        host.call('bulkEdit', {
-          rows: [
-            { id: a.id, before: a, patch: { suit: 'new', siteUuid: 0 } },
-            { id: b.id, before: b, patch },
-          ],
-        }),
+        bulkEdit([
+          { id: a.id, before: a, patch: { suit: 'new', siteUuid: 0 } },
+          { id: b.id, before: b, patch },
+        ]),
       ).rejects.toThrow();
     }
     expect(await saved()).toBe(before);
@@ -193,7 +195,7 @@ describe('undo and redo', () => {
       );
     };
     await expectReversible('bulkEdit', async () => {
-      await host.call('bulkEdit', { rows });
+      await bulkEdit(rows);
       await verify();
     });
     await host.redo();
@@ -219,7 +221,7 @@ describe('undo and redo', () => {
     await host.loadFromXML(path);
     const rows = (await dives()).map((before) => ({ id: before.id, before, patch: { rating: 4 } }));
     expect(rows.length).toBe(5000);
-    expect(await host.call('bulkEdit', { rows })).toBe(5000);
+    expect(await bulkEdit(rows)).toHaveLength(5000);
     expect((await host.getHistoryState()).undoDepth).toBe(1);
     expect((await dives()).every((d) => d.rating === 4)).toBe(true);
   });
@@ -249,8 +251,8 @@ describe('undo and redo', () => {
         },
       },
     ];
-    await host.call('bulkEdit', { rows });
-    await expect(host.call('bulkEdit', { rows })).rejects.toThrow();
+    await bulkEdit(rows);
+    await expect(bulkEdit(rows)).rejects.toThrow('changed since');
     const path = join(dir, 'bulk.ssrf');
     await host.saveToXML(path);
     await host.loadFromXML(path);

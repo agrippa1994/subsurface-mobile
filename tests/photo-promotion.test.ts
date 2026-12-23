@@ -3,9 +3,10 @@ import { expect, it, vi } from 'vitest';
 import { usePhotoPromotion } from '../src/hooks/use-photo-promotion';
 
 const mock = vi.hoisted(() => ({
-  state: { status: 'success', data: { path: 'log' }, dataUpdatedAt: 1, dataUpdateCount: 1 },
+  state: { data: { path: 'log' }, dataUpdatedAt: 1 },
   onState: (_state: string) => {},
   redoDepth: 0,
+  session: 1,
   promote: vi.fn(() => 1),
   persist: vi.fn(),
   invalidate: vi.fn(),
@@ -32,7 +33,10 @@ vi.mock('../modules/ssrf-core/src', () => ({
 }));
 vi.mock('@/lib/diagnostics', () => ({ recordProblem: vi.fn() }));
 vi.mock('@/lib/logbook-persist', () => ({
-  persistTarget: () => 'log',
+  logbookStamp: () => mock.session,
+  sameLogbook: (stamp: number) => stamp === mock.session,
+  unchangedSince: () => true,
+  flush: vi.fn(),
   schedulePersist: mock.persist,
 }));
 vi.mock('@/lib/dive-photos', () => ({
@@ -59,7 +63,7 @@ it('saves on open and foreground, preserving redo and ignoring stale same-path l
   expect(mock.lookup).toHaveBeenCalledTimes(2);
   mock.redoDepth = 0;
   mock.lookup.mockImplementationOnce(async () => {
-    mock.state = { ...mock.state, dataUpdateCount: 2 };
+    mock.session = 2;
     return [{ local: 'a', cloud: 'b' }];
   });
   mock.onState('active');

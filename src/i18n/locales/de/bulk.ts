@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import type en from '../en/bulk';
 const bulk: typeof en = {
   edited: 'Geändert',

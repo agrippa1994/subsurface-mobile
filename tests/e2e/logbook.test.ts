@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';

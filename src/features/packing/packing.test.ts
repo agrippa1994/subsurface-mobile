@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { appendClipboard } from './clipboard';
 import { it, expect, vi } from 'vitest';
 import { paste, propose, copyList, applyPacking, type Packing } from '@/models/packing';
@@ -56,13 +57,12 @@ it('keeps a pending text batch independent of picker confirmation and commits th
   expect(trip.lines).toHaveLength(2);
 });
 it('coalesces rapid taps and a double toggle against the newly committed revision', async () => {
-  const saved = vi.fn(),
-    display = vi.fn();
+  const display = vi.fn();
   const write = vi.fn(async (base: typeof book, packing: Packing[]) => ({
     packing,
     revision: String(+base.revision + 1),
   }));
-  const enqueue = progressQueue(write, saved, display, () => {
+  const enqueue = progressQueue(write, display, () => {
     throw Error('unexpected rejection');
   });
   for (const index of [0, 1, 0]) enqueue(book, { kind: 'toggle', id: 'a', index });
@@ -70,24 +70,23 @@ it('coalesces rapid taps and a double toggle against the newly committed revisio
     false,
     true,
   ]);
-  await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+  await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
   expect(write.mock.calls[1][0].revision).toBe('1');
-  expect(saved.mock.calls[1][0].packing[1].lines.map((l: { packed: boolean }) => l.packed)).toEqual(
+  expect(write.mock.calls[1][1][1].lines.map((l: { packed: boolean }) => l.packed)).toEqual(
     [false, true],
   );
-  expect(display).toHaveBeenLastCalledWith(undefined);
+  await vi.waitFor(() => expect(display).toHaveBeenLastCalledWith(undefined));
 });
 it('retains failed progress for retry without changing the expected revision', async () => {
-  const failed = vi.fn(),
-    saved = vi.fn();
+  const failed = vi.fn();
   const write = vi
     .fn(async (base: typeof book, packing: Packing[]) => ({ ...base, packing }))
     .mockRejectedValueOnce(Error('locked'));
-  const enqueue = progressQueue(write, saved, vi.fn(), failed);
+  const enqueue = progressQueue(write, vi.fn(), failed);
   enqueue(book, { kind: 'toggle', id: 'a', index: 0 });
   await vi.waitFor(() => expect(failed).toHaveBeenCalledOnce());
   failed.mock.calls[0][1]();
-  await vi.waitFor(() => expect(saved).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(2));
   expect(write.mock.calls[1]).toEqual(write.mock.calls[0]);
 });
 

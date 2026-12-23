@@ -103,9 +103,8 @@ rendered metric or imperial.
 | `deleteDiveSite` | `{ uuid }` | `{ sites }` |
 | `addDive` | `NewDiveInput` | `Dive` |
 | `previewNewDive` | `NewDiveInput` | `Dive` |
-| `bulkEdit` | `{ rows: BulkRow[] }` | number of edited dives |
 | `updateDive` | `{ id, patch }` | `Dive` |
-| `updateDives` | `{ rows: { id, patch }[] }` | `Dive[]`, in input order |
+| `updateDives` | `{ rows: { id, patch, before? }[], exclusive?, historyKind? }` | `Dive[]`, in input order |
 | `listSampleHashes` | `{}` | `{ id, hash }[]` |
 | `deleteDive` | `{ id }` | `{ dives, trips }` |
 | `previewDive` | `{ id, patch }` | `Dive` |
@@ -348,15 +347,6 @@ directly and avoids the copy.
   the middle of it. The dive joins no trip, whatever dates it falls between. No
   default cylinder is added: the core's has no pressures, so gives no SAC, and
   says "unknown". `previewNewDive` returns the same dive without adding it.
-- **`bulkEdit`** takes one nonempty list of distinct dives. Each entry supplies
-  `id`, the unmodified `before` summary from `listDives`, and a nonempty
-  `BulkDivePatch`. A patch can set `buddy`, `diveguide`, `suit`, `rating`,
-  `siteUuid` (zero detaches), `number`, and `when`. The client resolves time
-  offsets and number sequences before submitting the batch. `addTags` and
-  `removeTags` take ordinary tags, with removals using the recorded spelling.
-  `addGear` and `removeGear` take inventory UUIDs. Full tag replacement and
-  profile edits are rejected. Validation and site capacity reservation precede
-  the first live edit. The batch creates at most one history entry.
 - **`updateDive`** applies only the keys present in `patch`, then calls
   `dive::invalidate_cache()` because the full-text cache indexes notes, buddy
   and tags. `siteUuid: 0` detaches the dive from its site.
@@ -399,8 +389,11 @@ directly and avoids the copy.
   `sourceIndex` leaves the flag alone. New entries are passed to
   `add_weightsystem_description()` so `ws_info_table` learns the type.
 - **`updateDives`** is `updateDive` for several distinct dives, all or none: every
-  patch is tried on a copy first. One history entry, filed as `updateDive` for one
-  dive and as `bulkEdit` for more.
+  patch is tried on a copy first. A row with `before`, the dive's row from `listDives`
+  when the edit was made up, is refused if the dive has changed since. With
+  `exclusive`, so is a batch that would give a dive number or a photo to a second
+  dive, in the batch or outside it. One history entry, filed as `updateDive` for one
+  dive and as `bulkEdit` for more, unless `historyKind` says otherwise.
 - **`listSampleHashes`** covers the samples (time, depth, temperature, heart rate)
   and event times of all of a dive's computers: equal hashes, equal plotted series.
   It leaves out pressures, gases, deco and residual tissue loading.

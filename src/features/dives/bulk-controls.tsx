@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { Pressable, Text } from 'react-native';
 import { t } from '@/i18n';
 import { useTheme } from '@/hooks/use-theme';

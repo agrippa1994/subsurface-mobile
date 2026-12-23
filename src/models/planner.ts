@@ -16,17 +16,14 @@ import type {
   PlanTank,
   PlanWaypoint,
 } from './index';
-import { formatDiveDateTime } from './date-format';
 import { CylinderUse, PlanDiveMode } from './index';
 import { planNoteWarnings } from './plan-notes';
 import { plannerSettingsInput, type PlannerSettings } from './planner-settings';
+import { unitStepper } from './unit-stepper';
 import {
-  feetToMm,
   formatDepth,
   formatPressure,
   formatVolume,
-  mbarToPsi,
-  mmToFeet,
   psiToMbar,
   type Units,
 } from './units';
@@ -90,9 +87,9 @@ function makeKey(prefix: string): string {
 }
 
 /** The working pressure a cylinder is filled to in the plan until the diver says otherwise. */
-const DEFAULT_TANK: Record<'metric' | 'imperial', { name: string; sizeMl: number; fillMbar: number }> = {
-  metric: { name: '12L 200 bar', sizeMl: 12000, fillMbar: 200000 },
-  imperial: { name: 'AL80', sizeMl: 11094, fillMbar: psiToMbar(3000) },
+const DEFAULT_TANK: Record<Units['volume'], { name: string; sizeMl: number; fillMbar: number }> = {
+  l: { name: '12L 200 bar', sizeMl: 12000, fillMbar: 200000 },
+  cuft: { name: 'AL80', sizeMl: 11094, fillMbar: psiToMbar(3000) },
 };
 
 /** A tank to start a cylinder from: the default cylinder from Settings. */
@@ -114,7 +111,7 @@ export function newCylinderDraft(units: Units, template: PlanTankTemplate | null
   // The default cylinder when there is one, as desktop's planner adds cylinders
   // (create_new_cylinder). Otherwise named the way the diver counts tanks: an
   // AL80 is a cubic-feet name.
-  const tank = template ?? DEFAULT_TANK[units.volume === 'cuft' ? 'imperial' : 'metric'];
+  const tank = template ?? DEFAULT_TANK[units.volume];
   return {
     key: makeKey('cyl'),
     tank: tank.name,
@@ -160,7 +157,7 @@ export function defaultPlanDraft(
     segments: [
       {
         key: makeKey('seg'),
-        depthMm: units.depth === 'ft' ? feetToMm(50) : 15000,
+        depthMm: PLAN_DEPTH.raw(units.depth === 'ft' ? 50 : 15, units),
         minutes: 20,
         cylinderKey: cylinder.key,
         setpointMbar: 0,
@@ -180,49 +177,25 @@ export function whenFromDate(date: Date): number {
   return Math.floor(date.getTime() / 1000) - date.getTimezoneOffset() * 60;
 }
 
-/** For the portable screen, which steps the time instead of a native picker. */
-export function formatWhen(when: number): string {
-  return formatDiveDateTime(when);
-}
-
 // --- Editing -----------------------------------------------------------------
 
 export const TIME_RANGE = { min: 1, max: 240, step: 1 } as const;
 
 /** Well inside what the bindings accept: past this, plans run for days. */
-export function depthRange(units: Units): { min: number; max: number; step: number } {
-  return units.depth === 'ft' ? { min: 10, max: 500, step: 5 } : { min: 3, max: 150, step: 1 };
-}
+export const PLAN_DEPTH = unitStepper('depth', {
+  m: { min: 3, max: 150, step: 1 },
+  ft: { min: 10, max: 500, step: 5 },
+});
+
+/** Exact, not snapped to the step: a 232 bar tank must not read 230 while planning on 232. */
+export const PLAN_FILL = unitStepper(
+  'pressure',
+  { bar: { min: 50, max: 300, step: 10 }, psi: { min: 500, max: 4500, step: 100 } },
+  { exact: true },
+);
 
 /** A setpoint in the steps of the legacy spin box, 0.05 bar. */
 export const SETPOINT_RANGE = { min: 160, max: 2000, step: 50 } as const;
-
-export function depthUnit(units: Units): string {
-  return units.depth === 'ft' ? 'ft' : 'm';
-}
-
-/** The depth in the unit the stepper moves, snapped to its step. */
-export function depthValue(depthMm: number, units: Units): number {
-  const { step } = depthRange(units);
-  return Math.round((units.depth === 'ft' ? mmToFeet(depthMm) : depthMm / 1000) / step) * step;
-}
-
-export function depthFromValue(value: number, units: Units): number {
-  return units.depth === 'ft' ? feetToMm(value) : value * 1000;
-}
-
-export function fillRange(units: Units): { min: number; max: number; step: number } {
-  return units.pressure === 'psi' ? { min: 500, max: 4500, step: 100 } : { min: 50, max: 300, step: 10 };
-}
-
-/** Whole, not snapped to the step: a 232 bar tank must not read 230 while planning on 232. */
-export function fillValue(fillMbar: number, units: Units): number {
-  return Math.round(units.pressure === 'psi' ? mbarToPsi(fillMbar) : fillMbar / 1000);
-}
-
-export function fillFromValue(value: number, units: Units): number {
-  return units.pressure === 'psi' ? psiToMbar(value) : value * 1000;
-}
 
 /** A new level starts where the last one ended, like the plus button of the legacy table. */
 export function addSegment(draft: PlanDraft): PlanDraft {

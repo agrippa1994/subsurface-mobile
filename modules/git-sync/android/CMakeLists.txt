@@ -1,7 +1,7 @@
 # AI-generated (Claude)
 #
-# Builds the git-sync JNI bridge (src/main/cpp/git-sync-jni.cpp) against the
-# static libgit2, libssh2 and libcrypto that vendor/build/build-libgit2.sh
+# Builds the git client (../cpp, shared with iOS) and its JNI bridge
+# (src/main/cpp/git-sync-jni.cpp) against the static libgit2, libssh2 and libcrypto that vendor/build/build-libgit2.sh
 # cross-compiles. The Gradle build (build.gradle) drives this per ABI.
 
 cmake_minimum_required(VERSION 3.22)
@@ -16,8 +16,9 @@ if(NOT EXISTS "${VENDOR}/${ANDROID_ABI}/libgit2.a")
   message(FATAL_ERROR "git-sync: no libgit2 for ${ANDROID_ABI} - run modules/git-sync/android/vendor/build/build-libgit2.sh")
 endif()
 
-add_library(gitsync SHARED src/main/cpp/git-sync-jni.cpp)
-target_include_directories(gitsync PRIVATE "${VENDOR}/include")
+set(CPP "${CMAKE_CURRENT_SOURCE_DIR}/../cpp")
+add_library(gitsync SHARED "${CPP}/git-sync-core.cpp" src/main/cpp/git-sync-jni.cpp)
+target_include_directories(gitsync PRIVATE "${CPP}" "${VENDOR}/include")
 
 foreach(lib git2 ssh2 crypto)
   add_library(${lib} STATIC IMPORTED)

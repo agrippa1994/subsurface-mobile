@@ -134,7 +134,8 @@ The app runs on iOS and Android, not on the web. A file with two versions is `x.
 for iOS and `x.android.tsx` for Android. Each layer of `src/` imports only from those
 before it, which ESLint checks (`eslint.config.js`): `i18n` and `constants`, `models`,
 `lib`, `queries`, `hooks`, `components` and `widgets`, `features`, `app`. Files in
-`app/` are routes and hold no screen that another route needs.
+`app/` are routes: each names the screen in `features/` that it shows. A change to the logbook
+goes through `src/lib/logbook-write.ts`, whoever makes it.
 
 The upstream C++ core is vendored via the `subsurface/` git submodule, pinned to
 a fixed commit and consumed read-only. See

@@ -365,6 +365,14 @@ export type DivePatch = {
   meanDepthMm?: number;
 };
 
+/** One dive's part of `updateDives`. */
+export type DiveEdit = {
+  id: number;
+  patch: DivePatch;
+  /** The dive as the edit was made up on, from `listDives`. */
+  before?: DiveSummary;
+};
+
 /** `addDive`: a dive by its figures, plus whatever else the diver filled in. */
 export type NewDiveInput = Omit<DivePatch, 'invalid'> & {
   when: number;
@@ -1275,14 +1283,3 @@ export type StatsChartRequest = {
   /** False when only the configuration and its options are of interest. */
   plot?: boolean;
 };
-
-/** Tag removals name the recorded spelling. Gear operations take inventory UUIDs. */
-export type BulkDivePatch = Pick<DivePatch,
-  'buddy' | 'diveguide' | 'suit' | 'siteUuid' | 'rating' | 'number' | 'when'
-> & {
-  addTags?: string[];
-  removeTags?: string[];
-  addGear?: string[];
-  removeGear?: string[];
-};
-export type BulkRow = { id: number; before: DiveSummary; patch: BulkDivePatch };

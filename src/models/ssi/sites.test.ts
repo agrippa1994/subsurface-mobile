@@ -6,10 +6,8 @@ import type { Site } from 'divessi-client';
 
 import {
   describeSsiSite,
-  MAX_RESULTS,
   nearestSsiSite,
   reduceSsiSites,
-  searchSsiSites,
   type SsiSite,
 } from './sites';
 
@@ -76,36 +74,6 @@ describe('reduceSsiSites wire quirks', () => {
       { odin_dive_sites_id: 3, odin_dive_sites_name: 'Also live', odin_dive_sites_deleted: '' },
     ]);
     expect(reduceSsiSites(raw).map((site) => site.id)).toEqual([2, 3]);
-  });
-});
-
-describe('searchSsiSites', () => {
-  const sites = [
-    ssiSite({ id: 1, name: 'The Great Blue Wall' }),
-    ssiSite({ id: 2, name: 'Blue Hole' }),
-    ssiSite({ id: 3, name: 'Shark Reef' }),
-    ssiSite({ id: 4, name: 'blue lagoon' }),
-  ];
-
-  it('needs at least two characters', () => {
-    expect(searchSsiSites(sites, '')).toEqual([]);
-    expect(searchSsiSites(sites, 'b')).toEqual([]);
-    expect(searchSsiSites(sites, ' b ')).toEqual([]);
-  });
-
-  it('matches case-insensitively anywhere in the name', () => {
-    expect(searchSsiSites(sites, 'REEF').map((site) => site.id)).toEqual([3]);
-  });
-
-  it('puts names starting with the query first', () => {
-    expect(searchSsiSites(sites, 'blue').map((site) => site.id)).toEqual([2, 4, 1]);
-  });
-
-  it('caps the result count', () => {
-    const many = Array.from({ length: MAX_RESULTS + 10 }, (_, i) =>
-      ssiSite({ id: i, name: `Reef ${i}` })
-    );
-    expect(searchSsiSites(many, 'reef')).toHaveLength(MAX_RESULTS);
   });
 });
 

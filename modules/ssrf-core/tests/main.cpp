@@ -9,6 +9,7 @@
 //   ssrf-smoke repl                line protocol on stdin, one JSON reply per line
 
 #include "../cpp/bindings/api.h"
+#include "../cpp/bindings/methods.h"
 #include "fake-dive-computer.h"
 #include "selection.h"
 #include "core/dive.h"
@@ -164,6 +165,13 @@ int run_repl()
 			const auto selected = getDiveSelection();
 			json state = {{"count", amount_selected}, {"id", selected.empty() ? -1 : selected.front()->id}};
 			std::cout << json({{"ok", true}, {"result", state}}).dump() << std::endl;
+			continue;
+		}
+		if (method == "host.methods") {
+			json table = json::object();
+			for (const ssrf::method &m : ssrf::methods())
+				table[m.name] = ssrf::effect_name(m.acts);
+			std::cout << json({{"ok", true}, {"result", table}}).dump() << std::endl;
 			continue;
 		}
 		// sim.* drives the simulated dive computer; everything else is the API.

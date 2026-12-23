@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 // macOS integration test using the production bridge and a disposable local remote.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -19,7 +20,11 @@ vi.mock('expo-device', () => ({}));
 vi.mock('expo-file-system', async () => (await import('./harness/filesystem')).filesystem(root));
 vi.mock('@/lib/git/store', () => ({}));
 vi.mock('@/lib/logbook-history', () => ({}));
-vi.mock('@/lib/logbook-persist', () => ({ flush: async () => {} }));
+vi.mock('@/lib/logbook-persist', () => ({
+  flush: async () => {},
+  logbookStamp: () => 0,
+  unchangedSince: () => true,
+}));
 vi.mock('@/lib/logbook-load', () => ({
   ensureLogbookLoaded: async () => ({ path: ensureLogbook() }),
 }));
@@ -55,7 +60,6 @@ function core(method: string, args: object) {
 vi.mock('../modules/ssrf-core/src', () => ({
   listDives: () => Array(core('loadFromXML', { path: ensureLogbook() }).dives),
   listDiveSites: () => [],
-  getHistoryState: () => ({ revision: 0 }),
   withLogbookReplacement: async (
     _: string,
     work: (install: (source: string, path: string) => unknown) => Promise<void>,
@@ -69,12 +73,17 @@ beforeAll(() => {
   if (!enabled) return;
   workspace = tempDir('git-migration-');
   root.binary = join(workspace, 'bridge');
-  execFileSync('/usr/bin/clang', [
+  execFileSync('/usr/bin/clang++', [
+    '-std=c++20',
     '-fobjc-arc',
+    '-Wall',
+    '-Werror',
     '-Imodules/git-sync/ios',
+    '-Imodules/git-sync/cpp',
     '-I' + prefix + '/include',
-    'modules/git-sync/ios/GitSyncBridge.m',
-    'tests/harness/git-bridge.m',
+    'modules/git-sync/cpp/git-sync-core.cpp',
+    'modules/git-sync/ios/GitSyncBridge.mm',
+    'tests/harness/git-bridge.mm',
     '-framework',
     'Foundation',
     '-L' + prefix + '/lib',

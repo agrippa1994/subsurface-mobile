@@ -12,9 +12,11 @@ import { useBarometer } from './use-barometer';
 import type { DiveSummary } from '@/models';
 import {
   resolveAmbient,
+  surfaceGfCard,
   toTimeline,
   type Ambient,
   type BarometerState,
+  type SurfaceGfCard,
   type SurfaceGfTimeline,
 } from '@/models/surface-gf';
 import { useDives } from '@/queries/logbook';
@@ -123,4 +125,17 @@ export function useSurfaceGf({
     asOf,
     gfHigh: gf.gfHigh,
   };
+}
+
+/**
+ * The card at the top of the dive list: the live surface GF after the latest dive, until the
+ * tissues are clean. A latest dive further back than any series reaches is not even computed.
+ */
+export function useSurfaceGfCard(): SurfaceGfCard | null {
+  const { timeline, now, gfHigh } = useSurfaceGf({ skipStale: true });
+  const { plannedEntryMs } = useSurfaceGfSettings();
+  return useMemo(
+    () => (timeline ? surfaceGfCard(timeline, now, { gfHigh, plannedEntryMs }) : null),
+    [timeline, now, gfHigh, plannedEntryMs],
+  );
 }

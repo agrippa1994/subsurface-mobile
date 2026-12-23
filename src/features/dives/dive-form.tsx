@@ -22,12 +22,10 @@ import { WhenField } from '@/features/dives/when-field';
 import { useTheme } from '@/hooks/use-theme';
 import { operationFailed } from '@/lib/haptics';
 import type { Dive, Units } from '@/models';
-import { depthUnitName, formatDepth, formatDuration, formatSac, temperatureUnitName } from '@/models';
+import { depthUnitName, formatDepth, formatDuration, formatSac, temperatureUnitName, unitLabel } from '@/models';
 import {
   dateNotes,
-  depthUnit,
   parseDurationInput,
-  temperatureUnit,
   validateDiveBasics,
   type DiveBasicsDraft,
   type DiveBasicsRules,
@@ -165,7 +163,7 @@ function BasicsSection({
           <form.Field name="maxDepthText">
             {(field) => (
               <FormField
-                label={t('diveForm.maxDepthUnit', { unit: depthUnit(units) })}
+                label={t('diveForm.maxDepthUnit', { unit: unitLabel('depth', units) })}
                 accessibilityLabel={t('diveForm.maxDepthSpoken', { unit: depthUnitName(units) })}
                 value={field.state.value}
                 onChangeText={field.handleChange}
@@ -213,7 +211,7 @@ function DetailsSection({
 }) {
   const values = useStore(form.store, (state) => state.values);
   const errors = validateDiveBasics(values, units, rules);
-  const unit = temperatureUnit(units);
+  const unit = unitLabel('temperature', units);
   const manual = rules.profileEditable;
 
   return (
@@ -224,7 +222,7 @@ function DetailsSection({
         <form.Field name="meanDepthText">
           {(field) => (
             <FormField
-              label={t('diveForm.avgDepthUnit', { unit: depthUnit(units) })}
+              label={t('diveForm.avgDepthUnit', { unit: unitLabel('depth', units) })}
               accessibilityLabel={t('diveForm.avgDepthSpoken', { unit: depthUnitName(units) })}
               value={field.state.value}
               onChangeText={field.handleChange}

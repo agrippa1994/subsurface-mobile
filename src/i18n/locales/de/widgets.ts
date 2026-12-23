@@ -5,6 +5,7 @@ const widgets: typeof en = {
   diveNumber: 'Tauchgang {{number}}',
   noDives: 'Noch keine Tauchgänge',
   noDivesDetail: 'Importiere oder lade einen Tauchgang herunter, um ihn hier zu sehen.',
+  lastDive: 'LETZTER TAUCHGANG',
   allDives: 'Alle Tauchgänge',
   last12Months: 'Letzte 12 Monate',
   busiest: '{{month}}, {{dives}}',

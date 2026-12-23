@@ -1,27 +1,7 @@
 // AI-generated (Claude)
-// The equipment screens' shared reads and navigation.
+// The equipment screens are one route: which one it shows, and the way to each.
 
-import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
 import type { Href } from 'expo-router';
-
-import { equipmentBook } from '@/lib/logbook-file';
-import { queryKeys } from '@/lib/query-keys';
-import type { DiveSummary } from '@/models';
-import { indexGear } from '@/models/gear';
-import { useLogLoaded } from '@/queries/logbook';
-
-export function useGear(enabled = true) {
-  return useQuery({
-    queryKey: queryKeys.equipment(),
-    queryFn: equipmentBook,
-    enabled: useLogLoaded() && enabled,
-  });
-}
-
-export function useGearIndex(dives: readonly DiveSummary[] | undefined) {
-  return useMemo(() => indexGear(dives ?? []), [dives]);
-}
 
 /** Every equipment screen, one route. */
 export type Destination =

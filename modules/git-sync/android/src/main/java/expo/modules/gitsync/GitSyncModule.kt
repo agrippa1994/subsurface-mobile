@@ -8,7 +8,7 @@ import java.io.File
 import java.security.SecureRandom
 
 // A failure of the JNI bridge (src/main/cpp/git-sync-jni.cpp), carrying what
-// the iOS bridge puts in its NSError: the GitSyncErrorCode raw value and the
+// the iOS bridge puts in its NSError: the gitsync::error_code and the
 // details an untrusted host key or a refused push has to reach the screen with.
 class GitSyncException(
   val code: Int,
@@ -30,7 +30,7 @@ class GitSyncModule : Module() {
       // Ed25519, what `ssh-keygen` defaults to and every git host accepts. The
       // OpenSSH key file is assembled in TypeScript (src/models/git/ssh-key.ts);
       // only the randomness has to be native.
-      val pair = locked { nativeGenerateEd25519() }
+      val pair = nativeGenerateEd25519()
       mapOf(
         "seed" to Base64.encodeToString(pair[0], Base64.NO_WRAP),
         "publicKey" to Base64.encodeToString(pair[1], Base64.NO_WRAP),
@@ -44,21 +44,21 @@ class GitSyncModule : Module() {
 
     AsyncFunction("resetRepository") {
       envelope {
-        File(repositoryPath()).deleteRecursively()
+        nativeResetRepository(repositoryPath())
         null
       }
     }
 
     AsyncFunction("ensureRepository") {
-      envelope { ensureRepository(); null }
+      envelope { nativeEnsureRepository(repositoryPath()); null }
     }
 
     AsyncFunction("heads") { branch: String ->
       envelope {
-        ensureRepository()
+        nativeEnsureRepository(repositoryPath())
         mapOf(
-          "local" to nativeHead(repositoryPath(), "refs/heads/$branch"),
-          "remote" to nativeHead(repositoryPath(), "refs/remotes/origin/$branch"),
+          "local" to nativeLocalHead(repositoryPath(), branch),
+          "remote" to nativeRemoteHead(repositoryPath(), branch),
         )
       }
     }
@@ -131,18 +131,10 @@ class GitSyncModule : Module() {
     return File(context.filesDir, "git-sync/logbook.git").absolutePath
   }
 
-  private fun ensureRepository() {
-    val path = repositoryPath()
-    if (!File(path, "HEAD").exists()) {
-      nativeEnsureRepository(path)
-    }
-  }
-
-  // Runs one bridge call under the repository lock and wraps the outcome in
-  // the envelope.
+  // Runs one bridge call and wraps the outcome in the envelope.
   private fun envelope(body: () -> Any?): Map<String, Any?> =
     try {
-      mapOf("ok" to true, "result" to locked(body))
+      mapOf("ok" to true, "result" to body())
     } catch (e: GitSyncException) {
       val details = mutableMapOf<String, Any?>("code" to codeName(e.code), "message" to (e.message ?: ""))
       e.host?.let { details["host"] = it }
@@ -156,12 +148,7 @@ class GitSyncModule : Module() {
   private fun Map<String, Any?>.string(key: String): String = this[key] as? String ?: ""
 
   companion object {
-    // Two syncs touching one repository at once would race on its refs.
-    private val lock = Any()
-
-    private fun <T> locked(body: () -> T): T = synchronized(lock) { body() }
-
-    // Raw values of GitSyncErrorCode in ios/GitSyncBridge.h.
+    // gitsync::error_code in cpp/git-sync-core.h.
     private fun codeName(code: Int): String =
       when (code) {
         2 -> "unknown-host-key"
@@ -176,7 +163,9 @@ class GitSyncModule : Module() {
     }
 
     @JvmStatic external fun nativeEnsureRepository(path: String)
-    @JvmStatic external fun nativeHead(path: String, ref: String): String?
+    @JvmStatic external fun nativeResetRepository(path: String)
+    @JvmStatic external fun nativeLocalHead(path: String, branch: String): String?
+    @JvmStatic external fun nativeRemoteHead(path: String, branch: String): String?
     @JvmStatic external fun nativeFetch(
       path: String, branch: String, url: String, privateKey: String, passphrase: String?, trustedHostKey: String?,
     ): String?

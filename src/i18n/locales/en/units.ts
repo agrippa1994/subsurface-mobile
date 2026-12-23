@@ -5,12 +5,6 @@ export default {
     meters: 'meters',
     fahrenheit: 'degrees Fahrenheit',
     celsius: 'degrees Celsius',
-    psi: 'psi',
-    bar: 'bar',
-    cubicFeet: 'cubic feet',
-    liters: 'liters',
-    pounds: 'pounds',
-    kilograms: 'kilograms',
   },
   gas: {
     air: 'Air',

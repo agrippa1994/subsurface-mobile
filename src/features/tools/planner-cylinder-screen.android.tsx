@@ -13,11 +13,11 @@ import {
   M3StepperRow,
 } from '@/components/material/list';
 import { StatusView } from '@/components/status-view';
-import { USE_OPTIONS, usePlannerCylinderScreen } from '@/features/tools/use-planner-cylinder-screen';
+import { USE_OPTIONS, usePlannerCylinderScreen } from './use-planner-cylinder-screen';
 import { gasName } from '@/models/planner';
 import { t } from '@/i18n';
 
-export default function PlannerCylinderScreen() {
+export function PlannerCylinderScreen() {
   const screen = usePlannerCylinderScreen();
   const palette = useMaterialColors();
   const { cylinder } = screen;

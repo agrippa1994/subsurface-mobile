@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-import type { Dive, DiveSummary } from './index';
+import type { Dive, DivePicture, DiveSummary } from './index';
 import { captureStart, parsePhotoURI, photoURI, type PhotoAsset } from './dive-photos';
 
 type Window = { dive: DiveSummary; start: number; end: number };
@@ -96,8 +96,11 @@ export async function matchLogbook(
   return results.filter((m) => !linked.has(m.asset.local)).reverse();
 }
 
-export function selectedGroups(matches: PhotoMatch[]) {
-  const groups = new Map<number, { filename: string; offsetSec: number }[]>();
+/** What one dive gains. */
+export type PhotoGroup = { id: number; add: DivePicture[] };
+
+export function selectedGroups(matches: PhotoMatch[]): PhotoGroup[] {
+  const groups = new Map<number, DivePicture[]>();
   for (const { asset, options, selected } of matches) {
     const option = options.find((o) => o.dive.id === selected);
     if (!option) continue;

@@ -4,11 +4,11 @@
 import { useRouter } from 'expo-router';
 
 import { M3ActionRow, M3Screen, M3Section } from '@/components/material/list';
-import { toolGroups } from '@/features/tools/tools';
+import { toolGroups } from './tools';
 import { toolsDisclaimer } from '@/models/disclaimer';
 import { t } from '@/i18n';
 
-export default function ToolsScreen() {
+export function ToolsScreen() {
   const router = useRouter();
   return (
     <M3Screen>

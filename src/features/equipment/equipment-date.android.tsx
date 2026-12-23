@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { useState } from 'react';
 import { DatePickerDialog } from '@expo/ui/jetpack-compose';
 import { Host } from '@/components/material/host';

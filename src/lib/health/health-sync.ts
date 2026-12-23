@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
 
@@ -19,8 +20,16 @@ import {
   listSampleHashes,
 } from '../../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
-import { currentRevision, flush, logbookRevision, persistTarget } from '@/lib/logbook-persist';
-import type { GradientFactors } from '@/models';
+import {
+  flush,
+  logbookStamp,
+  persistTarget,
+  removedDives,
+  sameLogbook,
+  unchangedSince,
+} from '@/lib/logbook-persist';
+import type { LogbookStamp } from '@/models/logbook-stamp';
+import type { Dive, GradientFactors } from '@/models';
 import {
   diveIdentity,
   fullHash,
@@ -29,14 +38,14 @@ import {
   requiredComponents,
   seriesFingerprint,
   shouldSync,
+  type HealthDive,
   type SeriesFingerprint,
   withSamples,
 } from '@/models/health-sync';
 import {
-  decide,
-  groupWorkouts,
-  resolveAlias,
+  planHealthSync,
   type Candidate,
+  type HealthStep,
   type History,
 } from '@/models/health-plan';
 import { HealthOperations } from './operations';
@@ -110,8 +119,9 @@ function scopeName() {
   return path.split('/Documents/').pop()!;
 }
 
-let session = -1;
+/** The Health key each dive id was synced under, in the logbook the ids are of. */
 const known = new Map<number, string>();
+let knownIn: LogbookStamp | null = null;
 
 function legacyHistory(): Record<string, string> {
   const file = new File(Paths.document, 'health-sync.json');
@@ -127,6 +137,120 @@ function legacyHistory(): Record<string, string> {
   return data;
 }
 
+type Gone = () => boolean;
+
+/**
+ * The logbook as Health would have it. Reads every dive before anything is written, and
+ * keeps only fingerprints: the few payloads that need writing are made again.
+ */
+async function collectLocal(gf: GradientFactors, gone: Gone) {
+  const sites = new Map(listDiveSites().map((site) => [site.uuid, site]));
+  const vendors = dcListComputers().map((entry) => entry.vendor);
+  const infoOf = (dive: Dive, key: string) =>
+    healthDiveInfo(dive, key, sites.get(dive.siteUuid), vendors);
+  const samplesOf = (dive: Dive) =>
+    healthSamples(getProfile(dive.id, 0, gf).entry, dive.durationSec);
+
+  // Only a dive whose samples are new to the sync needs its profile computed.
+  const sampleHashes = new Map(listSampleHashes().map(({ id, hash }) => [id, hash]));
+  const cached = knownSeries();
+  const series: Record<string, SeriesFingerprint> = {};
+  const seriesOf = (dive: Dive) => {
+    const hash = sampleHashes.get(dive.id);
+    if (hash === undefined) return seriesFingerprint(samplesOf(dive));
+    const source = `${hash}:${dive.durationSec}`;
+    return (series[source] ??= cached[source] ?? seriesFingerprint(samplesOf(dive)));
+  };
+
+  const dives = new Map<string, Candidate & { id: number }>();
+  const starts = new Map<string, number>();
+  const ambiguous = new Set<string>();
+  let resumed = Date.now();
+  for (const item of listDives().filter(shouldSync)) {
+    if (Date.now() - resumed > BUSY_MS) {
+      await yieldToUi();
+      resumed = Date.now();
+    }
+    if (gone()) return null;
+    const dive = getDive(item.id);
+    const key = diveIdentity(dive);
+    const info = infoOf(dive, key);
+    const fingerprint = seriesOf(dive);
+    const wall = `subsurface:${item.when}`;
+    starts.set(wall, (starts.get(wall) ?? 0) + 1);
+    if (dives.has(key)) ambiguous.add(key);
+    dives.set(key, {
+      key,
+      id: item.id,
+      startMs: info.startMs,
+      endMs: info.endMs,
+      hash: fullHash(info, fingerprint),
+      legacy: wall,
+      components: requiredComponents(info, fingerprint),
+      previousHash: key === wall ? info.hash : infoOf(dive, wall).hash,
+    });
+  }
+  if (dives.size === 0 || gone()) return null;
+  rememberSeries(series);
+
+  /** A dive with all its samples, to be written. */
+  const payload = (id: number, key: string) => {
+    const dive = getDive(id);
+    return withSamples(infoOf(dive, key), samplesOf(dive));
+  };
+  return { local: { dives, starts, ambiguous }, payload };
+}
+
+/** Carries out one step, and counts it. Throws if Health refused. */
+async function takeStep(
+  { key, dive, moved, duplicates, action, partial }: HealthStep,
+  { scope, allowed, payload, gone, summary }: {
+    scope: string;
+    allowed: number;
+    payload: (id: number, key: string) => HealthDive;
+    gone: Gone;
+    summary: HealthSyncSummary;
+  },
+) {
+  for (const duplicate of duplicates) {
+    if (gone()) return;
+    await deleteHealthDive(duplicate.uuid);
+  }
+  if (gone()) return;
+  switch (action.kind) {
+    case 'write': {
+      if (!dive) break;
+      const full = payload(dive.id, key);
+      if (full.hash !== dive.hash) {
+        // Or a fingerprint is wrong: the next sync works them all out again.
+        rememberSeries({});
+        throw Error('Dive changed during Health sync');
+      }
+      const remote = await saveHealthDive(full, dive.components & allowed, action.previous);
+      checkpoint(scope, key, { local: dive.hash, remote, alias: key });
+      known.set(dive.id, key);
+      if (moved) checkpoint(scope, moved, null);
+      summary.written++;
+      break;
+    }
+    case 'delete':
+      await deleteHealthDive(action.workout.uuid);
+      checkpoint(scope, key, null);
+      summary.removed++;
+      break;
+    case 'remember':
+      checkpoint(scope, key, action.checkpoint);
+      summary[action.checkpoint.remote?.hash === dive?.hash ? 'unchanged' : 'conflicts']++;
+      break;
+    case 'conflict':
+      summary.conflicts++;
+      break;
+    default:
+      summary[action.kind]++;
+  }
+  if (partial) summary.incomplete++;
+}
+
 async function runOnce(gf: GradientFactors, cancelled: () => boolean) {
   const summary: HealthSyncSummary = {
     written: 0,
@@ -140,169 +264,49 @@ async function runOnce(gf: GradientFactors, cancelled: () => boolean) {
   };
   await flush();
   const scope = scopeName();
-  const snapshot = logbookRevision();
-  const stale = () => {
+  const stamp = logbookStamp();
+  const gone = () => {
     if (cancelled()) return true;
-    if (snapshot.revision !== currentRevision()) throw Error('Logbook changed during sync');
+    if (!unchangedSince(stamp)) throw Error('Logbook changed during sync');
     return false;
   };
-  if (session !== snapshot.session) {
+  if (!knownIn || !sameLogbook(knownIn)) {
     known.clear();
-    session = snapshot.session;
+    knownIn = stamp;
   }
-  const dives = listDives().filter(shouldSync);
-  if (!dives.length || stale()) return summary;
+  if (gone()) return summary;
+  const collected = await collectLocal(gf, gone);
+  if (!collected) return summary;
+  const { local, payload } = collected;
   const history = healthHistory(scope);
   const legacy = legacyHistory();
-  const sites = new Map(listDiveSites().map((site) => [site.uuid, site]));
-  const vendors = dcListComputers().map((entry) => entry.vendor);
   const allowed = healthComponents();
-  const local = new Map<string, Candidate & { id: number; previousHash: string }>();
-  const times = new Map<string, number>();
-  const ambiguous = new Set<string>();
-  const infoOf = (dive: ReturnType<typeof getDive>, key: string) =>
-    healthDiveInfo(dive, key, sites.get(dive.siteUuid), vendors);
-  const samplesOf = (dive: ReturnType<typeof getDive>) =>
-    healthSamples(getProfile(dive.id, 0, gf).entry, dive.durationSec);
-  // Only a dive whose samples are new to the sync needs its profile computed.
-  const sampleHashes = new Map(listSampleHashes().map(({ id, hash }) => [id, hash]));
-  const cached = knownSeries();
-  const series: Record<string, SeriesFingerprint> = {};
-  const seriesOf = (dive: ReturnType<typeof getDive>) => {
-    const hash = sampleHashes.get(dive.id);
-    if (hash === undefined) return seriesFingerprint(samplesOf(dive));
-    const source = `${hash}:${dive.durationSec}`;
-    return (series[source] ??= cached[source] ?? seriesFingerprint(samplesOf(dive)));
-  };
 
-  // Complete every read before allowing any cleanup. Only keep fingerprints
-  // in memory and reconstruct the few payloads that actually need writing.
-  let resumed = Date.now();
-  for (const item of dives) {
-    if (Date.now() - resumed > BUSY_MS) {
-      await yieldToUi();
-      resumed = Date.now();
-    }
-    if (stale()) return summary;
-    const dive = getDive(item.id);
-    const key = diveIdentity(dive);
-    const info = infoOf(dive, key);
-    const fingerprint = seriesOf(dive);
-    const wall = `subsurface:${item.when}`;
-    const previousHash =
-      key === wall
-        ? info.hash
-        : infoOf(dive, wall).hash;
-    times.set(wall, (times.get(wall) ?? 0) + 1);
-    if (local.has(key)) ambiguous.add(key);
-    local.set(key, {
-      key,
-      id: item.id,
-      startMs: info.startMs,
-      endMs: info.endMs,
-      hash: fullHash(info, fingerprint),
-      legacy: wall,
-      components: requiredComponents(info, fingerprint),
-      previousHash,
-    });
-  }
-
-  if (stale()) return summary;
-  rememberSeries(series);
   await recoverHealth();
-  const { synced, foreign } = await listHealthDives();
-  const groups = groupWorkouts(synced);
-  const keys = new Set(groups.keys());
-  const collisions = new Set(
-    [...keys]
-      .filter((k) => /^subsurface:\d+:\d+$/.test(k))
-      .map((k) => k.slice(0, k.lastIndexOf(':'))),
-  );
+  const { synced: workouts, foreign } = await listHealthDives();
   const deleted = new Set<string>();
-  for (const id of snapshot.removedIds) {
+  for (const id of removedDives()) {
     const key = known.get(id);
-    if (key && !local.has(key)) deleted.add(key);
+    if (key && !local.dives.has(key)) deleted.add(key);
   }
-  const work = [...local.keys(), ...deleted];
-  for (const [index, key] of work.entries()) {
-    if (stale()) return summary;
-    set({ progress: { done: index, total: work.length } });
-    const dive = local.get(key);
-    // A time correction on a manual dive can still be traced within a load.
-    // Never use a process id as evidence once a logbook has been reloaded.
-    const prior = dive && known.get(dive.id);
-    const moved = prior && prior !== key && !local.has(prior) && !history[key] ? prior : null;
-    let last = history[moved ?? key];
-    const alias = dive ? resolveAlias(dive, last, keys) : (last?.alias ?? key);
-    if (
-      ambiguous.has(key) ||
-      (dive &&
-        (collisions.has(dive.legacy) || (times.get(dive.legacy)! > 1 && keys.has(dive.legacy)))) ||
-      (alias !== key && keys.has(key))
-    ) {
-      summary.conflicts++;
-      continue;
-    }
-    const group = groups.get(alias) ?? [];
-    const current = group[0] ?? null;
-    if (group.some((w) => w.hash !== current.hash || w.components !== current.components)) {
-      summary.conflicts++;
-      continue;
-    }
-    if (dive) {
-      if (!moved) known.set(dive.id, key);
-      if (!last && legacy[dive.legacy] && !current) {
-        // Preserve a pre-upgrade removal. Only a subsequent local edit may restore it.
-        last = { local: dive.hash, remote: null, alias };
-        checkpoint(scope, key, last);
-      }
-    }
-    const action = decide(
-      dive && { ...dive, components: dive.components & allowed },
-      current,
-      last,
-      foreign,
-      deleted.has(key),
-    );
-    if (action.kind === 'conflict') {
-      summary.conflicts++;
-      continue;
-    }
+  const steps = planHealthSync({
+    local,
+    deleted,
+    known,
+    history,
+    legacy,
+    workouts,
+    foreign,
+    allowed,
+  });
+
+  for (const [index, step] of steps.entries()) {
+    if (gone()) return summary;
+    set({ progress: { done: index, total: steps.length } });
+    if (step.dive && !step.moved) known.set(step.dive.id, step.key);
+    if (step.adopted) checkpoint(scope, step.key, step.adopted);
     try {
-      for (const duplicate of group.slice(1)) {
-        if (stale()) return summary;
-        await deleteHealthDive(duplicate.uuid);
-      }
-      if (stale()) return summary;
-      if (action.kind === 'write' && dive) {
-        if (current && current.components & ~allowed) {
-          summary.incomplete++;
-          continue;
-        }
-        const source = getDive(dive.id);
-        const full = withSamples(infoOf(source, key), samplesOf(source));
-        if (full.hash !== dive.hash) {
-          // Or a fingerprint is wrong: the next sync works them all out again.
-          rememberSeries({});
-          throw Error('Dive changed during Health sync');
-        }
-        const remote = await saveHealthDive(full, dive.components & allowed, action.previous);
-        checkpoint(scope, key, { local: dive.hash, remote, alias: key });
-        known.set(dive.id, key);
-        if (moved) checkpoint(scope, moved, null);
-        summary.written++;
-      } else if (action.kind === 'delete') {
-        await deleteHealthDive(action.workout.uuid);
-        checkpoint(scope, key, null);
-        summary.removed++;
-      } else if (action.kind === 'remember') {
-        checkpoint(scope, key, action.checkpoint);
-        if (current?.hash !== dive?.hash) summary.conflicts++;
-        else summary.unchanged++;
-      } else if (action.kind !== 'write') {
-        summary[action.kind]++;
-      }
-      if (dive && dive.components & ~allowed && action.kind !== 'elsewhere') summary.incomplete++;
+      await takeStep(step, { scope, allowed, payload, gone, summary });
     } catch (error) {
       summary.failed++;
       recordProblem('health sync operation', error);

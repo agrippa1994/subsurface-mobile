@@ -8,8 +8,8 @@ import { ActivityIndicator, Alert, View, type KeyboardTypeOptions } from 'react-
 import { useRouter } from 'expo-router';
 import { uuid } from 'expo';
 import { File, FileMode } from 'expo-file-system';
-import { useQueryClient } from '@tanstack/react-query';
 
+import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import {
   FormSection as Section,
@@ -18,14 +18,13 @@ import {
 } from '@/components/form';
 import { t } from '@/i18n';
 import { pickAttachment, type Source } from '@/lib/equipment-photo';
-import { saveEquipment, type EquipmentBook } from '@/lib/logbook-file';
-import { queryKeys } from '@/lib/query-keys';
+import type { EquipmentBook } from '@/lib/logbook-file';
+import { useSaveEquipment } from '@/queries/equipment';
 import { statuses, type Attribute, type Equipment, type Service } from '@/models/portable';
 import { localDay } from '@/models/equipment';
 import { Photos, choose, receiptPaths, showError, statusLabel } from './ui';
 import { StatusField } from './status-field';
 import { EquipmentDate } from './equipment-date';
-import { GearAction } from './action';
 
 /** Larger picks are refused before anything is read or copied. */
 const MAX_ATTACHMENT_BYTES = 32 * 1024 * 1024;
@@ -125,14 +124,14 @@ function ServiceFields({ item, change }: { item: Equipment; change: (item: Equip
               value={s.notes}
               onChangeText={(notes) => update(index, { notes })}
             />
-            <GearAction
+            <ActionButton
               destructive
               label={t('gear.service.remove')}
               onPress={() => change({ ...item, services: services.filter((_, i) => i !== index) })}
             />
           </View>
         ))}
-        <GearAction
+        <ActionButton
           add
           label={t('gear.service.record')}
           onPress={() =>
@@ -178,7 +177,7 @@ export function ItemForm({
   mode: 'create' | 'edit' | 'service';
 }) {
   const router = useRouter();
-  const client = useQueryClient();
+  const saveEquipment = useSaveEquipment();
   const [base] = useState(book);
   const [item, setItem] = useState<Equipment>(() => initial ?? { id: uuid.v4(), name: '' });
   const [added, setAdded] = useState<Record<string, File>>({});
@@ -191,8 +190,8 @@ export function ItemForm({
     setBusy(true);
     try {
       const items = [...base.items.filter((i) => i.id !== item.id), item];
-      await saveEquipment(base, { items, configurations: base.configurations }, added);
-      await client.invalidateQueries({ queryKey: queryKeys.logData() });
+      const { configurations } = base;
+      await saveEquipment.mutateAsync({ base, items, configurations, added });
       router.back();
     } catch (error) {
       setBusy(false);
@@ -253,7 +252,7 @@ export function ItemForm({
         {busy ? (
           <ActivityIndicator />
         ) : (
-          <GearAction
+          <ActionButton
             add
             label={t('gear.photo.add')}
             onPress={() =>
@@ -292,7 +291,7 @@ export function ItemForm({
             onPress={() => (added[path] ? detach(path) : undefined)}
           />
         ))}
-        <GearAction add label={t('gear.receipt.add')} onPress={() => attach('receipt')} />
+        <ActionButton add label={t('gear.receipt.add')} onPress={() => attach('receipt')} />
       </Section>
       <Section title={t('gear.section.notes')}>
         <AttributeFields keys={['notes']} item={item} change={setItem} />

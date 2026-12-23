@@ -2,9 +2,9 @@
 // What every method of the core's one entry point answers.
 //
 // The one place this is said in TypeScript: the wrappers (api.ts) take their types from
-// here. The C++ side is the dispatch in cpp/bindings/api.cpp and history.cpp.
-// tests/contract.test.ts holds the two together: the names are the same, and a reply has
-// the fields its type says, no fewer and no more.
+// here. The C++ side is the table in cpp/bindings/api.cpp. tests/contract.test.ts holds
+// the two together: the names are the same, a reply has the fields its type says, no fewer
+// and no more, and what changes the log goes through `write`.
 
 import type {
   BleScanStatus,
@@ -49,7 +49,6 @@ export type CoreReplies = {
   bleScanStart: Nothing;
   bleScanStatus: BleScanStatus;
   bleScanStop: Nothing;
-  bulkEdit: number;
   clear: Nothing;
   clearHistory: HistoryState;
   configure: { xsltDir: string; dataDir: string };
@@ -73,7 +72,6 @@ export type CoreReplies = {
   historyState: HistoryState;
   importFile: ImportResult;
   importSuunto: ImportResult;
-  linkDiveMedia: number;
   listDiveSites: DiveSite[];
   listDives: DiveSummary[];
   listMergePairs: MergePair[];

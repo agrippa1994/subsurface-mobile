@@ -6,12 +6,10 @@ import { useMemo } from 'react';
 import { CylinderUse, formatDepth, PlanDiveMode, type PlanTank } from '@/models';
 import {
   cylinderInUse,
-  fillFromValue,
-  fillRange,
-  fillValue,
   GAS_PRESETS,
   gasName,
   patchCylinder,
+  PLAN_FILL,
   plannedMaxDepthMm,
   removeCylinder,
   tankPatch,
@@ -76,9 +74,9 @@ export function usePlannerCylinderScreen() {
     units,
     tanks: tankList,
     presets: GAS_PRESETS,
-    fillRange: fillRange(units),
-    fill: cylinder ? fillValue(cylinder.fillMbar, units) : 0,
-    fillUnit: units.pressure === 'psi' ? 'psi' : 'bar',
+    fillRange: PLAN_FILL.range(units),
+    fill: cylinder ? PLAN_FILL.value(cylinder.fillMbar, units) : 0,
+    fillUnit: units.pressure,
     showUse: draft.diveMode === PlanDiveMode.Ccr,
     canRemove: draft.cylinders.length > 1 && !cylinderInUse(draft, key),
     inUse: cylinderInUse(draft, key),
@@ -110,7 +108,7 @@ export function usePlannerCylinderScreen() {
     },
     setO2: (o2Percent: number) => patch({ o2Percent }),
     setHe: (hePercent: number) => patch({ hePercent }),
-    setFill: (value: number) => patch({ fillMbar: fillFromValue(value, units) }),
+    setFill: (value: number) => patch({ fillMbar: PLAN_FILL.raw(value, units) }),
     setUse: (use: CylinderUse) => patch({ use }),
     remove: () => {
       setDraft((d) => removeCylinder(d, key));

@@ -2,7 +2,8 @@
 // The parts of the dive detail that bring their own data. Each is a component of its
 // own because the screen returns early while the dive loads, before their hooks could run.
 
-import { equipmentHref, useGear, useGearIndex } from '@/features/equipment/data';
+import { equipmentHref } from '@/features/equipment/destination';
+import { useGear, useGearIndex } from '@/queries/equipment';
 import { money } from '@/features/equipment/money';
 import { diveEquipmentCosts } from '@/models/equipment';
 import { Link, useRouter } from 'expo-router';

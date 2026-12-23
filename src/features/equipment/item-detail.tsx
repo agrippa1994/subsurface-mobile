@@ -5,6 +5,7 @@ import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { shareAsync } from 'expo-sharing';
 
+import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import { FormSection as Section, FormButtonRow as Row } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
@@ -13,7 +14,7 @@ import { t } from '@/i18n';
 import type { Equipment } from '@/models/portable';
 import { usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
-import { equipmentHref } from './data';
+import { equipmentHref } from './destination';
 import { money } from './money';
 import {
   Entry,
@@ -26,7 +27,6 @@ import {
   receiptPaths,
   showError,
 } from './ui';
-import { GearAction } from './action';
 
 function hours(seconds: number) {
   return Math.floor(seconds / 3600) + ':' + String(Math.floor(seconds / 60) % 60).padStart(2, '0');
@@ -88,7 +88,7 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
             {!!s.notes && <Text style={{ color: theme.text }}>{s.notes}</Text>}
           </View>
         ))}
-        <GearAction
+        <ActionButton
           label={t('gear.service.manage')}
           onPress={() => router.push(equipmentHref({ kind: 'service', id: item.id }))}
         />

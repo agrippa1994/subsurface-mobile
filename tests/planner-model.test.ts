@@ -11,11 +11,7 @@ import {
   cylinderInUse,
   defaultPlanDraft,
   defaultPlanWhen,
-  depthFromValue,
-  depthValue,
   draftProblem,
-  fillFromValue,
-  fillValue,
   newCylinderDraft,
   patchCylinder,
   patchSegment,
@@ -34,6 +30,8 @@ import {
   surfaceIntervalText,
   tankPatch,
   type PlanDraft,
+  PLAN_DEPTH,
+  PLAN_FILL,
 } from '../src/models/planner';
 import { DEFAULT_PLANNER_SETTINGS, type PlannerSettings } from '../src/models/planner-settings';
 import { SsrfHost } from './harness/ssrf-host';
@@ -309,11 +307,11 @@ describe('editing the draft', () => {
   });
 
   it('snaps depth to the stepper and keeps the fill exact, in both unit systems', () => {
-    expect(depthValue(18000, IMPERIAL_UNITS)).toBe(60);
-    expect(depthFromValue(depthValue(depthFromValue(60, IMPERIAL_UNITS), IMPERIAL_UNITS), IMPERIAL_UNITS)).toBe(18288);
-    expect(fillValue(200000, METRIC_UNITS)).toBe(200);
-    expect(fillValue(232000, METRIC_UNITS)).toBe(232);
-    expect(fillValue(fillFromValue(3000, IMPERIAL_UNITS), IMPERIAL_UNITS)).toBe(3000);
+    expect(PLAN_DEPTH.value(18000, IMPERIAL_UNITS)).toBe(60);
+    expect(PLAN_DEPTH.raw(PLAN_DEPTH.value(PLAN_DEPTH.raw(60, IMPERIAL_UNITS), IMPERIAL_UNITS), IMPERIAL_UNITS)).toBe(18288);
+    expect(PLAN_FILL.value(200000, METRIC_UNITS)).toBe(200);
+    expect(PLAN_FILL.value(232000, METRIC_UNITS)).toBe(232);
+    expect(PLAN_FILL.value(PLAN_FILL.raw(3000, IMPERIAL_UNITS), IMPERIAL_UNITS)).toBe(3000);
   });
 });
 

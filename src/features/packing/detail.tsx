@@ -1,26 +1,27 @@
+// AI-generated (Claude)
 import { useState } from 'react';
-import { View, Text, Alert, FlatList, Switch } from 'react-native';
+import { View, Alert, FlatList, Switch } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
-import { GearAction } from '@/features/equipment/action';
-import { queryKeys } from '@/lib/query-keys';
+import { useTheme } from '@/hooks/use-theme';
 import { showError } from '@/features/equipment/ui';
-import { savePacking, type EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/logbook-file';
 import { applyPacking, type Packing } from '@/models/packing';
 import { progressQueue } from './progress';
-import { tr, usePackingUi } from './ui';
+import { useRereadGear, useSavePacking } from '@/queries/equipment';
+import { Label, Meter, Row, styles, TextLink, Title, tr, useOpenPacking } from './ui';
 export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
-  const { theme, open, title, gap, horizontal, link, meter, small, textStyle, row } =
-    usePackingUi();
-  const client = useQueryClient(),
-    router = useRouter();
+  const theme = useTheme();
+  const open = useOpenPacking();
+  const router = useRouter();
+  const reread = useRereadGear();
+  const { mutateAsync: save } = useSavePacking();
   const [hide, setHide] = useState(false);
   const [pending, display] = useState<Packing[]>();
   const [enqueue] = useState(() =>
     progressQueue(
-      savePacking,
-      (updated) => client.setQueryData(queryKeys.equipment(), updated),
+      (base: EquipmentBook, packing) => save({ base, packing }),
       display,
       (error, retry, discard) => {
         Alert.alert(tr('saveFailed'), String(error), [
@@ -30,7 +31,7 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
             style: 'destructive',
             onPress: () => {
               discard();
-              void client.invalidateQueries({ queryKey: queryKeys.equipment() });
+              reread();
             },
           },
         ]);
@@ -43,9 +44,8 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
   const packed = lines.filter((l) => l.packed).length;
   async function removeList() {
     try {
-      await savePacking(book, applyPacking(book.packing, { kind: 'delete', id }));
+      await save({ base: book, packing: applyPacking(book.packing, { kind: 'delete', id }) });
       router.back();
-      void client.invalidateQueries({ queryKey: queryKeys.equipment() });
     } catch (error) {
       showError(error);
     }
@@ -60,38 +60,41 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
       },
     ]);
   const header = (
-    <View collapsable={false} style={gap}>
+    <View collapsable={false} style={styles.stack}>
       {current.template ? (
         <>
-          <GearAction primary label={tr('start')} onPress={() => open('trip', id)} />
-          {title(tr('items') + ' · ' + lines.length)}
+          <ActionButton primary label={tr('start')} onPress={() => open('trip', id)} />
+          <Title>{tr('items') + ' · ' + lines.length}</Title>
         </>
       ) : (
         <>
-          <View style={{ ...horizontal, justifyContent: 'space-between' }}>
-            <Text style={{ ...textStyle, fontWeight: '600' }}>
+          <View style={[styles.line, styles.spread]}>
+            <Label style={styles.strong}>
               {packed} / {lines.length} {tr('packed')}
-            </Text>
-            {link(tr('append'), () => {
-              if (!pending) open('edit', id);
-            })}
+            </Label>
+            <TextLink
+              label={tr('append')}
+              onPress={() => {
+                if (!pending) open('edit', id);
+              }}
+            />
           </View>
-          {meter(current)}
-          <View style={{ ...horizontal, minHeight: 48 }}>
-            <Text style={{ ...textStyle, flex: 1 }}>{tr('hide')}</Text>
+          <Meter list={current} />
+          <View style={[styles.line, { minHeight: 48 }]}>
+            <Label style={styles.fill}>{tr('hide')}</Label>
             <Switch accessibilityLabel={tr('hide')} value={hide} onValueChange={setHide} />
           </View>
           {!!lines.length && packed === lines.length && (
-            <Text
+            <Label
               accessibilityLiveRegion="polite"
-              style={{ ...textStyle, color: theme.action, fontWeight: '600' }}
+              style={[styles.strong, { color: theme.action }]}
             >
               {tr('complete')}
-            </Text>
+            </Label>
           )}
         </>
       )}
-      {!lines.length && <Text style={small}>{tr('empty')}</Text>}
+      {!lines.length && <Label small>{tr('empty')}</Label>}
     </View>
   );
   const data = lines
@@ -121,20 +124,25 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
         removeClippedSubviews={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 8 }}
+        contentContainerStyle={styles.list}
         data={data}
         keyExtractor={(v) => String(v.index)}
         ListHeaderComponent={!current.template ? undefined : header}
         renderItem={({ item: { line, index }, index: position }) => (
-          <View collapsable={false} style={gap}>
-            {!!line.section &&
-              line.section !== data[position - 1]?.line.section &&
-              title(line.section)}
+          <View collapsable={false} style={styles.stack}>
+            {!!line.section && line.section !== data[position - 1]?.line.section && (
+              <Title>{line.section}</Title>
+            )}
 
             {current.template ? (
-              <Text style={{ ...textStyle, padding: 10 }}>{line.label}</Text>
+              <Label style={{ padding: 10 }}>{line.label}</Label>
             ) : (
-              row(line.label, () => enqueue(book, { kind: 'toggle', id, index }), line.packed)
+              <Row
+                strike
+                label={line.label}
+                checked={line.packed}
+                onPress={() => enqueue(book, { kind: 'toggle', id, index })}
+              />
             )}
           </View>
         )}

@@ -3,18 +3,16 @@ import { describe, expect, it } from 'vitest';
 
 import type { NitroxPlan } from './index';
 import {
-  depthFromValue,
-  depthValue,
-  formatMod,
   formatNdl,
   mixName,
   nitroxFigures,
   NITROX_DEFAULTS,
+  NITROX_DEPTH,
   ndlComparison,
   nitroxWarning,
   planInput,
 } from './nitrox';
-import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
+import { formatDepthLimit, IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
 const PLAN: NitroxPlan = {
   modMm: 33273,
@@ -43,18 +41,18 @@ describe('nitrox inputs', () => {
   });
 
   it('round-trips the depth through the displayed unit and clamps it', () => {
-    expect(depthValue(depthFromValue(18, METRIC_UNITS), METRIC_UNITS)).toBe(18);
-    expect(depthValue(depthFromValue(60, IMPERIAL_UNITS), IMPERIAL_UNITS)).toBe(60);
-    expect(depthValue(18000, IMPERIAL_UNITS)).toBe(60);
-    expect(depthFromValue(1, METRIC_UNITS)).toBe(3000);
-    expect(depthFromValue(500, IMPERIAL_UNITS)).toBe(depthFromValue(320, IMPERIAL_UNITS));
+    expect(NITROX_DEPTH.value(NITROX_DEPTH.raw(18, METRIC_UNITS), METRIC_UNITS)).toBe(18);
+    expect(NITROX_DEPTH.value(NITROX_DEPTH.raw(60, IMPERIAL_UNITS), IMPERIAL_UNITS)).toBe(60);
+    expect(NITROX_DEPTH.value(18000, IMPERIAL_UNITS)).toBe(60);
+    expect(NITROX_DEPTH.raw(1, METRIC_UNITS)).toBe(3000);
+    expect(NITROX_DEPTH.raw(500, IMPERIAL_UNITS)).toBe(NITROX_DEPTH.raw(320, IMPERIAL_UNITS));
   });
 });
 
 describe('nitrox presentation', () => {
   it('rounds the MOD down, never up', () => {
-    expect(formatMod(33999, METRIC_UNITS)).toBe('33 m');
-    expect(formatMod(33273, IMPERIAL_UNITS)).toBe('109 ft');
+    expect(formatDepthLimit(33999, METRIC_UNITS, 'down')).toBe('33 m');
+    expect(formatDepthLimit(33273, IMPERIAL_UNITS, 'down')).toBe('109 ft');
   });
 
   it('names the mix and the open-ended NDL', () => {

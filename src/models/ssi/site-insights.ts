@@ -14,7 +14,15 @@
 import type { SiteDetail } from 'divessi-client';
 
 import type { StatBar } from '../statistics';
-import { celsiusToMkelvin, metersToMm, mkelvinToFahrenheit, mmToFeet, type Units } from '../units';
+import {
+  celsiusToMkelvin,
+  formatDepth,
+  inUnit,
+  metersToMm,
+  round,
+  unitLabel,
+  type Units,
+} from '../units';
 import { longMonthName, shortMonthName } from '../date-format';
 import { t } from '@/i18n';
 
@@ -229,15 +237,11 @@ export function ssiMonthRange(months: readonly number[]): string {
 }
 
 export function formatSsiDepth(meters: number, units: Units): string {
-  return units.depth === 'ft'
-    ? `${Math.round(mmToFeet(metersToMm(meters)))} ft`
-    : `${Math.round(meters * 10) / 10} m`;
+  return formatDepth(metersToMm(meters), units);
 }
 
 function temperature(celsius: number, units: Units): number {
-  return units.temperature === 'F'
-    ? Math.round(mkelvinToFahrenheit(celsiusToMkelvin(celsius)) * 10) / 10
-    : Math.round(celsius * 10) / 10;
+  return round(inUnit('temperature', celsiusToMkelvin(celsius), units), 1);
 }
 
 function diveCount(dives: number): string {
@@ -274,21 +278,13 @@ function monthBars(
   });
 }
 
-export function ssiTemperatureUnit(units: Units): string {
-  return units.temperature === 'F' ? 'F' : 'C';
-}
-
-export function ssiLengthUnit(units: Units): string {
-  return units.depth === 'ft' ? 'ft' : 'm';
-}
-
 export function ssiWaterTemperatureBars(months: readonly SsiSiteMonth[], units: Units) {
-  const unit = ssiTemperatureUnit(units);
+  const unit = unitLabel('temperature', units);
   return monthBars(months, (m) => m.waterC, (c) => temperature(c, units), unit);
 }
 
 export function ssiAirTemperatureBars(months: readonly SsiSiteMonth[], units: Units) {
-  const unit = ssiTemperatureUnit(units);
+  const unit = unitLabel('temperature', units);
   return monthBars(months, (m) => m.airC, (c) => temperature(c, units), unit);
 }
 
@@ -296,8 +292,8 @@ export function ssiVisibilityBars(months: readonly SsiSiteMonth[], units: Units)
   return monthBars(
     months,
     (m) => m.visibilityM,
-    (meters) => (units.depth === 'ft' ? Math.round(mmToFeet(metersToMm(meters))) : meters),
-    ssiLengthUnit(units)
+    (meters) => (units.depth === 'ft' ? Math.round(inUnit('depth', metersToMm(meters), units)) : meters),
+    unitLabel('depth', units)
   );
 }
 

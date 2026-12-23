@@ -14,7 +14,6 @@ vi.mock('../../../modules/ssrf-core/src', () => native);
 
 it('retries local bookkeeping without repeating the upload or overwriting edited tags', async () => {
   const client = new QueryClient();
-  client.setQueryData(queryKeys.log(), { path: '/log' });
   client.setQueryData(queryKeys.ssiLogbook(), { nextNumber: 8 });
   client.setQueryData(queryKeys.ssiDownload(), { dives: [] });
   setPersistTarget('/log');
@@ -27,11 +26,12 @@ it('retries local bookkeeping without repeating the upload or overwriting edited
   expect(client.getQueryData(queryKeys.ssiLogbook())).toBeUndefined();
   expect(client.getQueryState(queryKeys.ssiDownload())?.isInvalidated).toBe(true);
   expect(native.updateDive.mock.calls[0][1].tags).toEqual(['new', 'ssi']);
-  await result.retryLocal();
+  await result.retry();
   expect(upload).toHaveBeenCalledOnce();
   expect(native.updateDive).toHaveBeenCalledOnce();
   expect(native.saveToXML).toHaveBeenCalledTimes(2);
-  client.setQueryData(queryKeys.log(), { path: '/log' });
-  await expect(result.retryLocal()).rejects.toThrow('logbook changed');
+  // The same file, loaded again.
+  setPersistTarget('/log');
+  await expect(result.retry()).rejects.toThrow('logbook changed');
   expect(native.getDive).toHaveBeenCalledTimes(2);
 });

@@ -21,14 +21,13 @@ import {
   readoutAt,
   readoutLayout,
   temperatureAxis,
-  temperatureValue,
   timeTicks,
   windowPoints,
   type Point,
 } from './profile-plot';
 import { SsrfHost } from '../../tests/harness/ssrf-host';
 import { fixture, REPO_ROOT } from '../../tests/harness/fixtures';
-import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
+import { inUnit, IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
 describe('depthTicks', () => {
   it('places metric gridlines at round metres', () => {
@@ -210,8 +209,8 @@ describe('band axes', () => {
 
 describe('temperatureValue', () => {
   it('converts to the displayed unit', () => {
-    expect(temperatureValue(293150, METRIC_UNITS)).toBeCloseTo(20, 6);
-    expect(temperatureValue(293150, IMPERIAL_UNITS)).toBeCloseTo(68, 6);
+    expect(inUnit('temperature', 293150, METRIC_UNITS)).toBeCloseTo(20, 6);
+    expect(inUnit('temperature', 293150, IMPERIAL_UNITS)).toBeCloseTo(68, 6);
   });
 });
 

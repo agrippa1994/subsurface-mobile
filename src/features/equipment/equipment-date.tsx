@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { DatePicker, Host, Toggle, VStack } from '@expo/ui/swift-ui';
 import { datePickerStyle } from '@expo/ui/swift-ui/modifiers';
 import { t } from '@/i18n';

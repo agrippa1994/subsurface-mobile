@@ -23,7 +23,7 @@ beforeAll(async () => {
   const call = host.call.bind(host);
   host.call = async <T>(method: string, args?: object): Promise<T> => {
     const reply = await call<T>(method, args);
-    if (!method.startsWith('sim.')) {
+    if (!/^(sim|host)\./.test(method)) {
       answered.add(method);
       contract.check(method, reply).forEach((problem) => problems.add(problem));
     }
@@ -62,19 +62,25 @@ async function readLog(): Promise<void> {
 }
 
 describe('the methods', () => {
-  it('are the same in C++ and in TypeScript', () => {
-    const bindings = (name: string) =>
-      readFileSync(join(MODULE_ROOT, 'cpp/bindings', name), 'utf8');
-    const native = [bindings('api.cpp'), bindings('history.cpp')].flatMap((source) =>
-      [...source.matchAll(/\bmethod == "(\w+)"/g)].map((match) => match[1]),
-    );
-    expect([...new Set(native)].sort()).toEqual(contract.methods);
+  let table: Record<string, string>;
+  beforeAll(async () => {
+    table = await host.call('host.methods');
   });
 
-  it('each have a function that calls them', () => {
+  it('are the same in C++ and in TypeScript', () => {
+    expect(Object.keys(table).sort()).toEqual(contract.methods);
+  });
+
+  // A write is refused while the logbook is replaced, and a read must not be.
+  it('go through `call` if they read, and through `write` if they do more', () => {
     const source = readFileSync(join(MODULE_ROOT, 'src/api.ts'), 'utf8');
-    const called = [...source.matchAll(/\b(?:call|write)\(\s*'(\w+)'/g)].map((match) => match[1]);
-    expect([...new Set(called)].sort()).toEqual(contract.methods);
+    const called = [...source.matchAll(/\b(call|write)\(\s*'(\w+)'/g)];
+    expect([...new Set(called.map(([, , method]) => method))].sort()).toEqual(contract.methods);
+    for (const [, carrier, method] of called) {
+      // Saving leaves the log alone, but writes over the file that is being replaced.
+      const reads = table[method] === 'reads' && method !== 'saveToXML';
+      expect([method, carrier]).toEqual([method, reads ? 'call' : 'write']);
+    }
   });
 });
 
@@ -189,10 +195,11 @@ describe('the replies have the fields of their types', () => {
     await host.updateDives([{ id: second.id, patch: { rating: 3 } }]);
     await host.previewDive(first.id, { notes: 'two' });
     const [before] = await host.listDives();
-    await host.bulkEdit([{ id: before.id, before, patch: { addTags: ['reef'] } }]);
-    await host.linkDiveMedia([
-      { id: first.id, add: [{ filename: 'ssrf-photos://v1/local/a', offsetSec: 1 }] },
-    ]);
+    const media = { add: [{ filename: 'ssrf-photos://v1/local/a', offsetSec: 1 }] };
+    await host.updateDives([{ id: before.id, before, patch: { tags: ['reef'], media } }], {
+      exclusive: true,
+      historyKind: 'bulkEdit',
+    });
     const links = await host.localPhotoLinks();
     await host.promotePhotoLinks(
       Object.fromEntries(links.map((link) => [link, 'ssrf-photos://v1/cloud/a'])),

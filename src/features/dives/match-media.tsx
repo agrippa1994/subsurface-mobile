@@ -15,13 +15,14 @@ import {
   View,
 } from 'react-native';
 
-import { getDive, getHistoryState, listDives } from '../../../modules/ssrf-core/src';
+import { getDive, listDives } from '../../../modules/ssrf-core/src';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { photos } from '@/lib/dive-photos';
 import { recordProblem } from '@/lib/diagnostics';
+import { logbookStamp, unchangedSince } from '@/lib/logbook-persist';
 import { savePhotoMatches } from '@/lib/save-photo-matches';
 import { describeError, formatErrorLine } from '@/models/errors';
 import { formatDiveDateTime } from '@/models/date-format';
@@ -39,7 +40,7 @@ export function MatchMedia({ close }: { close: () => void }) {
   const [progress, setProgress] = useState('');
   const [limited, setLimited] = useState(false);
   const [saving, setSaving] = useState(false);
-  const revision = useRef(0);
+  const stamp = useRef(logbookStamp());
   const active = useRef(true);
   useEffect(() => {
     active.current = true;
@@ -76,7 +77,7 @@ export function MatchMedia({ close }: { close: () => void }) {
         return;
       }
       setLimited(status === 'limited');
-      revision.current = getHistoryState().revision;
+      stamp.current = logbookStamp();
       const matches = await matchLogbook(
         listDives(),
         Number(correction),
@@ -93,7 +94,7 @@ export function MatchMedia({ close }: { close: () => void }) {
         },
       );
       if (!active.current) return;
-      if (revision.current !== getHistoryState().revision) Alert.alert(t('dive.media.changed'));
+      if (!unchangedSince(stamp.current)) Alert.alert(t('dive.media.changed'));
       else if (matches.length) setReview(matches);
       else Alert.alert(t('dive.media.none'));
     } catch {
@@ -105,67 +106,52 @@ export function MatchMedia({ close }: { close: () => void }) {
 
   async function save() {
     if (!review || busy || !selected) return;
-    if (revision.current !== getHistoryState().revision) {
+    if (!unchangedSince(stamp.current)) {
       setReview(undefined);
       Alert.alert(t('dive.media.changed'));
       return;
     }
     setSaving(true);
-    const result = await savePhotoMatches(client, selectedGroups(review));
-    const { link, total, write, refresh } = result;
-    if (link.kind !== 'complete') recordProblem('media link', link.error);
-    else if (link.warning) recordProblem('media link', link.warning);
-    if (link.kind === 'unverified') recordProblem('media verify', link.verificationError);
-    if (write) recordProblem('media write', write.error);
-    if (refresh) recordProblem('media refresh', refresh.error);
+    let commit: Awaited<ReturnType<typeof savePhotoMatches>>;
+    try {
+      commit = await savePhotoMatches(client, selectedGroups(review));
+    } catch (error) {
+      // All or none: nothing was linked.
+      recordProblem('media link', error);
+      if (!active.current) return;
+      setSaving(false);
+      setReview(undefined);
+      Alert.alert(t('dive.media.error'), formatErrorLine(describeError(error)));
+      return;
+    }
+    if (!commit.saved) recordProblem('media write', commit.error);
     if (!active.current) return;
     setSaving(false);
     setReview(undefined);
+    if (commit.saved) close();
+    else writeFailed(commit.error, commit.retry);
+  }
 
-    function finish() {
-      if (link.kind !== 'complete') {
-        const linked = link.kind === 'partial' ? link.linked : undefined;
-        const detail = formatErrorLine(describeError(link.error));
-        Alert.alert(
-          linked === undefined
-            ? t('dive.media.unverified')
-            : t('dive.media.partial', { linked, total }),
-          t('dive.media.rescan') + '\n\n' + detail,
-        );
-      } else if (refresh) {
-        Alert.alert(t('dive.media.refresh'), formatErrorLine(describeError(refresh.error)), [
-          { text: 'OK', onPress: close },
-        ]);
-      } else {
-        close();
-      }
-    }
-
-    function writeFailed(error: unknown) {
-      if (!write) return;
-      const retry = write.retry;
-      Alert.alert(
-        t('alerts.saveFailed'),
-        t('dive.media.unsaved') + '\n\n' + formatErrorLine(describeError(error)),
-        [
-          { text: t('common.cancel'), style: 'cancel' },
-          {
-            text: t('common.tryAgain'),
-            onPress: async () => {
-              try {
-                if (await retry()) finish();
-                else Alert.alert(t('dive.media.changed'));
-              } catch (retryError) {
-                recordProblem('media write', retryError);
-                writeFailed(retryError);
-              }
-            },
+  function writeFailed(error: unknown, retry: () => Promise<boolean>) {
+    Alert.alert(
+      t('alerts.saveFailed'),
+      t('dive.media.unsaved') + '\n\n' + formatErrorLine(describeError(error)),
+      [
+        { text: t('common.cancel'), style: 'cancel' },
+        {
+          text: t('common.tryAgain'),
+          onPress: async () => {
+            try {
+              if (await retry()) close();
+              else Alert.alert(t('dive.media.changed'));
+            } catch (retryError) {
+              recordProblem('media write', retryError);
+              writeFailed(retryError, retry);
+            }
           },
-        ],
-      );
-    }
-    if (write) writeFailed(write.error);
-    else finish();
+        },
+      ],
+    );
   }
 
   return (

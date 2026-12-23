@@ -8,21 +8,18 @@ import {
   dateNotes,
   diveBasicsDraftFrom,
   formatDurationInput,
-  formatDepthInput,
-  formatTemperatureInput,
   isManualDive,
   localNowWhen,
   MANUAL_DC_MODEL,
   MAX_WHEN,
   newDiveBasicsDraft,
   overlappingDives,
-  parseDepthInput,
   parseDurationInput,
-  parseTemperatureInput,
   validateDiveBasics,
   type DiveBasicsDraft,
 } from './dive-basics';
 import { celsiusToMkelvin , IMPERIAL_UNITS, METRIC_UNITS } from './units';
+import { parseUnitInput, unitInputText } from './unit-input';
 
 const NOW = 1772359200;
 
@@ -101,30 +98,30 @@ describe('parseDurationInput', () => {
 
 describe('depth and temperature text', () => {
   it('is in the diver\'s units', () => {
-    expect(formatDepthInput(24380, METRIC_UNITS)).toBe('24.4');
-    expect(formatDepthInput(24380, IMPERIAL_UNITS)).toBe('80');
-    expect(parseDepthInput('24,5', METRIC_UNITS)).toBe(24500);
-    expect(parseDepthInput('80', IMPERIAL_UNITS)).toBeCloseTo(24384, -1);
-    expect(parseDepthInput('', METRIC_UNITS)).toBeUndefined();
-    expect(parseDepthInput('deep', METRIC_UNITS)).toBeNull();
+    expect(unitInputText('depth', 24380, METRIC_UNITS)).toBe('24.4');
+    expect(unitInputText('depth', 24380, IMPERIAL_UNITS)).toBe('80');
+    expect(parseUnitInput('depth', '24,5', METRIC_UNITS)).toBe(24500);
+    expect(parseUnitInput('depth', '80', IMPERIAL_UNITS)).toBeCloseTo(24384, -1);
+    expect(parseUnitInput('depth', '', METRIC_UNITS)).toBeUndefined();
+    expect(parseUnitInput('depth', 'deep', METRIC_UNITS)).toBeNull();
 
-    expect(formatTemperatureInput(celsiusToMkelvin(18), METRIC_UNITS)).toBe('18');
-    expect(formatTemperatureInput(celsiusToMkelvin(18), IMPERIAL_UNITS)).toBe('64.4');
-    expect(parseTemperatureInput('18', METRIC_UNITS)).toBe(291150);
-    expect(parseTemperatureInput('64.4', IMPERIAL_UNITS)).toBe(291150);
-    expect(parseTemperatureInput('', METRIC_UNITS)).toBeUndefined();
-    expect(parseTemperatureInput('warm', METRIC_UNITS)).toBeNull();
+    expect(unitInputText('temperature', celsiusToMkelvin(18), METRIC_UNITS)).toBe('18');
+    expect(unitInputText('temperature', celsiusToMkelvin(18), IMPERIAL_UNITS)).toBe('64.4');
+    expect(parseUnitInput('temperature', '18', METRIC_UNITS)).toBe(291150);
+    expect(parseUnitInput('temperature', '64.4', IMPERIAL_UNITS)).toBe(291150);
+    expect(parseUnitInput('temperature', '', METRIC_UNITS)).toBeUndefined();
+    expect(parseUnitInput('temperature', 'warm', METRIC_UNITS)).toBeNull();
   });
 
   it('takes a temperature below zero', () => {
-    expect(parseTemperatureInput('-2', METRIC_UNITS)).toBe(271150);
-    expect(parseTemperatureInput('−2', METRIC_UNITS)).toBe(271150);
-    expect(parseTemperatureInput('0', METRIC_UNITS)).toBe(273150);
-    expect(formatTemperatureInput(273150, METRIC_UNITS)).toBe('0');
+    expect(parseUnitInput('temperature', '-2', METRIC_UNITS)).toBe(271150);
+    expect(parseUnitInput('temperature', '−2', METRIC_UNITS)).toBe(271150);
+    expect(parseUnitInput('temperature', '0', METRIC_UNITS)).toBe(273150);
+    expect(unitInputText('temperature', 273150, METRIC_UNITS)).toBe('0');
   });
 
   it('keeps 0 C apart from no temperature', () => {
-    expect(formatTemperatureInput(0, METRIC_UNITS)).toBe('');
+    expect(unitInputText('temperature', 0, METRIC_UNITS)).toBe('');
   });
 });
 

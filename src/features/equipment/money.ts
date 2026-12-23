@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { equipmentCurrency } from '@/models/equipment';
 
 export function money(amount: number, currency?: string): string;

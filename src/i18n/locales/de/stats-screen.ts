@@ -7,6 +7,7 @@ const statsScreen: typeof en = {
   countedNow: 'Werden jetzt mitgezählt, wie in Subsurface am Desktop.',
   clearFilter: 'Filter löschen',
   values: 'Werte',
+  inChart: '{{dives}} in diesem Diagramm',
   tapChart: 'Tippe auf das Diagramm, um seine Werte zu sehen.',
   openDive: 'Diesen Tauchgang öffnen',
   showDives: '{{dives}} anzeigen',

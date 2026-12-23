@@ -3,58 +3,51 @@ import type { QueryClient } from '@tanstack/react-query';
 import { getDive, updateDive } from '../../../modules/ssrf-core/src';
 import { t } from '@/i18n';
 import { SSI_TAG_KIND } from '@/models/logbook-history';
-import { flush, schedulePersist } from '../logbook-persist';
+import { SSI_TAG } from '@/models/ssi/tag';
+import { logbookStamp, sameLogbook } from '../logbook-persist';
+import { commitLogbook, orThrow, savedNow, type Commit } from '../logbook-write';
 import { queryKeys } from '../query-keys';
-
-/**
- * The tag a synced dive carries. It is the only durable record that a dive went
- * to SSI - the SSRF format has nowhere else the app may write, and it is in the
- * file, so it survives an export and a reinstall.
- */
-export const SSI_TAG = 'ssi';
 
 export function isSyncedToSsi(dive: { tags: string[] }): boolean {
   return dive.tags.some((tag) => tag.toLocaleLowerCase() === SSI_TAG);
 }
 
-export type SsiUploadResult = { saved: true } | {
-  saved: false;
-  error: unknown;
-  retryLocal: () => Promise<void>;
-};
-
+/**
+ * Uploads a dive and tags it. An upload that worked is never repeated for a tag that did
+ * not: `retry` of the answer sees to the tag alone, on the dive as it is by then.
+ */
 export async function uploadAndTag(
   client: QueryClient,
   id: number,
   upload: (checkLogbook: () => void) => Promise<void>,
-): Promise<SsiUploadResult> {
-  const loaded = client.getQueryState(queryKeys.log())?.dataUpdateCount;
+): Promise<Commit<void>> {
+  const stamp = logbookStamp();
   const checkLogbook = () => {
-    if (loaded === undefined || client.getQueryState(queryKeys.log())?.dataUpdateCount !== loaded)
-      throw new Error(t('errors.logbookChanged'));
+    if (!sameLogbook(stamp)) throw new Error(t('errors.logbookChanged'));
   };
+  checkLogbook();
   await upload(checkLogbook);
   // The number is taken now, and the logbook has one dive more. Not waited for: the
   // dive still has to be tagged, and a slow answer from SSI must not hold that up.
   void client.resetQueries({ queryKey: queryKeys.ssiLogbook() });
   void client.invalidateQueries({ queryKey: queryKeys.ssiDownload() });
-  const retryLocal = async () => {
+  const tagDive = async () => {
     checkLogbook();
-    const current = getDive(id);
-    if (!isSyncedToSsi(current)) {
-      updateDive(id, { tags: [...current.tags, SSI_TAG] }, SSI_TAG_KIND);
-      schedulePersist();
-    }
-    try {
-      await flush();
-    } finally {
-      await client.invalidateQueries({ queryKey: queryKeys.logData() });
-    }
+    const { tags } = getDive(id);
+    const commit = isSyncedToSsi({ tags })
+      ? await savedNow(undefined)
+      : await commitLogbook(
+          client,
+          () => updateDive(id, { tags: [...tags, SSI_TAG] }, SSI_TAG_KIND),
+          { save: 'now' },
+        );
+    orThrow<unknown>(commit);
+    return true;
   };
   try {
-    await retryLocal();
-    return { saved: true };
+    await tagDive();
+    return { result: undefined, saved: true };
   } catch (error) {
-    return { saved: false, error, retryLocal };
+    return { result: undefined, saved: false, error, retry: tagDive };
   }
 }

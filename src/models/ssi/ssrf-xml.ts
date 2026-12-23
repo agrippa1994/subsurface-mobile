@@ -1,5 +1,6 @@
 // AI-generated (Claude)
-// --- XML ------------------------------------------------------------------
+// SSRF as text. Attributes come in the order given, and one with nothing to say is left out,
+// which is how the format spells "not recorded".
 
 export function escapeXml(text: string): string {
   return text
@@ -10,8 +11,27 @@ export function escapeXml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export function attr(name: string, value: string): string {
-  return ` ${name}='${escapeXml(value)}'`;
+type Attributes = Record<string, string | null | undefined>;
+
+function attributes(given: Attributes): string {
+  return Object.entries(given)
+    .map(([name, value]) => (value ? ` ${name}='${escapeXml(value)}'` : ''))
+    .join('');
+}
+
+/** An element without content. */
+export function tag(name: string, given: Attributes): string {
+  return `  <${name}${attributes(given)} />\n`;
+}
+
+/** An element around others. */
+export function wrap(name: string, given: Attributes, content: string): string {
+  return `<${name}${attributes(given)}>\n${content}</${name}>\n`;
+}
+
+/** A figure with its unit, or nothing for one that was not recorded. */
+export function amount(value: number | null, digits: number, unit: string): string | null {
+  return value === null ? null : `${fixed(value, digits)}${unit}`;
 }
 
 export function fixed(value: number, digits: number): string {

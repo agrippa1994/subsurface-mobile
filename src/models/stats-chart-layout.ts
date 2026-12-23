@@ -7,7 +7,7 @@
 // one path: a monthly chart over twenty years is 240 rectangles, and a React element
 // for each is what would make it stutter.
 
-import { binLabel, foldSeries, monthYear, type ChartSelection } from './stats-chart';
+import { binLabel, monthYear, type ChartSelection } from './stats-chart';
 import type { StatsAxis, StatsChart, StatsChartItem } from './index';
 
 export type Plot = { left: number; top: number; width: number; height: number };
@@ -195,11 +195,6 @@ function emptyScene(chart: StatsChart): ChartScene {
     medianX: null,
     barWidth: 0,
   };
-}
-
-/** The chart as drawn: fewer series than it came with, if there were too many for the palette. */
-export function drawableChart(chart: StatsChart): StatsChart {
-  return foldSeries(chart);
 }
 
 export function buildScene(input: StatsChart, width: number, height: number): ChartScene {

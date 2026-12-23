@@ -20,8 +20,9 @@ import { type Dive } from '@/models';
 import { captureStart, photoURI } from '@/models/dive-photos';
 import { useUpdateDive } from '@/queries/logbook-mutations';
 
-import { getHistoryState } from '../../../modules/ssrf-core/src';
 import { photos } from '@/lib/dive-photos';
+import { logbookStamp, unchangedSince } from '@/lib/logbook-persist';
+import type { LogbookStamp } from '@/models/logbook-stamp';
 
 import { CandidateTile, GalleryTile, time, type Candidate, type Picture } from './photo-tiles';
 import type { useDivePhotos } from './use-dive-photos';
@@ -37,7 +38,7 @@ export function DivePhotos({
   const update = useUpdateDive();
   const [correction, setCorrection] = useState(0);
   const [review, setReview] = useState<{
-    revision: number;
+    stamp: LogbookStamp;
     replacement?: string;
     candidates: Candidate[];
   }>();
@@ -62,8 +63,8 @@ export function DivePhotos({
     setReview(undefined);
   }
 
-  function stillCurrent(revision: number) {
-    if (revision === getHistoryState().revision) return true;
+  function stillCurrent(stamp: LogbookStamp) {
+    if (unchangedSince(stamp)) return true;
     setReview(undefined);
     Alert.alert(t('dive.media.changed'));
     return false;
@@ -71,7 +72,7 @@ export function DivePhotos({
 
   async function choose(auto: boolean, replace?: Picture) {
     if (!photos) return;
-    const revision = getHistoryState().revision;
+    const stamp = logbookStamp();
     const status = await photos.access(true);
     reload();
     if (status === 'denied' || status === 'unknown') return;
@@ -79,7 +80,7 @@ export function DivePhotos({
     const assets = auto
       ? await photos.matches(start, start + dive.durationSec)
       : await photos.pick(!!replace);
-    if (!stillCurrent(revision) || (!auto && !assets.length)) return;
+    if (!stillCurrent(stamp) || (!auto && !assets.length)) return;
     const candidates = assets
       .filter(
         (asset) =>
@@ -96,7 +97,7 @@ export function DivePhotos({
         offsetSec: replace?.offsetSec ?? (asset.time == null ? 0 : Math.round(asset.time - start)),
       }));
     if (!candidates.length) return Alert.alert(t('dive.media.none'));
-    setReview({ revision, replacement: replace?.filename, candidates });
+    setReview({ stamp, replacement: replace?.filename, candidates });
   }
 
   function secondsPrompt(
@@ -225,7 +226,7 @@ export function DivePhotos({
               accessibilityRole="button"
               disabled={busy || !selected.length}
               onPress={() =>
-                stillCurrent(review.revision) && run(() =>
+                stillCurrent(review.stamp) && run(() =>
                   save(
                     selected.map(({ filename, offsetSec }) => ({ filename, offsetSec })),
                     review.replacement,

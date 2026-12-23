@@ -8,17 +8,18 @@ import {
   type PlannerSettingSection,
   type StepperSetting,
 } from '@/models/planner-settings';
+import { unitStepper } from '@/models/unit-stepper';
 
 import { plannerSurface } from '../../../modules/ssrf-core/src';
 import { usePlanner } from './use-planner';
 
-function altitudeRange(feet: boolean) {
-  return feet ? { min: 0, max: 9750, step: 150 } : { min: 0, max: 3000, step: 50 };
-}
+const ALTITUDE = unitStepper('depth', {
+  m: { min: 0, max: 3000, step: 50 },
+  ft: { min: 0, max: 9750, step: 150 },
+});
 
 export function usePlannerSettingsScreen() {
   const { planner, setPlanner, restorePlanner, units, gf } = usePlanner();
-  const feet = units.depth === 'ft';
 
   const sections: (Omit<PlannerSettingSection, 'footer'> & { footer?: string })[] = PLANNER_SETTING_SECTIONS.map((section) => ({
     ...section,
@@ -26,9 +27,8 @@ export function usePlannerSettingsScreen() {
     settings: section.settings.filter((setting) => setting.visible?.(planner) ?? true),
   })).filter((section) => section.settings.length > 0);
 
-  const altRange = altitudeRange(feet);
   const altitudeMm = plannerSurface({ surfacePressureMbar: planner.surfacePressureMbar }).altitudeMm;
-  const altitude = Math.round((feet ? altitudeMm / 304.8 : altitudeMm / 1000) / altRange.step) * altRange.step;
+  const altitude = ALTITUDE.value(altitudeMm, units);
 
   return {
     planner,
@@ -46,12 +46,12 @@ export function usePlannerSettingsScreen() {
     setDecoMode: (decoMode: PlanDecoMode) => setPlanner({ decoMode }),
     setSurfacePressure: (surfacePressureMbar: number) => setPlanner({ surfacePressureMbar }),
     altitude,
-    altitudeRange: altRange,
-    altitudeLabel: `Altitude  ${altitude} ${feet ? 'ft' : 'm'}`,
+    altitudeRange: ALTITUDE.range(units),
+    altitudeLabel: `Altitude  ${ALTITUDE.format(altitude, units)}`,
     setAltitude: (value: number) =>
       setPlanner({
         surfacePressureMbar: plannerSurface({
-          altitudeMm: Math.round(feet ? value * 304.8 : value * 1000),
+          altitudeMm: ALTITUDE.raw(value, units),
         }).surfacePressureMbar,
       }),
     restore: restorePlanner,

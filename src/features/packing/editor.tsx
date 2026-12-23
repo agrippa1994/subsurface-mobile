@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { useEffect, useState } from 'react';
 import {
   Alert,
@@ -20,15 +21,15 @@ import {
 import { uuid } from 'expo';
 import { appendClipboard } from './clipboard';
 import { getStringAsync } from 'expo-clipboard';
-import { useQueryClient } from '@tanstack/react-query';
+import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import { SymbolView } from '@/components/symbol';
-import { GearAction } from '@/features/equipment/action';
 import { showError } from '@/features/equipment/ui';
-import { queryKeys } from '@/lib/query-keys';
-import { savePacking, type EquipmentBook } from '@/lib/logbook-file';
+import { useTheme } from '@/hooks/use-theme';
+import type { EquipmentBook } from '@/lib/logbook-file';
 import { applyPacking, copyList, changeList, paste, propose, type Packing } from '@/models/packing';
-import { tr, usePackingUi } from './ui';
+import { useSavePacking } from '@/queries/equipment';
+import { Field, Label, Row, styles, TextLink, Title, tr } from './ui';
 import { SourcePicker, type Source } from './picker';
 import type { EditorTarget } from './destination';
 
@@ -41,10 +42,10 @@ function initial(target: EditorTarget): Packing {
   return { id, name: '', lines: [], template: target.mode === 'template' };
 }
 export function Editor({ book, target }: { book: EquipmentBook; target: EditorTarget }) {
-  const { theme, gap, title, row, link, small, textStyle, field, horizontal } = usePackingUi();
-  const client = useQueryClient(),
-    router = useRouter(),
-    navigation = useNavigation();
+  const theme = useTheme();
+  const router = useRouter();
+  const navigation = useNavigation();
+  const savePacking = useSavePacking();
   const [source] = useState(book);
   const [original] = useState(() => initial(target));
   const [draft, setDraft] = useState(original);
@@ -102,11 +103,8 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
     setBusy(true);
     try {
       const list = { ...draft, name: draft.name.trim(), lines: staged.lines };
-      const updated = await savePacking(
-        source,
-        applyPacking(source.packing, { kind: 'save', list }),
-      );
-      client.setQueryData(queryKeys.equipment(), updated);
+      const packing = applyPacking(source.packing, { kind: 'save', list });
+      await savePacking.mutateAsync({ base: source, packing });
       setLeave('saved');
     } catch (error) {
       setBusy(false);
@@ -114,35 +112,37 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
     }
   }
   const header = (
-    <View collapsable={false} style={gap}>
-      {field(draft.template ? 'templateName' : 'tripName', draft.name, (name) =>
-        setDraft({ ...draft, name }),
-      )}
+    <View collapsable={false} style={styles.stack}>
+      <Field
+        name={draft.template ? 'templateName' : 'tripName'}
+        value={draft.name}
+        onChangeText={(name) => setDraft({ ...draft, name })}
+      />
       {!!available.length && (
         <>
-          {title(tr('sources'))}
+          <Title>{tr('sources')}</Title>
           {available.map((k) => (
-            <View key={k}>
-              {row(
-                tr(k),
-                () => {
-                  Keyboard.dismiss();
-                  setPicker(k);
-                },
-                undefined,
-                String(choices[k].length),
-              )}
-            </View>
+            <Row
+              key={k}
+              label={tr(k)}
+              detail={String(choices[k].length)}
+              onPress={() => {
+                Keyboard.dismiss();
+                setPicker(k);
+              }}
+            />
           ))}
         </>
       )}
-      {title(tr('append'))}
-      <Text style={small}>{tr('help')}</Text>
-      {sectionOpen ? field('section', section, setSection) : null}
-      {field('paste', input, setInput)}
-      <View style={{ ...horizontal, flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 0 }}>
-        {link(tr('clipboard'), fromClipboard)}
-        {!sectionOpen && link('+ ' + tr('addSection'), () => setSectionOpen(true))}
+      <Title>{tr('append')}</Title>
+      <Label small>{tr('help')}</Label>
+      {sectionOpen ? <Field name="section" value={section} onChangeText={setSection} /> : null}
+      <Field name="paste" value={input} onChangeText={setInput} />
+      <View style={[styles.line, styles.spread, { flexWrap: 'wrap', rowGap: 0 }]}>
+        <TextLink label={tr('clipboard')} onPress={fromClipboard} />
+        {!sectionOpen && (
+          <TextLink label={'+ ' + tr('addSection')} onPress={() => setSectionOpen(true)} />
+        )}
       </View>
 
       {staged.conflict ? (
@@ -151,7 +151,7 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
         </Text>
       ) : (
         !!pending.length && (
-          <GearAction
+          <ActionButton
             primary
             label={tr('apply')}
             onPress={() => {
@@ -162,8 +162,8 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
           />
         )
       )}
-      {title(tr('preview') + ' · ' + staged.lines.length)}
-      {!staged.lines.length && <Text style={small}>{tr('empty')}</Text>}
+      <Title>{tr('preview') + ' · ' + staged.lines.length}</Title>
+      {!staged.lines.length && <Label small>{tr('empty')}</Label>}
     </View>
   );
   const data = staged.lines.map((line, index) => ({ line, index }));
@@ -200,21 +200,21 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
         removeClippedSubviews={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        contentContainerStyle={{ padding: 16, paddingBottom: 120, gap: 8 }}
+        contentContainerStyle={styles.list}
         data={data}
         keyExtractor={(v) => String(v.index)}
         ListHeaderComponent={header}
         renderItem={({ item: { line, index }, index: position }) => (
-          <View collapsable={false} style={gap}>
-            {!!line.section &&
-              line.section !== data[position - 1]?.line.section &&
-              title(line.section)}
+          <View collapsable={false} style={styles.stack}>
+            {!!line.section && line.section !== data[position - 1]?.line.section && (
+              <Title>{line.section}</Title>
+            )}
 
             {index >= lines.length ? (
-              <Text style={{ ...textStyle, color: theme.action, padding: 12 }}>+ {line.label}</Text>
+              <Label style={{ color: theme.action, padding: 12 }}>+ {line.label}</Label>
             ) : (
-              <View style={horizontal}>
-                <View style={{ flex: 1 }}>
+              <View style={styles.line}>
+                <View style={styles.fill}>
                   <TextInput
                     accessibilityLabel={tr('name')}
                     style={{

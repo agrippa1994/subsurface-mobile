@@ -13,11 +13,12 @@ import {
   FormField as Field,
   FormButtonRow as Row,
 } from '@/components/form';
+import { ActionButton } from '@/components/action-button';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDiveDate } from '@/models/date-format';
 import { t } from '@/i18n';
 import type { EquipmentBook } from '@/lib/logbook-file';
-import { logbookRevision } from '@/lib/logbook-persist';
+import { logbookStamp, sameLogbook } from '@/lib/logbook-persist';
 import type { DiveSummary } from '@/models';
 import { gearIds } from '@/models/gear';
 import type { GearReview } from '@/lib/dive-changes';
@@ -25,7 +26,6 @@ import { useAssignGear } from '@/queries/logbook-mutations';
 import { getDive } from '../../../modules/ssrf-core/src';
 import { ItemChoices } from './configuration-form';
 import { Entry, Page, showError } from './ui';
-import { GearAction } from './action';
 
 const title = (d: DiveSummary) => `#${d.number} · ${formatDiveDate(d.when)} ${d.siteName}`.trim();
 
@@ -44,12 +44,11 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
   const [search, setSearch] = useState('');
   // Selection by dive id, tied to the logbook it was made in.
   const [selection, setSelection] = useState(() => ({
-    session: logbookRevision().session,
+    stamp: logbookStamp(),
     ids: new Set<number>(),
   }));
   const [review, setReview] = useState<Review | null>(null);
-  const session = logbookRevision().session;
-  const selected = selection.session === session ? selection.ids : new Set<number>();
+  const selected = sameLogbook(selection.stamp) ? selection.ids : new Set<number>();
 
   const candidates = useMemo(
     () =>
@@ -70,13 +69,13 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
     : candidates;
 
   // A review stands only while the inventory and the logbook it saw do.
-  const current = review && review.inventory === book.revision && review.session === session;
+  const current = review && review.inventory === book.revision && sameLogbook(review.stamp);
 
   const toggleDive = (id: number) =>
     setSelection(() => {
       const next = new Set(selected);
       if (!next.delete(id)) next.add(id);
-      return { session, ids: next };
+      return { stamp: logbookStamp(), ids: next };
     });
 
   const startReview = () => {
@@ -85,7 +84,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
       const byId = new Map(dives.map((d) => [d.id, d]));
       const chosen = [...selected].map((id) => byId.get(id)).filter((d) => d !== undefined);
       setReview({
-        session,
+        stamp: logbookStamp(),
         inventory: book.revision,
         ids,
         dives: chosen.map((d) => ({ id: d.id, when: d.when, gear: gearIds(d.tags) })),
@@ -125,7 +124,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
           ))}
         </Section>
         <Section>
-          <GearAction
+          <ActionButton
             primary
             label={t('gear.assign.confirm', { count: review.dives.length })}
             onPress={() => {
@@ -142,7 +141,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
                 );
             }}
           />
-          <GearAction label={t('gear.assign.change')} onPress={() => setReview(null)} />
+          <ActionButton label={t('gear.assign.change')} onPress={() => setReview(null)} />
         </Section>
       </Page>
     );
@@ -171,7 +170,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
       />
       <Section title={t('gear.assign.selectDives')}>
         <Field label={t('gear.assign.search')} value={search} onChangeText={setSearch} />
-        <GearAction
+        <ActionButton
           primary
           label={t('gear.assign.review', { count: selected.size })}
           onPress={startReview}

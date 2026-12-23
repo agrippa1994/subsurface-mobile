@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Public TypeScript API of the git-sync native module: typed wrappers over the
-// git primitives in ios/GitSyncBridge.m. Which of them to call, and in what
-// order, is src/lib/git-sync.ts.
+// git primitives in cpp/git-sync-core.h. Which of them to call, and in what
+// order, is src/lib/git/sync.ts.
 import GitSyncModule, { type NativeEnvelope, type NativeRemote } from './GitSyncModule';
 
 export type GitSyncErrorCode =

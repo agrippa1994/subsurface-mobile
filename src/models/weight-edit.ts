@@ -6,13 +6,12 @@
 // grams; what the diver types is kilograms or pounds, so the conversion happens
 // here, exactly once, and the editor binds to plain strings.
 //
-// Fields are text rather than numbers for the same reason as in the cylinder
-// editor: a numeric draft cannot represent "the digits have been deleted and
-// new ones are about to be typed".
+// Fields are text rather than numbers, see unit-input.ts.
 
-import { parseNumberInput } from './cylinder-edit';
 import type { Dive, WeightSystem, WeightSystemPatch } from './index';
-import { gramsToKg, gramsToLbs, kgToGrams, lbsToGrams, type Units } from './units';
+import { buildRowPatches } from './row-patches';
+import { parseUnitInput, unitInputText } from './unit-input';
+import type { Units } from './units';
 import { t } from '@/i18n';
 
 /**
@@ -42,28 +41,6 @@ function makeKey(): string {
 
 // --- Draft <-> core units --------------------------------------------------
 
-/**
- * What a weight field is seeded with, so editing round-trips. One decimal: a
- * dive weight is never known finer, and the same rounding `formatWeight` uses
- * for display keeps the editor and the detail screen agreeing.
- */
-export function formatWeightInput(grams: number, units: Units): string {
-  if (grams === 0) {
-    return '';
-  }
-  const value = units.weight === 'lbs' ? gramsToLbs(grams) : gramsToKg(grams);
-  return String(Number(value.toFixed(1)));
-}
-
-/** Grams for a weight field. `undefined` for empty, null for unreadable. */
-export function parseWeightInput(text: string, units: Units): number | null | undefined {
-  const value = parseNumberInput(text);
-  if (value === null || value === undefined) {
-    return value;
-  }
-  return units.weight === 'lbs' ? lbsToGrams(value) : kgToGrams(value);
-}
-
 export function weightDraftFrom(
   weight: WeightSystem,
   sourceIndex: number,
@@ -73,7 +50,7 @@ export function weightDraftFrom(
     key: makeKey(),
     sourceIndex,
     description: weight.description,
-    weightText: formatWeightInput(weight.weightGrams, units),
+    weightText: unitInputText('weight', weight.weightGrams, units),
   };
 }
 
@@ -99,7 +76,7 @@ export function newWeightDraft(): WeightDraft {
 export function totalWeightGrams(drafts: readonly WeightDraft[], units: Units): number {
   let total = 0;
   for (const draft of drafts) {
-    total += parseWeightInput(draft.weightText, units) ?? 0;
+    total += parseUnitInput('weight', draft.weightText, units) ?? 0;
   }
   return total;
 }
@@ -121,7 +98,7 @@ export function validateWeightDrafts(
 ): WeightErrors {
   const errors: WeightErrors = {};
   for (const draft of drafts) {
-    if (parseWeightInput(draft.weightText, units) === null) {
+    if (parseUnitInput('weight', draft.weightText, units) === null) {
       errors[draft.key] = t('equipment.weight.invalid');
     }
   }
@@ -131,69 +108,27 @@ export function validateWeightDrafts(
 // --- Patch building --------------------------------------------------------
 
 /**
- * The `weightsystems` key of a dive patch, or null when the drafts describe
- * exactly the weights the dive already has - in which case the key is left out
- * and the module skips the weight path entirely.
- *
- * The array is always the *complete* resulting list, because that is what the
- * bindings expect: a weightsystem missing from it is one the user deleted.
- * Inside an entry only the fields the user actually touched are named, so an
- * untouched weight crosses as `{ sourceIndex: n }` and keeps its `auto_filled`
- * flag.
- *
- * "Touched" is decided on the *text*, not on the parsed number, for the reason
- * spelled out at `buildCylinderPatches`: a draft field is a rendering, and
- * 5987 g shows as "6" kg. Re-parsing that would hand back 6000 g and quietly
- * rewrite a weight on a save the user thought only changed the notes.
+ * The `weightsystems` key of a dive patch, or null when nothing about them changed. An
+ * untouched weight keeps its `auto_filled` flag. See `buildRowPatches`.
  */
 export function buildWeightPatches(
   dive: Pick<Dive, 'weightsystems'>,
   drafts: readonly WeightDraft[],
-  units: Units
+  units: Units,
 ): WeightSystemPatch[] | null {
-  const entries: WeightSystemPatch[] = [];
-  let changed = drafts.length !== dive.weightsystems.length;
-
-  for (const draft of drafts) {
-    const entry: WeightSystemPatch = {};
-    const original =
-      draft.sourceIndex === null ? undefined : dive.weightsystems[draft.sourceIndex];
-    // What the editor put in the fields when it opened this weight.
-    const seed =
-      original === undefined
-        ? undefined
-        : weightDraftFrom(original, draft.sourceIndex as number, units);
-
-    if (draft.sourceIndex !== null) {
-      entry.sourceIndex = draft.sourceIndex;
-    }
-    if (!seed || seed.description.trim() !== draft.description.trim()) {
-      entry.description = draft.description.trim();
-    }
-    if (!seed || seed.weightText !== draft.weightText) {
-      entry.weightGrams = parseWeightInput(draft.weightText, units) ?? 0;
-    }
-
-    // `sourceIndex` alone is "keep this one as it is".
-    if (Object.keys(entry).length > (entry.sourceIndex === undefined ? 0 : 1)) {
-      changed = true;
-    }
-    // A weight that moved up because an earlier one was deleted is unchanged in
-    // itself, but its position is not - the bindings need every entry.
-    entries.push(entry);
-  }
-
-  // Ordering the bindings enforce, checked here so the editor can report it
-  // rather than the module rejecting the save.
-  const sourceIndices = entries
-    .map((entry) => entry.sourceIndex)
-    .filter((index): index is number => index !== undefined);
-  const strictlyIncreasing = sourceIndices.every(
-    (index, at) => at === 0 || index > sourceIndices[at - 1]
+  return buildRowPatches<WeightSystem, WeightDraft, WeightSystemPatch>(
+    dive.weightsystems,
+    drafts,
+    (weight, index) => weightDraftFrom(weight, index, units),
+    [
+      {
+        shown: (d) => d.description.trim(),
+        patch: (d) => ({ description: d.description.trim() }),
+      },
+      {
+        shown: (d) => d.weightText,
+        patch: (d) => ({ weightGrams: parseUnitInput('weight', d.weightText, units) ?? 0 }),
+      },
+    ],
   );
-  if (!strictlyIncreasing) {
-    throw new Error('Weights may not be reordered.');
-  }
-
-  return changed ? entries : null;
 }

@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import forge from 'node-forge';
 import {
   propose,

@@ -7,7 +7,7 @@
 // inverse per operation, on Qt, and is not in this build.
 //
 // Cost, on the repo's subsurface.xml (6.8 MB, 186 dives), macOS host at -O0:
-//   - a change serializes the dives it is known to touch (touched_dives), and the sites,
+//   - a change serializes the dives it is known to touch (method::touches), and the sites,
 //     trips and settings around them. For the other dives the text kept here is right.
 //     A change not known serializes the log, 47 ms, and so does the first one after a
 //     load, unless there was time to do it before (primeHistory). The save that follows
@@ -170,13 +170,6 @@ uint64_t fingerprint_key()
 	return hash;
 }
 
-const struct dive *find_dive(int id)
-{
-	auto it = std::find_if(divelog.dives.begin(), divelog.dives.end(),
-			       [id](const auto &d) { return d->id == id; });
-	return it == divelog.dives.end() ? nullptr : it->get();
-}
-
 // The state being captured, for the hook, which is a plain function.
 struct capturing {
 	log_state state;
@@ -215,8 +208,6 @@ struct capturing {
 	}
 };
 capturing *in_progress = nullptr;
-
-using dive_set = std::unordered_set<int>;
 
 // The log as it would be saved. With `touched`, no other dive differs from `current`,
 // whose text is taken for them.
@@ -264,39 +255,6 @@ void set_current(log_state state)
 {
 	current = std::move(state);
 	current_fingerprints = fingerprint_key();
-}
-
-// The dives there are whose text a call can change, asked before it is made. Dives it adds
-// or deletes are not among them, nor is what else it may change in the file. Nullopt for
-// a method not known here: then no dive is taken to be as it was.
-std::optional<dive_set> touched_dives(const std::string &method, const json &args)
-{
-	dive_set ids;
-	auto add_rows = [&](const char *key) {
-		for (const json &row : args.at(key))
-			ids.insert(static_cast<int>(require_int(row, "id")));
-	};
-	if (method == "updateDive" || method == "makeFirstDiveComputer") {
-		ids.insert(static_cast<int>(require_int(args, "id")));
-	} else if (method == "updateDives" || method == "bulkEdit") {
-		add_rows("rows");
-	} else if (method == "linkDiveMedia") {
-		add_rows("groups");
-	} else if (method == "createTrip" || method == "addDivesToTrip" || method == "removeDivesFromTrip") {
-		for (const json &id : args.at("diveIds"))
-			ids.insert(id.get<int>());
-	} else if (method == "deleteDiveSite") {
-		// They lose their reference to it.
-		if (const struct dive_site *site =
-			    divelog.sites.get_by_uuid(static_cast<uint32_t>(require_int(args, "uuid")))) {
-			for (const struct dive *d : site->dives)
-				ids.insert(d->id);
-		}
-	} else if (method != "addDive" && method != "savePlan" && method != "deleteDive" &&
-		   method != "updateTrip" && method != "ungroupDives" && method != "upsertDiveSite") {
-		return std::nullopt;
-	}
-	return ids;
 }
 
 // Holds a state taken with kept texts against one that is not. On in the host build,
@@ -567,86 +525,6 @@ void trim()
 	}
 }
 
-void describe_dive(json &description, const struct dive *d)
-{
-	if (!d)
-		return;
-	description["diveNumber"] = d->number;
-	if (d->dive_site)
-		description["diveSite"] = d->dive_site->name;
-}
-
-// The plain facts of a change, as they are before it is made, since a deleted site's
-// name is not to be had afterwards. Wording is src/models/logbook-history.ts's. A
-// method with no case here is still recorded, and gets a general label there.
-json describe(const std::string &method, const json &args)
-{
-	json description = {
-		{ "kind", args.contains("historyKind") ? args["historyKind"].get<std::string>() : method },
-		{ "divesBefore", static_cast<int>(divelog.dives.size()) },
-		{ "tripsBefore", static_cast<int>(divelog.trips.size()) },
-	};
-	auto number_at = [&](const char *key, int fallback) {
-		auto it = args.find(key);
-		return it != args.end() && it->is_number() ? it->get<int>() : fallback;
-	};
-	auto text_at = [&](const char *key) {
-		auto it = args.find(key);
-		return it != args.end() && it->is_string() ? it->get<std::string>() : std::string();
-	};
-
-	if (method == "updateDives" && args.contains("rows") && args["rows"].is_array()) {
-		// Told as what it is to the diver: an edit of that dive, or of several.
-		const json &rows = args["rows"];
-		description["kind"] = rows.size() == 1 ? "updateDive" : "bulkEdit";
-		description["diveCount"] = rows.size();
-		if (rows.size() == 1 && rows[0].is_object() && rows[0].contains("id") && rows[0]["id"].is_number())
-			describe_dive(description, find_dive(rows[0]["id"].get<int>()));
-	} else if (method == "bulkEdit") {
-		description["diveCount"] = args.at("rows").size();
-	} else if (method == "updateDive" || method == "deleteDive") {
-		describe_dive(description, find_dive(number_at("id", 0)));
-	} else if (method == "makeFirstDiveComputer") {
-		const struct dive *d = find_dive(number_at("id", 0));
-		describe_dive(description, d);
-		int index = number_at("dcIndex", 0);
-		if (d && index >= 0 && index < d->number_of_computers())
-			description["computerModel"] = d->get_dc(index)->model;
-	} else if (method == "mergeDives") {
-		json numbers = json::array();
-		if (args.contains("diveIds") && args["diveIds"].is_array()) {
-			for (const auto &id : args["diveIds"]) {
-				const struct dive *d = id.is_number() ? find_dive(id.get<int>()) : nullptr;
-				if (d && d->number > 0)
-					numbers.push_back(d->number);
-			}
-		}
-		std::sort(numbers.begin(), numbers.end());
-		description["diveNumbers"] = numbers;
-	} else if (method == "upsertDiveSite") {
-		uint32_t uuid = static_cast<uint32_t>(number_at("uuid", 0));
-		const struct dive_site *site = uuid ? divelog.sites.get_by_uuid(uuid) : nullptr;
-		description["isNew"] = site == nullptr;
-		description["siteName"] = args.contains("name") ? text_at("name") : site ? site->name : "";
-	} else if (method == "deleteDiveSite") {
-		const struct dive_site *site = divelog.sites.get_by_uuid(static_cast<uint32_t>(number_at("uuid", 0)));
-		description["siteName"] = site ? site->name : "";
-		description["siteDives"] = site ? static_cast<int>(site->dives.size()) : 0;
-	} else if (method == "createTrip" || method == "addDivesToTrip" || method == "removeDivesFromTrip") {
-		description["diveCount"] = args.contains("diveIds") && args["diveIds"].is_array() ? args["diveIds"].size() : 0;
-		if (method == "createTrip") {
-			description["tripLocation"] = text_at("location");
-		} else if (method == "addDivesToTrip") {
-			const dive_trip *trip = divelog.trips.get_by_uniq_id(number_at("tripId", 0));
-			description["tripLocation"] = trip ? trip->location : "";
-		}
-	} else if (method == "updateTrip") {
-		const dive_trip *trip = divelog.trips.get_by_uniq_id(number_at("id", 0));
-		description["tripLocation"] = args.contains("location") ? text_at("location") : trip ? trip->location : "";
-	}
-	return description;
-}
-
 json state_json()
 {
 	return json{
@@ -695,70 +573,63 @@ json step(bool back)
 	return json{ { "entry", description }, { "idsKept", ids_kept } };
 }
 
-// Reads, and what acts on neither the log nor its file. Everything else counts as a
-// change: a read forgotten here costs a serialization and records nothing, since the
-// log comes out the same, whereas the other way round would lose a change's undo.
-bool leaves_log_alone(const std::string &method)
-{
-	static const char *const methods[] = {
-		"localPhotoLinks", "saveToXML", "listDives", "getDive", "getProfile", "getStatistics", "nitroxPlan", "planDive",
-		"gasInfo", "plannerOptions", "plannerSurface", "exportDiveCSV", "configure", "defaultCylinder", "dcListComputers",
-		"dcDetect", "dcDownloadStart", "dcDownloadStatus", "dcDownloadCancel", "dcDownloadDiscard",
-		"bleScanStart", "bleScanStop", "bleScanStatus", "listDiveSites", "previewDive", "previewNewDive", "listTrips",
-		"listMergePairs", "previewMerge", "getLastError", "statsChart", "surfaceGf",
-		"listSampleHashes",
-	};
-	return std::any_of(std::begin(methods), std::end(methods),
-			   [&](const char *name) { return method == name; });
-}
-
 } // namespace
 
-json history_run(const std::string &method, const json &args, const history_dispatch &dispatch)
+json history_state(const json &)
 {
-	if (method == "historyState")
-		return state_json();
-	if (method == "undo" || method == "redo") {
-		json result = step(method == "undo");
-		result["state"] = state_json();
-		return result;
-	}
-	if (method == "clearHistory") {
-		forget_everything();
-		note("clear");
-		return state_json();
-	}
-	// Ahead of the first change, for that not to have to wait for it.
-	if (method == "primeHistory") {
-		if (!current)
-			set_current(capture());
-		return json::object();
-	}
-	if (leaves_log_alone(method))
-		return dispatch(method, args);
+	return state_json();
+}
 
-	if (method == "replaceLogbook") {
-		auto result = dispatch(method, args);
-		forget_everything();
-		note("clear");
-		return result;
-	}
+json history_undo(const json &)
+{
+	json result = step(true);
+	result["state"] = state_json();
+	return result;
+}
 
-	// What replaces the log: its history was of another one. A load that fails has
-	// left nothing either.
-	if (method == "loadFromXML" || method == "clear") {
-		forget_everything();
-		note("clear");
-		return dispatch(method, args);
-	}
+json history_redo(const json &)
+{
+	json result = step(false);
+	result["state"] = state_json();
+	return result;
+}
 
+json history_clear(const json &)
+{
+	forget_everything();
+	note("clear");
+	return state_json();
+}
+
+// Ahead of the first change, for that not to have to wait for it.
+json history_prime(const json &)
+{
+	if (!current)
+		set_current(capture());
+	return json::object();
+}
+
+namespace {
+
+// Runs an edit, and records it if the log came out different.
+json record(const method &m, const json &args)
+{
 	restored.reset();
 	if (!current)
 		set_current(capture());
-	json description = describe(method, args);
+	// As things are before it is made, since a deleted site's name is not to be had
+	// afterwards.
+	json description = {
+		{ "kind", args.contains("historyKind") ? args["historyKind"].get<std::string>() : m.name },
+		{ "divesBefore", static_cast<int>(divelog.dives.size()) },
+		{ "tripsBefore", static_cast<int>(divelog.trips.size()) },
+	};
+	if (m.tell)
+		m.tell(description, args);
 	std::optional<dive_set> touched;
 	try {
-		touched = touched_dives(method, args);
+		if (m.touches)
+			touched = m.touches(args);
 	} catch (const std::exception &) {
 		// Arguments of the wrong shape, which is for the method to say.
 	}
@@ -766,7 +637,7 @@ json history_run(const std::string &method, const json &args, const history_disp
 	json result;
 	std::exception_ptr failure;
 	try {
-		result = dispatch(method, args);
+		result = m.run(args);
 	} catch (...) {
 		failure = std::current_exception();
 	}
@@ -795,6 +666,28 @@ json history_run(const std::string &method, const json &args, const history_disp
 	if (failure)
 		std::rethrow_exception(failure);
 	return result;
+}
+
+} // namespace
+
+json history_run(const method &m, const json &args)
+{
+	switch (m.acts) {
+	case effect::edits:
+		return record(m, args);
+	case effect::replaces:
+		history_clear(args);
+		return m.run(args);
+	case effect::exchanges: {
+		json result = m.run(args);
+		history_clear(args);
+		return result;
+	}
+	case effect::reads:
+	case effect::steps:
+		break;
+	}
+	return m.run(args);
 }
 
 std::vector<std::shared_ptr<const std::string>> history_log_text()

@@ -27,8 +27,8 @@ The review keeps the original labels and distinguishes duplicate names by ID.
 A stale selection must be made again. A failed disk write leaves the change
 in memory for a save retry or Undo. Do not apply a time correction twice.
 
-Both apps need a native rebuild for the new bulkEdit binding. For a device
-smoke test, filter a log with mixed sites and gear, select all, change the
+The change goes through the core's updateDives, with `before` and `exclusive`
+(see modules/ssrf-core/cpp/API.md). For a device smoke test, filter a log with mixed sites and gear, select all, change the
 filter and check the hidden count. Preview and cancel, then apply, undo, redo
 and reopen the log. Check list ordering, site membership, trip membership,
 gear usage and photo links. Repeat in German, dark mode and with a screen reader.

@@ -4,6 +4,7 @@
 
 import { Alert, Text } from 'react-native';
 
+import { ActionButton } from '@/components/action-button';
 import { FormSection, FormButtonRow as Row } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
@@ -17,8 +18,7 @@ import {
   type DefaultField,
 } from '@/models/gear';
 import { Entry, describe, photoPaths } from './ui';
-import { GearAction } from './action';
-import { useGear } from './data';
+import { useGear } from '@/queries/equipment';
 
 export function GearPicker({
   ids,
@@ -61,7 +61,7 @@ export function GearPicker({
   return (
     <FormSection title={t('gear.title')}>
       {previous.some((id) => !selected.has(id)) && (
-        <GearAction
+        <ActionButton
           label={t('gear.picker.previous')}
           onPress={() => add([...new Set([...ids, ...previous])])}
         />

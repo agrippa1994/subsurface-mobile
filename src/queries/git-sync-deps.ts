@@ -11,7 +11,6 @@ import {
   listDives,
   listDiveSites,
   withLogbookReplacement,
-  getHistoryState,
 } from '../../modules/ssrf-core/src';
 import {
   aheadBehind,
@@ -35,10 +34,11 @@ import {
 } from '@/lib/git/managed';
 import { limit, manifest } from '@/models/portable';
 import { bookDirectory, freezeBook, restore, toNativePath } from '@/lib/logbook-file';
-import { flush, schedulePersist } from '@/lib/logbook-persist';
+import { flush, logbookStamp, unchangedSince } from '@/lib/logbook-persist';
+import { commitLogbook, orThrow } from '@/lib/logbook-write';
 import { type SyncDeps } from '@/lib/git/sync';
 import { ensureLogbookLoaded } from '@/lib/logbook-load';
-import { adoptLogbook, resetData } from '@/queries/logbook-mutations';
+import { adoptLogbook } from '@/queries/logbook-mutations';
 import { t } from '@/i18n';
 import { fromNativePath } from '@/lib/native-path';
 
@@ -53,7 +53,8 @@ function emptyBook() {
 }
 
 export function syncDeps(client: QueryClient): SyncDeps {
-  let revision = -1;
+  /** The logbook as it was committed. */
+  let committed = logbookStamp();
   // The server's book, laid out on disk. Null for a commit that holds only a logbook.
   let incoming: Directory | null = null;
   const cached = (name: string) => `git-${name}-${uuid.v4()}`;
@@ -115,21 +116,22 @@ export function syncDeps(client: QueryClient): SyncDeps {
         // initial load (src/queries/logbook-mutations.ts explains that race).
         const { path } = await ensureLogbookLoaded(client);
         await flush();
-        revision = getHistoryState().revision;
+        committed = logbookStamp();
         return path;
       },
       mergeFrom: async (path) => {
         if (incoming && !(await compatible(bookDirectory(), incoming, true)))
           throw new Error(t('ui.bookConflict'));
-        await background.importFile(path);
-        schedulePersist();
-        // What came in is the server's, and is not the diver's to take back: a state
-        // from before it would overwrite it unasked. A sync with nothing to bring in
-        // leaves the history alone. Taking the server's logbook whole goes through
-        // replaceLogbook, which forgets by itself.
-        clearHistory();
-        await resetData(client);
-        await flush();
+        const merge = await commitLogbook(client, () => background.importFile(path), {
+          save: 'now',
+          refresh: 'reset',
+          // What came in is the server's, and is not the diver's to take back: a state
+          // from before it would overwrite it unasked. A sync with nothing to bring in
+          // leaves the history alone. Taking the server's logbook whole goes through
+          // replaceLogbook, which forgets by itself.
+          applied: () => clearHistory(),
+        });
+        orThrow(merge);
       },
       canUpgradeLegacy: async (local, remote, path) => {
         const root = path.slice(0, path.lastIndexOf('/') + 1);
@@ -155,7 +157,7 @@ export function syncDeps(client: QueryClient): SyncDeps {
       },
       install: async (source, advance, legacyUpgrade) => {
         const { path } = await ensureLogbookLoaded(client);
-        if (revision !== getHistoryState().revision) throw new Error(t('errors.logbookChanged'));
+        if (!unchangedSince(committed)) throw new Error(t('errors.logbookChanged'));
         await withLogbookReplacement(t('errors.syncRunning'), async (install) => {
           if (
             incoming &&

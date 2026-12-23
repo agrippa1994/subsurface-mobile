@@ -8,91 +8,72 @@
 
 import type { PlanSettingsInput } from './index';
 import { PlanDecoMode } from './index';
-import { feetToMm, mlToCuft, mmToFeet, cuftToMl, mbarToPsi, psiToMbar, coreUnits, type Units } from './units';
+import { defaultsOf, field, flag, readFields, whole, type ValuesOf } from './settings-schema';
+import { unitStepper, type StepRange, type UnitStepper } from './unit-stepper';
+import { coreUnits, type Units } from './units';
 import { t } from '@/i18n';
 import type en from '@/i18n/locales/en';
 
-export type PlannerSettings = {
-  decoMode: PlanDecoMode;
-  /** Null: follow the gradient factors of Settings, as the legacy planner does on opening. */
-  gfLow: number | null;
-  gfHigh: number | null;
-  vpmbConservatism: number;
-  /** All rates in mm/s. */
-  ascrate75: number;
-  ascrate50: number;
-  ascratestops: number;
-  ascratelast6m: number;
-  descrate: number;
-  dropStone: boolean;
-  lastStop6m: boolean;
-  o2Breaks: boolean;
-  switchAtRequiredStop: boolean;
-  minSwitchSec: number;
-  surfaceSegmentSec: number;
-  surfacePressureMbar: number;
-  reserveGasMbar: number;
-  safetyStop: boolean;
-  bottomSacMl: number;
-  decoSacMl: number;
-  /** In percent: 400 is a factor of 4.0. */
-  sacFactor: number;
-  problemSolvingMin: number;
-  bottomPo2Mbar: number;
-  decoPo2Mbar: number;
-  defaultSetpointMbar: number;
-  bestMixEndMm: number;
-  o2Narcotic: boolean;
-  doBailout: boolean;
-  displayRuntime: boolean;
-  displayDuration: boolean;
-  displayTransitions: boolean;
-  verbatim: boolean;
-  displayVariations: boolean;
-  showIcd: boolean;
-};
+const DECO_MODES = [PlanDecoMode.Buehlmann, PlanDecoMode.Recreational, PlanDecoMode.VpmB];
 
-/** default_prefs in core/pref.cpp, except what the comments say. */
-export const DEFAULT_PLANNER_SETTINGS: PlannerSettings = {
-  decoMode: PlanDecoMode.Buehlmann,
-  gfLow: null,
-  gfHigh: null,
+/**
+ * What the bindings accept, so that no file leaves a plan they refuse with no way to fix it
+ * from the screen. The defaults are default_prefs' in core/pref.cpp, except what the
+ * comments say.
+ */
+const PLANNER_FIELDS = {
+  decoMode: field<PlanDecoMode>(PlanDecoMode.Buehlmann, (raw) =>
+    DECO_MODES.includes(raw as PlanDecoMode) ? (raw as PlanDecoMode) : PlanDecoMode.Buehlmann,
+  ),
+  /** Null: follow the gradient factors of Settings, as the legacy planner does on opening. */
+  gfLow: whole<number | null>(null, 1, 150),
+  gfHigh: whole<number | null>(null, 1, 150),
   // Upstream's default is +3 for a logged dive's display; its planner tests use 0.
-  vpmbConservatism: 3,
-  ascrate75: 150,
-  ascrate50: 150,
-  ascratestops: 150,
-  ascratelast6m: 150,
-  descrate: 300,
+  vpmbConservatism: whole(3, 0, 4),
+  /** All rates in mm/s. */
+  ascrate75: whole(150, 1, 2000),
+  ascrate50: whole(150, 1, 2000),
+  ascratestops: whole(150, 1, 2000),
+  ascratelast6m: whole(150, 1, 2000),
+  descrate: whole(300, 1, 2000),
   // On, unlike the core. Off, a one-level plan descends for the whole of its time,
   // which no diver asks for: the desktop's default plan works around it with a first point.
-  dropStone: true,
-  lastStop6m: false,
-  o2Breaks: false,
-  switchAtRequiredStop: false,
-  minSwitchSec: 60,
-  surfaceSegmentSec: 0,
-  surfacePressureMbar: 1013,
-  reserveGasMbar: 40000,
-  safetyStop: true,
-  bottomSacMl: 20000,
-  decoSacMl: 17000,
-  sacFactor: 400,
-  problemSolvingMin: 4,
-  bottomPo2Mbar: 1400,
-  decoPo2Mbar: 1600,
-  defaultSetpointMbar: 1100,
-  bestMixEndMm: 30000,
-  o2Narcotic: true,
-  doBailout: false,
-  displayRuntime: true,
-  displayDuration: true,
-  displayTransitions: true,
-  verbatim: false,
-  displayVariations: false,
+  dropStone: flag(true),
+  lastStop6m: flag(false),
+  o2Breaks: flag(false),
+  switchAtRequiredStop: flag(false),
+  minSwitchSec: whole(60, 0, 600),
+  surfaceSegmentSec: whole(0, 0, 3600),
+  surfacePressureMbar: whole(1013, 689, 1100),
+  reserveGasMbar: whole(40000, 0, 300000),
+  safetyStop: flag(true),
+  bottomSacMl: whole(20000, 100, 100000),
+  decoSacMl: whole(17000, 100, 100000),
+  /** In percent: 400 is a factor of 4.0. */
+  sacFactor: whole(400, 100, 990),
+  problemSolvingMin: whole(4, 0, 30),
+  bottomPo2Mbar: whole(1400, 100, 2500),
+  decoPo2Mbar: whole(1600, 100, 2500),
+  defaultSetpointMbar: whole(1100, 160, 2000),
+  bestMixEndMm: whole(30000, 1000, 100000),
+  o2Narcotic: flag(true),
+  doBailout: flag(false),
+  displayRuntime: flag(true),
+  displayDuration: flag(true),
+  displayTransitions: flag(true),
+  verbatim: flag(false),
+  displayVariations: flag(false),
   // On, unlike the core: the isobaric counterdiffusion warning depends on it.
-  showIcd: true,
+  showIcd: flag(true),
 };
+
+export type PlannerSettings = ValuesOf<typeof PLANNER_FIELDS>;
+
+export const DEFAULT_PLANNER_SETTINGS: PlannerSettings = defaultsOf(PLANNER_FIELDS);
+
+export function parsePlannerSettings(raw: unknown): PlannerSettings {
+  return readFields(PLANNER_FIELDS, raw);
+}
 
 /** The planner's arguments the settings hold. Gradient factors resolved by the caller. */
 export function plannerSettingsInput(
@@ -135,7 +116,7 @@ export type StepperSetting = {
   /** The value in the unit shown, which is what the stepper moves. */
   value: (settings: PlannerSettings, units: Units, gf: { gfLow: number; gfHigh: number }) => number;
   format: (value: number, units: Units) => string;
-  range: (units: Units) => { min: number; max: number; step: number };
+  range: (units: Units) => StepRange;
   patch: (value: number, units: Units) => Partial<PlannerSettings>;
   visible?: (settings: PlannerSettings) => boolean;
 };
@@ -169,7 +150,7 @@ function rate(key: NumericKey, visible?: StepperSetting['visible']): StepperSett
     },
     visible,
     value: (s, units) => rateValue(s[key] as number, units),
-    format: (value, units) => `${value} ${units.depth === 'ft' ? 'ft/min' : 'm/min'}`,
+    format: (value, units) => `${value} ${units.depth}/min`,
     range: (units) => (units.depth === 'ft' ? { min: 1, max: 99, step: 5 } : { min: 1, max: 99, step: 1 }),
     patch: (value, units) => ({ [key]: rateFromValue(value, units) }),
   };
@@ -177,7 +158,7 @@ function rate(key: NumericKey, visible?: StepperSetting['visible']): StepperSett
 
 function plain(
   key: NumericKey,
-  range: { min: number; max: number; step: number },
+  range: StepRange,
   format: (value: number) => string,
   visible?: StepperSetting['visible'],
   scale = 1,
@@ -196,26 +177,39 @@ function plain(
   };
 }
 
-function sac(key: NumericKey): StepperSetting {
+/** A figure of the quantity `stepper` is for. */
+function measured(
+  key: NumericKey,
+  stepper: UnitStepper,
+  visible?: StepperSetting['visible'],
+): StepperSetting {
   return {
     kind: 'stepper',
     key,
     get label() {
       return settingLabel(key);
     },
-    value: (s, units) =>
-      units.volume === 'cuft'
-        ? Math.round(mlToCuft(s[key] as number) * 20) / 20
-        : Math.round((s[key] as number) / 1000),
-    format: (value, units) =>
-      units.volume === 'cuft' ? `${value.toFixed(2)} cuft/min` : `${value} l/min`,
-    range: (units) =>
-      units.volume === 'cuft' ? { min: 0.1, max: 3, step: 0.05 } : { min: 1, max: 85, step: 1 },
-    patch: (value, units) => ({
-      [key]: units.volume === 'cuft' ? cuftToMl(value) : Math.round(value * 1000),
-    }),
+    visible,
+    value: (s, units) => stepper.value(s[key] as number, units),
+    format: stepper.format,
+    range: stepper.range,
+    patch: (value, units) => ({ [key]: stepper.raw(value, units) }),
   };
 }
+
+const SAC = unitStepper(
+  'volume',
+  { l: { min: 1, max: 85, step: 1 }, cuft: { min: 0.1, max: 3, step: 0.05 } },
+  { per: '/min' },
+);
+const RESERVE = unitStepper('pressure', {
+  bar: { min: 1, max: 99, step: 1 },
+  psi: { min: 50, max: 1500, step: 50 },
+});
+const BEST_MIX_END = unitStepper('depth', {
+  m: { min: 3, max: 99, step: 1 },
+  ft: { min: 10, max: 300, step: 5 },
+});
 
 function toggle(key: keyof PlannerSettings & SettingLabelKey, visible?: ToggleSetting['visible']): ToggleSetting {
   return {
@@ -228,7 +222,7 @@ function toggle(key: keyof PlannerSettings & SettingLabelKey, visible?: ToggleSe
   };
 }
 
-function po2(key: NumericKey, range: { min: number; max: number; step: number }) {
+function po2(key: NumericKey, range: StepRange) {
   return plain(key, range, (value) => `${value.toFixed(2)} bar`, undefined, 1000);
 }
 
@@ -293,24 +287,7 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
         (value) => (value === 0 ? t('plannerSettings.nominal') : `+${value}`),
         isVpmb,
       ),
-      {
-        kind: 'stepper',
-        key: 'reserveGasMbar',
-        get label() {
-          return settingLabel('reserveGasMbar');
-        },
-        visible: isRecreational,
-        value: (s, units) =>
-          units.pressure === 'psi'
-            ? Math.round(mbarToPsi(s.reserveGasMbar) / 50) * 50
-            : Math.round(s.reserveGasMbar / 1000),
-        format: (value, units) => `${value} ${units.pressure === 'psi' ? 'psi' : 'bar'}`,
-        range: (units) =>
-          units.pressure === 'psi' ? { min: 50, max: 1500, step: 50 } : { min: 1, max: 99, step: 1 },
-        patch: (value, units) => ({
-          reserveGasMbar: units.pressure === 'psi' ? psiToMbar(value) : value * 1000,
-        }),
-      },
+      measured('reserveGasMbar', RESERVE, isRecreational),
       toggle('safetyStop', isRecreational),
     ],
   },
@@ -366,28 +343,14 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
       return t('plannerSettings.footer.gas');
     },
     settings: [
-      sac('bottomSacMl'),
-      sac('decoSacMl'),
+      measured('bottomSacMl', SAC),
+      measured('decoSacMl', SAC),
       plain('sacFactor', { min: 1, max: 9.9, step: 0.1 }, (value) => value.toFixed(1), undefined, 100),
       plain('problemSolvingMin', { min: 1, max: 9, step: 1 }, (value) => `${value} min`),
       po2('bottomPo2Mbar', { min: 1, max: 2, step: 0.05 }),
       po2('decoPo2Mbar', { min: 1, max: 2, step: 0.05 }),
       po2('defaultSetpointMbar', { min: 0.2, max: 2, step: 0.05 }),
-      {
-        kind: 'stepper',
-        key: 'bestMixEndMm',
-        get label() {
-          return settingLabel('bestMixEndMm');
-        },
-        value: (s, units) =>
-          units.depth === 'ft' ? Math.round(mmToFeet(s.bestMixEndMm) / 5) * 5 : Math.round(s.bestMixEndMm / 1000),
-        format: (value, units) => `${value} ${units.depth === 'ft' ? 'ft' : 'm'}`,
-        range: (units) =>
-          units.depth === 'ft' ? { min: 10, max: 300, step: 5 } : { min: 3, max: 99, step: 1 },
-        patch: (value, units) => ({
-          bestMixEndMm: units.depth === 'ft' ? feetToMm(value) : value * 1000,
-        }),
-      },
+      measured('bestMixEndMm', BEST_MIX_END),
       toggle('o2Narcotic'),
     ],
   },
@@ -407,75 +370,8 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
 ];
 
 /** Moves a stepper's value by hand-picked floating steps without collecting float dust. */
-export function snapToStep(value: number, range: { min: number; max: number; step: number }): number {
+export function snapToStep(value: number, range: StepRange): number {
   const snapped = Math.round(value / range.step) * range.step;
   const clamped = Math.min(range.max, Math.max(range.min, snapped));
   return Number(clamped.toFixed(2));
-}
-
-// --- Reading the file --------------------------------------------------------
-
-/**
- * Out of a parsed settings file. Anything missing, of the wrong type or out of the
- * range the bindings accept is the default: a hand-edited file must not leave a plan
- * that the bindings refuse with no way to fix it from the screen.
- */
-export function parsePlannerSettings(raw: unknown): PlannerSettings {
-  const source = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const out = { ...DEFAULT_PLANNER_SETTINGS } as Record<string, unknown>;
-  const within = (key: string, min: number, max: number) => {
-    const value = source[key];
-    if (typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max) {
-      out[key] = Math.round(value);
-    }
-  };
-  const flag = (key: string) => {
-    if (typeof source[key] === 'boolean') {
-      out[key] = source[key];
-    }
-  };
-  const nullable = (key: string, min: number, max: number) => {
-    within(key, min, max);
-    if (typeof source[key] !== 'number') {
-      out[key] = null;
-    }
-  };
-
-  within('decoMode', PlanDecoMode.Buehlmann, PlanDecoMode.VpmB);
-  nullable('gfLow', 1, 150);
-  nullable('gfHigh', 1, 150);
-  within('vpmbConservatism', 0, 4);
-  for (const key of ['ascrate75', 'ascrate50', 'ascratestops', 'ascratelast6m', 'descrate']) {
-    within(key, 1, 2000);
-  }
-  within('minSwitchSec', 0, 600);
-  within('surfaceSegmentSec', 0, 3600);
-  within('surfacePressureMbar', 689, 1100);
-  within('reserveGasMbar', 0, 300000);
-  within('bottomSacMl', 100, 100000);
-  within('decoSacMl', 100, 100000);
-  within('sacFactor', 100, 990);
-  within('problemSolvingMin', 0, 30);
-  within('bottomPo2Mbar', 100, 2500);
-  within('decoPo2Mbar', 100, 2500);
-  within('defaultSetpointMbar', 160, 2000);
-  within('bestMixEndMm', 1000, 100000);
-  for (const key of [
-    'dropStone',
-    'lastStop6m',
-    'o2Breaks',
-    'switchAtRequiredStop',
-    'safetyStop',
-    'o2Narcotic',
-    'doBailout',
-    'displayRuntime',
-    'displayDuration',
-    'displayTransitions',
-    'verbatim',
-    'displayVariations',
-    'showIcd',
-  ]) {
-    flag(key);
-  }
-  return out as PlannerSettings;
 }

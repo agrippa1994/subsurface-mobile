@@ -2,7 +2,6 @@
 #include "dive-edit.h"
 
 #include "args.h"
-#include "bulk-edit.h"
 #include "pictures.h"
 #include "core/dive.h"
 #include "core/divecomputer.h"
@@ -20,6 +19,7 @@
 #include <climits>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <unordered_set>
 #include <utility>
 #include <vector>
@@ -33,6 +33,8 @@ namespace {
 constexpr int MIN_MANUAL_DEPTH_MM = 1000;
 constexpr int MAX_MANUAL_DEPTH_MM = 500000;
 constexpr int MAX_MANUAL_DURATION_SEC = 24 * 3600;
+constexpr int64_t MIN_DIVE_WHEN = 1;
+constexpr int64_t MAX_DIVE_WHEN = 1893456000; // 2030-01-01 UTC, past which the core's date parser gives 0
 constexpr int64_t MIN_TEMPERATURE_MKELVIN = 173150; // -100 C
 constexpr int64_t MAX_TEMPERATURE_MKELVIN = 373150; // 100 C
 
@@ -298,12 +300,16 @@ void apply_dive_patch(struct dive &d, const json &patch)
 		d.diveguide = get_string(patch, "diveguide");
 	if (patch.contains("suit"))
 		d.suit = get_string(patch, "suit");
-	if (patch.contains("rating"))
-		d.rating = static_cast<int>(get_int(patch, "rating", d.rating));
-	if (patch.contains("visibility"))
-		d.visibility = static_cast<int>(get_int(patch, "visibility", d.visibility));
-	if (patch.contains("number"))
-		d.number = static_cast<int>(get_int(patch, "number", d.number));
+	auto whole = [&patch](const char *key, int &value, int max) {
+		int64_t given = get_int(patch, key, value);
+		// What is there already may be anything, and may be sent back.
+		if (given != value && (given < 0 || given > max))
+			fail(std::string("'") + key + "' must be from 0 to " + std::to_string(max));
+		value = static_cast<int>(given);
+	};
+	whole("rating", d.rating, 5);
+	whole("visibility", d.visibility, 5);
+	whole("number", d.number, INT_MAX);
 	if (patch.contains("invalid"))
 		d.invalid = patch["invalid"].get<bool>();
 
@@ -389,27 +395,82 @@ json update_dive(const json &args)
 	return dive_to_json(d);
 }
 
+namespace {
+
+struct row_edit {
+	struct dive *target;
+	const json *patch;
+};
+
+// What is one dive's alone in a log kept with care: its number, and each photo linked to
+// it. Refuses a batch that would give either to a second dive.
+void require_exclusive(const std::vector<row_edit> &edits)
+{
+	std::unordered_set<int> numbers;
+	std::unordered_set<const struct dive *> renumbered;
+	std::unordered_set<std::string> linked;
+	for (const auto &d : divelog.dives) {
+		for (const auto &pic : d->pictures)
+			linked.insert(pic.filename);
+	}
+	for (const auto &[target, patch] : edits) {
+		if (patch->contains("number")) {
+			renumbered.insert(target);
+			int number = static_cast<int>(get_int(*patch, "number", 0));
+			if (number && !numbers.insert(number).second)
+				fail("number " + std::to_string(number) + " is given twice");
+		}
+		if (patch->contains("media")) {
+			for (const json &item : patch->at("media").at("add")) {
+				if (!linked.insert(item.at("filename").get<std::string>()).second)
+					fail("a photo is linked to a dive already");
+			}
+		}
+	}
+	for (const auto &d : divelog.dives) {
+		if (!renumbered.count(d.get()) && numbers.count(d->number))
+			fail("number " + std::to_string(d->number) + " is another dive's");
+	}
+}
+
+} // namespace
+
 // All of the edits or none: every patch is tried on a copy of its dive first, and what
 // a dive refuses, it refuses there, before the log has changed.
+//
+// A row may say what its dive was when the edit was made up (`before`, a listDives row),
+// and is refused if that has changed since. `exclusive`: see require_exclusive().
 json update_dives(const json &args)
 {
 	auto rows = args.find("rows");
 	if (rows == args.end() || !rows->is_array() || rows->empty())
 		fail("missing required argument 'rows'");
 
-	std::vector<std::pair<struct dive *, const json *>> edits;
+	std::unordered_map<int, struct dive *> by_id;
+	for (const auto &d : divelog.dives)
+		by_id.emplace(d->id, d.get());
+
+	std::vector<row_edit> edits;
 	std::unordered_set<struct dive *> seen;
 	for (const json &row : *rows) {
-		struct dive &d = require_dive(static_cast<int>(require_int(row, "id")));
+		const int id = static_cast<int>(require_int(row, "id"));
+		auto it = by_id.find(id);
+		if (it == by_id.end())
+			fail("no dive with id " + std::to_string(id));
+		struct dive &d = *it->second;
 		if (!seen.insert(&d).second)
-			fail("dive " + std::to_string(d.id) + " is in the batch twice");
+			fail("dive " + std::to_string(id) + " is in the batch twice");
+		if (row.contains("before") && row["before"] != dive_summary_to_json(d))
+			fail("dive " + std::to_string(id) + " has changed since");
 		const json &patch = require_patch(row);
 		struct dive copy = d;
 		apply_dive_patch(copy, patch);
 		if (uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0)))
 			require_site(uuid);
-		edits.emplace_back(&d, &patch);
+		edits.push_back({ &d, &patch });
 	}
+	if (args.value("exclusive", false))
+		require_exclusive(edits);
 
 	bool moved = false;
 	for (auto &[d, patch] : edits)
