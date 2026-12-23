@@ -16,6 +16,9 @@ const transferScreen: typeof en = {
   exportSaved: 'Export gesichert',
   exportFailed: 'Export fehlgeschlagen',
   incoming: 'Diese Tauchgänge zu deinem Logbuch hinzufügen oder stattdessen die Datei öffnen? Öffnen ersetzt dein Logbuch und kann nicht widerrufen werden.',
+  overlapTitle: 'Tauchgang schon eingetragen?',
+  overlapMessage: 'Dein Logbuch enthält zur selben Zeit bereits:\n\n{{dives}}\n\nDen geteilten Tauchgang als eigenen Tauchgang hinzufügen?',
+  addSeparately: 'Separat hinzufügen',
   restoreMessage:
     'Sicherung wiederherstellen? Alle aktuellen Tauchgänge, Ausrüstungsgegenstände, Konfigurationen und Anhänge werden ersetzt. Dies kann in der App nicht rückgängig gemacht werden.',
 };

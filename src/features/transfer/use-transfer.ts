@@ -5,8 +5,6 @@
 // src/models/transfer.ts; what is left here is the OS plumbing.
 
 import * as DocumentPicker from 'expo-document-picker';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -15,17 +13,23 @@ import { receiveFile, type IncomingFile } from '@/lib/incoming-file';
 import { toNativePath } from '@/lib/native-path';
 import { recordProblem } from '@/lib/diagnostics';
 import { operationSucceeded, warned } from '@/lib/haptics';
-import { isBackup } from '@/lib/logbook-file';
+import { shareFile } from '@/lib/share-file';
 import {
   IMPORT_DOCUMENT_TYPES,
   describeImport,
   exportFileName,
   importNeedsExplaining,
-  isLogbookName,
 } from '@/models/transfer';
-import { useExportTo, useImportFile, useReplaceLogbook } from '@/queries/logbook-mutations';
+import {
+  useExportTo,
+  useImportFile,
+  useReadSharedDive,
+  useReplaceLogbook,
+} from '@/queries/logbook-mutations';
 import { t } from '@/i18n';
 import type { Delivery } from './incoming-files';
+import { fileName, inspectFile } from './inspect-file';
+import { useSharedDiveImport } from './use-shared-dive-import';
 
 export type Transfer = {
   /** True while a picked file is being read, so a screen can disable its rows. */
@@ -44,10 +48,45 @@ export type Transfer = {
   handleIncoming: (uri: string) => Promise<Delivery>;
 };
 
+/** How the file came: picked to import, picked to open, or handed over by the system. */
+type Purpose = 'import' | 'open' | 'incoming';
+
+/**
+ * Opening throws the current logbook away, and is the one thing here that does not undo,
+ * so it asks first, every time.
+ */
+function askOpenOrMerge(
+  path: string,
+  purpose: Purpose,
+  backup: boolean,
+): Promise<'open' | 'merge' | 'cancel'> {
+  const incoming = purpose === 'incoming';
+  const message = incoming ? t('transferScreen.incoming') : t('transferScreen.openMessage');
+  warned();
+  return new Promise((resolve) => {
+    Alert.alert(
+      incoming ? fileName(path) : t('transferScreen.openTitle'),
+      backup ? t('transferScreen.restoreMessage') : message,
+      [
+        { text: t('common.cancel'), style: 'cancel', onPress: () => resolve('cancel') },
+        ...(backup ? [] : [{ text: t('common.import'), onPress: () => resolve('merge') }]),
+        {
+          text: t('transferScreen.open'),
+          style: 'destructive',
+          onPress: () => resolve('open'),
+        },
+      ],
+      { onDismiss: () => resolve('cancel') },
+    );
+  });
+}
+
 export function useTransfer(): Transfer {
   // Sharing is the one path with no mutation of its own to report progress, so
   // it keeps a flag; the rest read `isPending` off their mutation.
   const [sharing, setSharing] = useState(false);
+  const { mutateAsync: readShared } = useReadSharedDive();
+  const importShared = useSharedDiveImport();
   const importIntoLog = useImportFile();
   const replaceWith = useReplaceLogbook();
   const exportTo = useExportTo();
@@ -93,6 +132,26 @@ export function useTransfer(): Transfer {
     [replaceWith],
   );
 
+  /**
+   * Finds out what the file is and does what `purpose` wants with it, once the diver has
+   * been asked where that matters. Rejects if the file cannot be read.
+   */
+  const take = useCallback(
+    async (path: string, purpose: Purpose): Promise<Delivery> => {
+      const file = await inspectFile(path, readShared);
+      if (file.kind === 'shared') return importShared(path, file.shared);
+      const asks =
+        file.kind === 'backup' ||
+        purpose === 'open' ||
+        (purpose === 'incoming' && file.kind === 'logbook');
+      if (!asks) return merge(path);
+      const choice = await askOpenOrMerge(path, purpose, file.kind === 'backup');
+      if (choice === 'cancel') return 'cancelled';
+      return choice === 'open' ? replace(path) : merge(path);
+    },
+    [importShared, merge, readShared, replace],
+  );
+
   const pick = useCallback(async (): Promise<string | null> => {
     const picked = await DocumentPicker.getDocumentAsync({
       type: IMPORT_DOCUMENT_TYPES,
@@ -105,37 +164,15 @@ export function useTransfer(): Transfer {
   }, []);
 
   const choose = useCallback(
-    (opening: boolean) => {
+    (purpose: Purpose) => {
       void pick()
-        .then((path) => {
-          if (path === null) {
-            return;
-          }
-          const backup = isBackup(path);
-          if (!opening && !backup) return void merge(path);
-          // Opening throws the current logbook away, and is the one thing here that
-          // does not undo - so it asks first, every time.
-          warned();
-          Alert.alert(
-            t('transferScreen.openTitle'),
-            backup ? t('transferScreen.restoreMessage') : t('transferScreen.openMessage'),
-            [
-              { text: t('common.cancel'), style: 'cancel' },
-              ...(backup ? [] : [{ text: t('common.import'), onPress: () => void merge(path) }]),
-              {
-                text: t('transferScreen.open'),
-                style: 'destructive',
-                onPress: () => void replace(path),
-              },
-            ],
-          );
-        })
+        .then((path) => (path === null ? undefined : take(path, purpose)))
         .catch((error) => alertFailure(t('transferScreen.openFailed'), error));
     },
-    [merge, pick, replace],
+    [pick, take],
   );
-  const importFile = useCallback(() => choose(false), [choose]);
-  const openLogbook = useCallback(() => choose(true), [choose]);
+  const importFile = useCallback(() => choose('import'), [choose]);
+  const openLogbook = useCallback(() => choose('open'), [choose]);
 
   const share = useCallback(
     (backup: boolean) => {
@@ -145,23 +182,15 @@ export function useTransfer(): Transfer {
           // Exported under a dated name rather than "logbook.ssrf": the name is
           // what the receiving app shows, and it is the copy being shared, not
           // the working file.
-          const target = new File(
-            Paths.cache,
+          await shareFile(
             backup ? exportFileName().replace(/\.ssrf$/, '.zip') : exportFileName(),
+            (path) => exportTo.mutateAsync(path),
+            {
+              UTI: backup ? 'public.zip-archive' : 'org.subsurface.ssrf',
+              mimeType: backup ? 'application/zip' : 'application/xml',
+              dialogTitle: t('transferScreen.share'),
+            },
           );
-          if (target.exists) {
-            target.delete();
-          }
-          await exportTo.mutateAsync(toNativePath(target.uri));
-          if (!(await Sharing.isAvailableAsync())) {
-            Alert.alert(t('transferScreen.exportSaved'), target.uri);
-            return;
-          }
-          await Sharing.shareAsync(target.uri, {
-            UTI: backup ? 'public.zip-archive' : 'org.subsurface.ssrf',
-            mimeType: backup ? 'application/zip' : 'application/xml',
-            dialogTitle: t('transferScreen.share'),
-          });
         } catch (error) {
           alertFailure(t('transferScreen.exportFailed'), error);
         } finally {
@@ -177,28 +206,7 @@ export function useTransfer(): Transfer {
       let received: IncomingFile | undefined;
       try {
         received = await receiveFile(incoming);
-        const { path } = received;
-        const name = path.slice(path.lastIndexOf('/') + 1);
-        const backup = isBackup(path);
-        if (!isLogbookName(name) && !backup) return await merge(path);
-        const choice = await new Promise<'open' | 'merge' | 'cancel'>((resolve) => {
-          Alert.alert(
-            name,
-            backup ? t('transferScreen.restoreMessage') : t('transferScreen.incoming'),
-            [
-              { text: t('common.cancel'), style: 'cancel', onPress: () => resolve('cancel') },
-              {
-                text: t('transferScreen.open'),
-                style: 'destructive',
-                onPress: () => resolve('open'),
-              },
-              ...(backup ? [] : [{ text: t('common.import'), onPress: () => resolve('merge') }]),
-            ],
-            { onDismiss: () => resolve('cancel') },
-          );
-        });
-        if (choice === 'cancel') return 'cancelled';
-        return await (choice === 'open' ? replace(path) : merge(path));
+        return await take(received.path, 'incoming');
       } catch (error) {
         alertFailure(t('transferScreen.openFailed'), error);
         return 'failed';
@@ -210,7 +218,7 @@ export function useTransfer(): Transfer {
         }
       }
     },
-    [merge, replace],
+    [take],
   );
 
   return {

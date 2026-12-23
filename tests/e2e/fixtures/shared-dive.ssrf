@@ -1,0 +1,25 @@
+<divelog program='subsurface' version='3' shared='dive'>
+<divesites>
+<site uuid='1a2b3c04' name='Lighthouse Reef' gps='36.000000 14.300000' />
+</divesites>
+<dives>
+<dive divesiteid='1a2b3c04' tags='reef, ssi, gear:12345678-1234-4123-a123-123456789abc' date='2025-07-22' time='11:00:00' duration='35:00 min'>
+  <buddy>Sharing Sam</buddy>
+  <suit>5mm wetsuit</suit>
+  <cylinder size='12.0 l' workpressure='232.0 bar' description='12L steel' o2='32.0%' start='200.0 bar' end='70.0 bar' />
+  <divecomputer model='E2E Computer' deviceid='e2e00001' diveid='00000005'>
+  <depth max='26.0 m' mean='18.0 m' />
+  <temperature water='21.0 C' />
+  <sample time='0:00 min' depth='0.0 m' temp='24.0 C' pressure='200.0 bar' />
+  <sample time='1:00 min' depth='6.0 m' temp='24.0 C' pressure='196.3 bar' />
+  <sample time='3:00 min' depth='24.0 m' temp='23.0 C' pressure='188.9 bar' />
+  <sample time='6:00 min' depth='26.0 m' temp='22.0 C' pressure='177.7 bar' />
+  <sample time='17:00 min' depth='25.0 m' temp='21.0 C' pressure='136.9 bar' />
+  <sample time='23:00 min' depth='15.0 m' temp='22.0 C' pressure='114.6 bar' />
+  <sample time='29:00 min' depth='5.0 m' temp='22.5 C' pressure='92.3 bar' />
+  <sample time='32:00 min' depth='5.0 m' temp='23.0 C' pressure='81.1 bar' />
+  <sample time='35:00 min' depth='0.0 m' temp='24.0 C' pressure='70.0 bar' />
+  </divecomputer>
+</dive>
+</dives>
+</divelog>

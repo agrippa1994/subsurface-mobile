@@ -32,6 +32,7 @@ import {
   listDiveSites,
   listMergePairs,
   listTrips,
+  readSharedDive,
   statsChart,
 } from '../../modules/ssrf-core/src';
 import type {
@@ -51,6 +52,8 @@ import { toStatsFilter, type StatsFilterInput } from '@/models/statistics';
 import { coreUnits } from '@/models/units';
 import { logbookQuery, type Logbook } from '@/lib/logbook-load';
 import { queryKeys } from '@/lib/query-keys';
+import { t } from '@/i18n';
+import { sharedDivePath } from '@/lib/shared-dive-file';
 import { useGradientFactors } from '@/queries/settings';
 
 export function useLogbook(): UseQueryResult<Logbook> {
@@ -104,6 +107,19 @@ export function useDive(id: number): UseQueryResult<Dive> {
     queryKey: queryKeys.dive(id),
     queryFn: () => getDive(id),
     enabled: useLogLoaded() && Number.isFinite(id),
+  });
+}
+
+/** The dive in a file `keepSharedDive` kept, as this log would take it. */
+export function useSharedDive(file: string): UseQueryResult<Dive> {
+  return useQuery({
+    queryKey: queryKeys.sharedDive(file),
+    queryFn: () => {
+      const shared = readSharedDive(sharedDivePath(file));
+      if (!shared) throw new Error(t('dive.notFound'));
+      return shared.dive;
+    },
+    enabled: useLogLoaded(),
   });
 }
 

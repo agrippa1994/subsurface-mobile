@@ -12,7 +12,6 @@
 
 import { useForm } from '@tanstack/react-form';
 import { useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -27,6 +26,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { alertFailure, confirm } from '@/lib/alerts';
 import { operationFailed, operationSucceeded } from '@/lib/haptics';
+import { shareExisting } from '@/lib/share-file';
 import { errorText } from '@/models/errors';
 import { EMPTY_CREDENTIALS, validateCredentials } from '@/models/ssi/credentials';
 import {
@@ -108,14 +108,11 @@ export function SsiAccountScreen() {
     downloadLogbook.mutate(undefined, {
       onSuccess: async (uri) => {
         operationSucceeded();
-        if (!(await Sharing.isAvailableAsync())) {
-          Alert.alert(t('ssiScreen.saved'), uri);
-          return;
-        }
-        await Sharing.shareAsync(uri, {
+        await shareExisting(uri, {
           UTI: 'org.subsurface.ssrf',
           mimeType: 'application/xml',
           dialogTitle: t('ssiScreen.saveLogbook'),
+          unavailable: () => Alert.alert(t('ssiScreen.saved'), uri),
         });
       },
       onError: (caught) => alertFailure(t('ssiScreen.downloadFailed'), caught),

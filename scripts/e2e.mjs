@@ -12,7 +12,12 @@ export const run = promisify(execFile);
 export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const FLOWS = join(ROOT, 'tests/e2e');
 const FIXTURES = join(FLOWS, 'fixtures');
-export const IMPORT_FIXTURE = join(FIXTURES, 'import.ssrf');
+/** The files another app hands over: the variable of the flows, the fixture, its name there. */
+export const INCOMING = [
+  // A name that has to be escaped in a URL, as a diver's own file can have.
+  { variable: 'IMPORT', fixture: join(FIXTURES, 'import.ssrf'), name: 'import #1.ssrf' },
+  { variable: 'SHARED', fixture: join(FIXTURES, 'shared-dive.ssrf'), name: 'dive-2025-07-22.ssrf' },
+];
 
 const args = process.argv.slice(2);
 export const skipBuild = args.includes('--skip-build');

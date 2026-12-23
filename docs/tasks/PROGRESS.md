@@ -176,3 +176,17 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   Checked: the type check, lint, all tests, the AddressSanitizer sweep, and the end-to-end flows
   in the simulator (16) and the Android emulator (15). **Not verified:** a physical device, a
   sync over SSH, and a real dive computer.
+
+- 2026-12-23 - **Sharing a dive.** "Share dive" on the dive screen writes an `.ssrf` file of
+  one dive and its site (`cpp/bindings/share.cpp`), for the share sheet. A mark on its root
+  element tells the app that it is not a logbook; desktop Subsurface ignores it.
+  - Left out: the number, trip, photos, the `ssi` tag, the `gear:` tags, and the
+    fingerprints of the sender's dive computers. Notes, buddies, suit and weights go along.
+  - Opening it, or importing it in Settings, shows the editor first (`shared-dive-screen.tsx`,
+    the sheet of "Add dive"). Save adds the dive with its site as one undo step; Cancel
+    leaves the logbook alone. The number is one above the highest in the log.
+  - A dive already there at the same time is asked about, and never merged with.
+  - After a review: the editor reads a copy of the file its route names
+    (`src/lib/shared-dive-file.ts`), what a file is gets decided in one place
+    (`inspect-file.ts`), and the site is written by the core's own function (patch 0013).
+  - Fixed on the way: a file opened while a dive was on screen put a second dive list over it.

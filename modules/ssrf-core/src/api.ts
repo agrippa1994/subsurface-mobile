@@ -108,6 +108,33 @@ export function createCore(call: Carrier, write: Carrier = call) {
     },
 
     /**
+     * Writes one dive with its site to `path`, for another diver to import. Leaves out
+     * what is the sender's own: the number, trip, photos, equipment and the SSI tag.
+     */
+    exportSharedDive(id: number, path: string) {
+      return call('exportSharedDive', { id, path });
+    },
+
+    /** The dive in a file `exportSharedDive` wrote, or null if it is any other file. */
+    readSharedDive(path: string) {
+      return call('readSharedDive', { path });
+    },
+
+    /** The dive `addSharedDive(path, patch)` would add, without adding it. */
+    previewSharedDive(path: string, patch: DivePatch) {
+      return call('previewSharedDive', { path, patch });
+    },
+
+    /**
+     * Adds a shared dive as a dive of its own, never merged into one that is there.
+     * `patch` is relative to the dive `readSharedDive` gave; without a `siteUuid` in it
+     * the dive keeps its site, which is added if the log has no such site.
+     */
+    addSharedDive(path: string, patch: DivePatch) {
+      return write('addSharedDive', { path, patch });
+    },
+
+    /**
      * Points the core at the directory holding the XSLT stylesheets, which is how
      * every non-SSRF XML format is read. The native module does this once by itself
      * with the stylesheets it ships (see `modules/ssrf-core/resources/xslt`); the

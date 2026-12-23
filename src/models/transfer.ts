@@ -79,6 +79,21 @@ export function csvFileName(dive: Pick<DiveSummary, 'number' | 'when'>, format: 
   return `dive${number}-${date}-${format}.csv`;
 }
 
+/** `dive-2026-08-14.ssrf`. Without the number, which is the sender's. */
+export function sharedDiveFileName({ when }: Pick<DiveSummary, 'when'>): string {
+  return `dive-${new Date(when * 1000).toISOString().slice(0, 10)}.ssrf`;
+}
+
+/** The dives a shared one coincides with: "Dive 7, Blue Hole". */
+export function describeOverlaps(dives: readonly DiveSummary[]): string {
+  return dives
+    .map(({ number, siteName }) =>
+      [number > 0 ? t('history.dive.number', { number }) : '', siteName].filter(Boolean).join(', ') ||
+      t('common.dive'),
+    )
+    .join('\n');
+}
+
 /**
  * The import summary the app shows. Merged dives are worth naming explicitly:
  * importing the same file twice is a no-op by design, and without a word for it

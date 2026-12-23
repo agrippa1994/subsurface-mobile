@@ -30,6 +30,9 @@ import {
   mergeDives,
   removeDivesFromTrip,
   addDive,
+  addSharedDive,
+  exportSharedDive,
+  readSharedDive,
   savePlan,
   saveToXML,
   ungroupDives,
@@ -48,6 +51,7 @@ import type {
   MergeResult,
   PlanInput,
   SavePlanResult,
+  SharedDive,
   RemoveFromTripResult,
   Trip,
   TripPatch,
@@ -138,6 +142,15 @@ export function useUpdateDive(): UseMutationResult<Dive, Error, { id: number; pa
 /** Adds a dive by hand. */
 export function useAddDive(): UseMutationResult<Dive, Error, NewDiveInput> {
   return useEdit(addDive);
+}
+
+/** Adds the dive another diver shared, as the form left it. */
+export function useAddSharedDive(): UseMutationResult<
+  Dive,
+  Error,
+  { path: string; patch: DivePatch }
+> {
+  return useEdit(({ path, patch }) => addSharedDive(path, patch));
 }
 
 /**
@@ -311,6 +324,31 @@ export function useExportDiveCSV(): UseMutationResult<void, Error, DiveCsvExport
   return useMutation({
     mutationFn: async ({ id, path, options }: DiveCsvExport) => {
       exportDiveCSV(id, path, options);
+    },
+  });
+}
+
+/** Writes one dive to `path` for another diver. A read, as for CSV. */
+export function useExportSharedDive(): UseMutationResult<void, Error, { id: number; path: string }> {
+  return useMutation({
+    mutationFn: async ({ id, path }) => {
+      exportSharedDive(id, path);
+    },
+  });
+}
+
+/**
+ * The dive in a file another diver shared, null for any other file. It is held against
+ * the logbook, for its number, its site and the dives at the same time, so that
+ * load comes first.
+ */
+export function useReadSharedDive(): UseMutationResult<SharedDive | null, Error, string> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (path) => {
+      // Settled is enough: with a logbook that cannot be read, another can still be opened.
+      await settleLogbook(client);
+      return readSharedDive(path);
     },
   });
 }

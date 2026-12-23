@@ -68,6 +68,11 @@ export default {
   },
   trip: 'Trip',
   merge: 'Merge',
+  share: {
+    title: 'Share with a diver',
+    detail: 'With profile, gas and dive site, to import in Subsurface',
+    leftOut: 'Notes, buddies, suit and weights are shared too. The dive number, trip, photos, equipment and SSI status are left out.',
+  },
   csv: {
     title: 'Export as CSV',
     firstComputer: 'Uses the profile from the first computer, {{computer}}. To export another, make it first under Dive computer.',

@@ -11,6 +11,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { MAPS_AVAILABLE, SiteMap } from '@/components/site-map';
 import { Spacing } from '@/constants/theme';
 import { useDiveCsvExport } from '@/features/dives/use-dive-csv-export';
+import { useShareDive } from '@/features/dives/use-share-dive';
 import { useDiveMerge } from '@/features/dives/use-dive-merge';
 import { useRunTripAction } from '@/features/dives/use-trip-actions';
 import { MAPS_PLATFORM, useOpenInMaps } from '@/features/sites/use-open-in-maps';
@@ -153,6 +154,22 @@ export function MergeSection({ diveId }: { diveId: number }) {
           onPress={() => confirmMerge(diveId, action)}
         />
       ))}
+    </Section>
+  );
+}
+
+/** Its own component for the same reason as the CSV section below. */
+export function ShareSection({ dive }: { dive: Dive }) {
+  const { busy, share } = useShareDive(dive);
+  return (
+    <Section title={t('dive.share.title')} footer={t('dive.share.leftOut')}>
+      <ActionRow
+        symbol="square.and.arrow.up"
+        label={t('diveForm.shareDive')}
+        detail={t('dive.share.detail')}
+        disabled={busy}
+        onPress={share}
+      />
     </Section>
   );
 }

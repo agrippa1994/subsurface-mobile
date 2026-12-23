@@ -55,6 +55,7 @@ import {
   CylinderRow,
   EquipmentSection,
   MergeSection,
+  ShareSection,
   SiteSection,
   TripSection,
   WeightRow,
@@ -391,6 +392,8 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
       )}
 
       <MergeSection diveId={dive.id} />
+
+      <ShareSection dive={dive} />
 
       <CsvExportSection dive={dive} />
     </ScrollView>

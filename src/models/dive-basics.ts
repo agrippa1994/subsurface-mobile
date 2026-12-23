@@ -136,6 +136,16 @@ export type DiveBasicsRules = {
   seed?: DiveBasicsDraft;
 };
 
+/** What may change on a dive that is there already. */
+export function rulesForDive(dive: Dive, units: Units, now: number): DiveBasicsRules {
+  return {
+    profileEditable: isManualDive(dive),
+    allowFuture: dive.planned,
+    now,
+    seed: diveBasicsDraftFrom(dive, units),
+  };
+}
+
 function temperatureError(
   text: string,
   units: Units,

@@ -86,13 +86,20 @@ export function useIncomingFileImports(): void {
 
   // The router itself ignores file URLs (see src/app/+native-intent.ts), so
   // nothing navigates on its own; the dive list is where an import belongs, so
-  // the app goes there.
+  // the app goes there once there is something to see. Not before: that would leave
+  // whatever the diver was in the middle of for a question they may answer with Cancel.
   const handle = useCallback(
     async (uri: string) => {
       // The answer to the question it asks would otherwise never come.
       await whenActive();
-      router.navigate('/dives');
-      return handleIncoming(uri);
+      const delivery = await handleIncoming(uri);
+      if (delivery === 'success') {
+        // To the tab, whichever is open, which may push a second list over a dive open
+        // there; then back to the first. `dismissTo` alone does not change tabs.
+        router.navigate('/dives');
+        router.dismissAll();
+      }
+      return delivery;
     },
     [handleIncoming, router]
   );

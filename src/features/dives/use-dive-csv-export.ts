@@ -3,13 +3,10 @@
 // the module writes the file (see exportDiveCSV in modules/ssrf-core), this
 // hands it to the share sheet. File names and labels are src/models/transfer.ts.
 
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { useCallback } from 'react';
-import { Alert } from 'react-native';
 
 import { alertFailure } from '@/lib/alerts';
-import { toNativePath } from '@/lib/logbook-file';
+import { shareFile } from '@/lib/share-file';
 import type { CsvFormat, DiveSummary } from '@/models';
 import { csvFileName } from '@/models/transfer';
 import { coreUnits } from '@/models/units';
@@ -35,24 +32,20 @@ export function useDiveCsvExport(dive: Pick<DiveSummary, 'id' | 'number' | 'when
     (format: CsvFormat) => {
       void (async () => {
         try {
-          const target = new File(Paths.cache, csvFileName(dive, format));
-          if (target.exists) {
-            target.delete();
-          }
-          await exportCsv.mutateAsync({
-            id: dive.id,
-            path: toNativePath(target.uri),
-            options: { format, units: coreUnits(units), gf },
-          });
-          if (!(await Sharing.isAvailableAsync())) {
-            Alert.alert(t('transferScreen.exportSaved'), target.uri);
-            return;
-          }
-          await Sharing.shareAsync(target.uri, {
-            UTI: 'public.comma-separated-values-text',
-            mimeType: 'text/csv',
-            dialogTitle: t('diveForm.shareDive'),
-          });
+          await shareFile(
+            csvFileName(dive, format),
+            (path) =>
+              exportCsv.mutateAsync({
+                id: dive.id,
+                path,
+                options: { format, units: coreUnits(units), gf },
+              }),
+            {
+              UTI: 'public.comma-separated-values-text',
+              mimeType: 'text/csv',
+              dialogTitle: t('diveForm.shareDive'),
+            },
+          );
         } catch (error) {
           alertFailure(t('transferScreen.exportFailed'), error);
         }

@@ -6,6 +6,7 @@ export default {
   syncToSsi: 'Sync to SSI',
   diveSite: 'Dive site',
   addDive: 'Add Dive',
+  sharedDive: 'Shared Dive',
   diveComputer: 'Dive computer',
   surfaceGf: 'Surface GF',
   trip: 'Trip',

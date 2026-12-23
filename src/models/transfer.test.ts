@@ -4,11 +4,14 @@ import { describe, expect, it } from 'vitest';
 import {
   importNeedsExplaining,
   csvFileName,
+  describeOverlaps,
+  sharedDiveFileName,
   describeImport,
   exportFileName,
   fileExtension,
   isLogbookName,
 } from './transfer';
+import type { DiveSummary } from './index';
 
 const result = (partial: Partial<Parameters<typeof describeImport>[0]>) =>
   describeImport({ added: 0, merged: 0, failed: 0, dives: 0, sites: 0, ...partial });
@@ -56,6 +59,22 @@ describe('file names', () => {
 
   it('dates the exported file', () => {
     expect(exportFileName(new Date(2026, 7, 14))).toBe('subsurface-2026-08-14.ssrf');
+  });
+});
+
+describe('a shared dive', () => {
+  it('is a file named after its day, without the number', () => {
+    const when = Date.UTC(2026, 7, 14, 23, 30) / 1000;
+    expect(sharedDiveFileName({ when })).toBe('dive-2026-08-14.ssrf');
+  });
+
+  it('names the dives it coincides with by what they have', () => {
+    const dives = [
+      { number: 7, siteName: 'Blue Hole' },
+      { number: 0, siteName: 'Reef' },
+      { number: 0, siteName: '' },
+    ] as DiveSummary[];
+    expect(describeOverlaps(dives)).toBe('Dive 7, Blue Hole\nReef\nDive');
   });
 });
 
