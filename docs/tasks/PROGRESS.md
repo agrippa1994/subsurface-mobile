@@ -168,6 +168,6 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   - Screens reach the native modules through `src/lib` and `src/queries`, which ESLint checks.
   - The `ui` texts moved to `common` and to the namespaces of their screens.
 
-  Checked: the type check, lint, all tests, the AddressSanitizer sweep, the 16 end-to-end flows
-  on iOS in the simulator, and a build of both native modules for Android. **Not verified:**
-  the Android app running, a physical device, a sync over SSH, and a real dive computer.
+  Checked: the type check, lint, all tests, the AddressSanitizer sweep, and the end-to-end flows
+  in the simulator (16) and the Android emulator (15). **Not verified:** a physical device, a
+  sync over SSH, and a real dive computer.
