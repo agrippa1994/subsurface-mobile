@@ -17,7 +17,7 @@ import { arch, homedir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-import { IMPORT_FIXTURE, ROOT, finish, flows, maestro, seed, skipBuild } from './e2e.mjs';
+import { INCOMING, ROOT, finish, flows, maestro, seed, skipBuild } from './e2e.mjs';
 
 const SDK = process.env.ANDROID_HOME ?? join(homedir(), 'Library/Android/sdk');
 const ABI = arch() === 'arm64' ? 'arm64-v8a' : 'x86_64';
@@ -123,24 +123,26 @@ async function bootEmulator() {
   shell('settings put secure show_ime_with_hard_keyboard 0');
 }
 
-/** A `content://` URL for the import fixture, as a file manager would hand it over. */
-function shareImport() {
+/** A `content://` URL for a fixture, as a file manager would hand it over. */
+function shareFixture({ fixture, name }) {
   shell('mkdir -p /sdcard/Download');
-  adb('push', IMPORT_FIXTURE, '/sdcard/Download/import #1.ssrf');
+  adb('push', fixture, `/sdcard/Download/${name}`);
   shell('content call --uri content://media --method scan_volume --arg external_primary');
   const found = shell(
-    `content query --uri content://media/external/file --projection _id --where "_display_name='import #1.ssrf'"`,
+    `content query --uri content://media/external/file --projection _id --where "_display_name='${name}'"`,
   );
   const [, id] = /_id=(\d+)/.exec(found) ?? [];
-  if (!id) throw new Error(`The import file is not in the media store: ${found}`);
+  if (!id) throw new Error(`${name} is not in the media store: ${found}`);
   return `content://media/external/file/${id}`;
 }
 
-async function runFlow({ name, tags }, IMPORT) {
+async function runFlow({ name, tags }, incoming) {
   shell(`pm clear ${APP_ID}`);
   // A file manager lends the app the right to read what it opens. Maestro cannot, so the
-  // file is the app's own, which clearing its data undoes.
-  shell(`content update --uri ${IMPORT} --bind owner_package_name:s:${APP_ID}`);
+  // files are the app's own, which clearing its data undoes.
+  for (const uri of Object.values(incoming)) {
+    shell(`content update --uri ${uri} --bind owner_package_name:s:${APP_ID}`);
+  }
   const logbook = seed(tags);
   if (logbook !== undefined) {
     const file = join(OUTPUT, 'logbook.ssrf');
@@ -152,7 +154,7 @@ async function runFlow({ name, tags }, IMPORT) {
     shell(`chown -R ${owner}:${owner} ${DATA}/files; restorecon -R ${DATA}/files`);
   }
   adb('logcat', '-b', 'all', '-c');
-  const passed = await maestro({ device: DEVICE, name, env: { APP_ID, IMPORT }, results: RESULTS });
+  const passed = await maestro({ device: DEVICE, name, env: { APP_ID, ...incoming }, results: RESULTS });
   if (!passed) {
     // Says whether the app crashed, which its screenshots cannot.
     const log = join(RESULTS, name, 'device.log');
@@ -171,7 +173,9 @@ let failures = 0;
 await bootEmulator();
 try {
   adb('install', '-r', APK);
-  const incoming = shareImport();
+  const incoming = Object.fromEntries(
+    INCOMING.map((file) => [file.variable, shareFixture(file)]),
+  );
   for (const flow of queue) {
     if (!(await runFlow(flow, incoming))) failures++;
   }

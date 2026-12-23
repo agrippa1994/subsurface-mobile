@@ -6,11 +6,12 @@
 
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
+import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { alertFailure } from '@/lib/alerts';
+import { alertFailure, confirm } from '@/lib/alerts';
 import { receiveFile, type IncomingFile } from '@/lib/incoming-file';
 import { toNativePath } from '@/lib/native-path';
 import { recordProblem } from '@/lib/diagnostics';
@@ -19,13 +20,20 @@ import { isBackup } from '@/lib/logbook-file';
 import {
   IMPORT_DOCUMENT_TYPES,
   describeImport,
+  describeOverlaps,
   exportFileName,
   importNeedsExplaining,
   isLogbookName,
 } from '@/models/transfer';
-import { useExportTo, useImportFile, useReplaceLogbook } from '@/queries/logbook-mutations';
+import {
+  useExportTo,
+  useImportFile,
+  useReadSharedDive,
+  useReplaceLogbook,
+} from '@/queries/logbook-mutations';
 import { t } from '@/i18n';
 import type { Delivery } from './incoming-files';
+import { openSharedDive } from './opened-shared-dive';
 
 export type Transfer = {
   /** True while a picked file is being read, so a screen can disable its rows. */
@@ -48,6 +56,8 @@ export function useTransfer(): Transfer {
   // Sharing is the one path with no mutation of its own to report progress, so
   // it keeps a flag; the rest read `isPending` off their mutation.
   const [sharing, setSharing] = useState(false);
+  const router = useRouter();
+  const { mutateAsync: readShared } = useReadSharedDive();
   const importIntoLog = useImportFile();
   const replaceWith = useReplaceLogbook();
   const exportTo = useExportTo();
@@ -93,6 +103,37 @@ export function useTransfer(): Transfer {
     [replaceWith],
   );
 
+  /**
+   * Opens a dive another diver shared in the editor, and waits until that is left. Null
+   * for any other file. Asked before a file is merged or opened as a logbook: merging
+   * would join it to a dive at the same time, and opening replace the logbook with it.
+   */
+  const editShared = useCallback(
+    async (path: string): Promise<Delivery | null> => {
+      if (isBackup(path)) return null;
+      const shared = await readShared(path);
+      if (!shared) return null;
+      const { dive, overlaps } = shared;
+      if (overlaps.length > 0) {
+        const separately = await new Promise<boolean>((resolve) =>
+          confirm({
+            title: t('transferScreen.overlapTitle'),
+            message: t('transferScreen.overlapMessage', { dives: describeOverlaps(overlaps) }),
+            action: t('transferScreen.addSeparately'),
+            onConfirm: () => resolve(true),
+            onCancel: () => resolve(false),
+          }),
+        );
+        if (!separately) return 'cancelled';
+      }
+      const delivery = openSharedDive(path, dive);
+      // With the list under it, which Save and Cancel go back to, from any tab.
+      router.push('/dives/shared', { withAnchor: true });
+      return delivery;
+    },
+    [readShared, router],
+  );
+
   const pick = useCallback(async (): Promise<string | null> => {
     const picked = await DocumentPicker.getDocumentAsync({
       type: IMPORT_DOCUMENT_TYPES,
@@ -107,8 +148,8 @@ export function useTransfer(): Transfer {
   const choose = useCallback(
     (opening: boolean) => {
       void pick()
-        .then((path) => {
-          if (path === null) {
+        .then(async (path) => {
+          if (path === null || (await editShared(path)) !== null) {
             return;
           }
           const backup = isBackup(path);
@@ -132,7 +173,7 @@ export function useTransfer(): Transfer {
         })
         .catch((error) => alertFailure(t('transferScreen.openFailed'), error));
     },
-    [merge, pick, replace],
+    [editShared, merge, pick, replace],
   );
   const importFile = useCallback(() => choose(false), [choose]);
   const openLogbook = useCallback(() => choose(true), [choose]);
@@ -179,6 +220,8 @@ export function useTransfer(): Transfer {
         received = await receiveFile(incoming);
         const { path } = received;
         const name = path.slice(path.lastIndexOf('/') + 1);
+        const shared = await editShared(path);
+        if (shared !== null) return shared;
         const backup = isBackup(path);
         if (!isLogbookName(name) && !backup) return await merge(path);
         const choice = await new Promise<'open' | 'merge' | 'cancel'>((resolve) => {
@@ -210,7 +253,7 @@ export function useTransfer(): Transfer {
         }
       }
     },
-    [merge, replace],
+    [editShared, merge, replace],
   );
 
   return {

@@ -97,6 +97,10 @@ rendered metric or imperial.
 | `plannerOptions` | none | `{ tanks }` |
 | `plannerSurface` | `{ altitudeMm }` or `{ surfacePressureMbar }` | `{ surfacePressureMbar, altitudeMm }` |
 | `exportDiveCSV` | `{ id, path, format, units?, gfLow?, gfHigh? }` | `{ path, format }` |
+| `exportSharedDive` | `{ id, path }` | `{ path }` |
+| `readSharedDive` | `{ path }` or `{ base64 }` | `{ dive, overlaps }` or `null` |
+| `previewSharedDive` | `{ path, patch }` | `Dive` |
+| `addSharedDive` | `{ path, patch }` | `Dive` |
 | `listDiveSites` | `{}` | `DiveSite[]` |
 | `upsertDiveSite` | `DiveSiteInput` | `{ uuid }` |
 | `deleteDiveSite` | `{ uuid }` | `{ sites }` |
@@ -211,6 +215,17 @@ directly and avoids the copy.
   text" below) picks each column's unit on its own, through the patched stylesheets;
   `"profile"` ignores it, writes raw core units, and takes `gfLow`/`gfHigh` exactly as `getProfile` does. The
   file is written in place, not atomically - it is an export, not the logbook.
+- **`exportSharedDive`** writes an SSRF logbook of one dive and its site, marked with
+  `shared='dive'` on the root element, which the parser and desktop Subsurface ignore.
+  The number, trip, photos, the `ssi` tag and the `gear:` tags are left out, and so are
+  the settings, which hold the fingerprints of the sender's dive computers.
+- **`readSharedDive`** answers `null` for a file without that mark. The dive comes back as
+  `addSharedDive` would add it: numbered one above the highest number in the log, and
+  with the site the log has already, if one has the same name and lies within 1 km (or
+  either has no position). `overlaps` are the dives of the log at the same time.
+- **`addSharedDive`** applies `patch`, which is relative to the reply of `readSharedDive`,
+  and adds the dive without merging it. It adds the site too unless the log has it or
+  `patch.siteUuid` names another. `previewSharedDive` returns that dive without adding it.
 - **`nitroxPlan`** reads no logbook state. For one nitrox mix and one depth it
   returns `modMm` (at `maxPo2Mbar`, default 1400) and `contingencyModMm` (at
   1600) from `dive::gas_mod()`, `bestMixPermille` from `dive::best_o2()`, the

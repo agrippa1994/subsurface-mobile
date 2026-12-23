@@ -129,6 +129,11 @@ describe('the replies have the fields of their types', () => {
     for (const format of ['details', 'summary', 'profile'] as const) {
       await host.exportDiveCSV(dive.id, join(dir, `${format}.csv`), { format });
     }
+    await host.exportSharedDive(dive.id, join(dir, 'dive.ssrf'));
+    expect(await host.readSharedDive(join(dir, 'log.ssrf'))).toBeNull();
+    expect((await host.readSharedDive(join(dir, 'dive.ssrf')))?.overlaps).not.toEqual([]);
+    await host.previewSharedDive(join(dir, 'dive.ssrf'), { notes: 'one' });
+    await host.addSharedDive(join(dir, 'dive.ssrf'), {});
     await host.replaceLogbook(join(dir, 'log.ssrf'), join(dir, 'copy.ssrf'), true);
     expect(found()).toEqual([]);
   });

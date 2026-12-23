@@ -97,6 +97,7 @@ export function changeTitle(entry: HistoryEntry): string {
     case 'ungroupDives':
       return t('history.title.ungroup');
     case 'importFile':
+    case 'addSharedDive':
       return added(entry) > 0 ? t('history.title.importCount', { count: added(entry) }) : t('history.title.import');
     case 'dcDownloadAccept':
       return added(entry) > 0
@@ -158,6 +159,7 @@ export function changeDone(entry: HistoryEntry): string {
     case 'ungroupDives':
       return t('history.done.ungrouped');
     case 'importFile':
+    case 'addSharedDive':
       return added(entry) > 0 ? t('history.done.imported', { count: added(entry) }) : t('history.done.importedNone');
     case 'dcDownloadAccept':
       return added(entry) > 0

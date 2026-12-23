@@ -19,6 +19,7 @@
 #include "pictures.h"
 #include "planner.h"
 #include "profile-plot.h"
+#include "share.h"
 #include "sites.h"
 #include "surface-gf.h"
 #include "trips.h"
@@ -88,6 +89,10 @@ const std::vector<method> &methods()
 		{ "clear", effect::replaces, clear_logbook },
 		{ "exportDiveCSV", effect::reads, export_dive_csv },
 		{ "importFile", effect::edits, import_file },
+		{ "exportSharedDive", effect::reads, export_shared_dive },
+		{ "readSharedDive", effect::reads, read_shared_dive },
+		{ "previewSharedDive", effect::reads, preview_shared_dive },
+		{ "addSharedDive", effect::edits, add_shared_dive, no_dive },
 		{ "configure", effect::reads, configure },
 
 		// Reads

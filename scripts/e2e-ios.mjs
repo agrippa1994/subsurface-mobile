@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
-import { IMPORT_FIXTURE, ROOT, finish, flows, maestro, run, seed, skipBuild } from './e2e.mjs';
+import { INCOMING, ROOT, finish, flows, maestro, run, seed, skipBuild } from './e2e.mjs';
 
 const DERIVED = join(ROOT, 'ios/build/e2e');
 const RESULTS = join(DERIVED, 'results');
@@ -100,11 +100,13 @@ async function runFlow(udid, { name, tags }) {
     // launch takes it over (see ensureLogbook in src/lib/logbook-file.ts).
     writeFileSync(join(documents, 'logbook.ssrf'), logbook);
   }
-  // A name that has to be escaped in a URL, as a diver's own file can have.
-  const incoming = join(container, 'tmp', 'import #1.ssrf');
   mkdirSync(join(container, 'tmp'), { recursive: true });
-  copyFileSync(IMPORT_FIXTURE, incoming);
-  const env = { APP_ID, IMPORT: pathToFileURL(incoming).href };
+  const env = { APP_ID };
+  for (const { variable, fixture, name: file } of INCOMING) {
+    const incoming = join(container, 'tmp', file);
+    copyFileSync(fixture, incoming);
+    env[variable] = pathToFileURL(incoming).href;
+  }
   return maestro({ device: udid, name, env, results: RESULTS });
 }
 

@@ -80,6 +80,17 @@ function DivesStack({ split }: { split: boolean }) {
           gestureEnabled: true,
         }}
       />
+      <Stack.Screen
+        name="shared"
+        // As for "add".
+        options={{
+          title: t('nav.sharedDive'),
+          headerLargeTitle: false,
+          presentation: 'modal',
+          animation: 'default',
+          gestureEnabled: true,
+        }}
+      />
       <Stack.Screen name="download" options={{ title: t('nav.diveComputer'), headerLargeTitle: false }} />
       <Stack.Screen name="surface-gf" options={{ title: t('nav.surfaceGf'), headerLargeTitle: false }} />
       <Stack.Screen

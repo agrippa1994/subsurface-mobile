@@ -2,7 +2,7 @@
 // What the calls on the whole logbook take and answer: files, trips, merging.
 
 import type { CoreUnitsInput } from './core';
-import type { Dive } from './dive';
+import type { Dive, DiveSummary } from './dive';
 import type { GradientFactors } from './profile';
 
 export type LoadResult = { dives: number; sites: number; trips: number };
@@ -42,6 +42,17 @@ export type ImportResult = {
   dives: number;
   /** Total dive sites after the import. */
   sites: number;
+};
+
+/** A dive another diver shared, as this logbook would take it. Nothing is added yet. */
+export type SharedDive = {
+  /**
+   * Its number is the next one here. Its id is not one the log knows, and neither is its
+   * `siteUuid` if the site is new: `siteName` says which it is.
+   */
+  dive: Dive;
+  /** The dives here that took place at the same time. */
+  overlaps: DiveSummary[];
 };
 
 /** What is left after ungroupDives(): every dive, and no trips at all. */

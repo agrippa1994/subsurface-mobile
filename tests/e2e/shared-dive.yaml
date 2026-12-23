@@ -1,0 +1,59 @@
+appId: ${APP_ID}
+name: Take over a dive another diver shared
+tags: [seed]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- runFlow:
+    file: shared/open-import.yaml
+    env:
+      IMPORT: ${SHARED}
+# The editor comes first. Leaving it adds nothing.
+- assertVisible: "Shared Dive"
+- assertVisible: "(Dive site, )?Lighthouse Reef"
+- tapOn: "Cancel"
+- assertVisible: ".*dive number 3,.*"
+- assertNotVisible: "Lighthouse Reef.*"
+- runFlow:
+    file: shared/open-import.yaml
+    env:
+      IMPORT: ${SHARED}
+- assertVisible: "Shared Dive"
+- tapOn: "Save"
+- assertVisible: "Edit|More options"
+- assertVisible: "Lighthouse Reef.*"
+- runFlow: shared/launch.yaml
+- assertVisible: "Lighthouse Reef.*maximum depth 26 m.*"
+- assertVisible: ".*dive number 4,.*"
+# Once more: there is a dive at that time now, so the app asks.
+- runFlow:
+    file: shared/open-import.yaml
+    env:
+      IMPORT: ${SHARED}
+- assertVisible: "Dive already logged.*"
+- tapOn: "Cancel"
+- assertVisible: ".*dive number 4,.*"
+- assertNotVisible: ".*dive number 5,.*"
+- runFlow:
+    file: shared/open-import.yaml
+    env:
+      IMPORT: ${SHARED}
+- tapOn: "Add separately"
+- assertVisible: "Shared Dive"
+- tapOn: "Save"
+- assertVisible: "Edit|More options"
+- scrollUntilVisible:
+    element: "(Share, )?Share dive.*"
+    direction: DOWN
+    timeout: 60000
+# Android's share sheet is its maker's, and says no name that could be relied on.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "(Share, )?Share dive.*"
+      - extendedWaitUntil:
+          visible: ".*dive-2025-07-22.*"
+          timeout: 20000
+- runFlow: shared/launch.yaml
+- assertVisible: ".*dive number 5,.*"

@@ -16,7 +16,7 @@ appId: ${APP_ID}
       platform: Android
     commands:
       - extendedWaitUntil:
-          visible: "Just once|import #1.ssrf"
+          visible: "Just once|import #1.ssrf|Shared Dive|Dive already logged.*"
           timeout: 10000
       - runFlow:
           when:

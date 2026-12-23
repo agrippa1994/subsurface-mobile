@@ -48,6 +48,16 @@ describe.skipIf(!enabled)('AddressSanitizer', () => {
         }
         await host.listDiveSites();
         await host.getStatistics();
+
+        // A dive shared, taken over and undone, beside the one it came from.
+        const shared = join(work, 'shared.ssrf');
+        for (const dive of (await host.listDives()).slice(0, 1)) {
+          await host.exportSharedDive(dive.id, shared);
+          await host.readSharedDive(shared);
+          await host.previewSharedDive(shared, { notes: 'swept' });
+          await host.addSharedDive(shared, { notes: 'swept' });
+          await host.undo();
+        }
       }
 
       await host.clear();

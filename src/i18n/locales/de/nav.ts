@@ -8,6 +8,7 @@ const nav: typeof en = {
   syncToSsi: 'Mit SSI synchronisieren',
   diveSite: 'Tauchplatz',
   addDive: 'Tauchgang hinzufügen',
+  sharedDive: 'Geteilter Tauchgang',
   diveComputer: 'Tauchcomputer',
   surfaceGf: 'Oberflächen-GF',
   trip: 'Reise',

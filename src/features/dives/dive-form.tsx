@@ -29,7 +29,7 @@ import { WhenField } from '@/features/dives/when-field';
 import { useTheme } from '@/hooks/use-theme';
 import { previewSac } from '@/lib/dive-preview';
 import { operationFailed } from '@/lib/haptics';
-import type { Dive, Units } from '@/models';
+import type { Dive, DivePatch, Units } from '@/models';
 import {
   depthUnitName,
   formatDepth,
@@ -273,12 +273,15 @@ function DetailsSection({
 export function DiveFormSections({
   form,
   self,
+  preview,
   rules,
   units,
   errors = [],
 }: {
   form: DiveForm;
   self?: Dive;
+  /** What a change would make of `self`, if that is not in the log yet. */
+  preview?: (patch: DivePatch) => Dive;
   rules: DiveBasicsRules;
   units: Units;
   /** Failures of the screen's own actions, shown with the form's. */
@@ -329,6 +332,8 @@ export function DiveFormSections({
                   field.state.value === 0
                     ? t('diveForm.none')
                     : sites.find((site) => site.uuid === field.state.value)?.name ||
+                      // A shared dive brings its site along, which is not in the log yet.
+                      (field.state.value === self?.siteUuid && self.siteName) ||
                       t('sites.unnamed')
                 }
                 onPress={() => setPickingSite(true)}
@@ -461,7 +466,7 @@ export function DiveFormSections({
       >
         <form.Subscribe selector={(state) => state.values}>
           {(values) => {
-            const sac = previewSac(self ?? null, values, units, rules);
+            const sac = previewSac(self ?? null, values, units, rules, preview);
             return (
               <FormValueRow
                 label={t('dive.field.sac')}

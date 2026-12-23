@@ -31,6 +31,7 @@ import type {
   MergePreview,
   MergeResult,
   SaveResult,
+  SharedDive,
   StatsChartResult,
   StatsSummary,
   SurfaceGfSeries,
@@ -45,6 +46,7 @@ type Nothing = Record<string, never>;
 export type CoreReplies = {
   addDive: Dive;
   addDivesToTrip: Trip;
+  addSharedDive: Dive;
   bleScanStart: Nothing;
   bleScanStatus: BleScanStatus;
   bleScanStop: Nothing;
@@ -62,6 +64,7 @@ export type CoreReplies = {
   deleteDive: DeleteDiveResult;
   deleteDiveSite: { sites: number };
   exportDiveCSV: CsvExportResult;
+  exportSharedDive: { path: string };
   gasInfo: GasInfo;
   getDive: Dive;
   getProfile: PlotInfo;
@@ -84,8 +87,10 @@ export type CoreReplies = {
   previewDive: Dive;
   previewMerge: MergePreview;
   previewNewDive: Dive;
+  previewSharedDive: Dive;
   primeHistory: Nothing;
   promotePhotoLinks: number;
+  readSharedDive: SharedDive | null;
   redo: HistoryStepResult;
   removeDivesFromTrip: RemoveFromTripResult;
   replaceLogbook: LoadResult;

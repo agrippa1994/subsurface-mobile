@@ -284,6 +284,8 @@ void apply_dive_basics(struct dive &d, const json &patch)
 	}
 }
 
+} // namespace
+
 // The part of a dive patch that does not touch the divelog itself, so that it
 // can also be applied to a throwaway copy of a dive (see preview_dive()).
 // Registering the dive with a site is deliberately not here: that mutates the
@@ -343,7 +345,7 @@ void apply_dive_patch(struct dive &d, const json &patch)
 	d.invalidate_cache();
 }
 
-// Reads the patch argument shared by updateDive and previewDive.
+// Reads the patch argument shared by updateDive, previewDive and the shared dives.
 const json &require_patch(const json &args)
 {
 	auto it = args.find("patch");
@@ -351,8 +353,6 @@ const json &require_patch(const json &args)
 		fail("missing required object argument 'patch'");
 	return *it;
 }
-
-} // namespace
 
 namespace {
 

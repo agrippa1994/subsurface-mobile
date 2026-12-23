@@ -35,6 +35,8 @@ to match.
 - **SSI:** choose dives to add from your SSI logbook, or push a dive to it.
 - **Files, Mail, AirDrop:** open a logbook from anywhere, then choose to open it or
   merge it.
+- **Your buddies' dives:** share a dive as a file. Subsurface on the other phone opens it
+  in the editor, with the next number and without your equipment, before it is added.
 - **Dive computers:** download over Bluetooth LE through libdivecomputer, with
   vendors including Aqualung, Cressi, Heinrichs Weikamp, Mares, Oceanic, Scubapro
   and Shearwater.
@@ -238,6 +240,7 @@ creates the first time. `E2E_WORKERS` sets how many run at once.
 | `packing` | templates, a trip's list, packing progress |
 | `settings` | switching units |
 | `health` | Apple Health: permission, writing, an edit, removing |
+| `shared-dive` | a dive another diver shared: cancel, save, and one at the same time as a dive in the log |
 | `import` | a file handed over by another app: cancel, import, open; on Android also after the system killed the app |
 
 Not covered: Bluetooth download, git sync, SSI, Photos and the widgets.

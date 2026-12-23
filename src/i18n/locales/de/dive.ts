@@ -70,6 +70,11 @@ const dive: typeof en = {
   },
   trip: 'Reise',
   merge: 'Zusammenführen',
+  share: {
+    title: 'Mit Buddy teilen',
+    detail: 'Mit Profil, Gas und Tauchplatz, zum Importieren in Subsurface',
+    leftOut: 'Notizen, Buddys, Anzug und Blei werden auch geteilt. Nummer, Reise, Fotos, Ausrüstung und SSI-Status bleiben außen vor.',
+  },
   csv: {
     title: 'Als CSV exportieren',
     firstComputer: 'Verwendet das Profil des ersten Computers, {{computer}}. Um ein anderes zu exportieren, lege es unter Tauchcomputer als ersten fest.',

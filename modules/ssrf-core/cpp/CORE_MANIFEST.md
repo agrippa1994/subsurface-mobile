@@ -254,6 +254,7 @@ The module API, all new code — no upstream file is involved.
 | `planner.h` / `planner.cpp`, `nitrox.h` / `nitrox.cpp`, `surface-gf.h` / `surface-gf.cpp` | The planner and the calculators |
 | `gradient-factors.h` / `gradient-factors.cpp` | Hands a call's gradient factors to the core |
 | `csv-export.h` / `csv-export.cpp` | One dive as CSV, by the core's own writers |
+| `share.h` / `share.cpp` | One dive in a file of its own, for another diver to import |
 | `configuration.h` / `configuration.cpp` | `configure`: directories, month names, the default cylinder |
 | `edit-notes.h` / `edit-notes.cpp` | For each edit, the dives it touches and the facts its undo is named by |
 | `stats-chart.h` / `stats-chart.cpp` | Configurable statistics, the method itself |
