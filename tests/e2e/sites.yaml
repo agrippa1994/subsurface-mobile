@@ -66,6 +66,7 @@ tags: [seed]
 - assertVisible: "Boat only"
 - scrollUntilVisible:
     element: "Delete site"
+    timeout: 60000
 - tapOn: "Delete site"
 - assertVisible: "Coral Garden.*"
 - assertNotVisible: "Test Reef.*"

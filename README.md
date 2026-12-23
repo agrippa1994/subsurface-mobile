@@ -254,6 +254,9 @@ the first time and shuts down at the end; `--keep` leaves it running. It needs t
 command line tools and the system image `system-images;android-36;google_apis;arm64-v8a`
 (`x86_64` on an Intel Mac).
 
+Give `scrollUntilVisible` a `timeout` of 60000: its default of 20 s is too short for a GitHub
+runner.
+
 A step that differs between the platforms is a file in `tests/e2e/shared`, or says so with
 `when: platform`. The tag `ios` or `android` keeps a flow to one of them.
 

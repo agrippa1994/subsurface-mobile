@@ -26,6 +26,7 @@ tags: [seed]
 - runFlow: shared/edit.yaml
 - scrollUntilVisible:
     element: "Delete dive"
+    timeout: 60000
 - scroll
 - tapOn: "Delete dive"
 - assertNotVisible: ".*dive number 1,.*"

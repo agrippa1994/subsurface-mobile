@@ -68,10 +68,10 @@ jobs:
         run: brew install ccache
 
       # Most of the build is C++ that has not changed since the last run.
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/Library/Caches/ccache
-          key: ccache-ios-${{ github.run_id }}
+          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-ios-
 
       - name: Install Maestro
@@ -84,6 +84,12 @@ jobs:
 
       - name: Build the app
         run: node scripts/e2e-ios.mjs --build-only
+
+      # Before the flows: a flow that fails must not cost the next run its cache.
+      - uses: actions/cache/save@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run the flows
         env:

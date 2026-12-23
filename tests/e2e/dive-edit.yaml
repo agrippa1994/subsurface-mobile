@@ -14,10 +14,12 @@ tags: [seed]
 - scrollUntilVisible:
     element: "Rating 4 of 5"
     centerElement: true
+    timeout: 60000
 - tapOn: "Rating 4 of 5"
 - scrollUntilVisible:
     element: "Notes"
     centerElement: true
+    timeout: 60000
 # After the section title, and on iOS the field's caption, which read the same.
 - runFlow:
     when:
@@ -39,8 +41,10 @@ tags: [seed]
 - tapOn: ".*dive number 1,.*"
 - scrollUntilVisible:
     element: "Rating, 4 of 5"
+    timeout: 60000
 - scrollUntilVisible:
     element: "Buddy, Lake Lina"
     timeout: 60000
 - scrollUntilVisible:
     element: "Cold but clear"
+    timeout: 60000
