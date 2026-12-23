@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
+import { ActionButton } from '@/components/action-button';
 import { SymbolView } from '@/components/symbol';
 import { HeaderAction } from '@/components/header-action';
 import { FormSection as Section } from '@/components/form';
@@ -14,9 +15,8 @@ import { t } from '@/i18n';
 import type { EquipmentBook } from '@/lib/logbook-file';
 import { isInactive, usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
-import { equipmentHref } from './data';
+import { equipmentHref } from './destination';
 import { Entry, describe, photoPaths } from './ui';
-import { GearAction } from './action';
 
 type Group = 'active' | 'due' | 'archive';
 
@@ -109,7 +109,7 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
             </Text>
           </View>
         )}
-        {group === 'active' && <GearAction primary add label={t('gear.add')} onPress={create} />}
+        {group === 'active' && <ActionButton primary add label={t('gear.add')} onPress={create} />}
       </Section>
       <Section title={`${t('gear.configurations')} · ${book.configurations.length}`}>
         {book.configurations.map((c) => (
@@ -121,7 +121,7 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
             onPress={() => router.push(equipmentHref({ kind: 'configuration', id: c.id }))}
           />
         ))}
-        <GearAction
+        <ActionButton
           add
           label={t('gear.newConfiguration')}
           onPress={() => router.push(equipmentHref({ kind: 'configuration' }))}

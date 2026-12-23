@@ -15,8 +15,6 @@ import {
   cursorReadout,
   timelineWindow,
   gfAt,
-  mbarToAltitudeMm,
-  parseAltitude,
   parseSurfaceGfSettings,
   phaseAt,
   plannedEntry,
@@ -66,8 +64,6 @@ describe('pressure', () => {
     expect(altitudeToMbar(1_000_000)).toBe(Math.round(1013 * Math.exp(-1000 / 7800)));
     expect(altitudeToMbar(1_000_000)).toBe(891);
     expect(altitudeToMbar(2_000_000)).toBe(784);
-    expect(mbarToAltitudeMm(1013)).toBe(0);
-    expect(Math.abs(mbarToAltitudeMm(altitudeToMbar(1_500_000)) - 1_500_000)).toBeLessThan(10_000);
   });
 
   it('takes the barometer first when chosen', () => {
@@ -102,14 +98,9 @@ describe('pressure', () => {
     });
   });
 
-  it('formats and parses the altitude in the depth unit', () => {
+  it('formats the altitude in the depth unit', () => {
     expect(formatAltitude(1_234_000, 'm')).toBe('1230 m');
     expect(formatAltitude(1_000_000, 'ft')).toBe('3280 ft');
-    expect(parseAltitude('1500', 'm')).toBe(1_500_000);
-    expect(parseAltitude('1000', 'ft')).toBe(304_800);
-    expect(parseAltitude('-5', 'm')).toBe(0);
-    expect(parseAltitude('abc', 'm')).toBeNull();
-    expect(parseAltitude('', 'm')).toBeNull();
   });
 });
 

@@ -105,6 +105,11 @@ describe('parseSettings', () => {
     expect(parseSettings('{"gfLow":90,"gfHigh":40}')).toMatchObject({ gfLow: 90, gfHigh: 90 });
   });
 
+  it('writes every setting there is', () => {
+    const written = Object.keys(JSON.parse(serializeSettings(DEFAULT_SETTINGS)));
+    expect(written.sort()).toEqual([...Object.keys(DEFAULT_SETTINGS), 'unitSystem'].sort());
+  });
+
   it('round-trips', () => {
     const settings = {
       units: { ...IMPERIAL_UNITS, temperature: 'C' as const },

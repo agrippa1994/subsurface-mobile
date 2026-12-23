@@ -12,7 +12,14 @@
 import { diveRowTitle, formatDate, sortDivesNewestFirst } from './dive-list';
 import type { DiveSummary, PlotEntry } from './index';
 import { shortMonthName } from './date-format';
-import { depthInUnit, formatDepth, formatTemperature, type Units } from './units';
+import {
+  formatDepth,
+  formatTemperature,
+  inUnit,
+  round,
+  UNIT_DIGITS,
+  type Units,
+} from './units';
 import { t } from '@/i18n';
 
 /** One point of the miniature profile: minutes in, depth below the surface (negative). */
@@ -49,6 +56,8 @@ export type LastDiveWidgetProps = {
   text: {
     /** The Lock Screen line: "18.2 m, 47 min at Blue Hole", or "No dives yet". */
     inline: string;
+    /** Above the dive, when it has no number to put there. */
+    caption: string;
     rating: string;
     maxDepth: string;
     duration: string;
@@ -252,8 +261,7 @@ export function downsampleProfile(
   if (entries.length === 0) {
     return [];
   }
-  const toDepth = (mm: number) =>
-    units.depth === 'ft' ? Math.round(depthInUnit(mm, units)) : Math.round(depthInUnit(mm, units) * 10) / 10;
+  const toDepth = (mm: number) => round(inUnit('depth', mm, units), UNIT_DIGITS[units.depth]);
   const toPoint = (entry: PlotEntry): WidgetProfilePoint => ({
     x: Math.round((entry.sec / 60) * 10) / 10,
     // Negative, so a chart that fills from zero draws the dive hanging below the surface.
@@ -334,6 +342,7 @@ function emptyLastDive(input: WidgetSnapshotInput): LastDiveWidgetProps {
 function lastDiveText(inline: string): LastDiveWidgetProps['text'] {
   return {
     inline,
+    caption: t('widgets.lastDive'),
     rating: t('widgets.rating'),
     maxDepth: t('dive.field.maxDepth'),
     duration: t('dive.field.duration'),

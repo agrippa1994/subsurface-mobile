@@ -10,7 +10,7 @@ In Dives, tap + and choose Match photos to all dives. Adjust the camera correcti
 
 Each unambiguous match starts selected. Tap the dive beside a thumbnail to deselect it. Where times overlap, choose one of the proposed dives or leave the item unlinked. Cancel discards the review. Save adds all checked links and refreshes the counts. If the logbook changed during review, scan again.
 
-The linkDiveMedia core operation validates the full selection before changing any picture tables and creates one undo step. Older development builds that support Photos but lack this operation save one dive at a time. On those builds, undo applies per dive and a failed save can leave some completed links. Running the scan again skips existing links.
+The links go through the core's updateDives, which tries the full selection before changing any dive and creates one undo step. If one link is refused, none is made.
 
 ## Persistence and privacy
 

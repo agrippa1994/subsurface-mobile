@@ -42,11 +42,6 @@ export function altitudeToMbar(altitudeMm: number): number {
   return Math.round(SEA_LEVEL_MBAR * Math.exp(-altitudeMm / 7_800_000));
 }
 
-/** The inverse, `pressure_to_altitude` in core/units.cpp. */
-export function mbarToAltitudeMm(mbar: number): number {
-  return Math.trunc(Math.log(SEA_LEVEL_MBAR / mbar) * 7_800_000);
-}
-
 export function isPlausibleAmbient(mbar: number | null | undefined): mbar is number {
   return (
     typeof mbar === 'number' &&
@@ -115,16 +110,6 @@ export function formatAltitude(altitudeMm: number, unit: DepthUnit): string {
     return `${Math.round(altitudeMm / 304.8 / 10) * 10} ft`;
   }
   return `${Math.round(altitudeMm / 1000 / 10) * 10} m`;
-}
-
-/** The altitude setting from what the diver typed, in the depth unit. Null when not a number. */
-export function parseAltitude(text: string, unit: DepthUnit): number | null {
-  const value = Number(text.replace(',', '.').trim());
-  if (text.trim() === '' || !Number.isFinite(value)) {
-    return null;
-  }
-  const mm = unit === 'ft' ? value * 304.8 : value * 1000;
-  return Math.round(Math.min(ALTITUDE_RANGE_MM.max, Math.max(ALTITUDE_RANGE_MM.min, mm)));
 }
 
 /** The step a stepper moves the altitude by: 100 m or 250 ft (in mm). */

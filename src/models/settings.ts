@@ -10,7 +10,8 @@ import {
   parsePlannerSettings,
   type PlannerSettings,
 } from './planner-settings';
-import { DEFAULT_PROFILE_SERIES } from './profile-plot';
+import { DEFAULT_PROFILE_SERIES, type ProfileSeries } from './profile-plot';
+import { defaultsOf, field, flag, readFields, whole, type ValuesOf } from './settings-schema';
 import { parseStatsConfig } from './stats-chart';
 import {
   DEFAULT_SURFACE_GF_SETTINGS,
@@ -21,70 +22,56 @@ import type { StatsChartConfig } from './index';
 import { METRIC_UNITS, parseUnits, unitPreset, unitsForSystem, type Units } from './units';
 import { labelled, t } from '@/i18n';
 
-export type Settings = {
+const SETTINGS_FIELDS = {
   /**
    * One unit per quantity. Metric and imperial are presets of these; anything
    * else is what the legacy app calls "personalized".
    */
-  units: Units;
-  /** Buehlmann gradient factor low, in percent. */
-  gfLow: number;
-  /** Buehlmann gradient factor high, in percent. */
-  gfHigh: number;
-  /** Draw the leading tissue's gradient factor at depth on the profile. */
-  showGfNow: boolean;
-  /** Draw the gradient factor the diver would surface with on the profile. */
-  showGfSurface: boolean;
-  /** Draw the ceiling the dive computer reported (core: `dcceiling`). */
-  showDcCeiling: boolean;
-  /** Draw the ceiling the core calculates (core: `calcceiling`). */
-  showCalcCeiling: boolean;
-  /** Depth gridlines at multiples of three (core: `three_m_based_grid`). */
-  threeMeterGrid: boolean;
+  units: field<Units>(METRIC_UNITS, (raw) => parseUnits(raw)),
+  /**
+   * Buehlmann gradient factors, in percent. The core's own defaults
+   * (subsurface/core/pref.cpp, default_prefs). See `clampGradientFactors`.
+   */
+  gfLow: whole(30),
+  gfHigh: whole(75),
+  /**
+   * What the profile draws; see `ProfileSeries`, which has the defaults. None of them costs
+   * a recomputation, only a curve.
+   */
+  showGfNow: flag(DEFAULT_PROFILE_SERIES.showGfNow),
+  showGfSurface: flag(DEFAULT_PROFILE_SERIES.showGfSurface),
+  showDcCeiling: flag(DEFAULT_PROFILE_SERIES.showDcCeiling),
+  showCalcCeiling: flag(DEFAULT_PROFILE_SERIES.showCalcCeiling),
+  threeMeterGrid: flag(DEFAULT_PROFILE_SERIES.threeMeterGrid),
   /** The dive computers downloaded from lately, latest first. */
-  diveComputers: RememberedComputer[];
-  /** Set the dive computer's clock after a download. */
-  syncDiveComputerTime: boolean;
+  diveComputers: field<RememberedComputer[]>([], parseRememberedComputers),
+  /**
+   * Set the dive computer's clock after a download. Off, as in the legacy app: this changes
+   * something on the dive computer.
+   */
+  syncDiveComputerTime: flag(false),
   /** What the dive planner's settings screen holds. */
-  planner: PlannerSettings;
+  planner: field<PlannerSettings>(DEFAULT_PLANNER_SETTINGS, parsePlannerSettings),
   /** The last chart of the configurable statistics. Null until there has been one. */
-  statsChart: StatsChartConfig | null;
+  statsChart: field<StatsChartConfig | null>(null, parseStatsConfig),
   /**
    * The cylinder type new dives start with, by its name in the core's tank table,
-   * or "" for none - the core's `default_cylinder` (core/pref.h).
+   * or "" for none - the core's `default_cylinder` (core/pref.h). None, as in the core's
+   * default_prefs: a guessed tank would change the SAC.
    */
-  defaultCylinder: string;
+  defaultCylinder: field('', (raw) => (typeof raw === 'string' ? raw.trim() : '')),
   /** The live surface GF: where the ambient pressure comes from, and the planned next entry. */
-  surfaceGf: SurfaceGfSettings;
-  /** Mirror the logbook into Apple Health as diving workouts (iOS). */
-  appleHealth: boolean;
+  surfaceGf: field<SurfaceGfSettings>(DEFAULT_SURFACE_GF_SETTINGS, parseSurfaceGfSettings),
+  /**
+   * Mirror the logbook into Apple Health as diving workouts (iOS). Off: writing to Health
+   * asks the diver for access, so they turn it on.
+   */
+  appleHealth: flag(false),
 };
 
-export const DEFAULT_SETTINGS: Settings = {
-  units: METRIC_UNITS,
-  // The core's own defaults (subsurface/core/pref.cpp, default_prefs).
-  gfLow: 30,
-  gfHigh: 75,
-  // Off: the profile is busy enough, and both are for divers who went looking
-  // for them. Neither costs a recomputation, only a curve.
-  showGfNow: false,
-  showGfSurface: false,
-  // The core's defaults (core/pref.cpp): the computer's own ceiling on, the
-  // calculated one and the 3 m grid off.
-  showDcCeiling: DEFAULT_PROFILE_SERIES.showDcCeiling,
-  showCalcCeiling: DEFAULT_PROFILE_SERIES.showCalcCeiling,
-  threeMeterGrid: DEFAULT_PROFILE_SERIES.threeMeterGrid,
-  diveComputers: [],
-  // Off, as in the legacy app: this changes something on the dive computer.
-  syncDiveComputerTime: false,
-  planner: DEFAULT_PLANNER_SETTINGS,
-  statsChart: null,
-  // None, as in the core's default_prefs: a guessed tank would change the SAC.
-  defaultCylinder: '',
-  surfaceGf: DEFAULT_SURFACE_GF_SETTINGS,
-  // Off: writing to Health asks the diver for access, so they turn it on.
-  appleHealth: false,
-};
+export type Settings = ValuesOf<typeof SETTINGS_FIELDS>;
+
+export const DEFAULT_SETTINGS: Settings = defaultsOf(SETTINGS_FIELDS);
 
 /**
  * Allowed range for either gradient factor, in percent. Matches what the
@@ -114,27 +101,6 @@ export function clampGradientFactors(
   return { gfLow: low, gfHigh: Math.max(low, high) };
 }
 
-/**
- * A boolean preference out of a parsed file. Anything that is not a boolean -
- * missing, a string, a number a hand-edit left behind - is the default, never a
- * truthiness test.
- */
-function flag(value: unknown, fallback: boolean): boolean {
-  return typeof value === 'boolean' ? value : fallback;
-}
-
-type RawSettings = Partial<Omit<Settings, 'units'>> & { units?: unknown; unitSystem?: unknown };
-
-/**
- * Files written before units could be chosen one by one hold only
- * `unitSystem`. That becomes its preset, and any per-quantity entry a later
- * file has wins over it.
- */
-function readUnits(raw: RawSettings | null): Units {
-  const preset = unitsForSystem(raw?.unitSystem === 'imperial' ? 'imperial' : 'metric');
-  return parseUnits(raw?.units, preset);
-}
-
 function legacyUnitSystem(units: Units): 'metric' | 'imperial' {
   const preset = unitPreset(units);
   if (preset !== 'personalized') {
@@ -148,52 +114,31 @@ function legacyUnitSystem(units: Units): 'metric' | 'imperial' {
  * to the default, so an older or hand-edited file never blocks startup.
  */
 export function parseSettings(json: string): Settings {
+  let raw: Record<string, unknown> | null;
   try {
-    const raw = JSON.parse(json) as RawSettings | null;
-    return {
-      units: readUnits(raw),
-      ...clampGradientFactors(
-        typeof raw?.gfLow === 'number' ? raw.gfLow : DEFAULT_SETTINGS.gfLow,
-        typeof raw?.gfHigh === 'number' ? raw.gfHigh : DEFAULT_SETTINGS.gfHigh,
-      ),
-      showGfNow: flag(raw?.showGfNow, DEFAULT_SETTINGS.showGfNow),
-      showGfSurface: flag(raw?.showGfSurface, DEFAULT_SETTINGS.showGfSurface),
-      showDcCeiling: flag(raw?.showDcCeiling, DEFAULT_SETTINGS.showDcCeiling),
-      showCalcCeiling: flag(raw?.showCalcCeiling, DEFAULT_SETTINGS.showCalcCeiling),
-      threeMeterGrid: flag(raw?.threeMeterGrid, DEFAULT_SETTINGS.threeMeterGrid),
-      diveComputers: parseRememberedComputers(raw?.diveComputers),
-      syncDiveComputerTime: flag(raw?.syncDiveComputerTime, DEFAULT_SETTINGS.syncDiveComputerTime),
-      planner: parsePlannerSettings(raw?.planner),
-      statsChart: parseStatsConfig(raw?.statsChart),
-      defaultCylinder: typeof raw?.defaultCylinder === 'string' ? raw.defaultCylinder.trim() : '',
-      surfaceGf: parseSurfaceGfSettings(raw?.surfaceGf),
-      appleHealth: flag(raw?.appleHealth, DEFAULT_SETTINGS.appleHealth),
-    };
+    raw = JSON.parse(json);
   } catch {
     return DEFAULT_SETTINGS;
   }
+  const settings = readFields(SETTINGS_FIELDS, raw);
+  return {
+    ...settings,
+    ...clampGradientFactors(settings.gfLow, settings.gfHigh),
+    // Files written before units could be chosen one by one hold only `unitSystem`. That
+    // becomes its preset, and any per-quantity entry a later file has wins over it.
+    units: parseUnits(
+      raw?.units,
+      unitsForSystem(raw?.unitSystem === 'imperial' ? 'imperial' : 'metric'),
+    ),
+  };
 }
 
 export function serializeSettings(settings: Settings): string {
   return JSON.stringify({
-    units: settings.units,
+    ...settings,
     // Still written, for an older build reading this file: it knew only the two
     // presets, and a personalized choice reads best as the system of its depth.
     unitSystem: legacyUnitSystem(settings.units),
-    gfLow: settings.gfLow,
-    gfHigh: settings.gfHigh,
-    showGfNow: settings.showGfNow,
-    showGfSurface: settings.showGfSurface,
-    showDcCeiling: settings.showDcCeiling,
-    showCalcCeiling: settings.showCalcCeiling,
-    threeMeterGrid: settings.threeMeterGrid,
-    diveComputers: settings.diveComputers,
-    syncDiveComputerTime: settings.syncDiveComputerTime,
-    planner: settings.planner,
-    statsChart: settings.statsChart,
-    defaultCylinder: settings.defaultCylinder,
-    surfaceGf: settings.surfaceGf,
-    appleHealth: settings.appleHealth,
   });
 }
 
@@ -210,7 +155,7 @@ export const SETTINGS_FOOTERS = {
   },
 };
 
-type ProfileToggleKey = 'showGfNow' | 'showGfSurface' | 'showDcCeiling' | 'showCalcCeiling' | 'threeMeterGrid';
+type ProfileToggleKey = keyof ProfileSeries;
 
 /** The profile's switches, in the order Settings lists them. */
 export const PROFILE_TOGGLES: readonly { key: ProfileToggleKey; readonly label: string }[] = (

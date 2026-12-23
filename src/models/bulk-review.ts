@@ -1,11 +1,23 @@
-import type { BulkDivePatch, BulkRow, DiveSummary } from './index';
-import { BulkError, checkInventory, planBulk, type Draft } from './bulk-edit';
+// AI-generated (Claude)
+// What a bulk edit will do, dive by dive, for the diver to read before it is done.
 
-export type BulkSession = { session: number; revision: number };
-export type BulkField = keyof BulkDivePatch;
+import type { DiveSummary } from './index';
+import type { LogbookStamp } from './logbook-stamp';
+import {
+  BulkError,
+  checkInventory,
+  planBulk,
+  type BulkPatch,
+  type BulkRow,
+  type Draft,
+} from './bulk-edit';
+
+export type BulkField = keyof BulkPatch;
 type Change = { field: BulkField; before: string; after: string };
 export type ReviewItem = { id: number; title: string; changes: Change[] };
-export type BulkReview = BulkSession & {
+export type BulkReview = {
+  /** Of the logbook as the review saw it. */
+  stamp: LogbookStamp;
   inventory?: string;
   rows: readonly BulkRow[];
   items: readonly ReviewItem[];
@@ -28,7 +40,7 @@ export function reviewBulk(
   all: readonly DiveSummary[],
   selected: readonly DiveSummary[],
   draft: Draft,
-  session: BulkSession,
+  stamp: LogbookStamp,
   sites: ReadonlyMap<number, string>,
   gear: ReadonlyMap<string, string>,
   date: (when: number) => string,
@@ -79,8 +91,7 @@ export function reviewBulk(
     };
   });
   return {
-    session: session.session,
-    revision: session.revision,
+    stamp,
     rows,
     items,
     inventory: draft.gear?.revision,

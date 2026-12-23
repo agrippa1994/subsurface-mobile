@@ -1,20 +1,26 @@
-import { bulkEdit } from '../../modules/ssrf-core/src';
-import { BulkError, checkInventory } from '@/models/bulk-edit';
-import type { BulkReview } from '@/models/bulk-review';
-import { logbookRevision, schedulePersist, flush } from './logbook-persist';
+// AI-generated (Claude)
+// Applying a reviewed bulk edit, exactly as it was reviewed or not at all.
 
-export async function commitBulk(review: BulkReview, readInventory: () => string) {
-  const current = logbookRevision();
-  if (current.session !== review.session || current.revision !== review.revision)
-    throw new BulkError('stale');
+import type { QueryClient } from '@tanstack/react-query';
+
+import { updateDives } from '../../modules/ssrf-core/src';
+import type { Dive } from '@/models';
+import { BulkError, checkInventory, toDiveEdit } from '@/models/bulk-edit';
+import type { BulkReview } from '@/models/bulk-review';
+import { unchangedSince } from './logbook-persist';
+import { commitLogbook, type Commit } from './logbook-write';
+
+export async function commitBulk(
+  client: QueryClient,
+  review: BulkReview,
+  readInventory: () => string,
+): Promise<Commit<Dive[]>> {
+  if (!unchangedSince(review.stamp)) throw new BulkError('stale');
   if (review.inventory !== undefined) checkInventory(review.inventory, readInventory());
-  bulkEdit(review.rows);
-  schedulePersist();
-  try {
-    await flush();
-    return 'saved' as const;
-  } catch {
-    // Already committed. Reapplying an offset would change the log twice.
-    return 'unsaved' as const;
-  }
+  return commitLogbook(
+    client,
+    () =>
+      updateDives(review.rows.map(toDiveEdit), { exclusive: true, historyKind: 'bulkEdit' }),
+    { save: 'now' },
+  );
 }

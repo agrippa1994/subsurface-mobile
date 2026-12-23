@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { uuid } from 'expo';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { fromByteArray, toByteArray } from 'base64-js';

@@ -1,6 +1,40 @@
-import type { DiveSummary, BulkDivePatch, BulkRow } from './index';
+// AI-generated (Claude)
+// One edit for several dives: from what the diver filled in to a change per dive.
+
+import type { DiveEdit, DivePatch, DiveSummary } from './index';
 import { formatNameList, parseNameList, parseTagInput } from './dive-edit';
-import { isGearTag, splitTags } from './gear';
+import { gearId, gearTag, isGearTag, splitTags } from './gear';
+
+/**
+ * What changes on one dive, as the review shows it: tags and equipment by what comes and
+ * goes. Tag removals name the recorded spelling, gear is by inventory UUID.
+ */
+export type BulkPatch = Pick<
+  DivePatch,
+  'buddy' | 'diveguide' | 'suit' | 'siteUuid' | 'rating' | 'number' | 'when'
+> & {
+  addTags?: string[];
+  removeTags?: string[];
+  addGear?: string[];
+  removeGear?: string[];
+};
+export type BulkRow = { id: number; before: DiveSummary; patch: BulkPatch };
+
+/**
+ * The row as the module takes it, which knows whole tag lists only. References to gear
+ * that is not in the inventory stay as they are.
+ */
+export function toDiveEdit({ id, before, patch }: BulkRow): DiveEdit {
+  const { addTags = [], removeTags = [], addGear = [], removeGear = [], ...rest } = patch;
+  if (!addTags.length && !removeTags.length && !addGear.length && !removeGear.length) {
+    return { id, before, patch: rest };
+  }
+  const kept = before.tags.filter((tag) => {
+    const gear = gearId(tag);
+    return gear === null ? !removeTags.includes(tag) : !removeGear.includes(gear);
+  });
+  return { id, before, patch: { ...rest, tags: [...kept, ...addTags, ...addGear.map(gearTag)] } };
+}
 
 export type Draft = {
   buddy?: string;
@@ -75,7 +109,7 @@ function tagChanges(draft: Draft) {
   const removed = new Set(remove.map(fold));
   if (add.some((tag) => removed.has(fold(tag)))) throw new BulkError('conflict');
   const actions = Object.entries(draft.gear?.actions ?? {});
-  return (tags: string[], patch: BulkDivePatch) => {
+  return (tags: string[], patch: BulkPatch) => {
     if (!actions.length && !add.length && !remove.length) return;
     const { ordinary, gear } = splitTags(tags);
     const existing = new Set(ordinary.map(fold));
@@ -124,7 +158,7 @@ export function planBulk(
   return [...selected]
     .sort((a, b) => a.when - b.when || a.id - b.id)
     .map((before, i) => {
-      const patch: BulkDivePatch = {};
+      const patch: BulkPatch = {};
       for (const key of ['buddy', 'diveguide', 'suit'] as const) {
         const value = key === 'suit' ? draft.suit?.trim() : people[key];
         if (value !== undefined && value !== before[key]) patch[key] = value;

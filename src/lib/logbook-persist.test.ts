@@ -96,10 +96,10 @@ describe('a module refresh', () => {
 
   it('keeps the open logbook and saves nothing when nothing was pending', async () => {
     const before = await import('./logbook-persist');
-    const { session } = before.logbookRevision();
+    const stamp = before.logbookStamp();
     const after = await refreshed();
     expect(after.persistTarget()).toBe('/logbook.ssrf');
-    expect(after.logbookRevision().session).toBe(session);
+    expect(after.unchangedSince(stamp)).toBe(true);
     expect(after.hasPendingChanges()).toBe(false);
     await after.flush();
     expect(saveToXML).not.toHaveBeenCalled();
@@ -121,10 +121,31 @@ describe('a module refresh', () => {
   it('keeps the dives removed from the open logbook', async () => {
     (await import('./logbook-persist')).recordRemovedDives([7]);
     const after = await refreshed();
-    expect(after.logbookRevision().removedIds).toEqual(new Set([7]));
+    expect(after.removedDives()).toEqual(new Set([7]));
     // Opening another logbook is a new identity: its ids start over.
     after.setPersistTarget('/other.ssrf');
-    expect(after.logbookRevision().removedIds.size).toBe(0);
-    expect(after.currentSession()).not.toBeNull();
+    expect(after.removedDives().size).toBe(0);
+  });
+});
+
+describe('a stamp', () => {
+  it('tells a change from another logbook, at the same path too', async () => {
+    const { logbookStamp, sameLogbook, unchangedSince } = await import('./logbook-persist');
+    const stamp = logbookStamp();
+    expect(unchangedSince(stamp)).toBe(true);
+    schedulePersist();
+    expect(unchangedSince(stamp)).toBe(false);
+    expect(sameLogbook(stamp)).toBe(true);
+    setPersistTarget('/logbook.ssrf');
+    expect(sameLogbook(stamp)).toBe(false);
+  });
+
+  it('taken before the first load is of the logbook that load opens', async () => {
+    const { logbookStamp, sameLogbook, unchangedSince } = await import('./logbook-persist');
+    setPersistTarget(null);
+    const stamp = logbookStamp();
+    expect(sameLogbook(stamp)).toBe(false);
+    setPersistTarget('/logbook.ssrf');
+    expect(unchangedSince(stamp)).toBe(true);
   });
 });

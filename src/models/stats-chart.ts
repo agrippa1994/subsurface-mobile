@@ -87,12 +87,6 @@ export function variableLabel(name: string): string {
   return key ? t(`stats.variable.${key}`) : name;
 }
 
-/** An axis title, "Max. Depth [m]", with its name translated and its unit kept. */
-export function axisTitle(title: string): string {
-  const match = /^(.*?)( \[[^\]]*\])?$/.exec(title);
-  return match ? `${variableLabel(match[1])}${match[2] ?? ''}` : title;
-}
-
 /** Upstream's value labels: "%L1" with the variable's decimals. */
 export function formatStat(value: number, decimals: number, unit = ''): string {
   const text = value.toFixed(Math.max(0, decimals));

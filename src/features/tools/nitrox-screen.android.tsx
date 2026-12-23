@@ -11,13 +11,13 @@ import {
   M3StepperRow,
   M3ValueRow,
 } from '@/components/material/list';
-import { useNitroxScreen } from '@/features/tools/use-nitrox-screen';
+import { useNitroxScreen } from './use-nitrox-screen';
 import { useTheme } from '@/hooks/use-theme';
 import { calculatorDisclaimer } from '@/models/disclaimer';
 import { O2_RANGE, PO2_OPTIONS, WATER_OPTIONS } from '@/models/nitrox';
 import { t } from '@/i18n';
 
-export default function NitroxScreen() {
+export function NitroxScreen() {
   const screen = useNitroxScreen();
   const theme = useTheme();
   const palette = useMaterialColors();

@@ -7,12 +7,6 @@ const units: typeof en = {
     meters: 'Meter',
     fahrenheit: 'Grad Fahrenheit',
     celsius: 'Grad Celsius',
-    psi: 'psi',
-    bar: 'bar',
-    cubicFeet: 'Kubikfuß',
-    liters: 'Liter',
-    pounds: 'Pfund',
-    kilograms: 'Kilogramm',
   },
   gas: {
     air: 'Luft',

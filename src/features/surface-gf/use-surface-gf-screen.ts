@@ -142,5 +142,3 @@ export function useSurfaceGfScreen() {
     asOfDefault: timeline ? timeline.startMs + 30 * 60_000 : asOf,
   };
 }
-
-export type SurfaceGfScreenState = ReturnType<typeof useSurfaceGfScreen>;

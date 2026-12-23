@@ -6,55 +6,29 @@
 // a screen that closes, or an MCP client that is told "done", must not be ahead of the
 // file.
 
+import type { QueryClient } from '@tanstack/react-query';
+
 import { listDives, updateDives } from '../../modules/ssrf-core/src';
-import type { Dive, DivePatch } from '@/models';
+import type { Dive, DiveEdit } from '@/models';
 import { t } from '@/i18n';
 import { gearIds, planAssignment } from '@/models/gear';
-import { flush, logbookRevision, schedulePersist } from './logbook-persist';
+import type { LogbookStamp } from '@/models/logbook-stamp';
+import { sameLogbook } from './logbook-persist';
+import { commitLogbook, savedNow, type Commit } from './logbook-write';
 
-export type DiveChange = { id: number; patch: DivePatch };
-
-/**
- * `refused`: nothing changed. `not-saved`: every change is in the log but the file
- * write failed; `ids` lists them, and the next save retries.
- */
-export class DiveWriteError extends Error {
-  constructor(
-    readonly kind: 'refused' | 'not-saved',
-    readonly ids: readonly number[],
-    readonly cause: unknown,
-  ) {
-    super(cause instanceof Error ? cause.message : String(cause));
-    this.name = 'DiveWriteError';
-  }
-}
-
-export async function commitDiveChanges(changes: readonly DiveChange[]): Promise<Dive[]> {
-  let results: Dive[] = [];
-  if (changes.length > 0) {
-    try {
-      results = updateDives(changes);
-    } catch (error) {
-      throw new DiveWriteError('refused', [], error);
-    }
-    schedulePersist();
-  }
+export async function commitDiveChanges(
+  client: QueryClient,
+  changes: readonly DiveEdit[],
+): Promise<Commit<Dive[]>> {
   // A retry with nothing left to change still finishes a save that failed.
-  try {
-    await flush();
-  } catch (error) {
-    throw new DiveWriteError(
-      'not-saved',
-      results.map((dive) => dive.id),
-      error,
-    );
-  }
-  return results;
+  return changes.length === 0
+    ? savedNow<Dive[]>([])
+    : commitLogbook(client, () => updateDives(changes), { save: 'now' });
 }
 
 /** What the diver reviewed: which dives, as they were, in which logbook. */
 export type GearReview = {
-  session: number;
+  stamp: LogbookStamp;
   dives: readonly { id: number; when: number; gear: readonly string[] }[];
 };
 
@@ -64,10 +38,11 @@ export type GearReview = {
  * about a dive may change without invalidating it.
  */
 export async function assignReviewed(
+  client: QueryClient,
   review: GearReview,
   ids: readonly string[],
-): Promise<Dive[]> {
-  if (logbookRevision().session !== review.session) throw new Error(t('gear.reviewStale'));
+): Promise<Commit<Dive[]>> {
+  if (!sameLogbook(review.stamp)) throw new Error(t('gear.reviewStale'));
   const current = new Map(listDives().map((dive) => [dive.id, dive]));
   const dives = review.dives.map((reviewed) => {
     const dive = current.get(reviewed.id);
@@ -81,5 +56,5 @@ export async function assignReviewed(
       throw new Error(t('gear.reviewStale'));
     return dive;
   });
-  return commitDiveChanges(planAssignment(dives, ids, 'add'));
+  return commitDiveChanges(client, planAssignment(dives, ids, 'add'));
 }

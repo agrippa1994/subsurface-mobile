@@ -2,8 +2,8 @@
 // When a dive was, how long and how deep: the part of the dive form a manually added
 // dive is made of, and the part of the editor that can correct it.
 //
-// Pure functions only. Fields are text, as in cylinder-edit.ts, and for the same
-// reasons: a half-typed number has to survive, and a field shows a rendering of the
+// Pure functions only. Fields are text, as in the other editors: a half-typed number has
+// to survive, and a field shows a rendering of the
 // value, so a save compares text with text and an untouched field stays untouched by
 // construction. 24.38 m shows as "24.4", and re-parsing that would quietly move the dive.
 //
@@ -11,18 +11,9 @@
 // date, temperatures and number on any dive, depth and duration only on a manually
 // added one, since elsewhere they come from the samples. The bindings refuse the rest.
 
-import { parseNumberInput } from './cylinder-edit';
 import type { Dive, DivePatch, DiveSummary, NewDiveInput, Trip } from './index';
-import {
-  celsiusToMkelvin,
-  feetToMm,
-  metersToMm,
-  mkelvinToCelsius,
-  mkelvinToFahrenheit,
-  mmToFeet,
-  mmToMeters,
-  type Units,
-} from './units';
+import { parseUnitInput, unitInputText } from './unit-input';
+import { celsiusToMkelvin, unitLabel, type Units } from './units';
 import { t } from '@/i18n';
 
 /** `manual_dc_name` in core/divecomputer.cpp, which is how the core recognizes one. */
@@ -96,58 +87,6 @@ export function formatDurationInput(seconds: number): string {
   return `${hours}:${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-// --- Depth and temperature ---------------------------------------------------
-
-export function depthUnit(units: Units): string {
-  return units.depth === 'ft' ? 'ft' : 'm';
-}
-
-export function temperatureUnit(units: Units): string {
-  return units.temperature === 'F' ? 'F' : 'C';
-}
-
-function trimmed(value: number, digits: number): string {
-  return String(Number(value.toFixed(digits)));
-}
-
-export function formatDepthInput(mm: number, units: Units): string {
-  if (mm <= 0) {
-    return '';
-  }
-  return units.depth === 'ft' ? trimmed(mmToFeet(mm), 0) : trimmed(mmToMeters(mm), 1);
-}
-
-export function parseDepthInput(text: string, units: Units): number | null | undefined {
-  const value = parseNumberInput(text);
-  if (value === null || value === undefined) {
-    return value;
-  }
-  return units.depth === 'ft' ? feetToMm(value) : metersToMm(value);
-}
-
-export function formatTemperatureInput(mkelvin: number, units: Units): string {
-  if (mkelvin <= 0) {
-    return '';
-  }
-  return trimmed(
-    units.temperature === 'F' ? mkelvinToFahrenheit(mkelvin) : mkelvinToCelsius(mkelvin),
-    1,
-  );
-}
-
-/** Unlike the other fields a temperature can be below zero. */
-export function parseTemperatureInput(text: string, units: Units): number | null | undefined {
-  const raw = text.trim().replace(',', '.').replace(/^−/, '-');
-  if (raw === '') {
-    return undefined;
-  }
-  const value = Number(raw);
-  if (!Number.isFinite(value)) {
-    return null;
-  }
-  return celsiusToMkelvin(units.temperature === 'F' ? ((value - 32) * 5) / 9 : value);
-}
-
 // --- The draft ---------------------------------------------------------------
 
 export type DiveBasicsDraft = {
@@ -164,10 +103,10 @@ export function diveBasicsDraftFrom(dive: Dive, units: Units): DiveBasicsDraft {
   return {
     when: dive.when,
     durationText: formatDurationInput(dive.durationSec),
-    maxDepthText: formatDepthInput(dive.maxDepthMm, units),
-    meanDepthText: formatDepthInput(dive.meanDepthMm, units),
-    airTempText: formatTemperatureInput(dive.airTempMkelvin, units),
-    waterTempText: formatTemperatureInput(dive.waterTempMkelvin, units),
+    maxDepthText: unitInputText('depth', dive.maxDepthMm, units),
+    meanDepthText: unitInputText('depth', dive.meanDepthMm, units),
+    airTempText: unitInputText('temperature', dive.airTempMkelvin, units),
+    waterTempText: unitInputText('temperature', dive.waterTempMkelvin, units),
     numberText: dive.number > 0 ? String(dive.number) : '',
   };
 }
@@ -203,7 +142,7 @@ function temperatureError(
   min: number,
   max: number,
 ): string | undefined {
-  const mkelvin = parseTemperatureInput(text, units);
+  const mkelvin = parseUnitInput('temperature', text, units);
   if (mkelvin === undefined) {
     return undefined;
   }
@@ -212,9 +151,9 @@ function temperatureError(
   }
   return mkelvin < min || mkelvin > max
     ? t('diveBasics.temperature.range', {
-        min: formatTemperatureInput(min, units),
-        max: formatTemperatureInput(max, units),
-        unit: temperatureUnit(units),
+        min: unitInputText('temperature', min, units),
+        max: unitInputText('temperature', max, units),
+        unit: unitLabel('temperature', units),
       })
     : undefined;
 }
@@ -250,11 +189,11 @@ export function validateDiveBasics(
       errors.durationText = t('diveBasics.duration.tooLong');
     }
 
-    const depth = parseDepthInput(draft.maxDepthText, units);
+    const depth = parseUnitInput('depth', draft.maxDepthText, units);
     const range = t('diveBasics.depth.range', {
-      min: formatDepthInput(MIN_DEPTH_MM, units),
-      max: formatDepthInput(MAX_DEPTH_MM, units),
-      unit: depthUnit(units),
+      min: unitInputText('depth', MIN_DEPTH_MM, units),
+      max: unitInputText('depth', MAX_DEPTH_MM, units),
+      unit: unitLabel('depth', units),
     });
     if (depth === undefined) {
       errors.maxDepthText = t('diveBasics.depth.missing');
@@ -264,7 +203,7 @@ export function validateDiveBasics(
       errors.maxDepthText = range;
     }
 
-    const mean = parseDepthInput(draft.meanDepthText, units);
+    const mean = parseUnitInput('depth', draft.meanDepthText, units);
     if (mean === null) {
       errors.meanDepthText = t('diveBasics.meanDepth.invalid');
     } else if (
@@ -330,10 +269,10 @@ export function buildDiveBasicsPatch(
     patch.when = draft.when;
   }
   if (draft.airTempText.trim() !== seed.airTempText) {
-    patch.airTempMkelvin = parseTemperatureInput(draft.airTempText, units) ?? 0;
+    patch.airTempMkelvin = parseUnitInput('temperature', draft.airTempText, units) ?? 0;
   }
   if (draft.waterTempText.trim() !== seed.waterTempText) {
-    patch.waterTempMkelvin = parseTemperatureInput(draft.waterTempText, units) ?? 0;
+    patch.waterTempMkelvin = parseUnitInput('temperature', draft.waterTempText, units) ?? 0;
   }
   if (draft.numberText.trim() !== seed.numberText) {
     patch.number = Number(draft.numberText.trim() || 0);
@@ -343,10 +282,10 @@ export function buildDiveBasicsPatch(
       patch.durationSec = parseDurationInput(draft.durationText) ?? 0;
     }
     if (draft.maxDepthText.trim() !== seed.maxDepthText) {
-      patch.maxDepthMm = parseDepthInput(draft.maxDepthText, units) ?? 0;
+      patch.maxDepthMm = parseUnitInput('depth', draft.maxDepthText, units) ?? 0;
     }
     if (draft.meanDepthText.trim() !== seed.meanDepthText) {
-      patch.meanDepthMm = parseDepthInput(draft.meanDepthText, units) ?? 0;
+      patch.meanDepthMm = parseUnitInput('depth', draft.meanDepthText, units) ?? 0;
     }
   }
   return patch;
@@ -357,17 +296,17 @@ export function buildNewDiveBasics(draft: DiveBasicsDraft, units: Units): NewDiv
   const input: NewDiveInput = {
     when: draft.when,
     durationSec: parseDurationInput(draft.durationText) ?? 0,
-    maxDepthMm: parseDepthInput(draft.maxDepthText, units) ?? 0,
+    maxDepthMm: parseUnitInput('depth', draft.maxDepthText, units) ?? 0,
   };
-  const mean = parseDepthInput(draft.meanDepthText, units);
+  const mean = parseUnitInput('depth', draft.meanDepthText, units);
   if (typeof mean === 'number' && mean > 0) {
     input.meanDepthMm = mean;
   }
-  const air = parseTemperatureInput(draft.airTempText, units);
+  const air = parseUnitInput('temperature', draft.airTempText, units);
   if (typeof air === 'number') {
     input.airTempMkelvin = air;
   }
-  const water = parseTemperatureInput(draft.waterTempText, units);
+  const water = parseUnitInput('temperature', draft.waterTempText, units);
   if (typeof water === 'number') {
     input.waterTempMkelvin = water;
   }

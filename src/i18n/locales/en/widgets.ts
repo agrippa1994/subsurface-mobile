@@ -3,6 +3,7 @@ export default {
   diveNumber: 'Dive {{number}}',
   noDives: 'No dives yet',
   noDivesDetail: 'Import or download a dive to see it here.',
+  lastDive: 'LAST DIVE',
   allDives: 'All dives',
   last12Months: 'Last 12 months',
   busiest: '{{month}}, {{dives}}',

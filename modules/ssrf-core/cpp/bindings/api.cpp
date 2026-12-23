@@ -2,14 +2,15 @@
 #include "api.h"
 
 #include "args.h"
-#include "bulk-edit.h"
 #include "dive-edit.h"
 #include "download.h"
+#include "edit-notes.h"
 #include "history.h"
 #include "import.h"
 #include "logbook-stats.h"
 #include "marshal.h"
 #include "merge.h"
+#include "methods.h"
 #include "pictures.h"
 #include "planner.h"
 #include "surface-gf.h"
@@ -734,132 +735,142 @@ json configure(const json &args)
 	return json{ { "xsltDir", xslt }, { "dataDir", data } };
 }
 
-json dispatch(const std::string &method, const json &args)
+json clear(const json &)
 {
-	if (method == "loadFromXML")
-		return load_from_xml(args);
-	if (method == "replaceLogbook")
-		return replace_logbook(args);
-	if (method == "saveToXML")
-		return save_to_xml(args);
-	if (method == "localPhotoLinks")
-		return local_photo_links();
-	if (method == "linkDiveMedia")
-		return link_dive_media(args, require_dive);
-	if (method == "promotePhotoLinks")
-		return promote_photo_links(args);
-	if (method == "listDives")
-		return list_dives();
-	if (method == "getDive")
-		return get_dive(args);
-	if (method == "getProfile")
-		return get_profile(args);
-	if (method == "listSampleHashes")
-		return list_sample_hashes();
-	if (method == "getStatistics")
-		return get_statistics(args);
-	if (method == "statsChart")
-		return get_stats_chart(args);
-	if (method == "nitroxPlan")
-		return nitrox_plan(args);
-	if (method == "surfaceGf") {
-		apply_gradient_factors(args);
-		return surface_gf(args);
+	divelog.clear();
+	disable_autogroup();
+	return json::object();
+}
+
+json accept_download(const json &args)
+{
+	return dc_download_accept(args, [](struct divelog &log, int imported) {
+		// What the legacy app passes (DiveImportedModel::recordDives): the dive
+		// computer knows better than the log, and a dive that overlaps an
+		// existing one is the same dive.
+		return merge_import_log(log, imported, 0, import_flags::prefer_imported | import_flags::is_downloaded);
+	});
+}
+
+json live_surface_gf(const json &args)
+{
+	apply_gradient_factors(args);
+	return surface_gf(args);
+}
+
+// A method that takes no arguments, as the table wants them.
+template <json (*run)()> json plain(const json &)
+{
+	return run();
+}
+
+} // namespace
+
+const std::vector<method> &methods()
+{
+	static const std::vector<method> table = {
+		// The log and its file
+		{ "loadFromXML", effect::replaces, load_from_xml },
+		{ "replaceLogbook", effect::exchanges, replace_logbook },
+		{ "saveToXML", effect::reads, [](const json &args) { return save_to_xml(args); } },
+		{ "clear", effect::replaces, clear },
+		{ "exportDiveCSV", effect::reads, export_dive_csv },
+		{ "importSuunto", effect::edits, import_suunto },
+		{ "importFile", effect::edits, import_file },
+		{ "configure", effect::reads, configure },
+		{ "getLastError", effect::reads, [](const json &) { return json(joined_errors()); } },
+
+		// Reads
+		{ "listDives", effect::reads, plain<list_dives> },
+		{ "getDive", effect::reads, get_dive },
+		{ "getProfile", effect::reads, get_profile },
+		{ "listSampleHashes", effect::reads, plain<list_sample_hashes> },
+		{ "localPhotoLinks", effect::reads, plain<local_photo_links> },
+		{ "getStatistics", effect::reads, get_statistics },
+		{ "statsChart", effect::reads, get_stats_chart },
+		{ "listDiveSites", effect::reads, plain<list_dive_sites> },
+		{ "listTrips", effect::reads, plain<list_trips> },
+		{ "listMergePairs", effect::reads, plain<list_merge_pairs> },
+		{ "previewMerge", effect::reads, preview_merge },
+		{ "previewDive", effect::reads, preview_dive },
+		{ "previewNewDive", effect::reads, preview_new_dive },
+
+		// Calculators
+		{ "nitroxPlan", effect::reads, nitrox_plan },
+		{ "surfaceGf", effect::reads, live_surface_gf },
+		{ "planDive", effect::reads, plan_dive },
+		{ "gasInfo", effect::reads, gas_info },
+		{ "plannerOptions", effect::reads, plain<planner_options> },
+		{ "plannerSurface", effect::reads, planner_surface },
+		{ "defaultCylinder", effect::reads, plain<default_cylinder_json> },
+
+		// Dives
+		{ "addDive", effect::edits, add_dive, no_dive },
+		{ "savePlan", effect::edits, save_plan, no_dive },
+		{ "updateDive", effect::edits, update_dive, the_dive, tell_dive },
+		{ "updateDives", effect::edits, update_dives, the_rows, tell_rows },
+		{ "deleteDive", effect::edits, delete_dive, no_dive, tell_dive },
+		{ "makeFirstDiveComputer", effect::edits, make_first_dive_computer, the_dive, tell_first_computer },
+		{ "mergeDives", effect::edits, merge_dives, nullptr, tell_merge },
+		{ "promotePhotoLinks", effect::edits, promote_photo_links },
+
+		// Sites and trips
+		{ "upsertDiveSite", effect::edits, upsert_dive_site, no_dive, tell_site },
+		{ "deleteDiveSite", effect::edits, delete_dive_site, the_dives_of_the_site, tell_deleted_site },
+		{ "createTrip", effect::edits, create_trip, the_listed_dives, tell_new_trip },
+		{ "addDivesToTrip", effect::edits, add_dives_to_trip, the_listed_dives, tell_trip_joined },
+		{ "removeDivesFromTrip", effect::edits, remove_dives_from_trip, the_listed_dives, tell_trip_left },
+		{ "updateTrip", effect::edits, update_trip, no_dive, tell_trip },
+		{ "ungroupDives", effect::edits, plain<ungroup_dives>, no_dive },
+
+		// The undo history
+		{ "historyState", effect::reads, history_state },
+		{ "undo", effect::steps, history_undo },
+		{ "redo", effect::steps, history_redo },
+		{ "clearHistory", effect::steps, history_clear },
+		{ "primeHistory", effect::steps, history_prime },
+
+		// Dive computers. A download goes into a log of its own until it is accepted.
+		{ "dcListComputers", effect::reads, plain<dc_list_computers> },
+		{ "dcDetect", effect::reads, dc_detect },
+		{ "dcDownloadStart", effect::reads, dc_download_start },
+		{ "dcDownloadStatus", effect::reads, plain<dc_download_status> },
+		{ "dcDownloadCancel", effect::reads, plain<dc_download_cancel> },
+		{ "dcDownloadAccept", effect::edits, accept_download },
+		{ "dcDownloadDiscard", effect::reads, plain<dc_download_discard> },
+		{ "bleScanStart", effect::reads, ble_scan_start },
+		{ "bleScanStop", effect::reads, plain<ble_scan_stop> },
+		{ "bleScanStatus", effect::reads, plain<ble_scan_status> },
+	};
+	return table;
+}
+
+const char *effect_name(effect acts)
+{
+	switch (acts) {
+	case effect::reads:
+		return "reads";
+	case effect::edits:
+		return "edits";
+	case effect::replaces:
+		return "replaces";
+	case effect::exchanges:
+		return "exchanges";
+	case effect::steps:
+		return "steps";
 	}
-	if (method == "planDive")
-		return plan_dive(args);
-	if (method == "savePlan")
-		return save_plan(args);
-	if (method == "gasInfo")
-		return gas_info(args);
-	if (method == "plannerOptions")
-		return planner_options();
-	if (method == "plannerSurface")
-		return planner_surface(args);
-	if (method == "exportDiveCSV")
-		return export_dive_csv(args);
-	if (method == "importSuunto")
-		return import_suunto(args);
-	if (method == "importFile")
-		return import_file(args);
-	if (method == "configure")
-		return configure(args);
-	if (method == "defaultCylinder")
-		return default_cylinder_json();
-	if (method == "dcListComputers")
-		return dc_list_computers();
-	if (method == "dcDetect")
-		return dc_detect(args);
-	if (method == "dcDownloadStart")
-		return dc_download_start(args);
-	if (method == "dcDownloadStatus")
-		return dc_download_status();
-	if (method == "dcDownloadCancel")
-		return dc_download_cancel();
-	if (method == "dcDownloadAccept") {
-		return dc_download_accept(args, [](struct divelog &log, int imported) {
-			// What the legacy app passes (DiveImportedModel::recordDives): the dive
-			// computer knows better than the log, and a dive that overlaps an
-			// existing one is the same dive.
-			return merge_import_log(log, imported, 0, import_flags::prefer_imported | import_flags::is_downloaded);
-		});
-	}
-	if (method == "dcDownloadDiscard")
-		return dc_download_discard();
-	if (method == "bleScanStart")
-		return ble_scan_start(args);
-	if (method == "bleScanStop")
-		return ble_scan_stop();
-	if (method == "bleScanStatus")
-		return ble_scan_status();
-	if (method == "listDiveSites")
-		return list_dive_sites();
-	if (method == "upsertDiveSite")
-		return upsert_dive_site(args);
-	if (method == "deleteDiveSite")
-		return delete_dive_site(args);
-	if (method == "bulkEdit")
-		return bulk_edit(args);
-	if (method == "updateDive")
-		return update_dive(args);
-	if (method == "updateDives")
-		return update_dives(args);
-	if (method == "addDive")
-		return add_dive(args);
-	if (method == "previewNewDive")
-		return preview_new_dive(args);
-	if (method == "deleteDive")
-		return delete_dive(args);
-	if (method == "previewDive")
-		return preview_dive(args);
-	if (method == "ungroupDives")
-		return ungroup_dives();
-	if (method == "listTrips")
-		return list_trips();
-	if (method == "createTrip")
-		return create_trip(args);
-	if (method == "addDivesToTrip")
-		return add_dives_to_trip(args);
-	if (method == "removeDivesFromTrip")
-		return remove_dives_from_trip(args);
-	if (method == "updateTrip")
-		return update_trip(args);
-	if (method == "listMergePairs")
-		return list_merge_pairs();
-	if (method == "previewMerge")
-		return preview_merge(args);
-	if (method == "mergeDives")
-		return merge_dives(args);
-	if (method == "makeFirstDiveComputer")
-		return make_first_dive_computer(args);
-	if (method == "getLastError")
-		return joined_errors();
-	if (method == "clear") {
-		divelog.clear();
-		disable_autogroup();
-		return json::object();
-	}
-	fail("unknown method '" + method + "'");
+	return "";
+}
+
+namespace {
+
+const method &find_method(const std::string &name)
+{
+	const auto &table = methods();
+	auto it = std::find_if(table.begin(), table.end(), [&name](const method &m) { return name == m.name; });
+	if (it == table.end())
+		fail("unknown method '" + name + "'");
+	return *it;
 }
 
 } // namespace
@@ -878,7 +889,7 @@ std::string call(const std::string &method, const std::string &args_json)
 		json args = args_json.empty() ? json::object() : json::parse(args_json);
 		if (!args.is_object())
 			fail("arguments must be a JSON object");
-		response = json{ { "ok", true }, { "result", history_run(method, args, dispatch) } };
+		response = json{ { "ok", true }, { "result", history_run(find_method(method), args) } };
 	} catch (const std::exception &e) {
 		response = json{
 			{ "ok", false },

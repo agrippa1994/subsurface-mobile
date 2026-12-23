@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 // Host adapter for GitSyncBridge. Redirect only the private repository location.
 #import "GitSyncBridge.h"
 #import <objc/runtime.h>

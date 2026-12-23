@@ -35,10 +35,6 @@ export function setDeviceClock(next: DeviceClock): void {
   cache.clear();
 }
 
-export function deviceClock(): DeviceClock {
-  return clock;
-}
-
 const cache = new Map<string, Intl.DateTimeFormat>();
 
 /** Building an Intl.DateTimeFormat is the slow part, and a list formats thousands. */

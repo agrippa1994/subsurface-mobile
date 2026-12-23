@@ -116,7 +116,7 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
           ssiBuddyIds: value.buddies.map((buddy) => buddy.id),
         });
         if (!result.saved) {
-          const retry = result.retryLocal;
+          const { retry } = result;
           function localFailure(error: unknown) {
             Alert.alert(t('ssiSync.uploaded'), formatErrorLine(describeError(error)), [
               { text: t('common.cancel'), onPress: () => router.back() },

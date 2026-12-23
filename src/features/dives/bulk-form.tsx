@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { useState, useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import type { EquipmentBook } from '@/lib/logbook-file';

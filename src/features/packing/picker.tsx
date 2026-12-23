@@ -1,10 +1,12 @@
+// AI-generated (Claude)
 import { useState } from 'react';
 import { View, Text, Modal, Platform, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { GearAction } from '@/features/equipment/action';
+import { ActionButton } from '@/components/action-button';
 import type { EquipmentBook } from '@/lib/logbook-file';
 import { compose, propose, type Line } from '@/models/packing';
-import { tr, usePackingUi } from './ui';
+import { useTheme } from '@/hooks/use-theme';
+import { Field, Label, Row, styles, TextLink, tr } from './ui';
 export type Source = 'templates' | 'configs' | 'gear';
 export function SourcePicker({
   picker,
@@ -23,7 +25,7 @@ export function SourcePicker({
   close: () => void;
   apply: (lines: Line[]) => void;
 }) {
-  const { theme, horizontal, textStyle, link, field, small, row } = usePackingUi(true);
+  const theme = useTheme();
   const templates = source.packing.filter((l) => l.template && l.id !== exclude);
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState('');
@@ -49,13 +51,11 @@ export function SourcePicker({
         edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']}
         style={{ backgroundColor: theme.background, flex: 1, padding: 16, gap: 12 }}
       >
-        <View style={{ ...horizontal, justifyContent: 'space-between' }}>
-          <Text style={{ ...textStyle, fontWeight: '700', fontSize: 21, flex: 1 }}>
-            {tr(picker)}
-          </Text>
-          {link(tr('cancel'), () => close())}
+        <View style={[styles.line, styles.spread]}>
+          <Label style={[styles.fill, { fontWeight: '700', fontSize: 21 }]}>{tr(picker)}</Label>
+          <TextLink label={tr('cancel')} onPress={close} />
         </View>
-        {field('search', search, setSearch)}
+        <Field name="search" value={search} onChangeText={setSearch} />
         <FlatList<{
           id: string;
           name: string;
@@ -70,23 +70,24 @@ export function SourcePicker({
           )}
           keyExtractor={(i) => i.id}
           contentContainerStyle={{ gap: 8 }}
-          ListEmptyComponent={<Text style={small}>{tr('noResults')}</Text>}
-          renderItem={({ item: i }) =>
-            row(
-              i.name + (i.serial ? ' · ' + i.serial : ''),
-              () =>
+          ListEmptyComponent={<Label small>{tr('noResults')}</Label>}
+          renderItem={({ item: i }) => (
+            <Row
+              label={i.name + (i.serial ? ' · ' + i.serial : '')}
+              detail={(i.lines ?? i.itemIds)?.length.toString()}
+              checked={selected.includes(i.id)}
+              onPress={() =>
                 setSelected((ids) =>
                   ids.includes(i.id) ? ids.filter((x) => x !== i.id) : [...ids, i.id],
-                ),
-              selected.includes(i.id),
-              i.lines || i.itemIds ? String((i.lines ?? i.itemIds)?.length) : undefined,
-            )
-          }
+                )
+              }
+            />
+          )}
         />
         {!!selected.length && (
-          <Text style={small}>
+          <Label small>
             {tr('preview')} · {lines.length} → {combined.lines.length}
-          </Text>
+          </Label>
         )}
         {combined.conflict ? (
           <Text style={{ color: theme.danger }}>
@@ -94,7 +95,7 @@ export function SourcePicker({
           </Text>
         ) : (
           !!selected.length && (
-            <GearAction primary label={tr('apply')} onPress={() => apply(combined.lines)} />
+            <ActionButton primary label={tr('apply')} onPress={() => apply(combined.lines)} />
           )
         )}
       </SafeAreaView>

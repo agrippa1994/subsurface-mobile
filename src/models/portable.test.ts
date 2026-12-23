@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { applyConfiguration } from '@/models/gear';
 import { expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';

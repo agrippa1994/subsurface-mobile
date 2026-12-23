@@ -7,6 +7,8 @@
 // hands on what its carrier returns, and says what to make of a reply instead of making
 // it: the reply may not be there yet.
 
+import { fromByteArray } from 'base64-js';
+
 import type {
   BleScanStatus,
   CorePreferences,
@@ -16,8 +18,7 @@ import type {
   DeleteDiveResult,
   Dive,
   DivePatch,
-  BulkRow,
-  DivePicture,
+  DiveEdit,
   NewDiveInput,
   DiveSite,
   DiveSiteInput,
@@ -66,27 +67,10 @@ export type Carrier = {
 
 const nothing = () => undefined;
 
-const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-
-// Buffers cross the JSI boundary as base64 inside the JSON argument object.
-// Hand-rolled because React Native has no Buffer and btoa does not take bytes.
-function toBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  let out = '';
-  for (let i = 0; i < bytes.length; i += 3) {
-    const chunk = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
-    out += BASE64_ALPHABET[(chunk >> 18) & 63];
-    out += BASE64_ALPHABET[(chunk >> 12) & 63];
-    out += i + 1 < bytes.length ? BASE64_ALPHABET[(chunk >> 6) & 63] : '=';
-    out += i + 2 < bytes.length ? BASE64_ALPHABET[chunk & 63] : '=';
-  }
-  return out;
-}
-
 function sourceArgs(pathOrBuffer: string | ArrayBuffer): Record<string, unknown> {
   return typeof pathOrBuffer === 'string'
     ? { path: pathOrBuffer }
-    : { base64: toBase64(pathOrBuffer) };
+    : { base64: fromByteArray(new Uint8Array(pathOrBuffer)) };
 }
 
 /**
@@ -201,11 +185,6 @@ export function createCore(call: Carrier, write: Carrier = call) {
 
     listDives(): DiveSummary[] {
       return call('listDives');
-    },
-
-    /** Links photos and videos to several dives, all or none. */
-    linkDiveMedia(groups: { id: number; add: DivePicture[] }[]): number {
-      return write('linkDiveMedia', { groups });
     },
 
     localPhotoLinks(): string[] {
@@ -519,9 +498,16 @@ export function createCore(call: Carrier, write: Carrier = call) {
     /**
      * Patches several dives as `updateDive` does, all or none, as one undo step. Costs what
      * one edit costs, since the log is written out once. Resolves the dives in input order.
+     *
+     * A row with `before`, the dive as it was when the edit was made up, is refused if the
+     * dive has changed since. `exclusive` refuses a batch that would give a dive number or
+     * a photo to a second dive. `historyKind` is as in `updateDive`.
      */
-    updateDives(rows: readonly { id: number; patch: DivePatch }[]): Dive[] {
-      return write('updateDives', { rows });
+    updateDives(
+      rows: readonly DiveEdit[],
+      options: { exclusive?: boolean; historyKind?: string } = {},
+    ): Dive[] {
+      return write('updateDives', { rows, ...options });
     },
 
     /**
@@ -530,10 +516,6 @@ export function createCore(call: Carrier, write: Carrier = call) {
      */
     listSampleHashes(): { id: number; hash: string }[] {
       return call('listSampleHashes');
-    },
-
-    bulkEdit(rows: readonly BulkRow[]): number {
-      return write('bulkEdit', { rows });
     },
   };
 }

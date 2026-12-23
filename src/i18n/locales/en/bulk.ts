@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 export default {
   edited: 'Edited',
   select: 'Select all results ({{count}})',

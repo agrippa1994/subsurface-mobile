@@ -9,6 +9,7 @@
 //
 // Reconciliation lives in health-plan.ts. Only the mapping runs here.
 
+import { fnv1a32, hex32 } from './fnv1a';
 import type { Dive, DiveSite, DiveSummary, PlotEntry } from './index';
 
 /** Bumped whenever the mapping below changes, so every dive is written again. */
@@ -182,14 +183,9 @@ function siteTaxonomy(site: DiveSite | undefined): string {
     .join(', ');
 }
 
-/** 32-bit FNV-1a, as hex. Collisions only cost a skipped rewrite, never data. */
-function fnv1a(text: string): string {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(16).padStart(8, '0');
+/** Collisions only cost a skipped rewrite, never data. */
+function fingerprint(text: string): string {
+  return hex32(fnv1a32(text));
 }
 
 /**
@@ -312,7 +308,7 @@ export function healthDiveInfo(
     metadata,
     quantities,
   };
-  const hash = fnv1a(
+  const hash = fingerprint(
     JSON.stringify({
       version: HEALTH_FORMAT_VERSION,
       when: dive.when,
@@ -396,7 +392,7 @@ export type SeriesFingerprint = {
 /** Hash the actual exported series, including timestamps and corrected readings. */
 export function seriesFingerprint(samples: ReturnType<typeof healthSamples>): SeriesFingerprint {
   return {
-    hash: fnv1a(JSON.stringify(samples)),
+    hash: fingerprint(JSON.stringify(samples)),
     components:
       (samples.depth.length ? 1 : 0) |
       (samples.waterTemperature.length ? 2 : 0) |

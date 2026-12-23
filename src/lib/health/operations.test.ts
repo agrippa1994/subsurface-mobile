@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { expect, it, vi } from 'vitest';
 import { HealthOperations } from './operations';
 

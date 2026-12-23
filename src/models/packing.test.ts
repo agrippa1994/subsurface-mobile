@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { expect, it } from 'vitest';
 import { strToU8 } from 'fflate';
 import { compose, merge, paste } from '@/models/packing';

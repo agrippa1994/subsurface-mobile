@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 import { asObject, flag, list, num, positive, type Json } from './raw-fields';
-import { attr, fixed, minutes } from './ssrf-xml';
+import { amount, fixed, minutes, tag } from './ssrf-xml';
 
 /** Above this a reading is not in bar, and there is no telling what it is in. */
 const MAX_PLAUSIBLE_BAR = 500;
@@ -145,57 +145,39 @@ export function readSamples(raw: Json): Sample[] {
  * Pressure alone is not carried over, so it is always written.
  */
 export function samplesXml(samples: readonly Sample[]): string {
-  let out = '';
   let previous: Sample | null = null;
-
-  for (const sample of samples) {
-    let line = `  <sample${attr('time', minutes(sample.sec))}${attr('depth', `${fixed(sample.depthM, 3)} m`)}`;
-
-    if (sample.tempC !== null && sample.tempC !== previous?.tempC) {
-      line += attr('temp', `${fixed(sample.tempC, 2)} C`);
-    }
-    sample.pressureBar.forEach((bar, index) => {
-      if (bar !== null) {
-        line += attr(`pressure${index}`, `${fixed(bar, 3)} bar`);
-      }
-    });
-    // Unset is zero to the core, so a first sample has no need to say so.
-    const changed = (key: NumericField): boolean => {
-      const value = sample[key];
-      return value !== null && value !== (previous?.[key] ?? 0);
-    };
-    const written = <K extends NumericField>(key: K): number => sample[key] as number;
-
-    if (changed('ndlSec')) {
-      line += attr('ndl', minutes(written('ndlSec')));
-    }
-    if (changed('ttsSec')) {
-      line += attr('tts', minutes(written('ttsSec')));
-    }
-    if (sample.inDeco !== null && sample.inDeco !== (previous?.inDeco ?? false)) {
-      line += attr('in_deco', sample.inDeco ? '1' : '0');
-    }
-    if (changed('stopSec')) {
-      line += attr('stoptime', minutes(written('stopSec')));
-    }
-    if (changed('stopDepthM')) {
-      line += attr('stopdepth', `${fixed(written('stopDepthM'), 3)} m`);
-    }
-    if (changed('cns')) {
-      line += attr('cns', `${Math.round(written('cns'))}%`);
-    }
-    if (changed('setpointBar')) {
-      line += attr('po2', `${fixed(written('setpointBar'), 3)} bar`);
-    }
-    if (changed('heartbeat')) {
-      line += attr('heartbeat', String(Math.round(written('heartbeat'))));
-    }
-    if (changed('bearing')) {
-      line += attr('bearing', String(Math.round(written('bearing'))));
-    }
-
-    out += `${line} />\n`;
-    previous = sample;
-  }
-  return out;
+  return samples
+    .map((sample) => {
+      const before = previous;
+      previous = sample;
+      // Unset is zero to the core, so a first sample has no need to say so.
+      const changed = (key: NumericField, text: (value: number) => string): string | null => {
+        const value = sample[key];
+        return value !== null && value !== (before?.[key] ?? 0) ? text(value) : null;
+      };
+      const whole = (value: number) => String(Math.round(value));
+      return tag('sample', {
+        time: minutes(sample.sec),
+        depth: amount(sample.depthM, 3, ' m'),
+        temp: sample.tempC === before?.tempC ? null : amount(sample.tempC, 2, ' C'),
+        ...Object.fromEntries(
+          sample.pressureBar.map((bar, index) => [`pressure${index}`, amount(bar, 3, ' bar')]),
+        ),
+        ndl: changed('ndlSec', minutes),
+        tts: changed('ttsSec', minutes),
+        in_deco:
+          sample.inDeco === null || sample.inDeco === (before?.inDeco ?? false)
+            ? null
+            : sample.inDeco
+              ? '1'
+              : '0',
+        stoptime: changed('stopSec', minutes),
+        stopdepth: changed('stopDepthM', (m) => `${fixed(m, 3)} m`),
+        cns: changed('cns', (percent) => `${whole(percent)}%`),
+        po2: changed('setpointBar', (bar) => `${fixed(bar, 3)} bar`),
+        heartbeat: changed('heartbeat', whole),
+        bearing: changed('bearing', whole),
+      });
+    })
+    .join('');
 }

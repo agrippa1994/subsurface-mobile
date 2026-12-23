@@ -1,4 +1,5 @@
 // AI-generated (Claude)
+// SSI's JSON as it comes: numbers, numeric strings and 0/1 flags used interchangeably.
 export type Json = Record<string, unknown>;
 
 // --- Tolerant reading ------------------------------------------------------
@@ -52,4 +53,29 @@ export function list(value: unknown): unknown[] {
     }
   }
   return [];
+}
+
+// --- Metric, or imperial converted ------------------------------------------
+
+export function fromImperial(metric: unknown, imperial: unknown, factor: number): number | null {
+  const direct = positive(metric);
+  if (direct !== null) {
+    return direct;
+  }
+  const converted = positive(imperial);
+  return converted === null ? null : converted * factor;
+}
+
+/**
+ * Celsius, where 0 is ambiguous: SSI uses it for "not recorded" too. A Fahrenheit
+ * reading tells them apart - a real 0 C arrives with 32 F beside it, an empty field
+ * with 0 F or nothing.
+ */
+export function celsius(c: unknown, f: unknown): number | null {
+  const metric = num(c);
+  if (metric !== null && metric !== 0) {
+    return metric;
+  }
+  const imperial = positive(f);
+  return imperial === null ? null : ((imperial - 32) * 5) / 9;
 }

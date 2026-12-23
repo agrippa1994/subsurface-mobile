@@ -14,6 +14,7 @@
 
 import { saveToXML } from '../../modules/ssrf-core/src';
 import { t } from '@/i18n';
+import type { LogbookStamp } from '@/models/logbook-stamp';
 
 const SAVE_DEBOUNCE_MS = 400;
 
@@ -36,8 +37,6 @@ type PersistState = {
   /** Bumped by every load or close: which logbook is open. */
   session: number;
   removedIds: Set<number>;
-  saving: boolean;
-  listeners: Set<() => void>;
   sessionListeners: Set<() => void>;
 };
 
@@ -50,23 +49,35 @@ const state: PersistState = (holder.__ssrfPersist ??= {
   revision: 0,
   session: 0,
   removedIds: new Set(),
-  saving: false,
-  listeners: new Set(),
   sessionListeners: new Set(),
 });
 
-/** Process-local ids are valid only until the next load, even at the same path. */
-export function currentRevision() {
-  return state.revision;
+/**
+ * Which logbook this is, and in which state. Taken when something starts that will change
+ * the log later: a review the diver reads, a queued request, an upload. Dive ids are good
+ * only until the next load, even at the same path, so whatever names dives asks one of the
+ * two questions below before it goes on.
+ *
+ * Before the first load, it is the stamp of the logbook that load will open.
+ */
+export function logbookStamp(): LogbookStamp {
+  const unopened = state.target === null ? 1 : 0;
+  return { session: state.session + unopened, revision: state.revision + unopened };
 }
 
-export function logbookRevision() {
-  return { session: state.session, revision: state.revision, removedIds: new Set(state.removedIds) };
+/** True while the logbook of the stamp is the open one, whatever has changed in it. */
+export function sameLogbook(stamp: LogbookStamp): boolean {
+  return state.target !== null && stamp.session === state.session;
 }
 
-/** Which logbook is open; null before the first load. */
-export function currentSession(): number | null {
-  return state.target === null ? null : state.session;
+/** True while nothing in the logbook has changed either. */
+export function unchangedSince(stamp: LogbookStamp): boolean {
+  return sameLogbook(stamp) && stamp.revision === state.revision;
+}
+
+/** The dives taken out of the open logbook since it was loaded. */
+export function removedDives(): ReadonlySet<number> {
+  return new Set(state.removedIds);
 }
 
 /** Told whenever another logbook is opened, or the open one closed. */
@@ -79,16 +90,6 @@ export function subscribeSession(listener: () => void): () => void {
 
 export function recordRemovedDives(ids: readonly number[]) {
   for (const id of ids) state.removedIds.add(id);
-}
-
-function setSaving(next: boolean): void {
-  if (state.saving === next) {
-    return;
-  }
-  state.saving = next;
-  for (const listener of state.listeners) {
-    listener();
-  }
 }
 
 /**
@@ -112,23 +113,10 @@ export function hasPendingChanges(): boolean {
   return state.dirty;
 }
 
-/** True between the first unsaved mutation and the write completing. */
-export function isSaving(): boolean {
-  return state.saving;
-}
-
-export function subscribeSaving(listener: () => void): () => void {
-  state.listeners.add(listener);
-  return () => {
-    state.listeners.delete(listener);
-  };
-}
-
 /** Marks the log dirty and arms the debounce. */
 export function schedulePersist(): void {
   state.revision++;
   state.dirty = true;
-  setSaving(true);
   if (state.saveTimer !== null) {
     clearTimeout(state.saveTimer);
   }
@@ -151,7 +139,6 @@ export function lastPersistError(): unknown {
 }
 
 function persist(): void {
-  setSaving(true);
   try {
     if (state.target === null) throw new Error(t('errors.noLogbook'));
     saveToXML(state.target);
@@ -159,7 +146,5 @@ function persist(): void {
     state.lastSaveError = null;
   } catch (error) {
     state.lastSaveError = error;
-  } finally {
-    setSaving(false);
   }
 }

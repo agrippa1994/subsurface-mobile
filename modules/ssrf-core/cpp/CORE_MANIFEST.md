@@ -45,7 +45,7 @@ overridden header wins by replacing the copy in `cpp/generated/core/`.
 `stats/statsvariables.h`, `stats/statsstate.h` and `stats/statstranslations.h`. Compiled
 byte-identical to upstream, against the `QString` stand-in below; no patch. The rest of
 `stats/` (the series, axes and items, `statsview.cpp`) draws through Qt Quick and is not
-compiled. `bindings/stats-chart.cpp` ports the data half of `StatsView::plot*`, and the
+compiled. `bindings/stats-plot.cpp` ports the data half of `StatsView::plot*`, and the
 slice selection of the `PieSeries` constructor.
 
 All headers in `subsurface/core/*.h` are copied (they include each other by
@@ -237,18 +237,22 @@ The module API, all new code — no upstream file is involved.
 
 | File | Role |
 | --- | --- |
-| pictures.h / pictures.cpp | Picture tables, URI validation, linking and promotion |
-| `api.h` / `api.cpp` | The single JSI entry point `ssrf::call(method, argsJson)`, its dispatch table, and the load/save/import/mutate implementations |
-| `stats-chart.h` / `stats-chart.cpp` | Configurable statistics: rebuilds a `StatsState` from the app's configuration, and the data half of `StatsView::plot*` |
-| `history.h` / `history.cpp` | Undo and redo: wraps the dispatch, keeps states of the log as shared chunks of its XML, and puts dive and trip ids back after a restore |
+| `pictures.h` / `pictures.cpp` | Picture tables, URI validation, linking and promotion |
+| `api.h` / `api.cpp` | The single JSI entry point `ssrf::call(method, argsJson)`, the method table, and the load/save/import/mutate implementations |
+| `methods.h` | What a row of that table says of a method: name, effect on the log, function, and what the undo history needs |
+| `edit-notes.h` / `edit-notes.cpp` | For each edit, the dives it touches and the facts its undo is named by |
+| `stats-chart.h` / `stats-chart.cpp` | Configurable statistics, the method itself |
+| `stats-config.h` / `stats-config.cpp` | Rebuilds a `StatsState` from the app's configuration, and what it allows next |
+| `stats-plot.h` / `stats-plot.cpp` | The data half of `StatsView::plot*` |
+| `history.h` / `history.cpp` | Undo and redo: wraps the methods that change the log, keeps states of the log as shared chunks of its XML, and puts dive and trip ids back after a restore |
 | `marshal.h` / `marshal.cpp` | Core structs → JSON, in raw core units |
 | `base64.h` / `base64.cpp` | Base64 decoding: the JSI boundary passes buffers this way, and so does a Suunto DM4 XML export |
 | `zip-reader.h` / `zip-reader.cpp` | Read-only ZIP decoding (stored + deflate, over zlib) for `.sde`/`.dld`. Upstream uses libzip in `core/file.cpp`, which ships with neither SDK; the container is all that is needed, and the dive data still goes through the core's parser |
 | `download.h`, `ble-stream.h`, `gatt-driver.h`, `dc-detect.h`, and their `.cpp` | See "The download path" above |
 | `suunto-xml.h` / `suunto-xml.cpp` | Decodes the `ProfileBlob` / `TemperatureBlob` / `PressureBlob` of a Suunto DM4 XML export into samples. `xslt/SuuntoDM4.xslt` emits those blobs and no core parser reads them - upstream only unpacks them from the *sqlite* DM4 database |
 
-Documented in `cpp/API.md`. Adding a method touches `api.cpp` and
-`src/index.ts` only; the Objective-C++/Swift glue is method-agnostic. The same goes for
+Documented in `cpp/API.md`. Adding a method takes a row of the table in
+`api.cpp`, and its reply and function in `src/`; the Objective-C++/Swift glue is method-agnostic. The same goes for
 events, through the one `onCoreEvent` channel.
 
 ## Runtime resources

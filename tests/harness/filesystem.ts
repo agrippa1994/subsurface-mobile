@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import {
   openSync,
   closeSync,

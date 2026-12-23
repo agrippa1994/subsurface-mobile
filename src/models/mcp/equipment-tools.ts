@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import forge from 'node-forge';
 import { dateOk, money, statuses, type Equipment } from '@/models/portable';
 import { usage } from '../equipment';

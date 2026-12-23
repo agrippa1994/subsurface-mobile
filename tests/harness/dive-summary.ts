@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { DiveMode, type DiveSummary } from '../../src/models';
 
 export function summary(overrides: Partial<DiveSummary> & { id: number }): DiveSummary {

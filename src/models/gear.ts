@@ -45,11 +45,6 @@ export function gearIds(tags: readonly string[]): string[] {
   return splitTags(tags).gear;
 }
 
-/** Ordinary tags followed by the canonical spelling of each gear id. */
-export function joinTags(ordinary: readonly string[], gear: readonly string[]): string[] {
-  return [...ordinary.filter((tag) => !isGearTag(tag)), ...unique(gear).map(gearTag)];
-}
-
 function unique(ids: readonly string[]): string[] {
   return [...new Set(ids.map((id) => id.toLowerCase()))];
 }

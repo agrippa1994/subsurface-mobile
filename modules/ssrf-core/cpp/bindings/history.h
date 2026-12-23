@@ -1,28 +1,30 @@
 // AI-generated (Claude)
 // Undo and redo for the logbook.
 //
-// Wraps the dispatch in api.cpp rather than each mutation: a method this file does
-// not know is taken to change the log, so a new mutation has undo from its first
+// Wraps the methods of the API rather than each mutation: what a method does to the log
+// is said in the table (methods.h), and one that says "edits" has undo from its first
 // line. See history.cpp for how, and docs/tasks/PROGRESS-archive.md for why.
 #pragma once
 
-#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include "marshal.h"
+#include "methods.h"
 
 namespace ssrf {
 
-using history_dispatch = std::function<json(const std::string &method, const json &args)>;
+// Runs a method and records any change it makes to the log. Rethrows whatever it threw,
+// having recorded what it had changed by then.
+json history_run(const method &m, const json &args);
 
-// Runs `method`, through `dispatch` or as one of the history's own methods
-// (undo, redo, historyState, clearHistory), and records any change it makes to
-// the log. Rethrows whatever `dispatch` threw, having recorded what it had changed
-// by then.
-json history_run(const std::string &method, const json &args, const history_dispatch &dispatch);
+// The history's own methods.
+json history_state(const json &args);
+json history_undo(const json &args);
+json history_redo(const json &args);
+json history_clear(const json &args);
+json history_prime(const json &args);
 
 // The text a save has to write, in parts, when the history holds it; empty when the log
 // has to be serialized. After an undo or redo that is the exact text of the restored

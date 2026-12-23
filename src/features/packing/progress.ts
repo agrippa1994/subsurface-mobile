@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { applyPacking, type Packing } from '@/models/packing';
 type Book = { packing: Packing[]; revision: string };
 type Progress = { kind: 'toggle'; id: string; index: number } | { kind: 'reset'; id: string };
@@ -5,7 +6,6 @@ type Progress = { kind: 'toggle'; id: string; index: number } | { kind: 'reset';
 /** Keep taps ordered while collapsing intermediate snapshots into the next write. */
 export function progressQueue<B extends Book>(
   save: (base: B, lists: Packing[]) => Promise<B>,
-  publish: (book: B) => void,
   display: (lists: Packing[] | undefined) => void,
   failed: (error: unknown, retry: () => void, discard: () => void) => void,
 ) {
@@ -19,7 +19,6 @@ export function progressQueue<B extends Book>(
       while (pending) {
         const writing: Packing[] = pending;
         base = await save(base, writing);
-        publish(base);
         if (pending === writing) pending = undefined;
       }
       display(undefined);

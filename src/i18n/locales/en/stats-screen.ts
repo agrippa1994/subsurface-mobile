@@ -5,6 +5,7 @@ export default {
   countedNow: 'Counted now, as desktop Subsurface does.',
   clearFilter: 'Clear filter',
   values: 'Values',
+  inChart: '{{dives}} in this chart',
   tapChart: 'Tap the chart for its values.',
   openDive: 'Open this dive',
   showDives: 'Show {{dives}}',

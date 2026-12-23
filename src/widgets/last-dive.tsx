@@ -50,9 +50,7 @@ const LastDiveWidget = (props: LastDiveWidgetProps, environment: WidgetEnvironme
   if (family === 'accessoryInline') {
     return (
       <Text modifiers={[link]}>
-        {props.hasDive
-          ? props.text.inline
-          : props.text.inline}
+        {props.text.inline}
       </Text>
     );
   }
@@ -114,7 +112,7 @@ const LastDiveWidget = (props: LastDiveWidgetProps, environment: WidgetEnvironme
           lineLimit(1),
         ]}
       >
-        {props.numberText !== '' ? props.numberText.toUpperCase() : 'LAST DIVE'}
+        {props.numberText !== '' ? props.numberText.toUpperCase() : props.text.caption}
       </Text>
     </HStack>
   );

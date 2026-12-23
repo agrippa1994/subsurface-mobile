@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useMemo, useState } from 'react';
 import {
@@ -11,11 +12,11 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActionButton } from '@/components/action-button';
 import { FormSection as Section } from '@/components/form';
 import { Row, fieldLabels } from './bulk-controls';
 import { BulkForm } from './bulk-form';
-import { GearAction as Action } from '@/features/equipment/action';
-import { useGear } from '@/features/equipment/data';
+import { useGear } from '@/queries/equipment';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { LogbookLockedError } from '../../../modules/ssrf-core/src';
@@ -24,15 +25,16 @@ import { BulkError, filteredIds, type Draft } from '@/models/bulk-edit';
 import {
   distinctLabels,
   reviewBulk,
-  type BulkSession,
   type BulkReview,
 } from '@/models/bulk-review';
 import { formatDiveDateTime } from '@/models/date-format';
+import type { LogbookStamp } from '@/models/logbook-stamp';
 import { useSites } from '@/queries/logbook';
 import { useBulkEdit } from '@/queries/logbook-mutations';
 
 type EditorProps = {
-  session: BulkSession;
+  /** The logbook the selection was made in. */
+  stamp: LogbookStamp;
   close: () => void;
   done: () => void;
   all: DiveSummary[];
@@ -114,7 +116,7 @@ function ReviewList({ review }: { review: BulkReview }) {
     />
   );
 }
-export function BulkEditor({ all, selected, session, close, done }: EditorProps) {
+export function BulkEditor({ all, selected, stamp, close, done }: EditorProps) {
   const theme = useTheme();
   const [draft, set] = useState<Draft>({});
   const [review, show] = useState<BulkReview>();
@@ -147,7 +149,7 @@ export function BulkEditor({ all, selected, session, close, done }: EditorProps)
         all,
         selected,
         draft,
-        session,
+        stamp,
         siteLabels,
         gearLabels,
         formatDiveDateTime,
@@ -228,7 +230,7 @@ export function BulkEditor({ all, selected, session, close, done }: EditorProps)
         {mutation.isPending ? (
           <ActivityIndicator accessibilityLabel={t('bulk.saving')} />
         ) : review ? (
-          <Action
+          <ActionButton
             primary
             label={t('bulk.apply')}
             onPress={() =>

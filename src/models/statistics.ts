@@ -15,10 +15,9 @@ import {
   formatDuration,
   formatSac,
   formatTemperature,
-  mlToCuft,
-  mlToLiters,
-  mmToFeet,
-  mmToMeters,
+  inUnit,
+  metersToMm,
+  unitLabel,
   type Units,
 } from './units';
 import { t } from '@/i18n';
@@ -268,13 +267,13 @@ function sacBar(
   return {
     key: `sac-${key}`,
     label,
-    value: units.volume === 'cuft' ? mlToCuft(mlPerMin) : mlToLiters(mlPerMin),
+    value: inUnit('volume', mlPerMin, units),
     caption: `${period}: ${formatSac(mlPerMin, units)} average`,
   };
 }
 
 export function sacAxisUnit(units: Units): string {
-  return units.volume === 'cuft' ? 'cuft/min' : 'l/min';
+  return `${unitLabel('volume', units)}/min`;
 }
 
 // --- Distributions ---------------------------------------------------------
@@ -304,13 +303,7 @@ export function depthHistogram(summary: StatsSummary, units: Units): StatBar[] {
 }
 
 function depthBoundLabel(meters: number, units: Units): string {
-  const mm = meters * 1000;
-  return units.depth === 'ft' ? `${Math.round(mmToFeet(mm))}` : `${Math.round(mmToMeters(mm))}`;
-}
-
-/** Unit shown once on the depth axis, since the bounds themselves are bare. */
-export function depthAxisUnit(units: Units): string {
-  return units.depth === 'ft' ? 'ft' : 'm';
+  return String(Math.round(inUnit('depth', metersToMm(meters), units)));
 }
 
 /**

@@ -26,25 +26,34 @@
 // configured GF and the end-of-dive GF are kept as extra data, under the "GF Low"
 // and "GF High" keys the core's own importers use.
 
-import { asObject, flag, list, num, positive, str, type Json } from './raw-fields';
-import { attr, element, escapeXml, fixed, minutes } from './ssrf-xml';
-import { sampleSummary, readSamples, samplesXml, type Sample } from './ssrf-samples';
+import {
+  asObject,
+  celsius,
+  flag,
+  fromImperial,
+  list,
+  num,
+  positive,
+  str,
+  type Json,
+} from './raw-fields';
+import { fnv1a32, hex32 } from '../fnv1a';
+import { MANUAL_DC_MODEL } from '../dive-basics';
+import { amount, element, fixed, minutes, tag, wrap } from './ssrf-xml';
+import { eventsXml, readEvents } from './ssrf-events';
+import { sampleSummary, readSamples, samplesXml } from './ssrf-samples';
+import {
+  resolveSite,
+  siteXml,
+  type CatalogueSite,
+  type ExistingSite,
+  type SiteDraft,
+} from './ssrf-sites';
+import { readTanks, tankOfReadings, tanksXml } from './ssrf-tanks';
+import { SSI_TAG } from './tag';
 import { DiveIndex } from './dive-index';
-import { distanceMeters } from '../site-edit';
 import { t } from '@/i18n';
 export { isSameDive } from './dive-index';
-
-/** The app's tag for a dive that exists in SSI. See src/queries/ssi.ts. */
-const SSI_TAG = 'ssi';
-
-/** A dive computer's `model` when SSI names none, as desktop Subsurface spells it. */
-const MANUAL_MODEL = 'manually added dive';
-
-/** libdivecomputer's event numbers, which is what SSRF stores. */
-const EVENT = { decoStop: 1, ascent: 3, violation: 7, gasChange: 25 } as const;
-
-const NEARBY_SITE_METERS = 100;
-const SAME_NAME_SITE_METERS = 5000;
 
 /** Labels for SSI's numeric codes, by `logbook_vars` table name. All optional. */
 export type SsiLogbookLabels = {
@@ -66,20 +75,6 @@ export type ExistingDive = {
   maxDepthMm: number;
   meanDepthMm: number;
 };
-
-/** The part of an existing site needed to reuse it instead of adding a copy. */
-export type ExistingSite = {
-  uuid: number;
-  name: string;
-  latUdeg: number;
-  lonUdeg: number;
-  hasGps: boolean;
-  description: string;
-  notes: string;
-};
-
-/** A catalogue entry, for a dive whose site `logbook_sites` does not include. */
-export type CatalogueSite = { id: number; name: string; lat: number; lon: number; country: string };
 
 export type SsiToSsrfInput = {
   /** The raw `get_divelog` body. */
@@ -116,44 +111,6 @@ export type SsiToSsrfResult = {
   sites: number;
 };
 
-function fromImperial(metric: unknown, imperial: unknown, factor: number): number | null {
-  const direct = positive(metric);
-  if (direct !== null) {
-    return direct;
-  }
-  const converted = positive(imperial);
-  return converted === null ? null : converted * factor;
-}
-
-/**
- * Celsius, where 0 is ambiguous: SSI uses it for "not recorded" too. A Fahrenheit
- * reading tells them apart - a real 0 C arrives with 32 F beside it, an empty field
- * with 0 F or nothing.
- */
-function celsius(c: unknown, f: unknown): number | null {
-  const metric = num(c);
-  if (metric !== null && metric !== 0) {
-    return metric;
-  }
-  const imperial = positive(f);
-  return imperial === null ? null : ((imperial - 32) * 5) / 9;
-}
-
-/** FNV-1a. Stable ids for the core's 32-bit device and dive identifiers. */
-function hash32(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  // Zero means "unset" to the core.
-  return hash >>> 0 || 1;
-}
-
-function hex32(value: number): string {
-  return value.toString(16).padStart(8, '0');
-}
-
 // --- Dive time -------------------------------------------------------------
 
 /**
@@ -176,358 +133,6 @@ function readWhen(raw: Json): { date: string; time: string; when: number } | nul
     return null;
   }
   return { date, time, when: when / 1000 };
-}
-
-// --- Events ----------------------------------------------------------------
-
-type DiveEvent = { sec: number; type: number; name: string; cylinder?: number };
-
-const ALARM_EVENTS: Record<string, { type: number; name: string }> = {
-  deco: { type: EVENT.decoStop, name: 'deco stop' },
-  violation: { type: EVENT.violation, name: 'violation' },
-  // Only for a record with no `fast_ascent`: see readEvents.
-  speed: { type: EVENT.ascent, name: 'ascent' },
-  fast_ascent: { type: EVENT.ascent, name: 'ascent' },
-  UNCONTROLLED_ASCENT: { type: EVENT.ascent, name: 'ascent' },
-};
-
-/** Every other alarm key becomes an event under its own name. */
-function alarmEvent(key: string): { type: number; name: string } {
-  return ALARM_EVENTS[key] ?? { type: 0, name: key.replace(/_/g, ' ').toLowerCase() };
-}
-
-/**
- * SSI repeats an alarm on every sample it lasts for. An event is the moment it
- * began, so only the first sample of each unbroken run counts.
- */
-function readEvents(raw: Json, samples: readonly Sample[], cylinders: number): DiveEvent[] {
-  const events: DiveEvent[] = [];
-  const lastSeen = new Map<string, number>();
-
-  const records = list(raw.odin_user_log_alarmDataset)
-    .map(asObject)
-    .sort((a, b) => (num(a.position) ?? 0) - (num(b.position) ?? 0));
-
-  for (const record of records) {
-    const position = num(record.position);
-    if (position === null || samples[position] === undefined) {
-      continue;
-    }
-    const startedHere = new Set<string>();
-    for (const [key, value] of Object.entries(record)) {
-      if (key === 'position' || !flag(value)) {
-        continue;
-      }
-      // `speed` also fires on ascents the computer did not warn about. Compared with
-      // the same dive downloaded from a Puck 4, `fast_ascent` starts at the moments
-      // the desktop shows an ascent event and `speed` adds others from 9:35 on.
-      if (key === 'speed' && 'fast_ascent' in record) {
-        continue;
-      }
-      const { name } = alarmEvent(key);
-      const seen = lastSeen.get(name);
-      if (seen === undefined || position - seen > 1) {
-        startedHere.add(key);
-      }
-      lastSeen.set(name, position);
-    }
-    const named = new Set<string>();
-    for (const key of startedHere) {
-      const event = alarmEvent(key);
-      if (!named.has(event.name)) {
-        named.add(event.name);
-        events.push({ sec: samples[position].sec, ...event });
-      }
-    }
-  }
-
-  let gas: number | null = null;
-  for (const sample of samples) {
-    const index = sample.gasIndex;
-    if (index === null || index === gas) {
-      continue;
-    }
-    if (index >= 0 && index < cylinders) {
-      events.push({ sec: sample.sec, type: EVENT.gasChange, name: 'gaschange', cylinder: index });
-    }
-    gas = index;
-  }
-
-  return events.sort((a, b) => a.sec - b.sec);
-}
-
-function eventsXml(events: readonly DiveEvent[]): string {
-  return events
-    .map((event) => {
-      const type = event.type > 0 ? attr('type', String(event.type)) : '';
-      const cylinder = event.cylinder === undefined ? '' : attr('cylinder', String(event.cylinder));
-      return `  <event${attr('time', minutes(event.sec))}${type}${attr('name', event.name)}${cylinder} />\n`;
-    })
-    .join('');
-}
-
-// --- Cylinders -------------------------------------------------------------
-
-type Tank = {
-  sizeL: number | null;
-  startBar: number | null;
-  endBar: number | null;
-  o2: number | null;
-  he: number | null;
-  description: string;
-  use?: 'diluent' | 'oxygen';
-};
-
-const PSI_TO_BAR = 0.0689476;
-
-function readTank(
-  raw: Json,
-  names: { vol?: string; start: string; end: string; o2?: string; he?: string },
-  description: string,
-  use?: Tank['use'],
-): Tank | null {
-  const sizeL = names.vol ? positive(raw[`${names.vol}_l`]) : null;
-  const startBar = fromImperial(raw[`${names.start}_bar`], raw[`${names.start}_psi`], PSI_TO_BAR);
-  const endBar = fromImperial(raw[`${names.end}_bar`], raw[`${names.end}_psi`], PSI_TO_BAR);
-  const o2 = names.o2 ? positive(raw[names.o2]) : null;
-  const he = names.he ? positive(raw[names.he]) : null;
-
-  if (sizeL === null && startBar === null && endBar === null && o2 === null && he === null) {
-    return null;
-  }
-  return { sizeL, startBar, endBar, o2, he, description, use };
-}
-
-function readTanks(raw: Json, labels: SsiLogbookLabels): Tank[] {
-  const material = labelOf(labels, 'tanktype', raw.odin_user_log_var_tanktype_id);
-  const main = readTank(
-    raw,
-    {
-      vol: 'odin_user_log_tank_vol',
-      start: 'odin_user_log_pressure_start',
-      end: 'odin_user_log_pressure_end',
-    },
-    material,
-  );
-  const tanks: Tank[] = [];
-  if (main !== null) {
-    // A flag and a percentage, and an old record can carry either without the other.
-    const percent = positive(raw.odin_user_log_ean_percent);
-    main.o2 = percent !== null && (flag(raw.odin_user_log_ean) || percent !== 21) ? percent : null;
-    tanks.push(main);
-  }
-
-  const families = [
-    ['odin_user_log_xr_back', 'Back gas'],
-    ['odin_user_log_xr_deco1', 'Deco 1'],
-    ['odin_user_log_xr_deco2', 'Deco 2'],
-    ['odin_user_log_xr_deco3', 'Deco 3'],
-  ] as const;
-  for (const [prefix, description] of families) {
-    const tank = readTank(
-      raw,
-      {
-        vol: `${prefix}_vol`,
-        start: `${prefix}_start`,
-        end: `${prefix}_end`,
-        o2: `${prefix}_o2`,
-        he: `${prefix}_he`,
-      },
-      description,
-    );
-    if (tank !== null) {
-      tanks.push(tank);
-    }
-  }
-
-  const other: (readonly [string, string, Tank['use']?])[] = [
-    ['odin_user_log_deco_gas', 'Deco gas'],
-    ['odin_user_log_scr_bottom', 'SCR bottom'],
-    ['odin_user_log_scr_deco', 'SCR deco'],
-    ['odin_user_log_ccr_diluent', 'Diluent', 'diluent'],
-    ['odin_user_log_ccr_o2', 'Oxygen', 'oxygen'],
-    ['odin_user_log_ccr_bailout01', 'Bailout 1'],
-    ['odin_user_log_ccr_bailout02', 'Bailout 2'],
-    ['odin_user_log_ccr_bailout03', 'Bailout 3'],
-  ];
-  for (const [prefix, description, use] of other) {
-    const tank = readTank(
-      raw,
-      {
-        vol: `${prefix}_tank_vol`,
-        start: `${prefix}_start`,
-        end: `${prefix}_end`,
-        o2: use === 'oxygen' ? undefined : `${prefix}_o2`,
-        he: use === 'oxygen' ? undefined : `${prefix}_he`,
-      },
-      description,
-      use,
-    );
-    if (tank !== null) {
-      if (use === 'oxygen') {
-        tank.o2 = 100;
-      }
-      tanks.push(tank);
-    }
-  }
-
-  return tanks;
-}
-
-function tanksXml(tanks: readonly Tank[]): string {
-  return tanks
-    .map((tank) => {
-      let line = '  <cylinder';
-      if (tank.sizeL !== null) {
-        line += attr('size', `${fixed(tank.sizeL, 3)} l`);
-      }
-      if (tank.description !== '') {
-        line += attr('description', tank.description);
-      }
-      if (tank.o2 !== null) {
-        line += attr('o2', `${fixed(tank.o2, 1)}%`);
-      }
-      if (tank.he !== null) {
-        line += attr('he', `${fixed(tank.he, 1)}%`);
-      }
-      if (tank.startBar !== null) {
-        line += attr('start', `${fixed(tank.startBar, 3)} bar`);
-      }
-      if (tank.endBar !== null) {
-        line += attr('end', `${fixed(tank.endBar, 3)} bar`);
-      }
-      if (tank.use !== undefined) {
-        line += attr('use', tank.use);
-      }
-      return `${line} />\n`;
-    })
-    .join('');
-}
-
-// --- Sites -----------------------------------------------------------------
-
-type SiteDraft = {
-  uuid: number;
-  name: string;
-  lat: number | null;
-  lon: number | null;
-  description: string;
-  notes: string;
-  country: string;
-  region: string;
-};
-
-function validPosition(lat: number | null, lon: number | null): boolean {
-  return (
-    lat !== null &&
-    lon !== null &&
-    (lat !== 0 || lon !== 0) &&
-    Math.abs(lat) <= 90 &&
-    Math.abs(lon) <= 180
-  );
-}
-
-/** The site already in the log that this one is, by position or by name and place. */
-function matchExistingSite(
-  name: string,
-  lat: number | null,
-  lon: number | null,
-  existing: readonly ExistingSite[],
-): ExistingSite | undefined {
-  const wanted = name.toLocaleLowerCase();
-  const located = validPosition(lat, lon);
-
-  return existing.find((site) => {
-    const sameName = site.name.trim().toLocaleLowerCase() === wanted && wanted !== '';
-    if (!site.hasGps || !located) {
-      return sameName;
-    }
-    const distance = distanceMeters(
-      lat as number,
-      lon as number,
-      site.latUdeg / 1e6,
-      site.lonUdeg / 1e6,
-    );
-    return distance <= NEARBY_SITE_METERS || (sameName && distance <= SAME_NAME_SITE_METERS);
-  });
-}
-
-/**
- * The site for one SSI id. An existing site is written with its exact fields, which
- * is what the core's `get_same` compares on import: the dive then lands on that site
- * and no copy is added.
- */
-function resolveSite(
-  raw: Json,
-  ssiSites: ReadonlyMap<number, Json>,
-  catalogue: ReadonlyMap<number, CatalogueSite>,
-  existing: readonly ExistingSite[],
-): SiteDraft | null {
-  const id = positive(raw.odin_user_log_dive_sites_id);
-  const site = id === null ? undefined : ssiSites.get(id);
-  const entry = id === null ? undefined : catalogue.get(id);
-
-  let lat = num(site?.odin_dive_sites_lat) ?? entry?.lat ?? null;
-  let lon = num(site?.odin_dive_sites_lon) ?? entry?.lon ?? null;
-  if (!validPosition(lat, lon)) {
-    lat = num(raw.odin_user_log_pos_start_latitude);
-    lon = num(raw.odin_user_log_pos_start_longitude);
-  }
-  const located = validPosition(lat, lon);
-
-  const named = str(site?.odin_dive_sites_name) || (entry?.name ?? '');
-  if (named === '' && id === null && !located) {
-    return null;
-  }
-  const name =
-    named !== '' ? named : id !== null ? `SSI site ${id}` : `SSI position ${lat}, ${lon}`;
-
-  const match = matchExistingSite(name, lat, lon, existing);
-  if (match) {
-    return {
-      uuid: match.uuid,
-      name: match.name,
-      lat: match.hasGps ? match.latUdeg / 1e6 : null,
-      lon: match.hasGps ? match.lonUdeg / 1e6 : null,
-      description: match.description,
-      notes: match.notes,
-      country: '',
-      region: '',
-    };
-  }
-
-  return {
-    uuid: hash32(id !== null ? `ssi-site-${id}` : `ssi-position-${lat},${lon}`),
-    name,
-    lat: located ? lat : null,
-    lon: located ? lon : null,
-    description: '',
-    notes: '',
-    country: str(site?.odin_dive_sites_meta_country) || (entry?.country ?? ''),
-    region: str(site?.odin_dive_sites_regions_name) || str(site?.odin_dive_sites_meta_region),
-  };
-}
-
-function siteXml(site: SiteDraft): string {
-  let line = `<site uuid='${hex32(site.uuid)}'${attr('name', site.name)}`;
-  if (site.lat !== null && site.lon !== null) {
-    line += ` gps='${site.lat.toFixed(6)} ${site.lon.toFixed(6)}'`;
-  }
-  if (site.description !== '') {
-    line += attr('description', site.description);
-  }
-  line += '>\n';
-  if (site.notes !== '') {
-    line += `  <notes>${escapeXml(site.notes)}</notes>\n`;
-  }
-  // TC_COUNTRY and TC_ADMIN_L1 in core/taxonomy.h; origin 0 is "entered by hand".
-  if (site.country !== '') {
-    line += `  <geo cat='2' origin='0'${attr('value', site.country)} />\n`;
-  }
-  if (site.region !== '') {
-    line += `  <geo cat='3' origin='0'${attr('value', site.region)} />\n`;
-  }
-  return `${line}</site>\n`;
 }
 
 // --- People and labels -----------------------------------------------------
@@ -684,6 +289,102 @@ type Converted = {
   hasSamples: boolean;
 };
 
+type Start = { date: string; time: string; duration: string };
+
+/** A whole number, or nothing. */
+function rounded(value: number | null, unit = ''): string | null {
+  return value === null ? null : `${Math.round(value)}${unit}`;
+}
+
+function diveXml(
+  raw: Json,
+  dive: {
+    number: number | null;
+    site: SiteDraft | null;
+    buddy: string;
+    labels: SsiLogbookLabels;
+    start: Start;
+    hasSamples: boolean;
+    /** The cylinders, and the dive computer. */
+    content: string;
+    computer: string;
+  },
+): string {
+  const { labels } = dive;
+  const rating = positive(raw.odin_user_log_rating);
+  const sac = positive(raw.odin_user_log_amv_l);
+  const weight = fromImperial(raw.odin_user_log_weight_kg, raw.odin_user_log_weight_lb, 0.453592);
+  return wrap(
+    'dive',
+    {
+      number: rounded(dive.number),
+      rating: rating !== null && rating <= 5 ? rounded(rating) : null,
+      sac: sac === null ? null : `${sac.toFixed(3)} l/min`,
+      otu: rounded(positive(raw.odin_user_log_otu_end)),
+      cns: rounded(positive(raw.odin_user_log_cns_end), '%'),
+      divesiteid: dive.site && hex32(dive.site.uuid),
+      tags: readTags(raw, labels).join(', '),
+      ...dive.start,
+    },
+    element('divemaster', withoutLeaderNumber(str(raw.odin_user_log_leader_confirmed_name))) +
+      element('buddy', dive.buddy) +
+      element('notes', readNotes(raw, labels, dive.hasSamples)) +
+      element('suit', labelOf(labels, 'suit', raw.odin_user_log_frd_suit)) +
+      dive.content +
+      (weight === null ? '' : tag('weightsystem', { weight: amount(weight, 3, ' kg') })) +
+      dive.computer,
+  );
+}
+
+function computerXml(
+  raw: Json,
+  dive: {
+    identity: string;
+    start: Start;
+    maxDepth: number;
+    meanDepth: number | null;
+    /** The events and samples. */
+    profile: string;
+  },
+): string {
+  const name = str(raw.odin_user_log_divecomputer_name) || str(raw.odin_user_log_diveComputer);
+  const manufacturer = str(raw.odin_user_log_divecomputer_manufacturer);
+  const model = [manufacturer, name].filter((part) => part !== '').join(' ');
+  const serial = str(raw.odin_user_log_divecomputer_serial_nr);
+  // Stable ids for the core's 32-bit identifiers, where zero means "unset".
+  const id = (text: string) => (model === '' ? null : hex32(fnv1a32(text) || 1));
+
+  const max = amount(dive.maxDepth > 0 ? dive.maxDepth : null, 3, ' m');
+  const mean = amount(dive.meanDepth, 3, ' m');
+  const air = celsius(raw.odin_user_log_airtemp_c, raw.odin_user_log_airtemp_f);
+  const water = celsius(raw.odin_user_log_watertemp_c, raw.odin_user_log_watertemp_f);
+  const surfaceInterval = positive(raw.odin_user_log_si_before);
+  // Fresh and salt are the only two water types SSI has, and the only ones it needs.
+  const salinity = { 4: '1000 g/l', 5: '1030 g/l' }[
+    positive(raw.odin_user_log_var_watertype_id) ?? 0
+  ];
+  return wrap(
+    'divecomputer',
+    {
+      model: model || MANUAL_DC_MODEL,
+      deviceid: id(`ssi-${model}-${serial}`),
+      diveid: id(`ssi-dive-${dive.identity}`),
+      dctype: readDiveMode(raw),
+      ...dive.start,
+    },
+    (max || mean ? tag('depth', { max, mean }) : '') +
+      (air !== null || water !== null
+        ? tag('temperature', { air: amount(air, 2, ' C'), water: amount(water, 2, ' C') })
+        : '') +
+      (surfaceInterval === null ? '' : element('surfacetime', minutes(surfaceInterval))) +
+      (salinity ? tag('water', { salinity }) : '') +
+      readExtraData(raw)
+        .map(([key, value]) => tag('extradata', { key, value }))
+        .join('') +
+      dive.profile,
+  );
+}
+
 function convertDive(
   raw: Json,
   context: {
@@ -717,113 +418,31 @@ function convertDive(
   const buddy = readBuddies(raw, context.buddies);
   const serialize = () => {
     const samples = readSamples(raw);
-    const tanks = readTanks(raw, labels);
+    const tanks = readTanks(raw, labelOf(labels, 'tanktype', raw.odin_user_log_var_tanktype_id));
     // The core has nowhere to keep a pressure reading without a cylinder to put it on,
     // and SSI logs them independently. The readings themselves describe this one.
     const readings = samples.flatMap((sample) => sample.pressureBar[0] ?? []);
     if (tanks.length === 0 && readings.length > 0) {
-      tanks.push({
-        sizeL: null,
-        startBar: readings[0],
-        endBar: readings[readings.length - 1],
-        o2: null,
-        he: null,
-        description: '',
-      });
+      tanks.push(tankOfReadings(readings));
     }
-    const events = readEvents(raw, samples, tanks.length);
-    // Attributes of <dive>
-    let dive = '<dive';
-    if (number !== null) {
-      dive += ` number='${Math.round(number)}'`;
-    }
-    const rating = positive(raw.odin_user_log_rating);
-    if (rating !== null && rating <= 5) {
-      dive += ` rating='${Math.round(rating)}'`;
-    }
-    const sac = positive(raw.odin_user_log_amv_l);
-    if (sac !== null) {
-      dive += ` sac='${sac.toFixed(3)} l/min'`;
-    }
-    const otu = positive(raw.odin_user_log_otu_end);
-    if (otu !== null) {
-      dive += ` otu='${Math.round(otu)}'`;
-    }
-    const cns = positive(raw.odin_user_log_cns_end);
-    if (cns !== null) {
-      dive += ` cns='${Math.round(cns)}%'`;
-    }
-    if (site !== null) {
-      dive += ` divesiteid='${hex32(site.uuid)}'`;
-    }
-    const tags = readTags(raw, labels);
-    dive += attr('tags', tags.join(', '));
-    dive += ` date='${when.date}' time='${when.time}' duration='${minutes(durationSec)}'>\n`;
-
-    // Children of <dive>
-    dive += element('divemaster', withoutLeaderNumber(str(raw.odin_user_log_leader_confirmed_name)));
-    dive += element('buddy', buddy);
-    dive += element('notes', readNotes(raw, labels, samples.length > 0));
-    dive += element('suit', labelOf(labels, 'suit', raw.odin_user_log_frd_suit));
-    dive += tanksXml(tanks);
-    const weight = fromImperial(raw.odin_user_log_weight_kg, raw.odin_user_log_weight_lb, 0.453592);
-    if (weight !== null) {
-      dive += `  <weightsystem weight='${fixed(weight, 3)} kg' />\n`;
-    }
-
-    // The dive computer
-    const computer = str(raw.odin_user_log_divecomputer_name) || str(raw.odin_user_log_diveComputer);
-    const manufacturer = str(raw.odin_user_log_divecomputer_manufacturer);
-    const model = [manufacturer, computer].filter((part) => part !== '').join(' ');
-    const serial = str(raw.odin_user_log_divecomputer_serial_nr);
-
-    dive += '  <divecomputer';
-    dive += attr('model', model || MANUAL_MODEL);
-    if (model !== '') {
-      dive += ` deviceid='${hex32(hash32(`ssi-${model}-${serial}`))}'`;
-      dive += ` diveid='${hex32(hash32(`ssi-dive-${identity}`))}'`;
-    }
-    const mode = readDiveMode(raw);
-    if (mode !== '') {
-      dive += attr('dctype', mode);
-    }
-    dive += ` date='${when.date}' time='${when.time}' duration='${minutes(durationSec)}'>\n`;
-
-    let depth = '  <depth';
-    if (maxDepth > 0) {
-      depth += ` max='${fixed(maxDepth, 3)} m'`;
-    }
-    if (meanDepth !== null) {
-      depth += ` mean='${fixed(meanDepth, 3)} m'`;
-    }
-    if (depth !== '  <depth') {
-      dive += `${depth} />\n`;
-    }
-    const water = celsius(raw.odin_user_log_watertemp_c, raw.odin_user_log_watertemp_f);
-    const air = celsius(raw.odin_user_log_airtemp_c, raw.odin_user_log_airtemp_f);
-    if (water !== null || air !== null) {
-      dive += '  <temperature';
-      dive += air === null ? '' : ` air='${fixed(air, 2)} C'`;
-      dive += water === null ? '' : ` water='${fixed(water, 2)} C'`;
-      dive += ' />\n';
-    }
-    const surfaceInterval = positive(raw.odin_user_log_si_before);
-    if (surfaceInterval !== null) {
-      dive += `  <surfacetime>${minutes(surfaceInterval)}</surfacetime>\n`;
-    }
-    // Fresh and salt are the only two water types SSI has, and the only ones it needs.
-    const waterType = positive(raw.odin_user_log_var_watertype_id);
-    if (waterType === 4 || waterType === 5) {
-      dive += `  <water salinity='${waterType === 4 ? 1000 : 1030} g/l' />\n`;
-    }
-    for (const [key, value] of readExtraData(raw)) {
-      dive += `  <extradata${attr('key', key)}${attr('value', value)} />\n`;
-    }
-    dive += eventsXml(events);
-    dive += samplesXml(samples);
-    dive += '  </divecomputer>\n</dive>\n';
-
-    return dive;
+    const start = { date: when.date, time: when.time, duration: minutes(durationSec) };
+    const computer = computerXml(raw, {
+      identity,
+      start,
+      maxDepth,
+      meanDepth,
+      profile: eventsXml(readEvents(raw, samples, tanks.length)) + samplesXml(samples),
+    });
+    return diveXml(raw, {
+      number,
+      site,
+      buddy,
+      labels,
+      start,
+      hasSamples: samples.length > 0,
+      content: tanksXml(tanks),
+      computer,
+    });
   };
 
   return {

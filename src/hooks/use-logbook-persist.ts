@@ -1,24 +1,13 @@
 // AI-generated (Claude)
 // The React side of src/lib/logbook-persist.ts.
 
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect } from 'react';
 import { Alert, AppState } from 'react-native';
 
 import { recordProblem } from '@/lib/diagnostics';
 import { t } from '@/i18n';
 import { describeError, formatErrorLine } from '@/models/errors';
-import {
-  flush,
-  hasPendingChanges,
-  lastPersistError,
-  isSaving,
-  subscribeSaving,
-} from '@/lib/logbook-persist';
-
-/** True between the first unsaved mutation and the write completing. */
-export function useSaving(): boolean {
-  return useSyncExternalStore(subscribeSaving, isSaving, isSaving);
-}
+import { flush, hasPendingChanges, lastPersistError } from '@/lib/logbook-persist';
 
 /**
  * A logbook must not be left behind in memory when the app is swiped away, so

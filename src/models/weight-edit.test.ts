@@ -7,15 +7,14 @@ import { DiveMode } from './index';
 import type { Dive, WeightSystem } from './index';
 import {
   buildWeightPatches,
-  formatWeightInput,
   newWeightDraft,
-  parseWeightInput,
   totalWeightGrams,
   validateWeightDrafts,
   weightDraftsFrom,
   type WeightDraft,
 } from './weight-edit';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
+import { parseUnitInput, unitInputText } from './unit-input';
 
 function weight(overrides: Partial<WeightSystem> = {}): WeightSystem {
   return {
@@ -76,21 +75,21 @@ function dive(weightsystems: WeightSystem[]): Dive {
 
 describe('unit-aware parsing', () => {
   it('reads weights as kilograms or pounds', () => {
-    expect(parseWeightInput('6', METRIC_UNITS)).toBe(6000);
-    expect(parseWeightInput('12', IMPERIAL_UNITS)).toBe(5443);
-    expect(parseWeightInput('', METRIC_UNITS)).toBeUndefined();
-    expect(parseWeightInput('heavy', METRIC_UNITS)).toBeNull();
-    expect(parseWeightInput('-2', METRIC_UNITS)).toBeNull();
+    expect(parseUnitInput('weight', '6', METRIC_UNITS)).toBe(6000);
+    expect(parseUnitInput('weight', '12', IMPERIAL_UNITS)).toBe(5443);
+    expect(parseUnitInput('weight', '', METRIC_UNITS)).toBeUndefined();
+    expect(parseUnitInput('weight', 'heavy', METRIC_UNITS)).toBeNull();
+    expect(parseUnitInput('weight', '-2', METRIC_UNITS)).toBeNull();
   });
 
   it('accepts the comma decimal separator', () => {
-    expect(parseWeightInput('6,5', METRIC_UNITS)).toBe(6500);
+    expect(parseUnitInput('weight', '6,5', METRIC_UNITS)).toBe(6500);
   });
 
   it('renders 0 grams as an empty field rather than "0"', () => {
-    expect(formatWeightInput(0, METRIC_UNITS)).toBe('');
-    expect(formatWeightInput(6000, METRIC_UNITS)).toBe('6');
-    expect(formatWeightInput(6500, METRIC_UNITS)).toBe('6.5');
+    expect(unitInputText('weight', 0, METRIC_UNITS)).toBe('');
+    expect(unitInputText('weight', 6000, METRIC_UNITS)).toBe('6');
+    expect(unitInputText('weight', 6500, METRIC_UNITS)).toBe('6.5');
   });
 });
 

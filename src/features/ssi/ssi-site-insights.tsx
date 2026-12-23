@@ -16,17 +16,16 @@ import {
   parseSsiSiteInsights,
   ssiAirTemperatureBars,
   ssiLabels,
-  ssiLengthUnit,
-  ssiMonthRange,
   ssiMonthlyDiveBars,
+  ssiMonthRange,
   ssiRatingBars,
   ssiShareRows,
-  ssiTemperatureUnit,
   ssiVisibilityBars,
   ssiWaterTemperatureBars,
 } from '@/models/ssi/site-insights';
 import { useSsiSiteLookups } from '@/queries/ssi';
 import { useUnits } from '@/queries/settings';
+import { unitLabel } from '@/models/units';
 import { t } from '@/i18n';
 
 
@@ -111,7 +110,7 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
     facts.push([t('ssiSite.loggedDives'), insights.totalDives.toLocaleString()]);
   if (insights.divers !== null) facts.push([t('ssiSite.divers'), insights.divers.toLocaleString()]);
 
-  const temperatureUnit = ssiTemperatureUnit(units);
+  const temperatureUnit = unitLabel('temperature', units);
   const charts = [
     {
       title: t('stats.variable.waterTemperature'),
@@ -128,7 +127,7 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
     {
       title: t('ui.visibility'),
       bars: ssiVisibilityBars(months, units),
-      axisUnit: ssiLengthUnit(units),
+      axisUnit: unitLabel('depth', units),
       hint: t('ssiSite.monthHint'),
     },
     {

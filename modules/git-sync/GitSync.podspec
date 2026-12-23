@@ -41,12 +41,17 @@ Pod::Spec.new do |s|
     'DEFINES_MODULE' => 'YES',
     # libgit2's headers, reached by search path rather than listed as pod
     # headers so they stay out of the module umbrella.
-    'HEADER_SEARCH_PATHS' => '"$(PODS_TARGET_SRCROOT)/ios/vendor/include"',
+    'HEADER_SEARCH_PATHS' => '"$(PODS_TARGET_SRCROOT)/cpp" "$(PODS_TARGET_SRCROOT)/ios/vendor/include"',
+    'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',
+    'CLANG_CXX_LIBRARY' => 'libc++',
   }.merge(git2_ldflags.call('$(PODS_TARGET_SRCROOT)'))
 
   # libgit2 is built against the SDK's zlib.
   s.libraries = 'z'
 
-  s.source_files = 'ios/*.{h,m,swift}'
+  # cpp/ is the git client itself, which Android compiles too. Its header is C++ and must
+  # stay out of the umbrella, which Swift reads.
+  s.source_files = 'ios/*.{h,mm,swift}', 'cpp/*.{h,cpp}'
   s.public_header_files = 'ios/*.h'
+  s.private_header_files = 'cpp/*.h'
 end

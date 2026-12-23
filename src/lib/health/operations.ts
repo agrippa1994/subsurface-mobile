@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 /** All callers of a coalesced sync wait for the final pass. Disable invalidates
  * the running pass between native calls. Removal takes exclusive ownership. */
 export class HealthOperations<T> {

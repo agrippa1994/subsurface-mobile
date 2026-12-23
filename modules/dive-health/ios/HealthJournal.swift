@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import Foundation
 import CryptoKit
 

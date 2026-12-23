@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import type { Packing } from '@/models/packing';
 export type EditorTarget =
   | { mode: 'template' }

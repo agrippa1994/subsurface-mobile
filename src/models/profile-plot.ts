@@ -15,16 +15,11 @@
 import type { DiveEvent, PlotEntry, PlotInfo } from './index';
 import { EventSeverity, plotPressureAt } from './index';
 import {
-  mbarToBar,
-  mbarToPsi,
-  mkelvinToCelsius,
-  mkelvinToFahrenheit,
-  mmToFeet,
-  mmToMeters,
   formatDepth,
   formatDuration,
   formatPressure,
   formatTemperature,
+  inUnit,
   type Units,
 } from './units';
 import { t } from '@/i18n';
@@ -191,6 +186,51 @@ export const DEFAULT_PROFILE_SERIES: ProfileSeries = {
   threeMeterGrid: false,
 };
 
+/** A curve the diver can switch on or off. In the order they are told of. */
+export type OptionalCurve = {
+  key: 'dcCeiling' | 'ceiling' | 'gfNow' | 'gfSurface';
+  toggle: keyof ProfileSeries;
+  /** As the legend names it. */
+  name: () => string;
+  /** What VoiceOver says of its highest value, the worst the dive got. */
+  peak: (value: number, units: Units) => string;
+};
+
+const OPTIONAL_CURVES: readonly OptionalCurve[] = [
+  {
+    key: 'dcCeiling',
+    toggle: 'showDcCeiling',
+    name: () => t('ui.computerCeiling'),
+    peak: (mm, units) => t('profile.summary.dcCeiling', { depth: formatDepth(mm, units) }),
+  },
+  {
+    key: 'ceiling',
+    toggle: 'showCalcCeiling',
+    name: () => t('ui.calculatedCeiling'),
+    peak: (mm, units) => t('profile.summary.calcCeiling', { depth: formatDepth(mm, units) }),
+  },
+  {
+    key: 'gfNow',
+    toggle: 'showGfNow',
+    name: () => t('ui.gfAtDepth'),
+    peak: (percent) => t('profile.summary.gfNow', { percent: Math.round(percent) }),
+  },
+  {
+    key: 'gfSurface',
+    toggle: 'showGfSurface',
+    name: () => t('ui.surfaceGf'),
+    peak: (percent) => t('profile.summary.gfSurface', { percent: Math.round(percent) }),
+  },
+];
+
+/** The optional curves this dive has and the diver wants to see. */
+export function shownCurves(
+  plot: ProfilePlot,
+  series: Partial<ProfileSeries>,
+): readonly OptionalCurve[] {
+  return OPTIONAL_CURVES.filter(({ key, toggle }) => series[toggle] && plot[key].length > 0);
+}
+
 /**
  * Builds every series of one profile. `events` come from the dive's
  * divecomputer (`getDive(id).dcs[dcIndex].events`) - `getProfile` does not
@@ -290,6 +330,10 @@ function pickStep(span: number, steps: number[], max: number): number {
  */
 const THREE_BASED_STEPS = [3, 6, 15, 30, 60, 150, 300];
 
+const DEPTH_STEPS = { m: [5, 10, 20, 30, 50, 100], ft: [10, 20, 30, 50, 100, 200] };
+/** Exactly, where `fromUnit` rounds to whole millimetres. */
+const MM_PER_UNIT = { m: 1000, ft: 304.8 };
+
 /**
  * Depth gridlines, in millimetres, at round depths in the *displayed* unit -
  * 10 m or 30 ft, not 10 m converted to a ragged number of feet. `threeBased`
@@ -299,18 +343,13 @@ export function depthTicks(maxDepthMm: number, units: Units, max = 6, threeBased
   if (maxDepthMm <= 0) {
     return [];
   }
-  const perUnitMm = units.depth === 'ft' ? 304.8 : 1000;
-  const span = units.depth === 'ft' ? mmToFeet(maxDepthMm) : mmToMeters(maxDepthMm);
-  const steps = threeBased
-    ? THREE_BASED_STEPS
-    : units.depth === 'ft'
-      ? [10, 20, 30, 50, 100, 200]
-      : [5, 10, 20, 30, 50, 100];
+  const span = inUnit('depth', maxDepthMm, units);
+  const steps = threeBased ? THREE_BASED_STEPS : DEPTH_STEPS[units.depth];
   const step = pickStep(span, steps, max);
 
   const ticks: Tick<number>[] = [];
   for (let depth = step; depth <= span; depth += step) {
-    ticks.push({ value: depth * perUnitMm, label: `${depth}` });
+    ticks.push({ value: depth * MM_PER_UNIT[units.depth], label: `${depth}` });
   }
   return ticks;
 }
@@ -528,11 +567,6 @@ export function readoutAt(
   };
 }
 
-/** Temperature in the displayed unit, for scaling the temperature series. */
-export function temperatureValue(mkelvin: number, units: Units): number {
-  return units.temperature === 'F' ? mkelvinToFahrenheit(mkelvin) : mkelvinToCelsius(mkelvin);
-}
-
 // --- Readout layout --------------------------------------------------------
 
 /**
@@ -660,8 +694,8 @@ export function temperatureAxis(plot: ProfilePlot, units: Units): BandLabel[] {
     return [];
   }
   return bandLabels(
-    temperatureValue(plot.temperatureRange.min, units),
-    temperatureValue(plot.temperatureRange.max, units)
+    inUnit('temperature', plot.temperatureRange.min, units),
+    inUnit('temperature', plot.temperatureRange.max, units)
   );
 }
 
@@ -671,7 +705,7 @@ export function pressureAxis(plot: ProfilePlot, units: Units): BandLabel[] {
     return [];
   }
   const displayed = (mbar: number) =>
-    Math.round(units.pressure === 'psi' ? mbarToPsi(mbar) : mbarToBar(mbar));
+    Math.round(inUnit('pressure', mbar, units));
   return bandLabels(displayed(plot.pressureRange.min), displayed(plot.pressureRange.max));
 }
 
@@ -687,9 +721,8 @@ export function profileSummary(
   plot: ProfilePlot,
   units: Units,
   // A curve that is drawn but never spoken does not exist to VoiceOver, so the
-  // shown series decide what the summary mentions. Their peak is the number
-  // that matters: it is the worst the dive got.
-  gf: Partial<ProfileSeries> = {}
+  // shown series decide what the summary mentions.
+  series: Partial<ProfileSeries> = {}
 ): string {
   if (plot.depth.length === 0) {
     return t('profile.summary.noSamples');
@@ -730,21 +763,8 @@ export function profileSummary(
       ? t('profile.summary.deco')
       : t('profile.summary.noDeco')
   );
-  if (gf.showDcCeiling && plot.dcCeiling.length > 0) {
-    const deepest = Math.max(...plot.dcCeiling.map((point) => point.value));
-    parts.push(t('profile.summary.dcCeiling', { depth: formatDepth(deepest, units) }));
-  }
-  if (gf.showCalcCeiling && plot.ceiling.length > 0) {
-    const deepest = Math.max(...plot.ceiling.map((point) => point.value));
-    parts.push(t('profile.summary.calcCeiling', { depth: formatDepth(deepest, units) }));
-  }
-  if (gf.showGfNow && plot.gfNow.length > 0) {
-    const peak = Math.max(...plot.gfNow.map((point) => point.value));
-    parts.push(t('profile.summary.gfNow', { percent: Math.round(peak) }));
-  }
-  if (gf.showGfSurface && plot.gfSurface.length > 0) {
-    const peak = Math.max(...plot.gfSurface.map((point) => point.value));
-    parts.push(t('profile.summary.gfSurface', { percent: Math.round(peak) }));
+  for (const { key, peak } of shownCurves(plot, series)) {
+    parts.push(peak(Math.max(...plot[key].map((point) => point.value)), units));
   }
   if (plot.events.length > 0) {
     parts.push(t('profile.summary.events', { count: plot.events.length }));

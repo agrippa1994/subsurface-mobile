@@ -15,7 +15,7 @@ import {
   type HistoryEntry,
   type HistoryState,
 } from '../../modules/ssrf-core/src';
-import { flush, schedulePersist } from '@/lib/logbook-persist';
+import { commitLogbook, orThrow } from '@/lib/logbook-write';
 import { reconcileMerges } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import type { HistoryDirection } from '@/models/logbook-history';
@@ -115,18 +115,17 @@ export async function stepHistory(
 }
 
 async function takeStep(client: QueryClient, direction: HistoryDirection): Promise<HistoryEntry> {
-  const { entry, idsKept } = await background[direction]();
-  schedulePersist();
-  reconcileMerges(new Set(listDives().map((dive) => dive.id)));
-  if (idsKept) {
-    // Dropped, not left stale: a stale query is on screen for a frame before it is
-    // read again, and one that failed when a redo took its dive away would say so
-    // for that frame after an undo brought the dive back, which closes the screen.
-    client.removeQueries({ queryKey: queryKeys.logData(), type: 'inactive' });
-    await client.invalidateQueries({ queryKey: queryKeys.logData() });
-  } else {
-    await client.resetQueries({ queryKey: queryKeys.logData() });
-  }
-  await flush();
+  const commit = await commitLogbook(client, () => background[direction](), {
+    save: 'now',
+    refresh: ({ idsKept }) => (idsKept ? 'reread' : 'reset'),
+    applied: () => {
+      reconcileMerges(new Set(listDives().map((dive) => dive.id)));
+      // Dropped, not left stale: a stale query is on screen for a frame before it is
+      // read again, and one that failed when a redo took its dive away would say so
+      // for that frame after an undo brought the dive back, which closes the screen.
+      client.removeQueries({ queryKey: queryKeys.logData(), type: 'inactive' });
+    },
+  });
+  const { entry } = orThrow(commit);
   return entry;
 }

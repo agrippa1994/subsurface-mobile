@@ -16,13 +16,16 @@
 import { UploadSession, readAttachment, removeAttachment } from './attachments';
 import { uuid } from 'expo';
 import { serialQueue } from '@/lib/serial';
-import { commitDiveChanges, DiveWriteError } from '@/lib/dive-changes';
+import { commitDiveChanges } from '@/lib/dive-changes';
 import {
-  currentRevision,
-  currentSession,
-  logbookRevision,
+  logbookStamp,
+  persistTarget,
+  sameLogbook,
   subscribeSession,
+  unchangedSince,
 } from '@/lib/logbook-persist';
+import { refreshLogbook } from '@/lib/logbook-write';
+import type { LogbookStamp } from '@/models/logbook-stamp';
 import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
 import { useSyncExternalStore } from 'react';
@@ -71,42 +74,38 @@ export function setMcpEdits(edits: boolean) {
   setState({ ...state, edits });
 }
 
-/**
- * The logbook a request belongs to, fixed when it arrives. Dive ids are
- * process-local, so a queued edit must never run against a book opened after
- * it was sent - dive 42 exists in both. A request that arrives before the first
- * load belongs to the book that load opens.
- */
-function admit() {
-  const { session } = logbookRevision();
-  return currentSession() === null ? session + 1 : session;
-}
-
 /** The screens re-read the log after a client changed it. */
 function refresh() {
-  return queryClient.invalidateQueries({ queryKey: queryKeys.logData() });
+  return refreshLogbook(queryClient);
 }
 
-function requestBook(epoch: number, session: number): McpLogbook {
-  let revision = currentRevision();
+/**
+ * The logbook as one request sees it. `admitted` was taken when the request arrived: dive
+ * ids are process-local, so a queued edit must never run against a book opened after it
+ * was sent - dive 42 exists in both. A request that arrives before the first load belongs
+ * to the book that load opens.
+ */
+function requestBook(epoch: number, admitted: LogbookStamp): McpLogbook {
+  // What the client could have read. Edits queued before this one have run by now.
+  let seen = logbookStamp();
   const canWrite = () =>
     epoch === permissionEpoch &&
     state.status === 'running' &&
     state.edits &&
-    logbookRevision().session === session;
+    sameLogbook(admitted);
   function check() {
     if (!canWrite()) {
       throw Error(
-        logbookRevision().session === session
+        sameLogbook(admitted)
           ? 'MCP edits disabled'
           : 'Another logbook was opened. No dives were edited.',
       );
     }
-    if (revision !== currentRevision()) throw Error('Logbook changed. Refresh and retry.');
+    if (!unchangedSince(seen)) throw Error('Logbook changed. Refresh and retry.');
   }
   return {
     assertSession() {
-      if (currentSession() !== session) throw Error('Logbook changed. Refresh and retry.');
+      if (!sameLogbook(admitted)) throw Error('Logbook changed. Refresh and retry.');
     },
     canWrite,
     equipment: equipmentBook,
@@ -152,12 +151,19 @@ function requestBook(epoch: number, session: number): McpLogbook {
     async editDives(changes) {
       check();
       try {
-        return await commitDiveChanges(changes);
-      } catch (error) {
-        throw error instanceof DiveWriteError ? describeWriteError(error) : error;
+        const commit = await commitDiveChanges(queryClient, changes).catch((error: unknown) => {
+          throw Error(`${message(error)}. No dives were changed.`);
+        });
+        // What the client is told, so that it knows whether to retry.
+        if (!commit.saved) {
+          const ids = commit.result.map((dive) => dive.id).join(', ');
+          throw Error(
+            `Changed dives ${ids} in the app, but saving failed: ${message(commit.error)}. Retry to save.`,
+          );
+        }
+        return commit.result;
       } finally {
-        revision = currentRevision();
-        await refresh();
+        seen = logbookStamp();
       }
     },
     listDives,
@@ -186,23 +192,14 @@ function requestBook(epoch: number, session: number): McpLogbook {
   };
 }
 
-/** What an MCP client is told, so it knows whether to retry. */
-function describeWriteError(error: DiveWriteError) {
-  return Error(
-    error.kind === 'refused'
-      ? `${error.message}. No dives were changed.`
-      : `Changed dives ${error.ids.join(', ')} in the app, but saving failed: ${error.message}. Retry to save.`,
-  );
-}
-
 // Capture permission and logbook before queueing, so neither a later toggle
 // nor a later logbook can authorize an old request.
 function handler(request: HttpRequest) {
   const epoch = permissionEpoch;
-  const session = admit();
+  const admitted = logbookStamp();
   return requests(async () => {
     await ensureLogbookLoaded(queryClient);
-    const answer = createMcpHandler(requestBook(epoch, session), {
+    const answer = createMcpHandler(requestBook(epoch, admitted), {
       name: 'subsurface-mobile',
       title: 'Subsurface',
       version: Constants.expoConfig?.version ?? '0.0.0',
@@ -284,11 +281,11 @@ const lifecycle = AppState.addEventListener('change', (next) => {
 
 // Permission to edit was given for the logbook open at the time. Opening the
 // first one is no change of book; replacing or closing it is.
-let openSession = currentSession();
+let hadBook = persistTarget() !== null;
 const unsubscribeSession = subscribeSession(() => {
-  const previous = openSession;
-  openSession = currentSession();
-  if (previous !== null && state.status === 'running' && state.edits) setMcpEdits(false);
+  const replaced = hadBook;
+  hadBook = persistTarget() !== null;
+  if (replaced && state.status === 'running' && state.edits) setMcpEdits(false);
 });
 
 function subscribe(listener: () => void): () => void {

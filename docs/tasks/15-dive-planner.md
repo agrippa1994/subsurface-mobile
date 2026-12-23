@@ -18,7 +18,7 @@ gas consumption: every figure is the core's.
 | `src/models/planner-settings.ts` | The setup page as a table both settings screens draw, persisted in `settings.json`. |
 | `src/models/gas-calculator.ts` | The gas calculator's presentation. |
 | `src/features/tools/use-planner*.ts` | The screens' state. The plan is worked out during render. |
-| `src/app/(tabs)/tools/planner*`, `gas*` | SwiftUI forms on iOS, the portable pattern elsewhere. |
+| `src/features/tools/planner*`, `gas*` | SwiftUI forms on iOS, the portable pattern elsewhere. |
 
 ## Decisions
 

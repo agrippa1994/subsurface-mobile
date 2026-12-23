@@ -6,7 +6,8 @@ import { AppState } from 'react-native';
 import { getHistoryState, localPhotoLinks, promotePhotoLinks } from '../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
 import { photos } from '@/lib/dive-photos';
-import { persistTarget, schedulePersist } from '@/lib/logbook-persist';
+import { logbookStamp, sameLogbook } from '@/lib/logbook-persist';
+import { commitLogbook } from '@/lib/logbook-write';
 import { queryKeys } from '@/lib/query-keys';
 import { photoPromotions } from '@/models/dive-photos';
 import type { Logbook } from '@/lib/logbook-load';
@@ -16,29 +17,24 @@ export function usePhotoPromotion(loadedAt: number | null) {
   useEffect(() => {
     if (!photos || loadedAt === null) return;
     const library = photos;
-    const log = client.getQueryState<Logbook>(queryKeys.log());
-    if (!log?.data || log.dataUpdatedAt !== loadedAt) return;
-    const path = log.data.path;
+    if (client.getQueryState<Logbook>(queryKeys.log())?.dataUpdatedAt !== loadedAt) return;
+    const stamp = logbookStamp();
     let generation = 0;
 
     async function retry(token: number) {
       // A load can replace the divelog at the same path. Also avoid creating
       // an automatic history entry that would discard a pending redo.
       function current() {
-        const state = client.getQueryState<Logbook>(queryKeys.log());
         return (
-          generation === token &&
-          state?.status === 'success' &&
-          state.dataUpdateCount === log?.dataUpdateCount &&
-          persistTarget() === path &&
-          getHistoryState().redoDepth === 0
+          generation === token && sameLogbook(stamp) && getHistoryState().redoDepth === 0
         );
       }
       if (!current()) return;
       const links = await photoPromotions(localPhotoLinks(), library, current);
-      if (!Object.keys(links).length || !current() || !promotePhotoLinks(links)) return;
-      schedulePersist();
-      await client.invalidateQueries({ queryKey: queryKeys.logData() });
+      if (!Object.keys(links).length || !current()) return;
+      await commitLogbook(client, () => promotePhotoLinks(links), {
+        changed: (promoted) => promoted > 0,
+      });
     }
 
     function onState(state: string | null) {

@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import type { HealthDive } from './health-sync';
 
 export type SyncedWorkout = {
@@ -122,4 +123,128 @@ export function groupWorkouts(workouts: SyncedWorkout[]) {
     group.sort((a, b) => b.version - a.version || (a.uuid < b.uuid ? -1 : 1));
   }
   return groups;
+}
+
+/** The dives of the logbook, as a sync compares them. */
+export type LocalDives = {
+  /** By identity. */
+  dives: ReadonlyMap<string, Candidate & { id: number }>;
+  /** Identities two dives share, so that neither can be told from the other. */
+  ambiguous: ReadonlySet<string>;
+  /** How many dives start at each wall clock time, by the identifier made of it alone. */
+  starts: ReadonlyMap<string, number>;
+};
+
+/** What to do about one identity. */
+export type HealthStep = {
+  key: string;
+  dive?: Candidate & { id: number };
+  /** The identity its workout is under, if correcting the dive's time gave it another. */
+  moved: string | null;
+  /** Written before anything else: a removal from before there were checkpoints. */
+  adopted: Checkpoint | null;
+  /** Older copies of the same workout, which go whatever else happens. */
+  duplicates: readonly SyncedWorkout[];
+  action: Action | { kind: 'incomplete' };
+  /** Something of the dive cannot be written with the access there is. */
+  partial: boolean;
+};
+
+/**
+ * One step per identity, in the order of the logbook and then what was deleted from it.
+ * Decides everything, and does nothing: whoever carries the steps out has no rule to add,
+ * and only has to stop when the logbook changes.
+ */
+export function planHealthSync({
+  local,
+  deleted,
+  known,
+  history,
+  legacy,
+  workouts,
+  foreign,
+  allowed,
+}: {
+  local: LocalDives;
+  /** Identities of dives the diver deleted while this logbook was open. */
+  deleted: ReadonlySet<string>;
+  /** The identity each dive id was last synced under, in this logbook. */
+  known: ReadonlyMap<number, string>;
+  history: History;
+  /** What a build before checkpoints had synced, by wall clock identifier. */
+  legacy: Readonly<Record<string, string>>;
+  workouts: SyncedWorkout[];
+  foreign: readonly ForeignWorkout[];
+  /** The components of a workout there is access to write. */
+  allowed: number;
+}): HealthStep[] {
+  const groups = groupWorkouts(workouts);
+  const keys = new Set(groups.keys());
+  // Wall clock identifiers that newer ones, which tell two dives of one minute apart, are of.
+  const collisions = new Set(
+    [...keys]
+      .filter((key) => /^subsurface:\d+:\d+$/.test(key))
+      .map((key) => key.slice(0, key.lastIndexOf(':'))),
+  );
+
+  return [...local.dives.keys(), ...deleted].map((key): HealthStep => {
+    const unclear: HealthStep = {
+      key,
+      moved: null,
+      adopted: null,
+      duplicates: [],
+      action: { kind: 'conflict' },
+      partial: false,
+    };
+    const dive = local.dives.get(key);
+    // A time correction on a manual dive can still be traced within a load.
+    // Never use a process id as evidence once a logbook has been reloaded.
+    const prior = dive && known.get(dive.id);
+    const moved =
+      prior && prior !== key && !local.dives.has(prior) && !history[key] ? prior : null;
+    let last: Checkpoint | undefined = history[moved ?? key];
+    const alias = dive ? resolveAlias(dive, last, keys) : (last?.alias ?? key);
+    if (
+      local.ambiguous.has(key) ||
+      (dive &&
+        (collisions.has(dive.legacy) ||
+          (local.starts.get(dive.legacy)! > 1 && keys.has(dive.legacy)))) ||
+      (alias !== key && keys.has(key))
+    ) {
+      return unclear;
+    }
+    const group = groups.get(alias) ?? [];
+    const current = group[0] ?? null;
+    if (group.some((w) => w.hash !== current.hash || w.components !== current.components)) {
+      return unclear;
+    }
+
+    let adopted: Checkpoint | null = null;
+    if (dive && !last && legacy[dive.legacy] && !current) {
+      // Preserve a pre-upgrade removal. Only a subsequent local edit may restore it.
+      last = adopted = { local: dive.hash, remote: null, alias };
+    }
+    const action = decide(
+      dive && { ...dive, components: dive.components & allowed },
+      current,
+      last,
+      foreign,
+      deleted.has(key),
+    );
+    if (action.kind === 'conflict') {
+      return { ...unclear, dive, moved, adopted };
+    }
+    // Replacing it would drop what this device may not write back.
+    const blocked = action.kind === 'write' && current && current.components & ~allowed;
+    return {
+      key,
+      dive,
+      moved,
+      adopted,
+      duplicates: group.slice(1),
+      action: blocked ? { kind: 'incomplete' } : action,
+      partial:
+        !blocked && !!dive && !!(dive.components & ~allowed) && action.kind !== 'elsewhere',
+    };
+  });
 }

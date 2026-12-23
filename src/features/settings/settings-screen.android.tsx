@@ -14,7 +14,7 @@ import {
   M3SwitchRow,
   M3ValueRow,
 } from '@/components/material/list';
-import { useSettingsScreen } from '@/features/settings/use-settings-screen';
+import { useSettingsScreen } from './use-settings-screen';
 import { aboutRows, licenseNotice, privacyNotice, sourceNotice } from '@/models/about';
 import { diveDataDisclaimer } from '@/models/disclaimer';
 import { GF_RANGE, PROFILE_TOGGLES, SETTINGS_FOOTERS } from '@/models/settings';
@@ -23,7 +23,7 @@ import { UNIT_PRESET_OPTIONS, UNIT_ROWS, unitsSummary } from '@/models/units';
 import { t } from '@/i18n';
 
 
-export default function SettingsScreen() {
+export function SettingsScreen() {
   const screen = useSettingsScreen();
 
   return (

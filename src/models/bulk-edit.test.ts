@@ -1,7 +1,8 @@
+// AI-generated (Claude)
 import { expect, it } from 'vitest';
 import { summary } from '../../tests/harness/dive-summary';
 import { buildDiveSearchIndex, searchDives } from './dive-list';
-import { availableTags, filteredIds, toggleGear, planBulk } from './bulk-edit';
+import { availableTags, filteredIds, toggleGear, planBulk, toDiveEdit } from './bulk-edit';
 const id = '12345678-1234-4123-a123-123456789aaa';
 const dives = Array.from({ length: 5000 }, (_, i) =>
   summary({
@@ -79,4 +80,19 @@ it('selects only the filtered rows and preserves their ids when the filter chang
       { rating: 4 },
     ).map((r) => r.id),
   ).toEqual([1, 2]);
+});
+
+it('turns what comes and goes into the whole tag list, leaving other references alone', () => {
+  const unknown = 'gear:12345678-1234-4123-a123-123456789BBB';
+  const before = { ...dives[0], tags: ['Reef', 'REEF', 'gear:' + id.toUpperCase(), unknown] };
+  const edit = (patch: Parameters<typeof toDiveEdit>[0]['patch']) =>
+    toDiveEdit({ id: 1, before, patch });
+  expect(edit({ rating: 3 })).toEqual({ id: 1, before, patch: { rating: 3 } });
+  expect(edit({ removeTags: ['Reef'], addTags: ['Night'], removeGear: [id] }).patch).toEqual({
+    tags: ['REEF', unknown, 'Night'],
+  });
+  expect(edit({ addGear: ['extra'], buddy: 'Sam' }).patch).toEqual({
+    buddy: 'Sam',
+    tags: [...before.tags, 'gear:extra'],
+  });
 });

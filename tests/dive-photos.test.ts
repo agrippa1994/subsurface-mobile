@@ -286,7 +286,12 @@ it('matches the whole log, reviews overlaps, and commits one reversible batch', 
     expect(selectedGroups(matches).flatMap((g) => g.add)).toHaveLength(2);
     matches[1].selected = b.id;
     const groups = selectedGroups(matches);
-    const batch = (input: typeof groups) => host.call('linkDiveMedia', { groups: input });
+    // As src/lib/save-photo-matches.ts does it.
+    const batch = (input: typeof groups) =>
+      host.updateDives(
+        input.map(({ id, add }) => ({ id, patch: { media: { add } } })),
+        { exclusive: true, historyKind: 'linkDiveMedia' },
+      );
     await expect(batch([groups[0], { ...groups[1], id: 999999 }])).rejects.toThrow();
     expect((await host.getDive(b.id)).pictures).toEqual([]);
     await batch(groups);

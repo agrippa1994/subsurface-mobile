@@ -11,18 +11,11 @@ import {
   IMPERIAL_UNITS,
   METRIC_UNITS,
   coreUnits,
-  depthFromUnit,
-  depthInUnit,
   formatSac,
   parseUnits,
-  pressureFromUnit,
-  pressureInUnit,
-  temperatureInUnit,
   unitPreset,
   unitsForSystem,
   unitsSummary,
-  volumeFromUnit,
-  volumeInUnit,
   celsiusToMkelvin,
   degreesToUdeg,
   feetToMm,
@@ -49,6 +42,10 @@ import {
   psiToMbar,
   udegToDegrees,
   ZERO_C_IN_MKELVIN,
+  formatDepthLimit,
+  fromUnit,
+  inUnit,
+  unitLabel,
 } from './units';
 
 describe('depth', () => {
@@ -198,6 +195,30 @@ describe('units chosen one by one', () => {
   });
 });
 
+describe('by quantity', () => {
+  it('goes to the unit chosen and back, for each on its own', () => {
+    for (const units of [METRIC_UNITS, IMPERIAL_UNITS]) {
+      for (const [quantity, raw] of [
+        ['depth', 18288],
+        ['pressure', 206843],
+        ['volume', 11094],
+        ['temperature', 291150],
+        ['weight', 5443],
+      ] as const) {
+        expect(fromUnit(quantity, inUnit(quantity, raw, units), units)).toBe(raw);
+      }
+    }
+    expect(inUnit('temperature', 291150, { ...METRIC_UNITS, temperature: 'F' })).toBeCloseTo(64.4);
+    expect(unitLabel('pressure', { ...METRIC_UNITS, pressure: 'psi' })).toBe('psi');
+  });
+
+  it('never rounds a limit past itself', () => {
+    expect(formatDepthLimit(33999, METRIC_UNITS, 'down')).toBe('33 m');
+    expect(formatDepthLimit(33001, METRIC_UNITS, 'up')).toBe('34 m');
+    expect(formatDepthLimit(33273, IMPERIAL_UNITS, 'down')).toBe('109 ft');
+  });
+});
+
 describe('a unit system alone is refused', () => {
   // The old call shape: formatDepth(mm, 'imperial'). It type-checks no longer,
   // but a cast or an untyped caller would otherwise render metric in silence.
@@ -208,13 +229,10 @@ describe('a unit system alone is refused', () => {
     ['formatVolume', (u) => formatVolume(1000, u)],
     ['formatWeight', (u) => formatWeight(1000, u)],
     ['formatSac', (u) => formatSac(1000, u)],
-    ['depthInUnit', (u) => depthInUnit(1000, u)],
-    ['depthFromUnit', (u) => depthFromUnit(10, u)],
-    ['pressureInUnit', (u) => pressureInUnit(1000, u)],
-    ['pressureFromUnit', (u) => pressureFromUnit(10, u)],
-    ['temperatureInUnit', (u) => temperatureInUnit(293150, u)],
-    ['volumeInUnit', (u) => volumeInUnit(1000, u)],
-    ['volumeFromUnit', (u) => volumeFromUnit(1, u)],
+    ['formatDepthLimit', (u) => formatDepthLimit(1000, u, 'down')],
+    ['inUnit', (u) => inUnit('pressure', 1000, u)],
+    ['fromUnit', (u) => fromUnit('volume', 10, u)],
+    ['unitLabel', (u) => unitLabel('weight', u)],
     ['coreUnits', (u) => coreUnits(u)],
     ['unitsSummary', (u) => unitsSummary(u)],
   ];

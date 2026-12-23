@@ -1,9 +1,12 @@
+// AI-generated (Claude)
 import { Text, Pressable, ScrollView, View } from 'react-native';
 import { SymbolView } from '@/components/symbol';
 import type { Packing } from '@/models/packing';
-import { tr, usePackingUi } from './ui';
+import { useTheme } from '@/hooks/use-theme';
+import { Label, Meter, styles, TextLink, tr, useOpenPacking } from './ui';
 export function Overview({ lists }: { lists: Packing[] }) {
-  const { theme, open, gap, horizontal, link, small, textStyle, meter } = usePackingUi();
+  const theme = useTheme();
+  const open = useOpenPacking();
   return (
     <ScrollView
       style={{ backgroundColor: theme.background }}
@@ -13,20 +16,21 @@ export function Overview({ lists }: { lists: Packing[] }) {
         {[false, true].map((template) => {
           const group = lists.filter((l) => l.template === template);
           return (
-            <View key={String(template)} style={gap} collapsable={false}>
-              <View style={{ ...horizontal, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+            <View key={String(template)} style={styles.stack} collapsable={false}>
+              <View style={[styles.line, styles.spread, { flexWrap: 'wrap' }]}>
                 <Text
                   accessibilityRole="header"
                   style={{ color: theme.text, fontWeight: '700', fontSize: 22 }}
                 >
                   {tr(template ? 'templates' : 'trips')}
                 </Text>
-                {link('+ ' + tr(template ? 'template' : 'trip'), () =>
-                  open(template ? 'template' : 'trip'),
-                )}
+                <TextLink
+                  label={'+ ' + tr(template ? 'template' : 'trip')}
+                  onPress={() => open(template ? 'template' : 'trip')}
+                />
               </View>
               {!group.length && (
-                <Text style={small}>{tr(template ? 'templateHint' : 'tripsHint')}</Text>
+                <Label small>{tr(template ? 'templateHint' : 'tripsHint')}</Label>
               )}
               {group.map((l) => {
                 const count = l.lines.filter((i) => i.packed).length;
@@ -42,12 +46,16 @@ export function Overview({ lists }: { lists: Packing[] }) {
                     key={l.id}
                     accessibilityRole="button"
                     onPress={() => open(undefined, l.id)}
-                    style={({ pressed }) => ({
-                      ...horizontal,
-                      backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
-                      padding: 16,
-                      borderRadius: 16,
-                    })}
+                    style={({ pressed }) => [
+                      styles.line,
+                      {
+                        backgroundColor: pressed
+                          ? theme.backgroundSelected
+                          : theme.backgroundElement,
+                        padding: 16,
+                        borderRadius: 16,
+                      },
+                    ]}
                   >
                     <SymbolView
                       name={template ? 'list.bullet.clipboard' : 'suitcase'}
@@ -55,24 +63,24 @@ export function Overview({ lists }: { lists: Packing[] }) {
                       tintColor={theme.action}
                     />
                     <View style={{ flex: 1, gap: 8 }}>
-                      <Text style={{ ...textStyle, fontWeight: '600' }}>{l.name}</Text>
+                      <Label style={styles.strong}>{l.name}</Label>
                       {template ? (
-                        <Text numberOfLines={1} style={small}>
+                        <Label small numberOfLines={1}>
                           {l.lines
                             .slice(0, 4)
                             .map((i) => i.label)
                             .join(', ') || tr('empty')}
-                        </Text>
+                        </Label>
                       ) : (
                         <>
-                          <Text style={small}>
+                          <Label small>
                             {count} / {l.lines.length} {tr('packed')}
-                          </Text>
-                          {meter(l)}
+                          </Label>
+                          <Meter list={l} />
                         </>
                       )}
                     </View>
-                    {template && <Text style={small}>{l.lines.length}</Text>}
+                    {template && <Label small>{l.lines.length}</Label>}
                     <SymbolView name="chevron.right" tintColor={theme.textSecondary} size={16} />
                   </Pressable>
                 );

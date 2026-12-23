@@ -18,15 +18,7 @@ import {
   withO2,
   type GasCalculatorInput,
 } from '@/models/gas-calculator';
-import {
-  depthFromValue,
-  depthRange,
-  depthUnit,
-  depthValue,
-  gasName,
-  GAS_PRESETS,
-  type Water,
-} from '@/models/planner';
+import { GAS_PRESETS, gasName, PLAN_DEPTH, type Water } from '@/models/planner';
 import { useSettings, useUpdateSettings } from '@/queries/settings';
 
 import { gasInfo } from '../../../modules/ssrf-core/src';
@@ -77,9 +69,9 @@ export function useGasCalculatorScreen() {
     o2Narcotic: planner.o2Narcotic,
     hypoxic: info ? hypoxicLine(info.minDepthMm, units) : null,
     bestMix: bestO2 !== null && bestHe !== null ? gasName(bestO2, bestHe) : null,
-    bestDepth: depthValue(input.bestMixDepthMm, units),
-    bestDepthRange: depthRange(units),
-    bestDepthLabel: `${depthValue(input.bestMixDepthMm, units)} ${depthUnit(units)}`,
+    bestDepth: PLAN_DEPTH.value(input.bestMixDepthMm, units),
+    bestDepthRange: PLAN_DEPTH.range(units),
+    bestDepthLabel: `${PLAN_DEPTH.value(input.bestMixDepthMm, units)} ${units.depth}`,
     bottomPo2Text: `${(planner.bottomPo2Mbar / 1000).toFixed(2)} bar`,
     setO2: (o2Percent: number) => setInput((prev) => withO2(prev, o2Percent)),
     setHe: (hePercent: number) => setInput((prev) => withHe(prev, hePercent)),
@@ -91,7 +83,7 @@ export function useGasCalculatorScreen() {
     },
     setWater: (water: Water) => setInput((prev) => ({ ...prev, water })),
     setBestDepth: (value: number) =>
-      setInput((prev) => ({ ...prev, bestMixDepthMm: depthFromValue(value, units) })),
+      setInput((prev) => ({ ...prev, bestMixDepthMm: PLAN_DEPTH.raw(value, units) })),
     setO2Narcotic: (o2Narcotic: boolean) =>
       update.mutate({ planner: { ...planner, o2Narcotic } }),
   };

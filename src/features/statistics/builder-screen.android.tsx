@@ -9,7 +9,7 @@ import {
   useBuilder,
   type BuilderField,
   type VariableField,
-} from '@/features/statistics/use-builder';
+} from './use-builder';
 import { t } from '@/i18n';
 import { variableLabel } from '@/models/stats-chart';
 
@@ -45,7 +45,7 @@ function ChoiceRow({ field }: { field: BuilderField }) {
   );
 }
 
-export default function BuilderScreen() {
+export function BuilderScreen() {
   const builder = useBuilder();
   const router = useRouter();
   return (

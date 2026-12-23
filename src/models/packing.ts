@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import type { Configuration, Equipment } from '@/models/portable';
 
 export type Line = { label: string; section: string; gear?: string; packed: boolean };

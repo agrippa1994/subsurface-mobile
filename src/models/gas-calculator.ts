@@ -4,8 +4,7 @@
 
 import type { GasInfoInput, GasInfoRow } from './index';
 import { WATER_SALINITY, type Water } from './planner';
-import { formatMod } from './nitrox';
-import { mmToFeet, type Units } from './units';
+import { formatDepthLimit, type Units } from './units';
 import { t } from '@/i18n';
 
 export type GasCalculatorInput = {
@@ -73,11 +72,8 @@ export function rowTexts(
 ): { po2: string; mod: string; narcotic: string } {
   return {
     po2: `${(row.po2Mbar / 1000).toFixed(1)} bar`,
-    mod: formatMod(row.modMm, units),
-    narcotic:
-      units.depth === 'ft'
-        ? `${Math.ceil(mmToFeet(row.narcoticDepthMm))} ft`
-        : `${Math.ceil(row.narcoticDepthMm / 1000)} m`,
+    mod: formatDepthLimit(row.modMm, units, 'down'),
+    narcotic: formatDepthLimit(row.narcoticDepthMm, units, 'up'),
   };
 }
 
@@ -90,7 +86,5 @@ export function hypoxicLine(minDepthMm: number, units: Units): string | null {
   if (minDepthMm <= 0) {
     return null;
   }
-  const rounded =
-    units.depth === 'ft' ? `${Math.ceil(mmToFeet(minDepthMm))} ft` : `${Math.ceil(minDepthMm / 1000)} m`;
-  return t('gasCalculator.hypoxic', { depth: rounded });
+  return t('gasCalculator.hypoxic', { depth: formatDepthLimit(minDepthMm, units, 'up') });
 }

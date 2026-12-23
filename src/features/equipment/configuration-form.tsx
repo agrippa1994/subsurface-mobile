@@ -6,17 +6,16 @@ import { useState } from 'react';
 import { Alert } from 'react-native';
 import { useRouter } from 'expo-router';
 import { uuid } from 'expo';
-import { useQueryClient } from '@tanstack/react-query';
 
+import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import { FormSection as Section, FormField as Field } from '@/components/form';
 import { t } from '@/i18n';
-import { saveEquipment, type EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/logbook-file';
 import type { Configuration } from '@/models/portable';
-import { queryKeys } from '@/lib/query-keys';
-import { equipmentHref } from './data';
+import { useSaveEquipment } from '@/queries/equipment';
+import { equipmentHref } from './destination';
 import { Entry, describe, photoPaths, showError } from './ui';
-import { GearAction } from './action';
 
 export function ItemChoices({
   book,
@@ -42,7 +41,7 @@ export function ItemChoices({
         />
       ))}
       {!book.items.length && (
-        <GearAction
+        <ActionButton
           primary
           add
           label={t('gear.add')}
@@ -62,7 +61,7 @@ export function ConfigurationForm({
   configuration?: Configuration;
 }) {
   const router = useRouter();
-  const client = useQueryClient();
+  const saveEquipment = useSaveEquipment();
   const [base] = useState(book);
   const [draft, setDraft] = useState<Configuration>(
     () => configuration ?? { id: uuid.v4(), name: '', itemIds: [] },
@@ -75,11 +74,11 @@ export function ConfigurationForm({
     setBusy(true);
     try {
       const others = base.configurations.filter((c) => c.id !== draft.id);
-      await saveEquipment(base, {
+      await saveEquipment.mutateAsync({
+        base,
         items: base.items,
         configurations: remove ? others : [...others, draft],
       });
-      await client.invalidateQueries({ queryKey: queryKeys.logData() });
       router.back();
     } catch (error) {
       setBusy(false);
@@ -113,7 +112,7 @@ export function ConfigurationForm({
       <ItemChoices book={base} selected={draft.itemIds} toggle={toggle} />
       {configuration && (
         <Section>
-          <GearAction
+          <ActionButton
             destructive
             label={t('gear.deleteConfiguration')}
             onPress={() =>

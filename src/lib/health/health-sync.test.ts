@@ -1,3 +1,4 @@
+// AI-generated (Claude)
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { History, SyncedWorkout } from '@/models/health-plan';
 import type { HealthDive } from '@/models/health-sync';
@@ -34,12 +35,11 @@ vi.mock('@/lib/diagnostics', () => ({ recordProblem: vi.fn() }));
 vi.mock('@/lib/logbook-persist', () => ({
   flush: async () => {},
   persistTarget: () => '/Documents/logbook.ssrf',
-  currentRevision: () => state.revision,
-  logbookRevision: () => ({
-    session: state.session,
-    revision: state.revision,
-    removedIds: state.removed,
-  }),
+  logbookStamp: () => ({ session: state.session, revision: state.revision }),
+  sameLogbook: (stamp: { session: number }) => stamp.session === state.session,
+  unchangedSince: (stamp: { session: number; revision: number }) =>
+    stamp.session === state.session && stamp.revision === state.revision,
+  removedDives: () => state.removed,
 }));
 vi.mock('../../../modules/ssrf-core/src', () => ({
   listDives: () => state.ids.map((id) => ({ id, when: id + state.shift, durationSec: 30 })),

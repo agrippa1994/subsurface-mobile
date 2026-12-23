@@ -1,5 +1,13 @@
+// AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
-import { decide, groupWorkouts, parseHistory, resolveAlias } from './health-plan';
+import {
+  decide,
+  groupWorkouts,
+  parseHistory,
+  planHealthSync,
+  resolveAlias,
+  type SyncedWorkout,
+} from './health-plan';
 
 const key = 'subsurface:dc:1:2';
 const a = { key, hash: 'a', startMs: 0, endMs: 1800000, components: 3, legacy: 'subsurface:1' };
@@ -69,5 +77,76 @@ describe('Health reconciliation', () => {
       JSON.stringify({ [key]: { ...last, remote: {} } }),
     ])
       expect(() => parseHistory(bad)).toThrow();
+  });
+});
+
+describe('the plan of a sync', () => {
+  const dive = { ...a, id: 1 };
+  const base = {
+    local: {
+      dives: new Map([[key, dive]]),
+      ambiguous: new Set<string>(),
+      starts: new Map([[a.legacy, 1]]),
+    },
+    deleted: new Set<string>(),
+    known: new Map<number, string>(),
+    history: {},
+    legacy: {},
+    workouts: [] as SyncedWorkout[],
+    foreign: [],
+    allowed: 3,
+  };
+  const only = (change: Partial<Parameters<typeof planHealthSync>[0]>) => {
+    const steps = planHealthSync({ ...base, ...change });
+    expect(steps).toHaveLength(1);
+    return steps[0];
+  };
+
+  it('writes a new dive, and says what access is missing for', () => {
+    expect(only({})).toMatchObject({ dive, action: { kind: 'write' }, partial: false });
+    expect(only({ allowed: 1 })).toMatchObject({ action: { kind: 'write' }, partial: true });
+  });
+
+  it('touches nothing of dives it cannot tell apart', () => {
+    const copy = { ...remote, uuid: 'copy' };
+    const ambiguous = { ...base.local, ambiguous: new Set([key]) };
+    const step = only({ local: ambiguous, workouts: [remote, copy] });
+    expect(step).toMatchObject({ action: { kind: 'conflict' }, duplicates: [] });
+    // Not taken for the one or the other either.
+    expect(step.dive).toBeUndefined();
+    expect(only({ workouts: [remote, { ...copy, hash: 'b' }] }).action.kind).toBe('conflict');
+  });
+
+  it('removes equal copies of a workout whatever else it does', () => {
+    const copy = { ...remote, uuid: 'copy', version: 100 };
+    expect(only({ workouts: [copy, remote], history: { [key]: last } })).toMatchObject({
+      duplicates: [copy],
+      action: { kind: 'unchanged' },
+    });
+  });
+
+  it('does not replace a workout that holds more than it may write', () => {
+    const local = { ...base.local, dives: new Map([[key, { ...edited, id: 1 }]]) };
+    const step = only({ local, workouts: [remote], history: { [key]: last }, allowed: 1 });
+    expect(step).toMatchObject({ action: { kind: 'incomplete' }, partial: false });
+  });
+
+  it('keeps a removal from before there were checkpoints', () => {
+    expect(only({ legacy: { [a.legacy]: 'x' } })).toMatchObject({
+      adopted: { local: 'a', remote: null, alias: key },
+      action: { kind: 'removedElsewhere' },
+    });
+  });
+
+  it('follows a dive whose time was corrected, and one that was deleted', () => {
+    const old = 'subsurface:dc:1:1';
+    const under = { ...remote, key: old };
+    const history = { [old]: { local: 'a', remote: under, alias: old } };
+    const known = new Map([[1, old]]);
+    expect(only({ known, history, workouts: [under] })).toMatchObject({ moved: old });
+    const gone = { ...base.local, dives: new Map() };
+    expect(
+      only({ local: gone, deleted: new Set([old]), history, workouts: [under] }).action,
+    ).toEqual({ kind: 'delete', workout: under });
   });
 });

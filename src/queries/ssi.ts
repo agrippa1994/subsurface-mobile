@@ -24,11 +24,11 @@ import { uuid } from 'expo';
 import { useMemo } from 'react';
 
 import { ensureLogbookLoaded } from '@/lib/logbook-load';
-import { resetData, useReplaceLogbook } from '@/queries/logbook-mutations';
+import { useReplaceLogbook } from '@/queries/logbook-mutations';
 
 import { background, listDives, listDiveSites } from '../../modules/ssrf-core/src';
-import { flush, schedulePersist } from '@/lib/logbook-persist';
-import { uploadAndTag, type SsiUploadResult } from '@/lib/ssi/upload';
+import { commitLogbook, orThrow, type Commit } from '@/lib/logbook-write';
+import { uploadAndTag } from '@/lib/ssi/upload';
 import { fetchSsiSiteDetail, fetchSsiSiteLookups } from '@/lib/ssi/site-detail';
 import { queryKeys } from '@/lib/query-keys';
 import {
@@ -57,13 +57,12 @@ import type { SsiCredentials } from '@/models/ssi/credentials';
 import {
   MIN_QUERY_LENGTH,
   nearestSsiSite,
-  searchSsiSites,
   type NearestSsiSite,
   type SsiSite,
 } from '@/models/ssi/sites';
 import { t } from '@/i18n';
 
-export { isSyncedToSsi, SSI_TAG } from '@/lib/ssi/upload';
+export { isSyncedToSsi } from '@/lib/ssi/upload';
 
 // --- Account ---------------------------------------------------------------
 
@@ -159,18 +158,6 @@ export function useRefreshSsiSites(): UseMutationResult<SsiSite[], Error, void> 
   });
 }
 
-/**
- * Name search over the loaded catalogue.
- *
- * Not a query: the catalogue is already in memory and the match is a synchronous
- * scan of an array, so putting it behind a queryFn would buy a cache entry per
- * keystroke and nothing else. Debouncing belongs to the caller, which owns the
- * text field.
- */
-export function useSsiSiteSearch(sites: readonly SsiSite[] | undefined, query: string): SsiSite[] {
-  return useMemo(() => (sites ? searchSsiSites(sites, query) : []), [sites, query]);
-}
-
 export function isSearchable(query: string): boolean {
   return query.trim().length >= MIN_QUERY_LENGTH;
 }
@@ -230,12 +217,12 @@ export type SsiSyncInput = {
  * The number is fetched here rather than taken from the query above so that a
  * sync begun minutes after the screen opened still lands on a free number.
  */
-export function useSyncDiveToSsi(): UseMutationResult<SsiUploadResult, Error, SsiSyncInput> {
+export function useSyncDiveToSsi(): UseMutationResult<Commit<void>, Error, SsiSyncInput> {
   const client = useQueryClient();
 
   return useMutation({
     scope: { id: 'ssi-upload' },
-    mutationFn: async ({ dive, profile, site, ssiSiteId, ssiBuddyIds }: SsiSyncInput): Promise<SsiUploadResult> => {
+    mutationFn: async ({ dive, profile, site, ssiSiteId, ssiBuddyIds }: SsiSyncInput): Promise<Commit<void>> => {
       return uploadAndTag(client, dive.id, async (checkLogbook) => {
         const logbook = await client.fetchQuery({
           queryKey: queryKeys.ssiLogbook(),
@@ -302,19 +289,17 @@ export function useImportSelectedSsiDives(): UseMutationResult<
       if (result.dives > 0) {
         const file = writeSsiSsrfFile(result.xml, 'ssi-import.ssrf');
         try {
-          await background.importFile(file.nativePath);
-          schedulePersist();
+          const commit = await commitLogbook(
+            client,
+            () => background.importFile(file.nativePath),
+            { save: 'now', refresh: 'reset' },
+          );
+          orThrow(commit);
         } finally {
           file.remove();
         }
       }
       return result;
-    },
-    onSuccess: async (result) => {
-      if (result.dives > 0) {
-        await resetData(client);
-        await flush();
-      }
     },
     retry: false,
   });

@@ -17,6 +17,7 @@ import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 
 import { recordProblem } from '@/lib/diagnostics';
+import { whenActive } from '@/lib/when-active';
 import { IncomingFiles, type Delivery } from './incoming-files';
 import { useTransfer } from './use-transfer';
 
@@ -88,6 +89,8 @@ export function useIncomingFileImports(): void {
   // the app goes there.
   const handle = useCallback(
     async (uri: string) => {
+      // The answer to the question it asks would otherwise never come.
+      await whenActive();
       router.navigate('/dives');
       return handleIncoming(uri);
     },

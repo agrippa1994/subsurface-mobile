@@ -9,12 +9,9 @@ import { CylinderUse, formatDepth, PlanDiveMode } from '@/models';
 import {
   addCylinder,
   addSegment,
-  depthFromValue,
-  depthRange,
-  depthUnit,
-  depthValue,
   newCylinderDraft,
   patchSegment,
+  PLAN_DEPTH,
   planCanBeSaved,
   planGasRows,
   planHeadline,
@@ -85,9 +82,9 @@ export function usePlannerScreen() {
      * the pane less the Form's margins (16 each side) and the row's insets (20 each).
      */
     chartWidth: (twoPanes ? width / 2 : width) - 72,
-    depthRange: depthRange(units),
-    depthUnit: depthUnit(units),
-    depthOf: (segment: PlanSegmentDraft) => depthValue(segment.depthMm, units),
+    depthRange: PLAN_DEPTH.range(units),
+    depthUnit: units.depth,
+    depthOf: (segment: PlanSegmentDraft) => PLAN_DEPTH.value(segment.depthMm, units),
     summaryBar: {
       runtime: view?.headline.runtime ?? null,
       depth: result ? formatDepth(result.maxDepthMm, units) : '',
@@ -100,7 +97,7 @@ export function usePlannerScreen() {
     isCcr: draft.diveMode === PlanDiveMode.Ccr,
     isPscr: draft.diveMode === PlanDiveMode.Pscr,
     setDepth: (key: string, value: number) =>
-      setDraft((d) => patchSegment(d, key, { depthMm: depthFromValue(value, units) })),
+      setDraft((d) => patchSegment(d, key, { depthMm: PLAN_DEPTH.raw(value, units) })),
     setMinutes: (key: string, minutes: number) =>
       setDraft((d) => patchSegment(d, key, { minutes })),
     setSegmentGas: (key: string, cylinderKey: string) =>
@@ -124,3 +121,5 @@ export function usePlannerScreen() {
     saving: save.isPending,
   };
 }
+
+export type PlannerScreenState = ReturnType<typeof usePlannerScreen>;

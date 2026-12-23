@@ -217,40 +217,115 @@ export function degreesToUdeg(deg: number): number {
   return Math.trunc(deg * 1000000);
 }
 
+// --- By quantity -------------------------------------------------------------
+
+/** What the diver picks a unit for. */
+export type Quantity = keyof Units;
+
+type Scale = {
+  toUnit: (raw: number) => number;
+  /** To the core's integer. */
+  fromUnit: (value: number) => number;
+};
+
+/** Every place that depends on the unit chosen goes through this table. */
+const SCALES: { readonly [Q in Quantity]: Readonly<Record<Units[Q], Scale>> } = {
+  depth: {
+    m: { toUnit: mmToMeters, fromUnit: metersToMm },
+    ft: { toUnit: mmToFeet, fromUnit: feetToMm },
+  },
+  pressure: {
+    bar: { toUnit: mbarToBar, fromUnit: barToMbar },
+    psi: { toUnit: mbarToPsi, fromUnit: psiToMbar },
+  },
+  volume: {
+    l: { toUnit: mlToLiters, fromUnit: litersToMl },
+    cuft: { toUnit: mlToCuft, fromUnit: cuftToMl },
+  },
+  temperature: {
+    C: { toUnit: mkelvinToCelsius, fromUnit: celsiusToMkelvin },
+    F: { toUnit: mkelvinToFahrenheit, fromUnit: (f) => celsiusToMkelvin(((f - 32) * 5) / 9) },
+  },
+  weight: {
+    kg: { toUnit: gramsToKg, fromUnit: kgToGrams },
+    lbs: { toUnit: gramsToLbs, fromUnit: lbsToGrams },
+  },
+};
+
+/** How fine the app shows a figure: no finer than anyone knows it. */
+export const UNIT_DIGITS: Readonly<Record<Units[Quantity], number>> = {
+  m: 1,
+  ft: 0,
+  bar: 0,
+  psi: 0,
+  l: 1,
+  cuft: 1,
+  C: 1,
+  F: 1,
+  kg: 1,
+  lbs: 1,
+};
+
+function scale(quantity: Quantity, units: Units): Scale {
+  assertUnits(units);
+  return (SCALES[quantity] as Record<string, Scale>)[units[quantity]];
+}
+
+/** The core's figure in the diver's unit, unrounded. */
+export function inUnit(quantity: Quantity, raw: number, units: Units): number {
+  return scale(quantity, units).toUnit(raw);
+}
+
+/** The inverse of `inUnit`, to the core's integer. */
+export function fromUnit(quantity: Quantity, value: number, units: Units): number {
+  return scale(quantity, units).fromUnit(value);
+}
+
+/** The unit as it is written after a figure: "ft", "psi", "cuft", "F", "lbs". */
+export function unitLabel<Q extends Quantity>(quantity: Q, units: Units): Units[Q] {
+  assertUnits(units);
+  return units[quantity];
+}
+
 // --- Formatting ------------------------------------------------------------
 
-function round(value: number, digits: number): number {
+export function round(value: number, digits: number): number {
   const factor = 10 ** digits;
   return Math.round(value * factor) / factor;
 }
 
+function format(quantity: Quantity, raw: number, units: Units): string {
+  const value = round(inUnit(quantity, raw, units), UNIT_DIGITS[units[quantity]]);
+  return `${value} ${units[quantity]}`;
+}
+
 export function formatDepth(mm: number, units: Units): string {
-  assertUnits(units);
-  return units.depth === 'ft' ? `${Math.round(mmToFeet(mm))} ft` : `${round(mmToMeters(mm), 1)} m`;
+  return format('depth', mm, units);
+}
+
+/**
+ * A depth that is a limit, to the whole metre or foot. Never rounded past itself: a
+ * maximum goes `down`, a minimum `up`.
+ */
+export function formatDepthLimit(mm: number, units: Units, towards: 'down' | 'up'): string {
+  const value = inUnit('depth', mm, units);
+  return `${towards === 'down' ? Math.floor(value) : Math.ceil(value)} ${units.depth}`;
 }
 
 export function formatPressure(mbar: number, units: Units): string {
-  assertUnits(units);
-  return units.pressure === 'psi'
-    ? `${Math.round(mbarToPsi(mbar))} psi`
-    : `${Math.round(mbarToBar(mbar))} bar`;
+  return format('pressure', mbar, units);
 }
 
 export function formatTemperature(mkelvin: number, units: Units): string {
-  assertUnits(units);
-  return units.temperature === 'F'
-    ? `${round(mkelvinToFahrenheit(mkelvin), 1)} F`
-    : `${round(mkelvinToCelsius(mkelvin), 1)} C`;
+  return format('temperature', mkelvin, units);
 }
 
 export function formatVolume(ml: number, units: Units): string {
-  assertUnits(units);
-  return units.volume === 'cuft' ? `${round(mlToCuft(ml), 1)} cuft` : `${round(mlToLiters(ml), 1)} l`;
+  return format('volume', ml, units);
 }
 
 export function formatWeight(grams: number, units: Units): string {
-  assertUnits(units);
-  return units.weight === 'lbs' ? `${round(gramsToLbs(grams), 1)} lbs` : `${round(gramsToKg(grams), 1)} kg`;
+  return format('weight', grams, units);
 }
 
 /**
@@ -260,82 +335,11 @@ export function formatWeight(grams: number, units: Units): string {
  * It is a volume, so it follows the volume unit.
  */
 export function formatSac(mlPerMin: number, units: Units): string {
-  assertUnits(units);
-  return units.volume === 'cuft'
-    ? `${round(mlToCuft(mlPerMin), 2)} cuft/min`
-    : `${round(mlToLiters(mlPerMin), 1)} l/min`;
+  const value = inUnit('volume', mlPerMin, units);
+  return `${round(value, units.volume === 'cuft' ? 2 : 1)} ${units.volume}/min`;
 }
 
 // --- Unit-only helpers -----------------------------------------------------
-
-/** Depth in the depth unit, unrounded. */
-export function depthInUnit(mm: number, units: Units): number {
-  assertUnits(units);
-  return units.depth === 'ft' ? mmToFeet(mm) : mmToMeters(mm);
-}
-
-/** The inverse of `depthInUnit`. */
-export function depthFromUnit(value: number, units: Units): number {
-  assertUnits(units);
-  return units.depth === 'ft' ? feetToMm(value) : metersToMm(value);
-}
-
-export function pressureInUnit(mbar: number, units: Units): number {
-  assertUnits(units);
-  return units.pressure === 'psi' ? mbarToPsi(mbar) : mbarToBar(mbar);
-}
-
-export function pressureFromUnit(value: number, units: Units): number {
-  assertUnits(units);
-  return units.pressure === 'psi' ? psiToMbar(value) : barToMbar(value);
-}
-
-export function temperatureInUnit(mkelvin: number, units: Units): number {
-  assertUnits(units);
-  return units.temperature === 'F' ? mkelvinToFahrenheit(mkelvin) : mkelvinToCelsius(mkelvin);
-}
-
-export function volumeInUnit(ml: number, units: Units): number {
-  assertUnits(units);
-  return units.volume === 'cuft' ? mlToCuft(ml) : mlToLiters(ml);
-}
-
-export function volumeFromUnit(value: number, units: Units): number {
-  assertUnits(units);
-  return units.volume === 'cuft' ? cuftToMl(value) : litersToMl(value);
-}
-
-/** Short labels: "ft", "psi", "cuft", "F", "lbs". */
-export function depthLabel(units: Units): string {
-  assertUnits(units);
-  return units.depth;
-}
-
-export function pressureLabel(units: Units): string {
-  assertUnits(units);
-  return units.pressure;
-}
-
-export function volumeLabel(units: Units): string {
-  assertUnits(units);
-  return units.volume;
-}
-
-export function temperatureLabel(units: Units): string {
-  assertUnits(units);
-  return units.temperature;
-}
-
-export function weightLabel(units: Units): string {
-  assertUnits(units);
-  return units.weight;
-}
-
-/** The SAC axis and field unit, "l/min" or "cuft/min". */
-export function sacLabel(units: Units): string {
-  assertUnits(units);
-  return `${units.volume}/min`;
-}
 
 /** Spoken names, for accessibility labels: "feet", "degrees Celsius". */
 export function depthUnitName(units: Units): string {
@@ -346,21 +350,6 @@ export function depthUnitName(units: Units): string {
 export function temperatureUnitName(units: Units): string {
   assertUnits(units);
   return units.temperature === 'F' ? t('units.spoken.fahrenheit') : t('units.spoken.celsius');
-}
-
-export function pressureUnitName(units: Units): string {
-  assertUnits(units);
-  return units.pressure === 'psi' ? t('units.spoken.psi') : t('units.spoken.bar');
-}
-
-export function volumeUnitName(units: Units): string {
-  assertUnits(units);
-  return units.volume === 'cuft' ? t('units.spoken.cubicFeet') : t('units.spoken.liters');
-}
-
-export function weightUnitName(units: Units): string {
-  assertUnits(units);
-  return units.weight === 'lbs' ? t('units.spoken.pounds') : t('units.spoken.kilograms');
 }
 
 /**

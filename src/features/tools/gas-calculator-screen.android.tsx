@@ -14,13 +14,13 @@ import {
   M3SwitchRow,
   M3ValueRow,
 } from '@/components/material/list';
-import { useGasCalculatorScreen } from '@/features/tools/use-gas-calculator-screen';
+import { useGasCalculatorScreen } from './use-gas-calculator-screen';
 import { useTheme } from '@/hooks/use-theme';
 import { calculatorDisclaimer } from '@/models/disclaimer';
 import { WATER_OPTIONS } from '@/models/planner';
 import { t } from '@/i18n';
 
-export default function GasCalculatorScreen() {
+export function GasCalculatorScreen() {
   const screen = useGasCalculatorScreen();
   const theme = useTheme();
   const palette = useMaterialColors();

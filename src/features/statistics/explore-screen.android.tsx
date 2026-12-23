@@ -1,10 +1,10 @@
 // AI-generated (Claude)
 // Useful questions and the way to a chart of one's own, as a Compose list.
 import { M3ActionRow, M3Screen, M3Section } from '@/components/material/list';
-import { useExploreScreen } from '@/features/statistics/use-explore-screen';
+import { useExploreScreen } from './use-explore-screen';
 import { t } from '@/i18n';
 
-export default function ExploreScreen() {
+export function ExploreScreen() {
   const screen = useExploreScreen();
   return (
     <M3Screen>

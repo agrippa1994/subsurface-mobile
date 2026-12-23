@@ -111,7 +111,6 @@ export const {
   configurePreferences,
   defaultCylinder,
   listDives,
-  linkDiveMedia,
   localPhotoLinks,
   promotePhotoLinks,
   getDive,
@@ -162,7 +161,6 @@ export const {
   makeFirstDiveComputer,
   updateDives,
   listSampleHashes,
-  bulkEdit,
 } = createCore(call, write);
 
 // The carrier's type is that of an immediate answer; AsyncCore is what these return.

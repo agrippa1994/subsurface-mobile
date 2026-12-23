@@ -1,20 +1,14 @@
 // AI-generated (Claude)
-// Objective-C facade over libgit2, for the logbook sync.
-//
-// Deliberately small: the sync logic (what to commit, when to merge, what to
-// push) lives in TypeScript (src/lib/git-sync.ts). Each method here is one git
-// primitive on the app's private repository, which is bare - the logbook is
-// committed straight from the app's own file, nothing is ever checked out.
-//
-// Every method blocks; the Swift module calls them off the JS thread. They are
-// serialized by a lock, since two syncs touching one repository at once would
-// race on its refs.
+// Objective-C facade over the git client (cpp/git-sync-core.h, which says what each call
+// does), for GitSyncModule.swift. Every method blocks; the module calls them off the JS
+// thread.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
 
 extern NSErrorDomain const GitSyncErrorDomain;
 
+// gitsync::error_code. userInfo carries its "host", "fingerprint" and "reason".
 typedef NS_ERROR_ENUM(GitSyncErrorDomain, GitSyncErrorCode) {
   GitSyncErrorFailed = 1,
   // The server's host key is not the one the app was told to trust (or none

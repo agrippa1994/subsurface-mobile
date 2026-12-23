@@ -7,7 +7,8 @@
 // holds the inputs, turns them into the call's arguments, and labels the reply.
 
 import type { GradientFactors, NitroxPlan, NitroxPlanInput } from './index';
-import { feetToMm, mmToFeet, type Units } from './units';
+import { unitStepper } from './unit-stepper';
+import { formatDepthLimit, type Units } from './units';
 import { labelled, t } from '@/i18n';
 
 export type Water = 'salt' | 'fresh';
@@ -42,31 +43,10 @@ export const PO2_OPTIONS = [1200, 1300, 1400, 1500, 1600].map((mbar) => ({
 }));
 
 /** The bindings refuse anything shallower than 3 m (the core computes no NDL there) or deeper than 100 m. */
-export function depthRange(units: Units): { min: number; max: number; step: number } {
-  return units.depth === 'ft' ? { min: 10, max: 320, step: 5 } : { min: 3, max: 100, step: 1 };
-}
-
-/**
- * The depth as the stepper shows it, snapped to the stepper's step - so after a
- * unit switch 18 m reads 60 ft rather than 59, and stepping stays on round values.
- */
-export function depthValue(depthMm: number, units: Units): number {
-  const { step } = depthRange(units);
-  const value = units.depth === 'ft' ? mmToFeet(depthMm) : depthMm / 1000;
-  return Math.round(value / step) * step;
-}
-
-/** The planned depth with its unit, e.g. "18 m". */
-export function depthLabel(input: NitroxInput, units: Units): string {
-  return `${depthValue(input.depthMm, units)} ${units.depth === 'ft' ? 'ft' : 'm'}`;
-}
-
-/** The inverse of `depthValue`, clamped to the range the bindings accept. */
-export function depthFromValue(value: number, units: Units): number {
-  const range = depthRange(units);
-  const clamped = Math.min(range.max, Math.max(range.min, value));
-  return units.depth === 'ft' ? feetToMm(clamped) : clamped * 1000;
-}
+export const NITROX_DEPTH = unitStepper('depth', {
+  m: { min: 3, max: 100, step: 1 },
+  ft: { min: 10, max: 320, step: 5 },
+});
 
 /** Salinity in the core's unit, g/10l (SEAWATER_SALINITY / FRESHWATER_SALINITY in core/units.h). */
 const SALINITY: Record<Water, number> = { salt: 10300, fresh: 10000 };
@@ -80,14 +60,6 @@ export function planInput(input: NitroxInput, gf: GradientFactors): NitroxPlanIn
     gfLow: gf.gfLow,
     gfHigh: gf.gfHigh,
   };
-}
-
-/**
- * A MOD rounded down to the whole metre or foot: a limit shown rounded up would
- * be a depth the gas is not good for.
- */
-export function formatMod(mm: number, units: Units): string {
-  return units.depth === 'ft' ? `${Math.floor(mmToFeet(mm))} ft` : `${Math.floor(mm / 1000)} m`;
 }
 
 export function formatPo2(mbar: number): string {
@@ -137,14 +109,14 @@ export type NitroxFigure = { label: string; value: string };
  * air's. Labels can repeat: at a max pO2 of 1.6 the first two limits are the same one.
  */
 export function nitroxFigures(input: NitroxInput, plan: NitroxPlan, units: Units) {
-  const depth = depthLabel(input, units);
+  const depth = NITROX_DEPTH.format(NITROX_DEPTH.value(input.depthMm, units), units);
   return {
     limits: [
       {
         label: t('toolsScreen.modAt', { po2: formatPo2(input.maxPo2Mbar) }),
-        value: formatMod(plan.modMm, units),
+        value: formatDepthLimit(plan.modMm, units, 'down'),
       },
-      { label: t('ui.modAt160Bar'), value: formatMod(plan.contingencyModMm, units) },
+      { label: t('ui.modAt160Bar'), value: formatDepthLimit(plan.contingencyModMm, units, 'down') },
       { label: t('toolsScreen.po2At', { depth }), value: formatPo2(plan.po2Mbar) },
       {
         label: t('toolsScreen.bestMixFor', { depth }),

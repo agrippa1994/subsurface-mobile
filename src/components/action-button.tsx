@@ -1,8 +1,10 @@
+// AI-generated (Claude)
 import { Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { SymbolView } from '@/components/symbol';
 import { useTheme } from '@/hooks/use-theme';
 
-export function GearAction({
+/** A button in the width of its form: outlined, or filled for what the screen is there for. */
+export function ActionButton({
   label,
   onPress,
   primary = false,

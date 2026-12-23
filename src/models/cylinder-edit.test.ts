@@ -11,13 +11,11 @@ import {
   cylinderDraftsFrom,
   newCylinderDraft,
   parseFractionInput,
-  parseNumberInput,
-  parsePressureInput,
-  parseSizeInput,
   validateCylinderDrafts,
   type CylinderDraft,
 } from './cylinder-edit';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
+import { parseNumberInput, parseUnitInput } from './unit-input';
 
 function cylinder(overrides: Partial<Cylinder> = {}): Cylinder {
   return {
@@ -106,14 +104,14 @@ describe('parseNumberInput', () => {
 
 describe('unit-aware parsing', () => {
   it('reads pressures as bar or psi', () => {
-    expect(parsePressureInput('200', METRIC_UNITS)).toBe(200000);
-    expect(parsePressureInput('3000', IMPERIAL_UNITS)).toBe(206843);
-    expect(parsePressureInput('', METRIC_UNITS)).toBeUndefined();
+    expect(parseUnitInput('pressure', '200', METRIC_UNITS)).toBe(200000);
+    expect(parseUnitInput('pressure', '3000', IMPERIAL_UNITS)).toBe(206843);
+    expect(parseUnitInput('pressure', '', METRIC_UNITS)).toBeUndefined();
   });
 
   it('reads sizes as litres or cubic feet', () => {
-    expect(parseSizeInput('12', METRIC_UNITS)).toBe(12000);
-    expect(parseSizeInput('1', IMPERIAL_UNITS)).toBe(28317);
+    expect(parseUnitInput('volume', '12', METRIC_UNITS)).toBe(12000);
+    expect(parseUnitInput('volume', '1', IMPERIAL_UNITS)).toBe(28317);
   });
 
   it('reads gas fractions as whole percent and refuses over 100', () => {

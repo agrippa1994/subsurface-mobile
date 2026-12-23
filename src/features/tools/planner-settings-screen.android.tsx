@@ -8,11 +8,11 @@ import {
   M3StepperRow,
   M3SwitchRow,
 } from '@/components/material/list';
-import { usePlannerSettingsScreen } from '@/features/tools/use-planner-settings-screen';
+import { usePlannerSettingsScreen } from './use-planner-settings-screen';
 import { DECO_MODE_OPTIONS } from '@/models/planner-settings';
 import { t } from '@/i18n';
 
-export default function PlannerSettingsScreen() {
+export function PlannerSettingsScreen() {
   const screen = usePlannerSettingsScreen();
 
   return (

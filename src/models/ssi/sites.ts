@@ -91,37 +91,6 @@ export function reduceSsiSites(raw: readonly Site[]) {
   return sites;
 }
 
-/**
- * Case-insensitive substring match on the site name, capped at MAX_RESULTS.
- *
- * Matches that start with the query come first, because a diver typing "blue"
- * means "Blue Hole" long before "The Great Blue Wall". Within each group the
- * catalogue's own order is kept.
- */
-export function searchSsiSites(sites: readonly SsiSite[], query: string): SsiSite[] {
-  const needle = query.trim().toLocaleLowerCase();
-  if (needle.length < MIN_QUERY_LENGTH) {
-    return [];
-  }
-
-  const prefix: SsiSite[] = [];
-  const contains: SsiSite[] = [];
-
-  for (const site of sites) {
-    const name = site.name.toLocaleLowerCase();
-    if (name.startsWith(needle)) {
-      prefix.push(site);
-    } else if (name.includes(needle)) {
-      contains.push(site);
-    }
-    if (prefix.length >= MAX_RESULTS) {
-      break;
-    }
-  }
-
-  return [...prefix, ...contains].slice(0, MAX_RESULTS);
-}
-
 export type NearestSsiSite = { site: SsiSite; distanceMeters: number };
 
 /**
