@@ -24,10 +24,18 @@ import { getStringAsync } from 'expo-clipboard';
 import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import { SymbolView } from '@/components/symbol';
-import { showError } from '@/features/equipment/ui';
 import { useTheme } from '@/hooks/use-theme';
+import { t } from '@/i18n';
+import { alertFailure, confirm } from '@/lib/alerts';
 import type { EquipmentBook } from '@/lib/logbook-file';
-import { applyPacking, copyList, changeList, paste, propose, type Packing } from '@/models/packing';
+import {
+  applyPacking,
+  copyList,
+  changeList,
+  paste,
+  propose,
+  type Packing,
+} from '@/models/packing';
 import { useSavePacking } from '@/queries/equipment';
 import { Field, Label, Row, styles, TextLink, Title, tr } from './ui';
 import { SourcePicker, type Source } from './picker';
@@ -71,10 +79,12 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
     });
   usePreventRemove(!leave && (busy || dirty), ({ data }) => {
     if (busy) return;
-    Alert.alert(tr('discardChanges'), undefined, [
-      { text: tr('cancel'), style: 'cancel' },
-      { text: tr('abandon'), style: 'destructive', onPress: () => setLeave(data.action) },
-    ]);
+    confirm({
+      title: tr('discardChanges'),
+      action: t('common.discard'),
+      destructive: true,
+      onConfirm: () => setLeave(data.action),
+    });
   });
   useEffect(() => {
     if (!leave) return;
@@ -94,7 +104,7 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
     try {
       if (!(await appendClipboard(getStringAsync, setInput))) Alert.alert(tr('emptyClipboard'));
     } catch (error) {
-      showError(error);
+      alertFailure(t('gear.saveFailed'), error);
     }
   }
   async function save() {
@@ -108,7 +118,7 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
       setLeave('saved');
     } catch (error) {
       setBusy(false);
-      showError(error);
+      alertFailure(t('gear.saveFailed'), error);
     }
   }
   const header = (
@@ -179,7 +189,7 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
         disabled={
           busy || !!staged.conflict || !draft.name.trim() || lines.some((l) => !l.label.trim())
         }
-        label={tr('save')}
+        label={t('common.save')}
         onPress={save}
       />
       {picker && (
@@ -216,7 +226,7 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
               <View style={styles.line}>
                 <View style={styles.fill}>
                   <TextInput
-                    accessibilityLabel={tr('name')}
+                    accessibilityLabel={t('common.name')}
                     style={{
                       fontSize: 17,
                       color: theme.text,
@@ -236,7 +246,7 @@ export function Editor({ book, target }: { book: EquipmentBook; target: EditorTa
                 </View>
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={tr('remove') + ' ' + line.label}
+                  accessibilityLabel={t('common.remove') + ' ' + line.label}
                   style={{ padding: 12 }}
                   onPress={() =>
                     setDraft(changeList(draft, { kind: 'remove', id: draft.id, index }))

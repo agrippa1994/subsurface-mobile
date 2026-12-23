@@ -18,7 +18,6 @@ import { useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   ScrollView,
   Pressable,
   StyleSheet,
@@ -27,14 +26,15 @@ import {
   View,
 } from 'react-native';
 
-import { fieldError, FormButtonRow, FormSection } from '@/components/form';
+import { fieldError, FormButtonRow, FormSection, FormValueRow } from '@/components/form';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
+import { alertFailure, confirm } from '@/lib/alerts';
+import { operationSucceeded } from '@/lib/haptics';
 import { formatDepth, formatDuration, udegToDegrees } from '@/models';
 import { toDiveRow } from '@/models/dive-list';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import {
   describeSsiBuddy,
   searchSsiBuddies,
@@ -115,22 +115,24 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
           ssiSiteId: value.site.id,
           ssiBuddyIds: value.buddies.map((buddy) => buddy.id),
         });
-        if (!result.saved) {
+        if (!result.tagged) {
+          // Not sent again: only the mark that it was sent is missing here.
           const { retry } = result;
-          function localFailure(error: unknown) {
-            Alert.alert(t('ssiSync.uploaded'), formatErrorLine(describeError(error)), [
-              { text: t('common.cancel'), onPress: () => router.back() },
-              { text: t('common.tryAgain'), onPress: () => void retry().then(() => router.back(), localFailure) },
-            ]);
-          }
-          localFailure(result.error);
+          const untagged = (error: unknown) =>
+            confirm({
+              title: t('ssiSync.uploaded'),
+              message: errorText(error),
+              action: t('common.tryAgain'),
+              onConfirm: () => void retry().then(() => router.back(), untagged),
+              onCancel: () => router.back(),
+            });
+          untagged(result.error);
           return;
         }
         operationSucceeded();
         router.back();
       } catch (caught) {
-        operationFailed();
-        Alert.alert(t('ssiSync.failed'), formatErrorLine(describeError(caught)));
+        alertFailure(t('ssiSync.failed'), caught);
       }
     },
   });
@@ -148,15 +150,15 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
   // The keychain read is fast but not instant, and until it lands there is no
   // telling whether this screen is a sign-in prompt or a catalogue download.
   if (account.isPending) {
-    return <StatusView kind="loading" title={t('ui.openingDive')} />;
+    return <StatusView kind="loading" title={t('dive.opening')} />;
   }
 
   if (!account.data) {
     return (
       <StatusView
         kind="empty"
-        title={t('ui.notSignedInToSsi')}
-        description={t('ui.signInUnderSettingsSsiAnd')}
+        title={t('ssiSync.notSignedIn')}
+        description={t('ssiSync.notSignedInDetail')}
         systemImage="person.crop.circle.badge.questionmark"
       />
     );
@@ -167,25 +169,25 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
     return (
       <StatusView
         kind="error"
-        title={t('ui.diveNotFound')}
-        description={formatErrorLine(describeError(failure))}
+        title={t('dive.notFound')}
+        description={errorText(failure)}
         systemImage="questionmark.circle"
       />
     );
   }
 
   if (!dive || !profile) {
-    return <StatusView kind="loading" title={t('ui.openingDive')} />;
+    return <StatusView kind="loading" title={t('dive.opening')} />;
   }
 
   if (catalogue.isError) {
     return (
       <StatusView
         kind="error"
-        title={t('ui.noDiveSiteCatalogue')}
-        description={`${formatErrorLine(describeError(catalogue.error))} ${t('ssiSync.noSearch')}`}
+        title={t('ssiSync.noCatalogue')}
+        description={`${errorText(catalogue.error)} ${t('ssiSync.noSearch')}`}
         systemImage="exclamationmark.triangle"
-        actionLabel={t('ui.tryAgain')}
+        actionLabel={t('common.tryAgain')}
         onAction={() => void catalogue.refetch()}
       />
     );
@@ -195,8 +197,8 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
     return (
       <StatusView
         kind="loading"
-        title={t('ui.downloadingSsiDiveSites')}
-        description={t('ui.thisHappensOnceAndTakesAbout')}
+        title={t('ssiBrowser.downloading')}
+        description={t('ssiSync.catalogueDetail')}
       />
     );
   }
@@ -213,15 +215,15 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
           keyboardShouldPersistTaps="handled"
         >
           <View style={styles.header}>
-            <FormSection title={t('ui.dive')}>
-              <Row label={t('ui.date')} value={`${row.dateText} ${row.timeText}`} />
-              <Row label={t('ui.maxDepth')} value={formatDepth(dive.maxDepthMm, units)} />
-              <Row label={t('ui.duration')} value={formatDuration(dive.durationSec)} />
-              <Row label={t('ui.siteInThisLogbook')} value={dive.siteName || '-'} />
+            <FormSection title={t('common.dive')}>
+              <FormValueRow label={t('common.date')} value={`${row.dateText} ${row.timeText}`} />
+              <FormValueRow label={t('dive.field.maxDepth')} value={formatDepth(dive.maxDepthMm, units)} />
+              <FormValueRow label={t('dive.field.duration')} value={formatDuration(dive.durationSec)} />
+              <FormValueRow label={t('ssiSync.siteHere')} value={dive.siteName || '-'} />
             </FormSection>
 
             <FormSection
-              title={t('ui.ssiDiveSite')}
+              title={t('ssiSync.site')}
               footer={
                 field.state.value !== null &&
                 nearest !== null &&
@@ -281,18 +283,15 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
                   </View>
                 ) : (
                   <FormButtonRow
-                    label={isSyncedToSsi(dive) ? t('ui.syncAgain') : t('dive.ssi.sync')}
+                    label={isSyncedToSsi(dive) ? t('ssiSync.again') : t('dive.ssi.sync')}
                     onPress={() => {
                       if (isSyncedToSsi(dive)) {
-                        warned();
-                        Alert.alert(
-                          t('dive.ssi.synced'),
-                          t('ssiSync.againMessage'),
-                          [
-                            { text: t('ui.cancel'), style: 'cancel' },
-                            { text: t('ui.syncAgain'), onPress: () => void form.handleSubmit() },
-                          ],
-                        );
+                        confirm({
+                          title: t('dive.ssi.synced'),
+                          message: t('ssiSync.againMessage'),
+                          action: t('ssiSync.again'),
+                          onConfirm: () => void form.handleSubmit(),
+                        });
                         return;
                       }
                       void form.handleSubmit();
@@ -347,8 +346,8 @@ function BuddySection({
 
   return (
     <FormSection
-      title={t('ui.ssiBuddies')}
-      footer={t('ui.fromYourOwnSsiBuddyList')}>
+      title={t('ssiSync.buddies')}
+      footer={t('ssiSync.buddiesFooter')}>
       {selected.length > 0 ? (
         <View style={styles.chips}>
           {selected.map((buddy) => (
@@ -370,10 +369,10 @@ function BuddySection({
       ) : error !== null ? (
         <View style={styles.pending}>
           <Text style={[styles.error, { color: theme.danger }]}>
-            {formatErrorLine(describeError(error))}
+            {errorText(error)}
           </Text>
           <Pressable onPress={onRetry} accessibilityRole="button">
-            <Text style={{ color: theme.accent }}>{t('ui.tryAgain')}</Text>
+            <Text style={{ color: theme.accent }}>{t('common.tryAgain')}</Text>
           </Pressable>
         </View>
       ) : buddies.length === 0 ? (
@@ -385,7 +384,7 @@ function BuddySection({
           <TextInput
             value={query}
             onChangeText={onQueryChange}
-            placeholder={t('ui.searchYourSsiBuddies')}
+            placeholder={t('ssiSync.searchBuddies')}
             placeholderTextColor={theme.textSecondary}
             autoCapitalize="words"
             autoCorrect={false}
@@ -514,16 +513,6 @@ function formatDistance(meters: number): string {
   return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
 }
 
-function Row({ label, value }: { label: string; value: string }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.row}>
-      <Text style={[styles.rowLabel, { color: theme.textSecondary }]}>{label}</Text>
-      <Text style={[styles.rowValue, { color: theme.text }]}>{value}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   content: {
     paddingHorizontal: Spacing.three,
@@ -536,19 +525,6 @@ const styles = StyleSheet.create({
   },
   footer: {
     paddingTop: Spacing.four,
-  },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: Spacing.three,
-  },
-  rowLabel: {
-    fontSize: 15,
-  },
-  rowValue: {
-    flexShrink: 1,
-    fontSize: 15,
-    textAlign: 'right',
   },
   search: {
     borderRadius: Spacing.two,

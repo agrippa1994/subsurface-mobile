@@ -25,9 +25,10 @@ import { StatusView } from '@/components/status-view';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
+import { alertFailure, confirm } from '@/lib/alerts';
+import { operationSucceeded } from '@/lib/haptics';
 import { formatDate } from '@/models/dive-list';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import {
   countDivesOnlyInLog,
   describeSsiImport,
@@ -79,7 +80,7 @@ export function SsiImportScreen() {
     // The download's paused state means no network: a skeleton would promise a list
     // that is not coming until the connection returns.
     return download.fetchStatus === 'paused' ? (
-      <StatusView kind="empty" title={t('ui.connectToReadYourSsiLogbook')} />
+      <StatusView kind="empty" title={t('ssiImport.offline')} />
     ) : (
       <SsiImportSkeleton />
     );
@@ -88,15 +89,15 @@ export function SsiImportScreen() {
     return (
       <StatusView
         kind="error"
-        title={t('ui.couldNotReadYourSsiLogbook')}
-        description={download.error ? formatErrorLine(describeError(download.error)) : undefined}
-        actionLabel={t('ui.tryAgain')}
+        title={t('ssiImport.readFailed')}
+        description={download.error ? errorText(download.error) : undefined}
+        actionLabel={t('common.tryAgain')}
         onAction={() => void download.refetch()}
       />
     );
   }
   if (!preview || preview.length === 0) {
-    return <StatusView kind="empty" title={t('ui.noDivesInYourSsiLogbook')} />;
+    return <StatusView kind="empty" title={t('ssiImport.noDives')} />;
   }
 
   const source = download.data;
@@ -105,10 +106,6 @@ export function SsiImportScreen() {
     operationSucceeded();
     Alert.alert(title, message);
     router.back();
-  };
-  const fail = (title: string, caught: unknown) => {
-    operationFailed();
-    Alert.alert(title, formatErrorLine(describeError(caught)));
   };
 
   const importChosen = () => {
@@ -124,7 +121,7 @@ export function SsiImportScreen() {
             finish(t('ssiImport.ssiLogbook'), describeSsiImport(result));
           }
         },
-        onError: (caught) => fail(t('ssiImport.importFailed'), caught),
+        onError: (caught) => alertFailure(t('ssiImport.importFailed'), caught),
       },
     );
   };
@@ -132,26 +129,24 @@ export function SsiImportScreen() {
   const replace = () => {
     replaceLog.mutate(source, {
       onSuccess: (result) => finish(t('ssiImport.replaced'), describeSsiImport(result)),
-      onError: (caught) => fail(t('ssiImport.replaceFailed'), caught),
+      onError: (caught) => alertFailure(t('ssiImport.replaceFailed'), caught),
     });
   };
 
   const confirmReplace = () => {
     const current = logDives.data ?? [];
     const lost = countDivesOnlyInLog(current, preview);
-    warned();
-    Alert.alert(
-      t('ssiImport.replaceTitle', { count: preview.length }),
-      [
+    confirm({
+      title: t('ssiImport.replaceTitle', { count: preview.length }),
+      message: [
         t('ssiImport.replaceRemoved', { count: current.length }),
         lost > 0 ? t('ssiImport.replaceLost', { count: lost }) : t('ssiImport.replaceCopied'),
         t('ssiImport.replaceFinal'),
       ].join(' '),
-      [
-        { text: t('ui.cancel'), style: 'cancel' },
-        { text: t('ui.replace'), style: 'destructive', onPress: replace },
-      ],
-    );
+      action: t('common.replace'),
+      destructive: true,
+      onConfirm: replace,
+    });
   };
 
   const toggle = (key: string) => {
@@ -170,7 +165,7 @@ export function SsiImportScreen() {
     <>
       <Stack.Screen options={{ title: t('nav.addSsiDives') }} />
       <HeaderAction
-        label={chosen.length > 0 ? t('ssiImport.importCount', { count: chosen.length }) : t('ui.import')}
+        label={chosen.length > 0 ? t('ssiImport.importCount', { count: chosen.length }) : t('common.import')}
         disabled={busy || chosen.length === 0}
         onPress={importChosen}
       />
@@ -194,9 +189,9 @@ export function SsiImportScreen() {
                 </Text>
               </View>
             ) : null}
-            <FormSection footer={t('ui.removesEveryDiveInThisLogbook')}>
+            <FormSection footer={t('ssiImport.replaceFooter')}>
               <FormButtonRow
-                label={t('ui.replaceLogbookWithAllSsiDives')}
+                label={t('ssiImport.replaceAll')}
                 value={String(preview.length)}
                 destructive
                 onPress={busy ? () => undefined : confirmReplace}
@@ -256,16 +251,16 @@ function SsiImportSkeleton() {
   const theme = useTheme();
   return (
     <>
-      <HeaderAction label={t('ui.import')} disabled onPress={() => undefined} />
+      <HeaderAction label={t('common.import')} disabled onPress={() => undefined} />
       <ScrollView
         scrollEnabled={false}
         style={{ backgroundColor: theme.background }}
         contentContainerStyle={styles.content}
         contentInsetAdjustmentBehavior="automatic">
-        <SkeletonGroup label={t('ui.readingYourSsiLogbook')}>
+        <SkeletonGroup label={t('ssiImport.reading')}>
           <View style={styles.header}>
-            <FormSection footer={t('ui.removesEveryDiveInThisLogbook')}>
-              <SkeletonText text={t('ui.replaceLogbookWithAllSsiDives')} style={styles.skeletonButton} />
+            <FormSection footer={t('ssiImport.replaceFooter')}>
+              <SkeletonText text={t('ssiImport.replaceAll')} style={styles.skeletonButton} />
             </FormSection>
             <SkeletonText text="128 new dives, 0 selected" style={styles.listTitleText} />
           </View>
@@ -296,7 +291,7 @@ function DiveRow({
   onToggle: () => void;
 }) {
   const theme = useTheme();
-  const title = dive.siteName || t('ui.noDiveSite');
+  const title = dive.siteName || t('common.noDiveSite');
   const detail = [
     formatDate(dive.when),
     dive.maxDepthMm > 0 ? formatDepth(dive.maxDepthMm, units) : '',

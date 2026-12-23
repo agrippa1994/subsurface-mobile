@@ -2,9 +2,8 @@
 // Changing the logbook.
 //
 // Every mutation goes through commitLogbook (src/lib/logbook-write.ts), which applies the
-// change, saves it and has everything read again. What is said here is which change it is,
-// whether the file has to be written before the screen hears of it, and whether dive ids
-// survive.
+// change, saves it and has everything read again. What is said here is which change it is
+// and whether dive ids survive.
 //
 // Anything that changes the divelog first waits for the working logbook to be
 // loaded (`ensureLogbookLoaded` / `settleLogbook`). The module holds a single
@@ -52,6 +51,7 @@ import type {
   RemoveFromTripResult,
   Trip,
   TripPatch,
+  UngroupResult,
 } from '@/models';
 import { File } from 'expo-file-system';
 import { uuid } from 'expo';
@@ -68,10 +68,12 @@ import {
   restore,
 } from '@/lib/logbook-file';
 import { commitBulk } from '@/lib/bulk-write';
+import { linkPhotos } from '@/lib/photo-linking';
+import type { PhotoGroup } from '@/models/photo-matches';
 import type { BulkReview } from '@/models/bulk-review';
 import { assignReviewed, type GearReview } from '@/lib/dive-changes';
 import { flush, recordRemovedDives, setPersistTarget } from '@/lib/logbook-persist';
-import { commitLogbook, orThrow, refreshLogbook } from '@/lib/logbook-write';
+import { commitLogbook, refreshLogbook } from '@/lib/logbook-write';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import { ensureLogbookLoaded, primeHistorySoon, settleLogbook, type Logbook } from '@/lib/logbook-load';
@@ -88,7 +90,7 @@ export async function adoptLogbook(client: QueryClient, logbook: Logbook): Promi
   await refreshLogbook(client, 'reset');
 }
 
-/** A change to the loaded log, saved by the debounce. */
+/** A change to the loaded log. It is in the file when the mutation is done. */
 function useEdit<Variables, Result>(
   apply: (variables: Variables) => Result,
   applied?: (result: Result, variables: Variables, client: QueryClient) => void | Promise<void>,
@@ -96,17 +98,16 @@ function useEdit<Variables, Result>(
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (variables: Variables) => {
-      const commit = await commitLogbook(client, () => apply(variables), {
+      await ensureLogbookLoaded(client);
+      return commitLogbook(client, () => apply(variables), {
         applied: (result) => applied?.(result, variables, client),
       });
-      return commit.result;
     },
   });
 }
 
 /**
- * Brings dives in from outside the log and writes it straight away: not a change
- * the user would expect to lose, so it does not wait for the debounce.
+ * Brings dives in from outside the log.
  *
  * It goes into whatever the module holds, so it must not start before the working
  * logbook is in there. A file handed over at launch (share sheet, AirDrop, a tapped
@@ -125,9 +126,7 @@ function useMergeIn<Variables, Result>(
   return useMutation({
     mutationFn: async (variables: Variables) => {
       await ensureLogbookLoaded(client);
-      return orThrow(
-        await commitLogbook(client, () => apply(variables), { save: 'now', refresh: 'reset' }),
-      );
+      return commitLogbook(client, () => apply(variables), { refresh: 'reset' });
     },
   });
 }
@@ -136,18 +135,9 @@ export function useUpdateDive(): UseMutationResult<Dive, Error, { id: number; pa
   return useEdit(({ id, patch }) => updateDive(id, patch));
 }
 
-/**
- * Adds a dive by hand. Written at once, as the screen it was made on is closing.
- */
+/** Adds a dive by hand. */
 export function useAddDive(): UseMutationResult<Dive, Error, NewDiveInput> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (input: NewDiveInput) => {
-      // As an import: it must not land in a logbook still being loaded.
-      await ensureLogbookLoaded(client);
-      return orThrow(await commitLogbook(client, () => addDive(input), { save: 'now' }));
-    },
-  });
+  return useEdit(addDive);
 }
 
 /**
@@ -238,17 +228,9 @@ export function useUpdateTrip(): UseMutationResult<Trip, Error, { id: number; pa
   return useEdit(({ id, patch }) => updateTrip(id, patch));
 }
 
-/**
- * Takes every dive out of its trip. Not an edit the user would expect to lose,
- * so it does not wait for the debounce.
- */
-export function useUngroupDives(): UseMutationResult<void, Error, void> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      orThrow(await commitLogbook(client, ungroupDives, { save: 'now' }));
-    },
-  });
+/** Takes every dive out of its trip. */
+export function useUngroupDives(): UseMutationResult<UngroupResult, Error, void> {
+  return useEdit(() => ungroupDives());
 }
 
 /** Merges a file of any supported format into the loaded log. */
@@ -294,7 +276,7 @@ export function useReplaceLogbook(): UseMutationResult<Logbook, Error, string> {
             book = { path: target, lastLoad };
             await adoptLogbook(client, book);
           }).catch((error) => {
-            if (error instanceof InvalidBackupError) throw new Error(t('ui.invalidBackup'));
+            if (error instanceof InvalidBackupError) throw new Error(t('errors.invalidBackup'));
             throw error;
           });
           return book!;
@@ -311,7 +293,7 @@ export function useExportTo(): UseMutationResult<void, Error, string> {
     mutationFn: (path: string) =>
       storageQueue(async () => {
         await ensureLogbookLoaded(client);
-        // Anything still inside the debounce belongs in the export too.
+        // A change that could not be written belongs in the export too.
         await flush();
         if (path.endsWith('.zip')) await exportBackup(new File(fromNativePath(path)));
         else saveToXML(path);
@@ -333,10 +315,7 @@ export function useExportDiveCSV(): UseMutationResult<void, Error, DiveCsvExport
   });
 }
 
-/**
- * Adds equipment to reviewed dives (see `assignReviewed`). Resolves only once
- * the file is written.
- */
+/** Adds equipment to reviewed dives (see `assignReviewed`). */
 export function useAssignGear(): UseMutationResult<
   Dive[],
   Error,
@@ -346,18 +325,26 @@ export function useAssignGear(): UseMutationResult<
   return useMutation({
     mutationFn: async ({ review, ids }) => {
       await ensureLogbookLoaded(client);
-      return orThrow(await assignReviewed(client, review, ids));
+      return assignReviewed(client, review, ids);
     },
   });
 }
 
-export function useBulkEdit(onSaveFailure: () => void) {
+/** Applies a bulk edit as it was reviewed. */
+export function useBulkEdit(): UseMutationResult<Dive[], Error, BulkReview> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (review: BulkReview) => {
       await ensureLogbookLoaded(client);
-      const commit = await commitBulk(client, review, () => equipmentBook().revision);
-      if (!commit.saved) onSaveFailure();
+      return commitBulk(client, review, () => equipmentBook().revision);
     },
+  });
+}
+
+/** Links the photos of a reviewed match. */
+export function useLinkPhotos(): UseMutationResult<Dive[], Error, readonly PhotoGroup[]> {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (groups: readonly PhotoGroup[]) => linkPhotos(client, groups),
   });
 }

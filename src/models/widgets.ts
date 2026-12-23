@@ -458,7 +458,7 @@ function totalsProps(dives: readonly DiveSummary[], input: WidgetSnapshotInput):
       deepest: t('widgets.deepest'),
       longest: t('widgets.longest'),
       avgDepth: t('widgets.avgDepth'),
-      diveSites: t('ui.diveSites'),
+      diveSites: t('common.diveSites'),
       milestone: t('widgets.milestone', { count: previousMilestone + MILESTONE_STEP }),
       toGo: t('widgets.toGo', { count: previousMilestone + MILESTONE_STEP - total }),
     },

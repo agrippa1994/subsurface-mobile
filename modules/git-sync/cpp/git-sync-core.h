@@ -1,6 +1,6 @@
 // AI-generated (Claude)
-// Git for the logbook sync, over libgit2: the same code on iOS and Android, behind
-// ios/GitSyncBridge.mm and android/src/main/cpp/git-sync-jni.cpp.
+// Git for the logbook sync, over libgit2: the same code on iOS and Android. The app
+// reaches it through git-sync-call.h.
 //
 // Deliberately small: the sync logic (what to commit, when to merge, what to push) lives
 // in TypeScript (src/lib/git/sync.ts). Each function here is one git primitive on the
@@ -20,17 +20,15 @@
 
 namespace gitsync {
 
-// The values cross into Swift and Kotlin.
 enum class error_code {
-	failed = 1,
+	failed,
 	// The server's host key is not the one the app was told to trust, or none was.
 	// `host` and `fingerprint` (OpenSSH "SHA256:...") say what the server presented.
-	unknown_host_key = 2,
-	host_key_mismatch = 3,
-	auth_failed = 4,
+	unknown_host_key,
+	host_key_mismatch,
+	auth_failed,
 	// The server refused the update, normally because it moved on since the fetch.
-	// `reason` has its words.
-	push_rejected = 5,
+	push_rejected,
 };
 
 struct error {
@@ -38,7 +36,6 @@ struct error {
 	std::string message;
 	std::string host = {};
 	std::string fingerprint = {};
-	std::string reason = {};
 };
 
 // Credentials and host trust for one network operation.

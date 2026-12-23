@@ -29,7 +29,7 @@ export function SettingsScreen() {
   return (
     <M3Screen>
       <M3Section
-        title={t('ui.units')}
+        title={t('settingsScreen.units')}
         footer={
           screen.showUnitRows
             ? t('settingsScreen.unitsEach')
@@ -53,7 +53,7 @@ export function SettingsScreen() {
           : null}
       </M3Section>
 
-      <M3Section title={t('ui.decompression')} footer={SETTINGS_FOOTERS.decompression}>
+      <M3Section title={t('settingsScreen.decompression')} footer={SETTINGS_FOOTERS.decompression}>
         <M3StepperRow
           label={`${t('plannerSettings.label.gfLow')}  ${screen.gfLow}%`}
           value={screen.gfLow}
@@ -72,7 +72,7 @@ export function SettingsScreen() {
         />
       </M3Section>
 
-      <M3Section title={t('ui.profile')} footer={SETTINGS_FOOTERS.profile}>
+      <M3Section title={t('common.profile')} footer={SETTINGS_FOOTERS.profile}>
         {PROFILE_TOGGLES.map((toggle) => (
           <M3SwitchRow
             key={toggle.key}
@@ -83,9 +83,9 @@ export function SettingsScreen() {
         ))}
       </M3Section>
 
-      <M3Section title={t('ui.newDives')} footer={SETTINGS_FOOTERS.newDives}>
+      <M3Section title={t('settingsScreen.newDives')} footer={SETTINGS_FOOTERS.newDives}>
         <M3MenuRow
-          label={t('ui.defaultCylinder')}
+          label={t('settingsScreen.defaultCylinder')}
           value={screen.defaultCylinder.value}
           shown={screen.defaultCylinder.label}
           options={screen.defaultCylinder.options}
@@ -93,44 +93,44 @@ export function SettingsScreen() {
         />
       </M3Section>
 
-      <M3Section title={t('ui.logbook')}>
-        <M3ValueRow inline label={t('ui.dives')} value={String(screen.diveCount)} />
-        <M3ValueRow inline label={t('ui.diveSites')} value={String(screen.siteCount)} />
-        <M3ValueRow inline label={t('ui.trips')} value={String(screen.tripCount)} />
-        <M3ActionRow label={t('ui.ungroupAllDives')} icon="trash" destructive onPress={screen.ungroupDives} />
+      <M3Section title={t('common.logbook')}>
+        <M3ValueRow inline label={t('common.dives')} value={String(screen.diveCount)} />
+        <M3ValueRow inline label={t('common.diveSites')} value={String(screen.siteCount)} />
+        <M3ValueRow inline label={t('common.trips')} value={String(screen.tripCount)} />
+        <M3ActionRow label={t('settingsScreen.ungroupAll')} icon="trash" destructive onPress={screen.ungroupDives} />
       </M3Section>
 
       <M3Section
-        title={t('ui.transfer')}
-        footer={t('ui.importAddsTheDivesInA')}>
-        <M3ActionRow label={t('ui.downloadFromDiveComputer')} icon="arrow.down.circle" opens onPress={screen.diveComputers.open} />
+        title={t('settingsScreen.transfer')}
+        footer={t('settingsScreen.transferAndroid')}>
+        <M3ActionRow label={t('common.downloadFromComputer')} icon="arrow.down.circle" opens onPress={screen.diveComputers.open} />
         <M3ActionRow
-          label={t('ui.importDives')}
+          label={t('settingsScreen.importDives')}
           icon="square.and.arrow.down"
           disabled={screen.transfer.busy}
           onPress={screen.transfer.importFile}
         />
         <M3ActionRow
-          label={t('ui.exportAndShare')}
+          label={t('settingsScreen.exportAndShare')}
           icon="square.and.arrow.up"
           disabled={screen.transfer.busy}
           onPress={screen.transfer.shareLogbook}
         />
         <M3ActionRow
-          label={t('ui.exportBackup')}
+          label={t('settingsScreen.exportBackup')}
           icon="square.and.arrow.up"
           disabled={screen.transfer.busy}
           onPress={screen.transfer.shareBackup}
         />
         <M3ActionRow
-          label={t('ui.openBookOrBackup')}
+          label={t('settingsScreen.openLogbook')}
           icon="folder"
           destructive
           disabled={screen.transfer.busy}
           onPress={screen.transfer.openLogbook}
         />
         <M3ActionRow
-          label={t('ui.forgetRememberedDiveComputers')}
+          label={t('settingsScreen.forgetComputers')}
           icon="trash"
           destructive
           disabled={screen.diveComputers.remembered === 0}
@@ -139,18 +139,18 @@ export function SettingsScreen() {
       </M3Section>
 
       <M3Section
-        title={t('ui.ssi')}
-        footer={t('ui.pushADiveToYourSsi')}>
-        <M3ValueRow label={t('ui.account')} value={screen.ssi.account ?? t('dive.ssi.notSignedIn')} />
-        <M3ValueRow label={t('ui.diveSites')} value={screen.ssi.siteCatalogue} />
-        <M3ActionRow label={t('ui.ssiAccount')} icon="person.fill.checkmark" opens onPress={screen.ssi.open} />
+        title={t('nav.ssi')}
+        footer={t('settingsScreen.ssiAndroid')}>
+        <M3ValueRow label={t('common.account')} value={screen.ssi.account ?? t('dive.ssi.notSignedIn')} />
+        <M3ValueRow label={t('common.diveSites')} value={screen.ssi.siteCatalogue} />
+        <M3ActionRow label={t('settingsScreen.ssiAccount')} icon="person.fill.checkmark" opens onPress={screen.ssi.open} />
       </M3Section>
 
       <M3Section
-        title={t('ui.gitSync')}
-        footer={t('ui.keepTheLogbookInAGit')}>
-        <M3ValueRow label={t('ui.repository')} value={screen.git.repository} />
-        <M3ValueRow label={t('ui.lastSync')} value={screen.git.lastSync} />
+        title={t('nav.gitSync')}
+        footer={t('settingsScreen.gitFooter')}>
+        <M3ValueRow label={t('gitScreen.repository')} value={screen.git.repository} />
+        <M3ValueRow label={t('gitScreen.lastSync')} value={screen.git.lastSync} />
         {screen.git.ready ? (
           <M3ActionRow
             label={screen.git.busy ? t('gitScreen.syncing') : t('settingsScreen.syncNow')}
@@ -159,17 +159,17 @@ export function SettingsScreen() {
             onPress={screen.git.sync}
           />
         ) : null}
-        <M3ActionRow label={t('ui.gitSyncSettings')} icon="gearshape" opens onPress={screen.git.open} />
+        <M3ActionRow label={t('settingsScreen.gitSyncSettings')} icon="gearshape" opens onPress={screen.git.open} />
       </M3Section>
 
       <M3Section
-        title={t('ui.mcpServer')}
-        footer={t('ui.letsAnAiAssistantOnA')}>
-        <M3SwitchRow label={t('ui.runMcpServer')} value={screen.mcp.on} onChange={screen.mcp.setOn} />
+        title={t('settingsScreen.mcpServer')}
+        footer={t('settingsScreen.mcpFooter')}>
+        <M3SwitchRow label={t('settingsScreen.runMcpServer')} value={screen.mcp.on} onChange={screen.mcp.setOn} />
         {screen.mcp.running ? (
-          <M3SwitchRow label={t('ui.allowMcpEdits')} value={screen.mcp.edits} onChange={screen.mcp.setEdits} />
+          <M3SwitchRow label={t('settingsScreen.allowMcpEdits')} value={screen.mcp.edits} onChange={screen.mcp.setEdits} />
         ) : null}
-        <M3ValueRow label={t('ui.status')} value={screen.mcp.status} />
+        <M3ValueRow label={t('settingsScreen.status')} value={screen.mcp.status} />
         {screen.mcp.urls.map(({ kind, url }) => (
           <Fragment key={url}>
             <M3ValueRow label={kind} value={url} />
@@ -182,17 +182,17 @@ export function SettingsScreen() {
         ))}
       </M3Section>
 
-      <M3Section title={t('ui.problems')} footer={privacyNotice()}>
-        <M3ValueRow label={t('ui.problemLog')} value={screen.diagnostics} />
-        <M3ActionRow label={t('ui.shareTheProblemLog')} icon="square.and.arrow.up" onPress={screen.shareDiagnostics} />
-        <M3ActionRow label={t('ui.clearIt')} icon="trash" destructive onPress={screen.clearDiagnostics} />
+      <M3Section title={t('settingsScreen.problems')} footer={privacyNotice()}>
+        <M3ValueRow label={t('settingsScreen.problemLog')} value={screen.diagnostics} />
+        <M3ActionRow label={t('settingsScreen.shareProblemLog')} icon="square.and.arrow.up" onPress={screen.shareDiagnostics} />
+        <M3ActionRow label={t('settingsScreen.clearProblemLog')} icon="trash" destructive onPress={screen.clearDiagnostics} />
       </M3Section>
 
-      <M3Section title={t('ui.about')} footer={`${diveDataDisclaimer()}\n\n${licenseNotice()} ${sourceNotice()}`}>
+      <M3Section title={t('settingsScreen.about')} footer={`${diveDataDisclaimer()}\n\n${licenseNotice()} ${sourceNotice()}`}>
         {aboutRows(screen.about).map((row) => (
           <M3ValueRow key={row.label} label={row.label} value={row.value} />
         ))}
-        <M3ActionRow label={t('ui.sourceCodeAndLicence')} icon="arrow.up.right.square" onPress={screen.openSource} />
+        <M3ActionRow label={t('settingsScreen.sourceCode')} icon="arrow.up.right.square" onPress={screen.openSource} />
       </M3Section>
     </M3Screen>
   );

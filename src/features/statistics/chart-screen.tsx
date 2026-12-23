@@ -25,10 +25,10 @@ import {
   chartDescription,
   chartEmptyText,
   chartHeadline,
-  chartRows,
-  chartSummary,
   diveCount,
-} from '@/models/stats-chart';
+} from '@/models/stats-chart-words';
+import { chartRows, drawnAsRows } from '@/models/stats-chart-rows';
+import { chartSummary } from '@/models/stats-chart-readout';
 import { t } from '@/i18n';
 
 const CHART_HEIGHT = 300;
@@ -55,24 +55,24 @@ export function StatisticsChartScreen() {
   const rows = useMemo(() => (chart ? chartRows(chart) : []), [chart]);
 
   const customize = (
-    <HeaderAction label={t('ui.customize')} icon="slider.horizontal.3" onPress={() => router.push('/statistics/builder')} />
+    <HeaderAction label={t('nav.customize')} icon="slider.horizontal.3" onPress={() => router.push('/statistics/builder')} />
   );
 
   if (screen.loading) {
-    return <StatusView kind="loading" title={t('ui.drawingTheChart')} />;
+    return <StatusView kind="loading" title={t('statsScreen.drawing')} />;
   }
   if (screen.error || !chart) {
     return (
       <StatusView
         kind="error"
-        title={t('ui.theChartCouldNotBeDrawn')}
+        title={t('statsScreen.drawFailed')}
         description={screen.error ?? t('errors.unreadable')}
         systemImage="exclamationmark.triangle"
       />
     );
   }
 
-  const horizontal = chart.family === 'bar' && chart.horizontal;
+  const horizontal = drawnAsRows(chart);
   const summary = chartSummary(config, chart, dives, screen.options);
 
   const header = (

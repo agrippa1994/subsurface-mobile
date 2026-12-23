@@ -27,9 +27,15 @@ export default {
   noMatch: 'No dive matches "{{query}}". Try a site, buddy or date.',
   sectionSpoken: '{{title}}, {{subtitle}}, opens the trip',
   opensTrip: 'Opens the trip',
-  mergeWith: 'Merge with',
-  nextDive: 'Next Dive',
-  previousDive: 'Previous Dive',
   planned: 'planned',
   invalid: 'invalid',
+  addDive: 'Add dive',
+  loading: 'Loading dives',
+  tripLocation: 'Trip location',
+  tripActionsHint: 'Trip actions for the selected dives',
+  searchPlaceholder: 'Site, buddy, date',
+  emptyDetail:
+    'Download them from your dive computer, add one by hand, or import a Suunto database or a Subsurface logbook.',
+  noMatches: 'No matching dives',
+  openFailed: 'The logbook could not be opened',
 };

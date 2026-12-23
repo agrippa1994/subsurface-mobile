@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  changeGradientFactors,
   clampGradientFactors,
   DEFAULT_SETTINGS,
   GF_RANGE,
@@ -186,5 +187,19 @@ describe('clampGradientFactors', () => {
       gfLow: DEFAULT_SETTINGS.gfLow,
       gfHigh: DEFAULT_SETTINGS.gfHigh,
     });
+  });
+});
+
+describe('changeGradientFactors', () => {
+  const current = { gfLow: 40, gfHigh: 75 };
+
+  it('moves one and leaves the other', () => {
+    expect(changeGradientFactors(current, { gfLow: 50 })).toEqual({ gfLow: 50, gfHigh: 75 });
+    expect(changeGradientFactors(current, { gfHigh: 85 })).toEqual({ gfLow: 40, gfHigh: 85 });
+  });
+
+  it('takes the other along where the pair would be inverted', () => {
+    expect(changeGradientFactors(current, { gfLow: 80 })).toEqual({ gfLow: 80, gfHigh: 80 });
+    expect(changeGradientFactors(current, { gfHigh: 30 })).toEqual({ gfLow: 30, gfHigh: 30 });
   });
 });

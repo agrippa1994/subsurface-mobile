@@ -15,7 +15,7 @@ export function PlannerNotesScreen() {
   const theme = useTheme();
 
   if (outcome.kind === 'problem' || outcome.kind === 'error') {
-    return <StatusView kind="error" title={t('ui.noPlanToShow')} description={outcome.message} />;
+    return <StatusView kind="error" title={t('plannerScreen.noPlanToShow')} description={outcome.message} />;
   }
   return (
     <ScrollView

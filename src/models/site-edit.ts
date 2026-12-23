@@ -206,7 +206,7 @@ export function validateSiteDraft(draft: SiteDraft): SiteValidation {
 /**
  * The `upsertDiveSite` argument for `draft`. Only the fields that differ from
  * `original` are sent, because the binding overwrites exactly what the argument
- * mentions (api.cpp `upsert_dive_site`). A new site sends everything it has.
+ * mentions (sites.cpp `upsert_dive_site`). A new site sends everything it has.
  */
 export function buildSiteInput(draft: SiteDraft, original?: DiveSite): DiveSiteInput {
   const input: DiveSiteInput = {};

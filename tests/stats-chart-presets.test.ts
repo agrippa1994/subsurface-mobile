@@ -9,18 +9,19 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { StatsChartConfig } from '../src/models';
 import {
   chartOptionLabel,
-  chartRows,
-  chartSummary,
-  foldSeries,
   groupVariables,
   phoneFriendlyChart,
-  selectionReadout,
-  STATS_PRESETS,
-} from '../src/models/stats-chart';
+} from '../src/models/stats-chart-words';
+import { chartRows } from '../src/models/stats-chart-rows';
+import { chartSummary, selectionReadout } from '../src/models/stats-chart-readout';
+import { foldSeries } from '../src/models/stats-chart-series';
+import { STATS_PRESETS } from '../src/models/stats-chart-config';
 import { buildScene, hitTest } from '../src/models/stats-chart-layout';
+import { coreUnits, IMPERIAL_UNITS, METRIC_UNITS } from '../src/models/units';
 import { fixture } from './harness/fixtures';
 import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { SsrfHost } from './harness/ssrf-host';
+import { countsChart } from './harness/stats-charts';
 
 let host: SsrfHost;
 
@@ -48,15 +49,20 @@ describe('every preset', () => {
   }
 
   it('picks the binners its detail names, in either unit', async () => {
-    for (const imperial of [false, true]) {
+    for (const units of [METRIC_UNITS, IMPERIAL_UNITS]) {
       const byKey = async (key: string) => {
         const preset = STATS_PRESETS.find((p) => p.key === key)!;
-        const { options, config } = await host.statsChart({ config: preset.config, imperial });
+        const { options, config } = await host.statsChart({
+          config: preset.config,
+          units: coreUnits(units),
+        });
         return options.binners1[config.binner1];
       };
       expect(await byKey('sac-depth')).toBe('none');
       expect(await byKey('year-mode')).toBe('Yearly');
-      expect(await byKey('depth-histogram')).toBe(imperial ? 'in 15 ft steps' : 'in 5 m steps');
+      expect(await byKey('depth-histogram')).toBe(
+        units === IMPERIAL_UNITS ? 'in 15 ft steps' : 'in 5 m steps',
+      );
     }
   });
 });
@@ -79,7 +85,7 @@ describe('the builder', () => {
       config: changed.config,
       change: { kind: 'chart', value: friendly! },
     });
-    expect(settled.chart?.horizontal).toBe(true);
+    expect(settled.chart).toMatchObject({ family: 'counts', horizontal: true });
     expect(settled.config.chart.subtype).toBe('Horizontal');
   });
 
@@ -129,29 +135,10 @@ describe('every kind of chart, end to end on the large log', () => {
   });
 
   it('builds a chart in a time that scales with its bins', async () => {
-    const chart = (bins: number) => () =>
-      buildScene(
-        {
-          family: 'bar',
-          title: '',
-          horizontal: false,
-          stacked: false,
-          histogram: false,
-          catAxis: { kind: 'category', title: '' },
-          valAxis: { kind: 'count', title: '', min: 0, max: 6, decimals: 0, unit: '' },
-          items: Array.from({ length: bins }, (_, index) => ({
-            from: index - 0.5,
-            to: index + 0.5,
-            label: String(index),
-            full: String(index),
-            count: index % 7,
-            value: index % 7,
-            dives: [],
-          })),
-        },
-        390,
-        300,
-      );
+    const chart = (bins: number) => {
+      const counts = countsChart(Array.from({ length: bins }, (_, index) => ({ count: index % 7 })));
+      return () => buildScene(counts, 390, 300);
+    };
     expect(await growth(chart(600), chart(6000), 20)).toBeLessThan(LINEAR_FOR_TEN);
   });
 

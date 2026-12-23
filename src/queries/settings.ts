@@ -16,9 +16,10 @@ import { useCallback, useEffect, useMemo } from 'react';
 
 import type { Cylinder, GradientFactors, Units } from '@/models';
 import { rememberComputer, type RememberedComputer } from '@/models/dive-computer';
+import { DEFAULT_PLANNER_SETTINGS, type PlannerSettings } from '@/models/planner-settings';
 import type { ProfileSeries } from '@/models/profile-plot';
 import {
-  clampGradientFactors,
+  changeGradientFactors,
   DEFAULT_SETTINGS,
   parseSettings,
   serializeSettings,
@@ -42,18 +43,12 @@ function readSettings(): Settings {
   }
 }
 
-function writeSettings(settings: Settings, strict: boolean): void {
-  try {
-    const file = settingsFile();
-    if (!file.exists) {
-      file.create({ intermediates: true });
-    }
-    file.writeSync(serializeSettings(settings));
-  } catch (error) {
-    if (strict) throw error;
-    // A preference that cannot be persisted still applies for this session;
-    // failing the interaction over it would be worse.
+function writeSettings(settings: Settings): void {
+  const file = settingsFile();
+  if (!file.exists) {
+    file.create({ intermediates: true });
   }
+  file.writeSync(serializeSettings(settings));
 }
 
 export function useSettings(): Settings {
@@ -108,22 +103,36 @@ export function useProfileSeries(): ProfileSeries {
 }
 
 export function useSetProfileSeries(): (patch: Partial<ProfileSeries>) => void {
-  const update = useUpdateSettings();
-  return useCallback((patch: Partial<ProfileSeries>) => update.mutate(patch), [update]);
+  return useUpdateSettings().mutate;
 }
+
+/**
+ * Some of the preferences, or what they become given the ones in force. The second for a
+ * change to a part of one (a unit, a planner setting): what a screen has at hand is the
+ * preferences of its last render, and a change made since would be undone.
+ */
+export type SettingsChange = Partial<Settings> | ((current: Settings) => Partial<Settings>);
 
 /**
  * Writes some of the preferences, merged onto the rest. Every setter goes
  * through this: a mutation that rebuilt the whole object would drop the
  * settings it does not know about.
+ *
+ * A preference that cannot be written still applies for this session; failing the
+ * interaction over it would be worse. `strict` is for one that must not be forgotten.
  */
-export function useUpdateSettings() {
+export function useUpdateSettings({ strict = false }: { strict?: boolean } = {}) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<Settings>): Promise<Settings> => {
+    mutationFn: async (change: SettingsChange): Promise<Settings> => {
       const current = client.getQueryData<Settings>(queryKeys.settings()) ?? readSettings();
+      const patch = typeof change === 'function' ? change(current) : change;
       const settings: Settings = { ...current, ...patch };
-      writeSettings(settings, patch.appleHealth !== undefined);
+      try {
+        writeSettings(settings);
+      } catch (error) {
+        if (strict) throw error;
+      }
       // Here rather than in onSuccess, which runs later: a second change made in the
       // meantime would start from the old settings and undo this one.
       client.setQueryData(queryKeys.settings(), settings);
@@ -138,17 +147,13 @@ export function useRememberedComputers(): RememberedComputer[] {
 }
 
 export function useRememberComputer(): (computer: RememberedComputer) => void {
-  const client = useQueryClient();
   // `mutate` is stable where the mutation object is not; the download screen's
   // subscription to the module depends on this callback.
   const { mutate } = useUpdateSettings();
   return useCallback(
-    (computer: RememberedComputer) => {
-      // Off the cache, not a closure: a download outlasts many renders.
-      const current = client.getQueryData<Settings>(queryKeys.settings()) ?? readSettings();
-      mutate({ diveComputers: rememberComputer(current.diveComputers, computer) });
-    },
-    [client, mutate],
+    (computer: RememberedComputer) =>
+      mutate(({ diveComputers }) => ({ diveComputers: rememberComputer(diveComputers, computer) })),
+    [mutate],
   );
 }
 
@@ -159,24 +164,37 @@ export function useForgetComputers(): () => void {
 
 /** Sets some of the units; a preset is all five at once. */
 export function useSetUnits(): (patch: Partial<Units>) => void {
-  const client = useQueryClient();
   const { mutate } = useUpdateSettings();
   return useCallback(
-    (patch: Partial<Units>) => {
-      const current = client.getQueryData<Settings>(queryKeys.settings()) ?? readSettings();
-      mutate({ units: { ...current.units, ...patch } });
-    },
-    [client, mutate],
+    (patch: Partial<Units>) => mutate(({ units }) => ({ units: { ...units, ...patch } })),
+    [mutate],
   );
 }
 
-/** Sets both gradient factors at once, in range and in order. */
-export function useSetGradientFactors(): (gf: GradientFactors) => void {
-  const update = useUpdateSettings();
+/** Sets either gradient factor. The other one gives way, so that they stay in order. */
+export function useSetGradientFactors(): (patch: Partial<GradientFactors>) => void {
+  const { mutate } = useUpdateSettings();
   return useCallback(
-    (gf: GradientFactors) => update.mutate(clampGradientFactors(gf.gfLow, gf.gfHigh)),
-    [update],
+    (patch: Partial<GradientFactors>) =>
+      mutate((current) => changeGradientFactors(current, patch)),
+    [mutate],
   );
+}
+
+/** The planner's settings, which the gas calculator reads and sets too. */
+export function usePlannerSettings() {
+  const { planner } = useSettings();
+  const { mutate } = useUpdateSettings();
+  const setPlanner = useCallback(
+    (patch: Partial<PlannerSettings>) =>
+      mutate((current) => ({ planner: { ...current.planner, ...patch } })),
+    [mutate],
+  );
+  const restorePlanner = useCallback(
+    () => mutate({ planner: DEFAULT_PLANNER_SETTINGS }),
+    [mutate],
+  );
+  return { planner, setPlanner, restorePlanner };
 }
 
 /** The default cylinder's name, "" for none. */

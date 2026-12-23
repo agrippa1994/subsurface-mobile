@@ -74,7 +74,7 @@ it('respects the write lock and skips inventory for unrelated edits', async () =
     await expect(commitBulk(client, snapshot, inventory)).rejects.toBeInstanceOf(LogbookLockedError);
     expect(call).not.toHaveBeenCalled();
   });
-  await expect(commitBulk(client, snapshot, inventory)).resolves.toMatchObject({ saved: true });
+  await expect(commitBulk(client, snapshot, inventory)).resolves.toEqual([]);
   expect(inventory).not.toHaveBeenCalled();
 });
 it('keeps an unsaved edit pending and prevents reapplying a stale offset', async () => {
@@ -82,7 +82,7 @@ it('keeps an unsaved edit pending and prevents reapplying a stale offset', async
   call
     .mockReturnValueOnce(JSON.stringify({ ok: true, result: [] }))
     .mockReturnValueOnce(JSON.stringify({ ok: false, error: 'disk' }));
-  await expect(commitBulk(client, snapshot, vi.fn())).resolves.toMatchObject({ saved: false });
+  await expect(commitBulk(client, snapshot, vi.fn())).resolves.toEqual([]);
   expect(hasPendingChanges()).toBe(true);
   await expect(commitBulk(client, snapshot, vi.fn())).rejects.toThrow('stale');
   await flush();

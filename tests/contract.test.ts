@@ -93,8 +93,8 @@ describe('the check itself', () => {
     ]);
     expect(contract.check('saveToXML', { path: 1, dives: null })).toHaveLength(2);
     expect(contract.check('clear', { extra: 1 })).toEqual(['clear.extra is in no type']);
-    expect(contract.check('dcDetect', null)).toEqual([]);
-    expect(contract.check('dcDetect', { vendor: 'a' })).toEqual(['dcDetect.product is missing']);
+    expect(contract.check('defaultCylinder', null)).toEqual([]);
+    expect(contract.check('upsertDiveSite', {})).toEqual(['upsertDiveSite.uuid is missing']);
     expect(contract.check('listTrips', [{}])).toContain('listTrips[].id is missing');
   });
 });
@@ -123,14 +123,13 @@ describe('the replies have the fields of their types', () => {
   it('importing, exporting and replacing', async () => {
     const dir = tempDir('ssrf-contract-');
     await host.clear();
-    await host.importSuunto(fixture('TestDiveDM4.db'));
+    await host.importFile(fixture('TestDiveDM4.db'));
     const [dive] = await host.listDives();
     await host.saveToXML(join(dir, 'log.ssrf'));
     for (const format of ['details', 'summary', 'profile'] as const) {
       await host.exportDiveCSV(dive.id, join(dir, `${format}.csv`), { format });
     }
     await host.replaceLogbook(join(dir, 'log.ssrf'), join(dir, 'copy.ssrf'), true);
-    await host.getLastError();
     expect(found()).toEqual([]);
   });
 
@@ -232,8 +231,6 @@ describe('the replies have the fields of their types', () => {
     await host.configureDownloads(tempDir('ssrf-dc-'));
     await host.call('sim.configure', { dives: [{ day: 1, depthM: 18, minutes: 40 }] });
     await host.dcListComputers();
-    expect(await host.dcDetect('EXCURSION')).not.toBeNull();
-    expect(await host.dcDetect('a toaster')).toBeNull();
     await host.bleScanStart(['sim-bonded']);
     await expect.poll(async () => (await host.bleScanStatus()).devices.length).toBeGreaterThan(0);
     await host.bleScanStop();

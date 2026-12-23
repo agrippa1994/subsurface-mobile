@@ -46,12 +46,12 @@ export function PlanSummaryBar({
         accessibilityLabel={
           runtime
             ? `${t('charts.planSpoken', { runtime, deco: decoLine, depth })}${gas ? ` ${gas.name}: ${gas.usedText}.` : ''}`
-            : t('ui.noPlan')
+            : t('plannerScreen.noPlan')
         }
       >
         <View style={styles.headline}>
           <Text style={[styles.runtime, { color: runtime ? theme.text : theme.textSecondary }]}>
-            {runtime ?? t('ui.noPlan')}
+            {runtime ?? t('plannerScreen.noPlan')}
           </Text>
           <Text numberOfLines={1} style={[styles.depth, { color: theme.textSecondary }]}>
             {depth}

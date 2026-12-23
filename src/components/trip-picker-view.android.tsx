@@ -21,17 +21,17 @@ export function TripPickerView({
   return (
     <M3Screen>
       <M3Section>
-        <M3ActionRow label={t('ui.newTrip')} icon="plus" onPress={onNewTrip} />
+        <M3ActionRow label={t('trips.action.new')} icon="plus" onPress={onNewTrip} />
         {canRemove ? (
           <M3ActionRow
-            label={t('ui.removeFromTrip')}
+            label={t('trips.action.remove')}
             icon="minus.circle"
             destructive
             onPress={onRemove}
           />
         ) : null}
       </M3Section>
-      <M3Section title={t('ui.trips')}>
+      <M3Section title={t('common.trips')}>
         {trips.length === 0 ? (
           <M3Footnote>{emptyPickerText(hasCandidates, searching)}</M3Footnote>
         ) : (

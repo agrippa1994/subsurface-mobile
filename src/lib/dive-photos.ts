@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 import type { PhotoAsset } from '@/models/dive-photos';
 
 export type Access = 'unknown' | 'full' | 'limited' | 'denied';
-type Photos = {
+export type Photos = {
   access(request: boolean): Promise<Access>;
   lookup(ids: string[]): Promise<PhotoAsset[]>;
   manage(): Promise<void>;

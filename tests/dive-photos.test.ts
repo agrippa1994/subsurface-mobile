@@ -286,7 +286,7 @@ it('matches the whole log, reviews overlaps, and commits one reversible batch', 
     expect(selectedGroups(matches).flatMap((g) => g.add)).toHaveLength(2);
     matches[1].selected = b.id;
     const groups = selectedGroups(matches);
-    // As src/lib/save-photo-matches.ts does it.
+    // As src/lib/photo-linking.ts does it.
     const batch = (input: typeof groups) =>
       host.updateDives(
         input.map(({ id, add }) => ({ id, patch: { media: { add } } })),

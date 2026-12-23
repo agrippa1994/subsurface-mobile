@@ -34,7 +34,7 @@ export function DiveListChrome({
   children: ReactNode;
 }) {
   const theme = useTheme();
-  const placeholder = t('ui.siteBuddyDate');
+  const placeholder = t('diveList.searchPlaceholder');
   if (pane) {
     return (
       <View style={{ flex: 1, backgroundColor: theme.background }}>

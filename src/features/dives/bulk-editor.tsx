@@ -19,14 +19,9 @@ import { BulkForm } from './bulk-form';
 import { useGear } from '@/queries/equipment';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
-import { LogbookLockedError } from '../../../modules/ssrf-core/src';
-import type { DiveSummary } from '@/models';
+import { LogbookLockedError, type DiveSummary } from '@/models';
 import { BulkError, filteredIds, type Draft } from '@/models/bulk-edit';
-import {
-  distinctLabels,
-  reviewBulk,
-  type BulkReview,
-} from '@/models/bulk-review';
+import { distinctLabels, reviewBulk, type BulkReview } from '@/models/bulk-review';
 import { formatDiveDateTime } from '@/models/date-format';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 import { useSites } from '@/queries/logbook';
@@ -131,7 +126,7 @@ export function BulkEditor({ all, selected, stamp, close, done }: EditorProps) {
     () => distinctLabels((book?.items ?? []).map((i) => [i.id, i.name] as const)),
     [book],
   );
-  const mutation = useBulkEdit(() => Alert.alert(t('bulk.unsaved'), t('bulk.retry')));
+  const mutation = useBulkEdit();
 
   function handleError(error: unknown) {
     if (error instanceof LogbookLockedError) return Alert.alert(error.message);
@@ -179,7 +174,7 @@ export function BulkEditor({ all, selected, stamp, close, done }: EditorProps) {
             flexWrap: 'wrap',
           }}
         >
-          <Row label={review ? t('bulk.back') : t('ui.cancel')} onPress={cancel} />
+          <Row label={review ? t('common.back') : t('common.cancel')} onPress={cancel} />
           <Text
             accessibilityRole="header"
             style={{

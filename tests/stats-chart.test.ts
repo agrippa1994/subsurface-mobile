@@ -20,8 +20,9 @@ import type {
   StatsChart,
   StatsChartConfig,
   StatsChartConfigInput,
-  StatsChartItem,
+  StatsChartResult,
 } from '../src/models';
+import { coreUnits, IMPERIAL_UNITS } from '../src/models/units';
 import { fixture } from './harness/fixtures';
 import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { writeLargeLog } from './harness/large-log';
@@ -40,9 +41,17 @@ afterAll(async () => {
   await host.close();
 });
 
-async function chart(config: StatsChartConfigInput, extra = {}): Promise<StatsChart> {
-  const result = await host.statsChart({ config, ...extra });
-  return result.chart!;
+type Family = StatsChart['family'];
+type Of<F extends Family> = Extract<StatsChart, { family: F }>;
+
+/** The chart of a reply, which has to be of this family. */
+function as<F extends Family>(family: F, { chart }: StatsChartResult): Of<F> {
+  expect(chart?.family).toBe(family);
+  return chart as Of<F>;
+}
+
+async function chart<F extends Family>(family: F, config: StatsChartConfigInput): Promise<Of<F>> {
+  return as(family, await host.statsChart({ config }));
 }
 
 const years = () => [...new Set(dives.map(yearOf))].sort((a, b) => a - b);
@@ -57,10 +66,6 @@ function metres(mm: number): number {
 
 function mean(values: number[]): number {
   return values.reduce((acc, v) => acc + v, 0) / values.length;
-}
-
-function items(result: StatsChart): StatsChartItem[] {
-  return result.items ?? [];
 }
 
 // StatsVariable::quartiles() in statsvariables.cpp, written out over a sorted list.
@@ -226,8 +231,7 @@ describe('the configuration', () => {
 
 describe('counts', () => {
   it('bins dives per year as listDives dates them, with the empty years', async () => {
-    const result = await chart({ var1: 'Date', binner1: 1 });
-    expect(result.family).toBe('bar');
+    const result = await chart('counts', { var1: 'Date', binner1: 1 });
     expect(result.histogram).toBe(true);
 
     const expected = new Map<number, number>();
@@ -235,28 +239,28 @@ describe('counts', () => {
       expected.set(yearOf(dive), (expected.get(yearOf(dive)) ?? 0) + 1);
     }
     const list = years();
-    expect(items(result).map((item) => item.label)).toEqual(
+    expect(result.items.map((item) => item.label)).toEqual(
       Array.from({ length: list[list.length - 1] - list[0] + 1 }, (_, i) => String(list[0] + i)),
     );
-    for (const item of items(result)) {
+    for (const item of result.items) {
       expect(item.count).toBe(expected.get(Number(item.label)) ?? 0);
       expect(item.total).toBe(18);
     }
     // Bounds are days since 1970: 2010 starts at 14610 - 1 from the core's rounding of
     // the year's start, and each bin ends where the next begins.
-    expect(items(result)[0].to).toBe(items(result)[1].from);
-    expect(items(result).reduce((acc, item) => acc + (item.dives?.length ?? 0), 0)).toBe(18);
+    expect(result.items[0].to).toBe(result.items[1].from);
+    expect(result.items.reduce((acc, item) => acc + item.dives.length, 0)).toBe(18);
   });
 
   it('gives the ids of the dives behind a bar', async () => {
-    const result = await chart({ var1: 'Date', binner1: 1 });
-    const busiest = [...items(result)].sort((a, b) => b.count - a.count)[0];
+    const result = await chart('counts', { var1: 'Date', binner1: 1 });
+    const busiest = [...result.items].sort((a, b) => b.count - a.count)[0];
     const expected = dives.filter((dive) => yearOf(dive) === Number(busiest.label)).map((d) => d.id);
-    expect([...busiest.dives!].sort()).toEqual([...expected].sort());
+    expect([...busiest.dives].sort()).toEqual([...expected].sort());
   });
 
   it('counts a dive once for each buddy, as desktop does', async () => {
-    const result = await chart({
+    const result = await chart('counts', {
       var1: 'People',
       chart: { type: 'DiscreteCount', subtype: 'Horizontal' },
     });
@@ -268,30 +272,30 @@ describe('counts', () => {
       people.forEach((person) => counts.set(person, (counts.get(person) ?? 0) + 1));
     }
     expect(result.horizontal).toBe(true);
-    expect(new Map(items(result).map((item) => [item.label, item.count]))).toEqual(counts);
+    expect(new Map(result.items.map((item) => [item.label, item.count]))).toEqual(counts);
     const total = [...counts.values()].reduce((acc, n) => acc + n, 0);
-    expect(items(result)[0].total).toBe(total);
+    expect(result.items[0].total).toBe(total);
   });
 
   it('sorts by count when asked, and by bin otherwise', async () => {
-    const byBin = await chart({ var1: 'Dive site', chart: { type: 'DiscreteCount', subtype: 'Horizontal' } });
-    const byCount = await chart({
+    const byBin = await chart('counts', { var1: 'Dive site', chart: { type: 'DiscreteCount', subtype: 'Horizontal' } });
+    const byCount = await chart('counts', {
       var1: 'Dive site',
       chart: { type: 'DiscreteCount', subtype: 'Horizontal' },
       sort: 'Count',
     });
-    const counts = items(byCount).map((item) => item.count);
+    const counts = byCount.items.map((item) => item.count);
     expect(counts).toEqual([...counts].sort((a, b) => b - a));
-    expect(items(byBin).length).toBe(items(byCount).length);
+    expect(byBin.items.length).toBe(byCount.items.length);
   });
 
   it('marks mean and median on a numeric histogram', async () => {
-    const result = await chart({ var1: 'Max. Depth', binner1: 2 });
+    const result = await chart('counts', { var1: 'Max. Depth', binner1: 2 });
     const depths = dives.map((d) => metres(d.maxDepthMm)).sort((a, b) => a - b);
     expect(result.mean).toBeCloseTo(mean(depths), 6);
     expect(result.median).toBeCloseTo(quartiles(depths).q2, 6);
     // 10 m bins, with their bounds on the axis.
-    for (const item of items(result)) {
+    for (const item of result.items) {
       expect(item.to - item.from).toBe(10);
       expect(item.count).toBe(depths.filter((d) => d >= item.from && d < item.to).length);
     }
@@ -300,7 +304,7 @@ describe('counts', () => {
 
 describe('operations', () => {
   it('computes each operation per year from the dives themselves', async () => {
-    const results = await chart({
+    const results = await chart('values', {
       var1: 'Date',
       binner1: 1,
       var2: 'Max. Depth',
@@ -308,7 +312,7 @@ describe('operations', () => {
       chart: { type: 'HistogramValue', subtype: 'Vertical' },
     });
     expect(results.title).toBe('Max. Depth (Mean)');
-    for (const item of items(results)) {
+    for (const item of results.items) {
       const of = dives.filter((dive) => yearOf(dive) === Number(item.label));
       if (of.length === 0) {
         expect(item.value).toBeNull();
@@ -332,7 +336,7 @@ describe('operations', () => {
   it('agrees with the core statistics on the mean depth of a year', async () => {
     // Two routes through C++: statistics.cpp, and the desktop's chart variables.
     const summary = await host.getStatistics();
-    const results = await chart({
+    const results = await chart('values', {
       var1: 'Date',
       binner1: 1,
       var2: 'Mean Depth',
@@ -340,34 +344,34 @@ describe('operations', () => {
       chart: { type: 'HistogramValue', subtype: 'Vertical' },
     });
     for (const year of summary.yearly) {
-      const item = items(results).find((candidate) => candidate.label === String(year.period))!;
+      const item = results.items.find((candidate) => candidate.label === String(year.period))!;
       expect(item.count).toBe(year.selectionSize);
       expect(metres(year.avgDepthMm)).toBeCloseTo(item.value!, 0);
     }
   });
 
   it('sorts by the value of the operation', async () => {
-    const results = await chart({
+    const results = await chart('values', {
       var1: 'Dive site',
       var2: 'Max. Depth',
       operation: 'Max',
       chart: { type: 'DiscreteValue', subtype: 'Horizontal' },
       sort: 'Value',
     });
-    const values = items(results).map((item) => item.value!);
+    const values = results.items.map((item) => item.value!);
     expect(values).toEqual([...values].sort((a, b) => a - b));
   });
 
   it('leaves a bin without a value empty rather than zero', async () => {
     const full = await Promise.all(dives.map((d) => host.getDive(d.id)));
-    const results = await chart({
+    const results = await chart('values', {
       var1: 'Date',
       binner1: 1,
       var2: 'SAC',
       operation: 'Median',
       chart: { type: 'HistogramValue', subtype: 'Vertical' },
     });
-    for (const item of items(results)) {
+    for (const item of results.items) {
       const of: Dive[] = full.filter((d) => yearOf(d as unknown as DiveSummary) === Number(item.label));
       const sacs = of.map((d) => d.sac).filter((sac) => sac > 0);
       if (sacs.length === 0) {
@@ -381,7 +385,7 @@ describe('operations', () => {
 
 describe('stacked and grouped bars', () => {
   it('splits each year by dive mode, adding up to the year', async () => {
-    const result = await chart({
+    const result = await chart('segments', {
       var1: 'Date',
       binner1: 1,
       var2: 'Dive mode',
@@ -389,39 +393,38 @@ describe('stacked and grouped bars', () => {
     });
     expect(result.stacked).toBe(true);
     expect(result.series).toEqual(['Open circuit', 'CCR']);
-    for (const item of items(result)) {
+    for (const item of result.items) {
       const of = dives.filter((dive) => yearOf(dive) === Number(item.label));
-      expect(item.segments!.map((s) => s.count)).toEqual([
+      expect(item.segments.map((s) => s.count)).toEqual([
         of.filter((d) => d.divemode === 0).length,
         of.filter((d) => d.divemode === 1).length,
       ]);
       expect(item.count).toBe(of.length);
-      expect(item.segments!.flatMap((s) => s.dives).sort()).toEqual(of.map((d) => d.id).sort());
+      expect(item.segments.flatMap((s) => s.dives).sort()).toEqual(of.map((d) => d.id).sort());
     }
-    const maxYear = Math.max(...items(result).map((item) => item.count));
+    const maxYear = Math.max(...result.items.map((item) => item.count));
     expect(result.valAxis).toMatchObject({ kind: 'count', max: maxYear });
   });
 
   it('scales a grouped axis to the tallest group, not the tallest stack', async () => {
-    const result = await chart({
+    const result = await chart('segments', {
       var1: 'Dive mode',
       var2: 'Dive site',
       chart: { type: 'DiscreteBar', subtype: 'VerticalGrouped' },
     });
     expect(result.stacked).toBe(false);
-    const largest = Math.max(...items(result).flatMap((item) => item.segments!.map((s) => s.count)));
+    const largest = Math.max(...result.items.flatMap((item) => item.segments.map((s) => s.count)));
     expect(result.valAxis).toMatchObject({ max: largest });
   });
 });
 
 describe('pie', () => {
   it('keeps slices above 5% and adds up to the whole', async () => {
-    const result = await chart({ var1: 'Dive mode', chart: { type: 'Pie', subtype: 'Pie' } });
-    expect(result.family).toBe('pie');
-    const total = items(result).reduce((acc, item) => acc + item.count, 0);
+    const result = await chart('pie', { var1: 'Dive mode', chart: { type: 'Pie', subtype: 'Pie' } });
+    const total = result.items.reduce((acc, item) => acc + item.count, 0);
     expect(total).toBe(18);
-    expect(items(result)[0].from).toBe(0);
-    expect(items(result)[items(result).length - 1].to).toBe(18);
+    expect(result.items[0].from).toBe(0);
+    expect(result.items[result.items.length - 1].to).toBe(18);
   });
 
   it('folds the small slices into a list, never a pie of the rest alone', async () => {
@@ -431,18 +434,21 @@ describe('pie', () => {
       const offered = (await log.statsChart({ config: { var1: 'Dive #' } })).options.binners1;
       const fives = offered.indexOf('in 5 steps');
       expect(fives).toBeGreaterThan(0);
-      const { chart: pie } = await log.statsChart({
-        config: { var1: 'Dive #', binner1: fives, chart: { type: 'Pie', subtype: 'Pie' } },
-      });
+      const pie = as(
+        'pie',
+        await log.statsChart({
+          config: { var1: 'Dive #', binner1: fives, chart: { type: 'Pie', subtype: 'Pie' } },
+        }),
+      );
       // 24 bins of 5 dives, each under 5%: min_slices keeps five, the rest are "other".
-      const slices = items(pie!);
+      const slices = pie.items;
       expect(slices.map((item) => item.count)).toEqual([5, 5, 5, 5, 5, 95]);
       const other = slices[5];
       expect(other.label).toBe('other (19 items)');
       expect(other.other).toHaveLength(19);
       expect(other.other!.reduce((acc, row) => acc + row.count, 0)).toBe(95);
       expect(new Set(other.dives).size).toBe(95);
-      expect(pie!.series).toHaveLength(6);
+      expect(pie.series).toHaveLength(6);
     } finally {
       await log.close();
     }
@@ -450,26 +456,25 @@ describe('pie', () => {
 
   it('sorts its slices by count on the desktop default for a category', async () => {
     const result = await host.statsChart({ config: { var1: 'People', chart: { type: 'Pie', subtype: 'Pie' } } });
-    const counts = items(result.chart!).map((item) => item.count);
+    const counts = as('pie', result).items.map((item) => item.count);
     expect(result.config.sort).toBe('Bin');
     expect(counts.reduce((a, c) => a + c, 0)).toBe(16);
     const sorted = await host.statsChart({ config: { ...result.config, sort: 'Count' } });
-    const byCount = items(sorted.chart!).map((item) => item.count);
+    const byCount = as('pie', sorted).items.map((item) => item.count);
     expect(byCount).toEqual([...byCount].sort((a, b) => b - a));
   });
 });
 
 describe('box plots', () => {
   it('computes quartiles per bin as StatsVariable::quartiles does', async () => {
-    const result = await chart({
+    const result = await chart('boxes', {
       var1: 'Date',
       binner1: 1,
       var2: 'Max. Depth',
       chart: { type: 'HistogramBox', subtype: 'Box' },
     });
-    expect(result.family).toBe('box');
     let checked = 0;
-    for (const item of items(result)) {
+    for (const item of result.items) {
       const depths = dives
         .filter((dive) => yearOf(dive) === Number(item.label))
         .map((d) => metres(d.maxDepthMm))
@@ -489,23 +494,21 @@ describe('box plots', () => {
   });
 
   it('covers a categorical first variable too', async () => {
-    const result = await chart({
+    const result = await chart('boxes', {
       var1: 'Dive mode',
       var2: 'Max. Depth',
       chart: { type: 'DiscreteBox', subtype: 'Box' },
     });
-    expect(result.family).toBe('box');
     expect(result.histogram).toBe(false);
-    expect(result.catAxis?.kind).toBe('category');
-    expect(items(result).reduce((acc, item) => acc + item.count, 0)).toBe(18);
+    expect(result.catAxis.kind).toBe('category');
+    expect(result.items.reduce((acc, item) => acc + item.count, 0)).toBe(18);
   });
 });
 
 describe('scatter', () => {
   it('pairs depth with temperature per dive', async () => {
-    const result = await chart({ var1: 'Max. Depth', binner1: 0, var2: 'Mean Depth' });
-    expect(result.family).toBe('scatter');
-    const { x, y, dives: ids } = result.points!;
+    const result = await chart('scatter', { var1: 'Max. Depth', binner1: 0, var2: 'Mean Depth' });
+    const { x, y, dives: ids } = result.points;
     expect(x).toHaveLength(ids.length);
     expect(y).toHaveLength(ids.length);
     ids.forEach((id, i) => {
@@ -517,8 +520,8 @@ describe('scatter', () => {
   });
 
   it('fits the line of statsview.cpp, checked by least squares', async () => {
-    const result = await chart({ var1: 'Max. Depth', binner1: 0, var2: 'SAC' });
-    const { x, y } = result.points!;
+    const result = await chart('scatter', { var1: 'Max. Depth', binner1: 0, var2: 'SAC' });
+    const { x, y } = result.points;
     const n = x.length;
     expect(n).toBe(12);
     const ax = mean(x);
@@ -549,9 +552,8 @@ describe('scatter', () => {
   });
 
   it('draws no line through a fit that is not significant', async () => {
-    const result = await chart({ var1: 'Dive #', binner1: 0, var2: 'Air temperature' });
-    expect(result.family).toBe('scatter');
-    const { x, y } = result.points!;
+    const result = await chart('scatter', { var1: 'Dive #', binner1: 0, var2: 'Air temperature' });
+    const { x, y } = result.points;
     const ax = mean(x);
     const ay = mean(y);
     const sxy = x.reduce((acc, xi, i) => acc + (xi - ax) * (y[i] - ay), 0);
@@ -565,21 +567,20 @@ describe('scatter', () => {
   });
 
   it('puts dates on the first axis as days since 1970', async () => {
-    const result = await chart({ var1: 'Date', binner1: 0, var2: 'Max. Depth' });
-    expect(result.family).toBe('scatter');
-    expect(result.catAxis?.kind).toBe('date');
-    const { x, dives: ids } = result.points!;
+    const result = await chart('scatter', { var1: 'Date', binner1: 0, var2: 'Max. Depth' });
+    expect(result.catAxis.kind).toBe('date');
+    const { x, dives: ids } = result.points;
     const dive = dives.find((d) => d.id === ids[0])!;
     expect(x[0]).toBeCloseTo(dive.when / 86400, 6);
   });
 
   it('gives quartile markers on a categorical first variable', async () => {
-    const result = await chart({
+    const result = await chart('dots', {
       var1: 'Dive mode',
       var2: 'Max. Depth',
       chart: { type: 'DiscreteScatter', subtype: 'Dots' },
     });
-    const open = items(result)[0];
+    const open = result.items[0];
     const depths = dives
       .filter((d) => d.divemode === 0)
       .map((d) => metres(d.maxDepthMm))
@@ -588,27 +589,33 @@ describe('scatter', () => {
     expect(open.quartiles!.q1).toBeCloseTo(expected.q1, 6);
     expect(open.quartiles!.q2).toBeCloseTo(expected.q2, 6);
     expect(open.quartiles!.q3).toBeCloseTo(expected.q3, 6);
-    expect(result.points!.x.filter((x) => x === 0)).toHaveLength(depths.length);
+    expect(result.points.x.filter((x) => x === 0)).toHaveLength(depths.length);
   });
 });
 
 describe('units', () => {
   it('bins in feet, and labels in them, when imperial', async () => {
     const metric = await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 } });
-    const imperial = await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 }, imperial: true });
+    const imperial = await host.statsChart({
+      config: { var1: 'Max. Depth', binner1: 2 },
+      units: coreUnits(IMPERIAL_UNITS),
+    });
     expect(metric.options.binners1[2]).toBe('in 10 m steps');
     expect(imperial.options.binners1[2]).toBe('in 30 ft steps');
     expect(imperial.options.var1.find((v) => v.name === 'SAC')?.unit).toBe('cuft/min');
     // Same dives, cut differently.
-    const count = (c: StatsChart) => items(c).reduce((acc, item) => acc + item.count, 0);
-    expect(count(imperial.chart!)).toBe(18);
-    expect(imperial.chart!.catAxis).toMatchObject({ title: 'Max. Depth [ft]' });
-    expect(imperial.chart!.mean).toBeCloseTo((metric.chart!.mean! * 1000) / 304.8, 1);
+    const feet = as('counts', imperial);
+    expect(feet.items.reduce((acc, item) => acc + item.count, 0)).toBe(18);
+    expect(feet.catAxis.title).toBe('Max. Depth [ft]');
+    expect(feet.mean).toBeCloseTo((as('counts', metric).mean! * 1000) / 304.8, 1);
   });
 
   it('leaves the preference as it found it', async () => {
     const before = await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 } });
-    await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 }, imperial: true });
+    await host.statsChart({
+      config: { var1: 'Max. Depth', binner1: 2 },
+      units: coreUnits(IMPERIAL_UNITS),
+    });
     const after = await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 } });
     expect(after).toEqual(before);
   });
@@ -621,7 +628,7 @@ describe('the filter', () => {
     const result = await host.statsChart({ config: { var1: 'Dive mode' }, filter: y2013 });
     const summary = await host.getStatistics(y2013);
     expect(result.dives).toBe(summary.matched);
-    expect(items(result.chart!).reduce((acc, item) => acc + item.count, 0)).toBe(summary.matched);
+    expect(as('counts', result).items.reduce((acc, item) => acc + item.count, 0)).toBe(summary.matched);
   });
 
   it('gives an empty chart when nothing matches, keeping the options', async () => {
@@ -782,7 +789,7 @@ describe('subsurface.xml, the repo\'s large real log', () => {
       await log.loadFromXML(join(fixture('abitofeverything.ssrf'), '../../../subsurface.xml'));
       const listed = await log.listDives();
       const perMonth = await log.statsChart({ config: { var1: 'Date', binner1: 3 } });
-      const counted = items(perMonth.chart!).reduce((acc, item) => acc + item.count, 0);
+      const counted = as('counts', perMonth).items.reduce((acc, item) => acc + item.count, 0);
       expect(perMonth.dives).toBe(listed.filter((d) => !d.invalid).length);
       expect(counted).toBe(perMonth.dives);
       const sac = await log.statsChart({ config: { var1: 'Max. Depth', binner1: 0, var2: 'SAC' } });

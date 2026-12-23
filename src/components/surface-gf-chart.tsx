@@ -18,12 +18,8 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import { ChartColors } from '@/constants/chart-theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatInstantTime } from '@/models/date-format';
-import {
-  gfAt,
-  hourTicks,
-  samplePoints,
-  type SurfaceGfTimeline,
-} from '@/models/surface-gf';
+import { gfAt, samplePoints, type SurfaceGfTimeline } from '@/models/surface-gf';
+import { hourTicks } from '@/models/surface-gf-chart';
 import { t } from '@/i18n';
 
 const PAD = { left: 36, right: 12, top: 12, bottom: 22 };
@@ -144,7 +140,7 @@ export function SurfaceGfChart({
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={accessibilityLabel}
-        accessibilityHint={t('ui.dragToMoveTheTimeSwipe')}
+        accessibilityHint={t('surfaceGfScreen.timelineHint')}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => {
           const step = event.nativeEvent.actionName === 'increment' ? 15 * 60_000 : -15 * 60_000;
@@ -220,7 +216,7 @@ export function SurfaceGfChart({
         ) : null}
         {width > 0 && inWindow(plannedMs) ? (
           <Text style={[styles.marker, { left: xOf(plannedMs) + 3, top: 26, color: colors.depth }]}>
-            {t('ui.entry')}
+            {t('surfaceGfScreen.entry')}
           </Text>
         ) : null}
         {width > 0 && gfHigh <= yMax ? (

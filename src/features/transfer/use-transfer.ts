@@ -5,17 +5,17 @@
 // src/models/transfer.ts; what is left here is the OS plumbing.
 
 import * as DocumentPicker from 'expo-document-picker';
-import { Directory, File, Paths } from 'expo-file-system';
+import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { fromNativePath, toNativePath } from '@/lib/native-path';
+import { alertFailure } from '@/lib/alerts';
+import { receiveFile, type IncomingFile } from '@/lib/incoming-file';
+import { toNativePath } from '@/lib/native-path';
 import { recordProblem } from '@/lib/diagnostics';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { isBackup,  } from '@/lib/logbook-file';
-import { copyContentUri } from '../../../modules/ssrf-core/src';
-import { describeError } from '@/models/errors';
+import { operationSucceeded, warned } from '@/lib/haptics';
+import { isBackup } from '@/lib/logbook-file';
 import {
   IMPORT_DOCUMENT_TYPES,
   describeImport,
@@ -26,12 +26,6 @@ import {
 import { useExportTo, useImportFile, useReplaceLogbook } from '@/queries/logbook-mutations';
 import { t } from '@/i18n';
 import type { Delivery } from './incoming-files';
-
-/** Alert body for a failure: the message, plus whatever the core reported. */
-function describeFailure(error: unknown): string {
-  const info = describeError(error);
-  return [info.message, ...info.details].join('\n\n');
-}
 
 export type Transfer = {
   /** True while a picked file is being read, so a screen can disable its rows. */
@@ -71,8 +65,7 @@ export function useTransfer(): Transfer {
         }
         return 'success';
       } catch (error) {
-        operationFailed();
-        Alert.alert(t('transferScreen.importFailed'), describeFailure(error));
+        alertFailure(t('transferScreen.importFailed'), error);
         return 'failed';
       }
     },
@@ -93,8 +86,7 @@ export function useTransfer(): Transfer {
         );
         return 'success';
       } catch (error) {
-        operationFailed();
-        Alert.alert(t('transferScreen.openFailed'), describeFailure(error));
+        alertFailure(t('transferScreen.openFailed'), error);
         return 'failed';
       }
     },
@@ -126,10 +118,10 @@ export function useTransfer(): Transfer {
           warned();
           Alert.alert(
             t('transferScreen.openTitle'),
-            backup ? t('ui.restoreMessage') : t('transferScreen.openMessage'),
+            backup ? t('transferScreen.restoreMessage') : t('transferScreen.openMessage'),
             [
-              { text: t('ui.cancel'), style: 'cancel' },
-              ...(backup ? [] : [{ text: t('ui.import'), onPress: () => void merge(path) }]),
+              { text: t('common.cancel'), style: 'cancel' },
+              ...(backup ? [] : [{ text: t('common.import'), onPress: () => void merge(path) }]),
               {
                 text: t('transferScreen.open'),
                 style: 'destructive',
@@ -138,7 +130,7 @@ export function useTransfer(): Transfer {
             ],
           );
         })
-        .catch((error) => Alert.alert(t('transferScreen.openFailed'), describeFailure(error)));
+        .catch((error) => alertFailure(t('transferScreen.openFailed'), error));
     },
     [merge, pick, replace],
   );
@@ -171,8 +163,7 @@ export function useTransfer(): Transfer {
             dialogTitle: t('transferScreen.share'),
           });
         } catch (error) {
-          operationFailed();
-          Alert.alert(t('transferScreen.exportFailed'), describeFailure(error));
+          alertFailure(t('transferScreen.exportFailed'), error);
         } finally {
           setSharing(false);
         }
@@ -183,39 +174,25 @@ export function useTransfer(): Transfer {
 
   const handleIncoming = useCallback(
     async (incoming: string): Promise<Delivery> => {
-      let temporary: File | Directory | undefined;
+      let received: IncomingFile | undefined;
       try {
-        const copied = incoming.startsWith('content://');
-        const path = copied ? await copyContentUri(incoming) : toNativePath(incoming);
-        if (copied) {
-          const file = new File(fromNativePath(path));
-          const parent = file.parentDirectory;
-          const root = new Directory(Paths.cache, 'incoming');
-          // Older clients put every copy directly in the shared incoming directory.
-          temporary =
-            parent.parentDirectory.uri === root.uri && /^[a-f0-9-]{36}$/.test(parent.name)
-              ? parent
-              : file;
-        } else if (
-          path.startsWith(toNativePath(Paths.document.uri).replace(/\/$/, '') + '/Inbox/')
-        ) {
-          temporary = new File(incoming);
-        }
+        received = await receiveFile(incoming);
+        const { path } = received;
         const name = path.slice(path.lastIndexOf('/') + 1);
         const backup = isBackup(path);
         if (!isLogbookName(name) && !backup) return await merge(path);
         const choice = await new Promise<'open' | 'merge' | 'cancel'>((resolve) => {
           Alert.alert(
             name,
-            backup ? t('ui.restoreMessage') : t('transferScreen.incoming'),
+            backup ? t('transferScreen.restoreMessage') : t('transferScreen.incoming'),
             [
-              { text: t('ui.cancel'), style: 'cancel', onPress: () => resolve('cancel') },
+              { text: t('common.cancel'), style: 'cancel', onPress: () => resolve('cancel') },
               {
                 text: t('transferScreen.open'),
                 style: 'destructive',
                 onPress: () => resolve('open'),
               },
-              ...(backup ? [] : [{ text: t('ui.import'), onPress: () => resolve('merge') }]),
+              ...(backup ? [] : [{ text: t('common.import'), onPress: () => resolve('merge') }]),
             ],
             { onDismiss: () => resolve('cancel') },
           );
@@ -223,12 +200,11 @@ export function useTransfer(): Transfer {
         if (choice === 'cancel') return 'cancelled';
         return await (choice === 'open' ? replace(path) : merge(path));
       } catch (error) {
-        operationFailed();
-        Alert.alert(t('transferScreen.openFailed'), describeFailure(error));
+        alertFailure(t('transferScreen.openFailed'), error);
         return 'failed';
       } finally {
         try {
-          if (temporary?.exists) temporary.delete();
+          received?.discard();
         } catch (error) {
           recordProblem('Incoming file cleanup', error);
         }

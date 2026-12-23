@@ -23,15 +23,15 @@ import { M3WhenRows } from '@/components/material/when-rows';
 import { StatusView } from '@/components/status-view';
 import { SurfaceGfChart } from '@/components/surface-gf-chart';
 import { useTheme } from '@/hooks/use-theme';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import {
   BELOW_THRESHOLDS,
   PLANNED_ENTRY_PRESETS,
   singlePressureNote,
   surfaceGfDisclaimer,
   surfaceGfExplainer,
-  TIMELINE_SPANS,
 } from '@/models/surface-gf';
+import { TIMELINE_SPANS } from '@/models/surface-gf-chart';
 import { t } from '@/i18n';
 
 /** The Material date and time dialogs take the core's wall-clock seconds; these convert. */
@@ -53,20 +53,20 @@ export function SurfaceGfScreen() {
     return (
       <StatusView
         kind="error"
-        title={t('ui.surfaceGfIsUnavailable')}
-        description={formatErrorLine(describeError(surface.error))}
+        title={t('surfaceGfScreen.unavailable')}
+        description={errorText(surface.error)}
         systemImage="exclamationmark.triangle"
       />
     );
   }
   if (!timeline || !readout || !window) {
     return surface.isPending ? (
-      <StatusView kind="loading" title={t('ui.workingOutTheSurfaceGf')} />
+      <StatusView kind="loading" title={t('surfaceGfScreen.computing')} />
     ) : (
       <StatusView
         kind="empty"
-        title={t('ui.noDivesYet')}
-        description={t('ui.theSurfaceGfFollowsTheLatest')}
+        title={t('common.noDivesYet')}
+        description={t('surfaceGfScreen.noDivesDetail')}
         systemImage="water.waves"
       />
     );
@@ -114,24 +114,24 @@ export function SurfaceGfScreen() {
           value={toWhen(screen.cursorMs)}
           onChange={(when) => screen.setCursor(fromWhen(when))}
           dateLabel={t('surfaceGfScreen.showDay')}
-          timeLabel={t('ui.showTheTime')}
+          timeLabel={t('surfaceGfScreen.showTime')}
         />
         {screen.cursorFollowsNow ? null : (
-          <M3ActionRow label={t('ui.backToNow')} icon="arrow.uturn.backward" onPress={screen.resetCursor} />
+          <M3ActionRow label={t('surfaceGfScreen.backToNow')} icon="arrow.uturn.backward" onPress={screen.resetCursor} />
         )}
       </M3Section>
 
       {screen.pastSeries ? (
-        <M3Section footer={t('ui.theTissuesWereCleanLongBefore')}>
+        <M3Section footer={t('surfaceGfScreen.cleanDetail')}>
           <M3ActionRow
-            label={t('ui.lookAtIt30MinAfter')}
+            label={t('surfaceGfScreen.after30Min')}
             icon="clock.arrow.circlepath"
             onPress={() => screen.setAsOfOverride(screen.asOfDefault)}
           />
         </M3Section>
       ) : null}
 
-      <M3Section title={t('ui.nextEntry')} footer={t('ui.keptOnThisPhoneAsA')}>
+      <M3Section title={t('surfaceGfScreen.nextEntryTitle')} footer={t('surfaceGfScreen.ambientFooter')}>
         {planned ? (
           <M3ValueRow
             label={planned.whenText}
@@ -153,13 +153,13 @@ export function SurfaceGfScreen() {
           ))}
         </FlowRow>
         {planned ? (
-          <M3ActionRow label={t('ui.clearPlannedEntry')} destructive onPress={() => screen.setPlannedEntry(null)} />
+          <M3ActionRow label={t('surfaceGfScreen.clearPlannedEntry')} destructive onPress={() => screen.setPlannedEntry(null)} />
         ) : null}
       </M3Section>
 
-      <M3Section title={t('ui.whenBelow')}>
+      <M3Section title={t('surfaceGfScreen.whenBelow')}>
         <M3MenuRow
-          label={t('ui.surfaceGfAtOrBelow')}
+          label={t('surfaceGfScreen.atOrBelow')}
           value={screen.threshold}
           options={BELOW_THRESHOLDS.map((value) => ({ value, label: `${value} %` }))}
           onChange={screen.setThreshold}
@@ -167,7 +167,7 @@ export function SurfaceGfScreen() {
         <M3Note>{screen.belowText ?? ''}</M3Note>
       </M3Section>
 
-      <M3Section title={t('ui.ambientPressure')} footer={singlePressureNote()}>
+      <M3Section title={t('surfaceGfScreen.ambientPressure')} footer={singlePressureNote()}>
         <M3SegmentedRow
           options={PRESSURE_SOURCE_OPTIONS}
           value={screen.settings.pressureSource}
@@ -175,7 +175,7 @@ export function SurfaceGfScreen() {
         />
         {screen.settings.pressureSource === 'altitude' || surface.ambient.source !== 'barometer' ? (
           <M3StepperRow
-            label={`${t('ui.altitude')}  ${screen.altitudeText}`}
+            label={`${t('common.altitude')}  ${screen.altitudeText}`}
             value={screen.settings.altitudeMm}
             min={screen.altitudeRangeMm.min}
             max={screen.altitudeRangeMm.max}
@@ -183,23 +183,23 @@ export function SurfaceGfScreen() {
             onChange={screen.setAltitudeMm}
           />
         ) : null}
-        <M3ValueRow inline label={t('ui.inUse')} value={surface.ambient.label} />
+        <M3ValueRow inline label={t('surfaceGfScreen.inUse')} value={surface.ambient.label} />
         {surface.ambient.fallbackNote ? (
           <M3Note color={theme.warning}>{surface.ambient.fallbackNote}</M3Note>
         ) : null}
       </M3Section>
 
       <M3Section
-        title={t('ui.testing')}
-        footer={t('ui.followAnOlderDiveOrPretend')}>
+        title={t('surfaceGfScreen.testing')}
+        footer={t('surfaceGfScreen.testingFooter')}>
         <M3MenuRow
-          label={t('ui.dive')}
+          label={t('common.dive')}
           value={screen.referenceValue}
           options={screen.referenceOptions}
           onChange={screen.setReference}
         />
         <M3SwitchRow
-          label={t('ui.asOfAnotherTime')}
+          label={t('surfaceGfScreen.otherTime')}
           value={screen.asOfOverride !== null}
           onChange={(on) => screen.setAsOfOverride(on ? screen.asOfDefault : null)}
         />

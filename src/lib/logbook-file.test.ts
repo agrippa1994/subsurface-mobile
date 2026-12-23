@@ -8,6 +8,7 @@ import {
   writeFileSync,
   readFileSync,
   renameSync,
+  truncateSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,12 +20,13 @@ import {
   saveEquipment,
   savePacking,
   isBackup,
-  readBackup,
   ensureLogbook,
   restore,
   stage,
 } from './logbook-file';
-import { archive, snapshot, validate } from '@/models/portable';
+import { limit, snapshot, validate } from '@/models/portable';
+import { archive, unarchive } from '../../tests/harness/backup';
+import { checkBook } from './zip-file';
 import { readBook } from '../../tests/harness/filesystem';
 
 const root = vi.hoisted(() => ({ path: '' }));
@@ -72,7 +74,7 @@ it('recognizes a complete backup without taking over other ZIP imports', () => {
   const path = join(root.path, 'incoming.zip');
   writeFileSync(path, archive(original));
   expect(isBackup(path)).toBe(true);
-  expect({ ...readBackup(path) }).toEqual(original);
+  expect({ ...unarchive(new File(path).bytesSync()) }).toEqual(original);
   writeFileSync(path, zipSync({ 'dive.xml': strToU8('<dive/>') }));
   expect(isBackup(path)).toBe(false);
 });
@@ -89,7 +91,7 @@ it('streams multiple chunks in both directions and rejects corruption before ins
   const publish = async () => {};
   await restore(files, install, publish);
   await exportBackup(zip);
-  expect({ ...readBackup(zip.uri) }['attachments/receipts/a.pdf'].at(-1)).toBe(42);
+  expect({ ...unarchive(zip.bytesSync()) }['attachments/receipts/a.pdf'].at(-1)).toBe(42);
   await restore(original, install, publish);
   await restore(zip, install, publish);
   expect(readBook(join(root.path, 'logbook'))['attachments/receipts/a.pdf'].at(-1)).toBe(42);
@@ -100,6 +102,20 @@ it('streams multiple chunks in both directions and rejects corruption before ins
   await expect(restore(zip, install, publish)).rejects.toThrow();
   expect(install).not.toHaveBeenCalled();
 });
+it('takes attachments of any size up to the total', () => {
+  expect(limit).toBe(256 * 1024 * 1024);
+  const files = migrate();
+  const attachment = 'attachments/receipts/a.pdf';
+  const dir = stage(
+    snapshot(validate(files).id, files['logbook.ssrf'], [], [], { [attachment]: new Uint8Array(1) }),
+  );
+  const path = join(root.path, 'logbook-staging', attachment);
+  truncateSync(path, 33 * 1024 * 1024);
+  expect(checkBook(dir)).toContain(attachment);
+  truncateSync(path, limit);
+  expect(() => checkBook(dir)).toThrow(/oversized/);
+});
+
 function receipt(name: string, bytes: Uint8Array | string) {
   const path = join(root.path, name);
   writeFileSync(path, bytes);
@@ -130,7 +146,7 @@ it('saves inventory and attachments together and refuses stale drafts', async ()
   await expect(saveEquipment(book, { items: [], configurations: [] })).rejects.toThrow();
   const zip = new File(join(root.path, 'equipment.zip'));
   await exportBackup(zip);
-  expect(readBackup(zip.uri.replace('file://', ''))).toEqual(readBook(join(root.path, 'logbook')));
+  expect(unarchive(zip.bytesSync())).toEqual(readBook(join(root.path, 'logbook')));
 });
 it('changes metadata without rewriting the SSRF or existing payloads', async () => {
   migrate();

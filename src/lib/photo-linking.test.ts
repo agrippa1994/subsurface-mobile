@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { savePhotoMatches } from './save-photo-matches';
+import { linkPhotos } from './photo-linking';
 import { setPersistTarget } from './logbook-persist';
 
 const native = vi.hoisted(() => ({ updateDives: vi.fn(), saveToXML: vi.fn() }));
@@ -21,7 +21,7 @@ beforeEach(() => {
 });
 
 it('links every group in one batch that owns its photos, and writes it', async () => {
-  expect(await savePhotoMatches(client, groups)).toMatchObject({ saved: true });
+  expect(await linkPhotos(client, groups)).toBeUndefined();
   expect(native.updateDives).toHaveBeenCalledExactlyOnceWith(
     groups.map(({ id, add }) => ({ id, patch: { media: { add } } })),
     { exclusive: true, historyKind: 'linkDiveMedia' },
@@ -34,6 +34,6 @@ it('writes nothing when the module refuses, which it does for all or none', asyn
   native.updateDives.mockImplementation(() => {
     throw new Error('invalid');
   });
-  await expect(savePhotoMatches(client, groups)).rejects.toThrow('invalid');
+  await expect(linkPhotos(client, groups)).rejects.toThrow('invalid');
   expect(native.saveToXML).not.toHaveBeenCalled();
 });

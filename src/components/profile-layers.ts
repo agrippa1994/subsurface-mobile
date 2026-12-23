@@ -9,12 +9,12 @@ import type { ChartPalette } from '@/constants/chart-theme';
 import { inUnit, type Units } from '@/models/units';
 import {
   shownCurves,
-  windowPoints,
   type OptionalCurve,
   type Point,
   type ProfilePlot,
   type ProfileSeries,
 } from '@/models/profile-plot';
+import { windowPoints } from '@/models/profile-axes';
 
 /** Points drawn per series. Beyond this the curve is thinned, keeping extremes. */
 const MAX_POINTS = 600;

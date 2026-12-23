@@ -4,6 +4,7 @@
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
+import { confirm } from '@/lib/alerts';
 import type { SitePosition } from '@/models/ssi/site-browse';
 import { t } from '@/i18n';
 
@@ -23,14 +24,14 @@ export function useUserLocation(initialPosition: SitePosition | null = null) {
       const requested = await Location.requestForegroundPermissionsAsync();
       void refreshPermission();
       if (!requested.granted) {
-        Alert.alert(
-          t('location.offTitle'),
-          t('location.offMessage'),
-          [
-            { text: t('location.notNow'), style: 'cancel' },
-            { text: t('location.openSettings'), onPress: () => void Linking.openSettings() },
-          ],
-        );
+        confirm({
+          title: t('location.offTitle'),
+          message: t('location.offMessage'),
+          action: t('location.openSettings'),
+          keep: t('location.notNow'),
+          quiet: true,
+          onConfirm: () => void Linking.openSettings(),
+        });
         return null;
       }
       const current = await Location.getCurrentPositionAsync({

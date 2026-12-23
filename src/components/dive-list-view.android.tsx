@@ -120,8 +120,8 @@ export function DiveListView({
       group: index === 0,
       onPress: () => onMergeAction(dive, action),
     })),
-    { label: t('ui.select'), icon: 'checkmark.circle', group: true, onPress: () => onStartSelecting(dive.id) },
-    { label: t('ui.delete'), icon: 'trash', destructive: true, onPress: () => onDeleteDive(dive) },
+    { label: t('common.select'), icon: 'checkmark.circle', group: true, onPress: () => onStartSelecting(dive.id) },
+    { label: t('common.delete'), icon: 'trash', destructive: true, onPress: () => onDeleteDive(dive) },
   ];
 
   return (
@@ -189,7 +189,7 @@ export function DiveListSkeleton() {
   const palette = useMaterialColors();
   return (
     <Host style={{ flex: 1, backgroundColor: palette.surface }}>
-      <LinearProgressIndicator modifiers={[fillMaxWidth(), semantics({ contentDescription: t('ui.loadingDives') })]} />
+      <LinearProgressIndicator modifiers={[fillMaxWidth(), semantics({ contentDescription: t('diveList.loading') })]} />
     </Host>
   );
 }

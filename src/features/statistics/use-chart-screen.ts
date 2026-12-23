@@ -2,61 +2,21 @@
 // The configurable chart, minus its rendering: which chart, what it is allowed to
 // become, and the dives behind what was tapped.
 //
-// The configuration lives in settings.json, so the last chart survives a restart, and
-// each change goes through StatsState in C++: what comes back is what to keep. All the
-// screens of the stack read the same one, so a change in the builder redraws the chart
-// behind it.
+// All the screens of the stack read the same configuration (queries/stats-config.ts), so a
+// change in the builder redraws the chart behind it.
 
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 
-import { statsChart } from '../../../modules/ssrf-core/src';
-import type { StatsChart, StatsChartChange, StatsChartConfig, StatsChartConfigInput } from '@/models';
-import { describeError, formatErrorLine } from '@/models/errors';
-import {
-  DEFAULT_STATS_CONFIG,
-  dotTitle,
-  foldSeries,
-  phoneFriendlyChart,
-  selectionReadout,
-  type ChartSelection,
-} from '@/models/stats-chart';
+import type { StatsChart, StatsChartConfig } from '@/models';
+import { errorText } from '@/models/errors';
+import { dotTitle, selectionReadout, type ChartSelection } from '@/models/stats-chart-readout';
+import { foldSeries } from '@/models/stats-chart-series';
 import { useDives, useStatsChart } from '@/queries/logbook';
-import { coreUnits } from '@/models/units';
-import { useSettings, useUpdateSettings } from '@/queries/settings';
+import { useSettings } from '@/queries/settings';
+import { useChartConfig } from '@/queries/stats-config';
 
 import { useStatisticsContext } from './statistics-context';
-
-/** Sets and changes the configuration. Synchronous, as every call into the core is. */
-export function useChartConfig() {
-  const settings = useSettings();
-  const update = useUpdateSettings();
-  const config: StatsChartConfigInput = settings.statsChart ?? DEFAULT_STATS_CONFIG;
-  const units = coreUnits(settings.units);
-  const { mutate } = update;
-
-  const setConfig = useCallback(
-    (input: StatsChartConfigInput) => {
-      const result = statsChart({ config: input, units, plot: false });
-      mutate({ statsChart: result.config });
-    },
-    [units, mutate],
-  );
-
-  const change = useCallback(
-    (next: StatsChartChange) => {
-      const result = statsChart({ config, change: next, units, plot: false });
-      const friendly = phoneFriendlyChart(next, result.config, result.options);
-      const settled = friendly
-        ? statsChart({ config: result.config, change: { kind: 'chart', value: friendly }, units, plot: false }).config
-        : result.config;
-      mutate({ statsChart: settled });
-    },
-    [config, units, mutate],
-  );
-
-  return { config, setConfig, change };
-}
 
 export type ChartScreen = ReturnType<typeof useChartScreen>;
 
@@ -111,6 +71,6 @@ export function useChartScreen() {
     change,
     showDives,
     loading: query.isPending,
-    error: query.error ? formatErrorLine(describeError(query.error)) : null,
+    error: query.error ? errorText(query.error) : null,
   };
 }

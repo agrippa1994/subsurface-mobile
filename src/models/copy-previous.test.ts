@@ -35,6 +35,7 @@ function summary(overrides: Partial<DiveSummary> = {}): DiveSummary {
     suit: '',
     tags: [],
     cylinderDescriptions: [],
+    mediaCount: 0,
     weightDescriptions: [],
     divemode: DiveMode.OC,
     dcModel: '',

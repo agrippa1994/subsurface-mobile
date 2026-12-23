@@ -3,7 +3,8 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
-import { CylinderUse, formatDepth, PlanDiveMode, type PlanTank } from '@/models';
+import { askGasInfo, coreTanks } from '@/lib/calculators';
+import { CylinderUse, formatDepth, PlanDiveMode } from '@/models';
 import {
   cylinderInUse,
   GAS_PRESETS,
@@ -15,18 +16,8 @@ import {
   tankPatch,
 } from '@/models/planner';
 
-import { gasInfo, plannerOptions } from '../../../modules/ssrf-core/src';
 import { usePlanner } from './use-planner';
 import { labelled, t } from '@/i18n';
-
-/** The core's table does not change while the app runs. */
-let tanks: PlanTank[] | null = null;
-function coreTanks(): PlanTank[] {
-  if (tanks === null) {
-    tanks = plannerOptions().tanks;
-  }
-  return tanks;
-}
 
 export const USE_OPTIONS: readonly { value: CylinderUse; readonly label: string }[] = [
   labelled({ value: CylinderUse.OcGas }, () => t('diveForm.use.ocGas')),
@@ -40,24 +31,20 @@ export function usePlannerCylinderScreen() {
   const cylinder = draft.cylinders.find((candidate) => candidate.key === key) ?? null;
 
   const maxDepthMm = plannedMaxDepthMm(draft);
-  const best = useMemo(() => {
-    try {
-      return (
-        gasInfo({
-          o2Permille: 210,
-          o2Narcotic: planner.o2Narcotic,
-          surfacePressureMbar: planner.surfacePressureMbar,
-          bestMix: {
-            depthMm: maxDepthMm,
-            bottomPo2Mbar: planner.bottomPo2Mbar,
-            bestMixEndMm: planner.bestMixEndMm,
-          },
-        }).best ?? null
-      );
-    } catch {
-      return null;
-    }
-  }, [maxDepthMm, planner]);
+  const best = useMemo(
+    () =>
+      askGasInfo({
+        o2Permille: 210,
+        o2Narcotic: planner.o2Narcotic,
+        surfacePressureMbar: planner.surfacePressureMbar,
+        bestMix: {
+          depthMm: maxDepthMm,
+          bottomPo2Mbar: planner.bottomPo2Mbar,
+          bestMixEndMm: planner.bestMixEndMm,
+        },
+      }).value?.best ?? null,
+    [maxDepthMm, planner],
+  );
 
   const tankList = useMemo(() => {
     const list = coreTanks();

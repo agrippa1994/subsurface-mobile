@@ -5,7 +5,8 @@ import { Stack, useRouter } from 'expo-router';
 import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import { useTheme } from '@/hooks/use-theme';
-import { showError } from '@/features/equipment/ui';
+import { t } from '@/i18n';
+import { alertFailure, confirm } from '@/lib/alerts';
 import type { EquipmentBook } from '@/lib/logbook-file';
 import { applyPacking, type Packing } from '@/models/packing';
 import { progressQueue } from './progress';
@@ -27,7 +28,7 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
         Alert.alert(tr('saveFailed'), String(error), [
           { text: tr('retry'), onPress: retry },
           {
-            text: tr('abandon'),
+            text: t('common.discard'),
             style: 'destructive',
             onPress: () => {
               discard();
@@ -47,18 +48,23 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
       await save({ base: book, packing: applyPacking(book.packing, { kind: 'delete', id }) });
       router.back();
     } catch (error) {
-      showError(error);
+      alertFailure(t('gear.saveFailed'), error);
     }
   }
-  const confirm = (remove: boolean) =>
-    Alert.alert(tr(remove ? 'discard' : 'confirm'), undefined, [
-      { text: tr('cancel'), style: 'cancel' },
-      {
-        text: tr(remove ? 'delete' : 'reset'),
-        style: 'destructive',
-        onPress: () => (remove ? removeList() : enqueue(book, { kind: 'reset', id })),
-      },
-    ]);
+  const askToReset = () =>
+    confirm({
+      title: tr('confirm'),
+      action: tr('reset'),
+      destructive: true,
+      onConfirm: () => enqueue(book, { kind: 'reset', id }),
+    });
+  const askToRemove = () =>
+    confirm({
+      title: tr('discard'),
+      action: t('common.delete'),
+      destructive: true,
+      onConfirm: () => void removeList(),
+    });
   const header = (
     <View collapsable={false} style={styles.stack}>
       {current.template ? (
@@ -109,10 +115,10 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
         icon="ellipsis"
         label={tr('more')}
         items={[
-          { label: tr('edit'), onPress: () => open('edit', id) },
+          { label: t('common.edit'), onPress: () => open('edit', id) },
           { label: tr('duplicate'), onPress: () => open('duplicate', id) },
-          ...(!current.template ? [{ label: tr('reset'), onPress: () => confirm(false) }] : []),
-          { label: tr('delete'), onPress: () => confirm(true) },
+          ...(!current.template ? [{ label: tr('reset'), onPress: askToReset }] : []),
+          { label: t('common.delete'), onPress: askToRemove },
         ]}
       />
       {!current.template && (

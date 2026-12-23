@@ -20,6 +20,7 @@ export function summary(overrides: Partial<DiveSummary> & { id: number }): DiveS
     suit: '',
     tags: [],
     cylinderDescriptions: [],
+    mediaCount: 0,
     weightDescriptions: [],
     divemode: DiveMode.OC,
     dcModel: '',

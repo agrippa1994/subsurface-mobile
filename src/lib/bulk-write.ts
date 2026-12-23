@@ -8,19 +8,16 @@ import type { Dive } from '@/models';
 import { BulkError, checkInventory, toDiveEdit } from '@/models/bulk-edit';
 import type { BulkReview } from '@/models/bulk-review';
 import { unchangedSince } from './logbook-persist';
-import { commitLogbook, type Commit } from './logbook-write';
+import { commitLogbook } from './logbook-write';
 
 export async function commitBulk(
   client: QueryClient,
   review: BulkReview,
   readInventory: () => string,
-): Promise<Commit<Dive[]>> {
+): Promise<Dive[]> {
   if (!unchangedSince(review.stamp)) throw new BulkError('stale');
   if (review.inventory !== undefined) checkInventory(review.inventory, readInventory());
-  return commitLogbook(
-    client,
-    () =>
-      updateDives(review.rows.map(toDiveEdit), { exclusive: true, historyKind: 'bulkEdit' }),
-    { save: 'now' },
+  return commitLogbook(client, () =>
+    updateDives(review.rows.map(toDiveEdit), { exclusive: true, historyKind: 'bulkEdit' }),
   );
 }

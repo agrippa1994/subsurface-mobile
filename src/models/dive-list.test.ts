@@ -15,7 +15,6 @@ import {
   noTripLabel,
   untitledTripLabel,
   ratingStars,
-  readMissingMediaCounts,
   searchDives,
   searchResultsText,
   sectionSubtitle,
@@ -166,22 +165,6 @@ describe('searchResultsText', () => {
     expect(searchResultsText(1, 1)).toBe('1 dive found');
     expect(searchResultsText(5, 5)).toBe('5 dives found');
   });
-});
-
-it('shows linked media on clients with pictures but no summary count', async () => {
-  const dives = [summary({ id: 1 }), summary({ id: 2, mediaCount: 0 }), summary({ id: 3 })];
-  const reads: number[] = [];
-  const rows = await readMissingMediaCounts(dives, (id) => {
-    reads.push(id);
-    if (id === 3) throw new Error('dive removed');
-    return { pictures: [{ filename: 'photo.jpg', offsetSec: 2 }, { filename: 'video.mov', offsetSec: 5 }] };
-  }, () => false);
-  expect(reads).toEqual([1, 3]);
-  expect(toDiveRow(rows[0], METRIC_UNITS).mediaCount).toBe(2);
-  expect(rows[1]).toBe(dives[1]);
-  expect(rows[2]).toBe(dives[2]);
-  expect(dives[0].mediaCount).toBeUndefined();
-  expect(await readMissingMediaCounts(dives, () => ({}), () => true)).toBe(dives);
 });
 
 describe('toDiveRow', () => {

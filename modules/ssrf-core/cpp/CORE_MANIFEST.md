@@ -238,8 +238,23 @@ The module API, all new code — no upstream file is involved.
 | File | Role |
 | --- | --- |
 | `pictures.h` / `pictures.cpp` | Picture tables, URI validation, linking and promotion |
-| `api.h` / `api.cpp` | The single JSI entry point `ssrf::call(method, argsJson)`, the method table, and the load/save/import/mutate implementations |
+| `api.h` / `api.cpp` | The single JSI entry point `ssrf::call(method, argsJson)`, the method table, and the reply's envelope |
 | `methods.h` | What a row of that table says of a method: name, effect on the log, function, and what the undo history needs |
+| `args.h` / `args.cpp` | Reads the arguments of a call: the one place a type or a range is checked, and an id is turned into its dive |
+| `restored.h` | Puts a global of the core back when a call ends |
+| `logbook-io.h` / `logbook-io.cpp` | Loading, saving and replacing the logbook |
+| `import.h` / `import.cpp` | Merging a file of any supported format, or a download, into the logbook |
+| `dive-list.h` / `dive-list.cpp` | Listing the dives, reading one, deleting one |
+| `dive-filter.h` / `dive-filter.cpp` | Which dives a `filter` matches, for the list, the statistics and the charts |
+| `text-fold.h` / `text-fold.cpp` | Searching in UTF-8 names whatever their case |
+| `dive-edit.h` / `dive-edit.cpp` | Adding and patching dives |
+| `sites.h` / `sites.cpp`, `trips.h` / `trips.cpp`, `merge.h` / `merge.cpp` | Dive sites, trips, and joining dives |
+| `profile-plot.h` / `profile-plot.cpp` | The plotted profile, and the hashes that say whether one changed |
+| `logbook-stats.h` / `logbook-stats.cpp` | `getStatistics` |
+| `planner.h` / `planner.cpp`, `nitrox.h` / `nitrox.cpp`, `surface-gf.h` / `surface-gf.cpp` | The planner and the calculators |
+| `gradient-factors.h` / `gradient-factors.cpp` | Hands a call's gradient factors to the core |
+| `csv-export.h` / `csv-export.cpp` | One dive as CSV, by the core's own writers |
+| `configuration.h` / `configuration.cpp` | `configure`: directories, month names, the default cylinder |
 | `edit-notes.h` / `edit-notes.cpp` | For each edit, the dives it touches and the facts its undo is named by |
 | `stats-chart.h` / `stats-chart.cpp` | Configurable statistics, the method itself |
 | `stats-config.h` / `stats-config.cpp` | Rebuilds a `StatsState` from the app's configuration, and what it allows next |

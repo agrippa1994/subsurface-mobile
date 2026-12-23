@@ -32,6 +32,12 @@ const profile: typeof en = {
     events_one: '{{count}} Ereignis',
     events_other: '{{count}} Ereignisse',
   },
+  closeFullScreen: 'Vollbildprofil schließen',
+  events: 'Ereignisse',
+  calculatedCeiling: 'Berechnete Deko-Grenze',
+  computerCeiling: 'Deko-Grenze des Computers',
+  gfAtDepth: 'GF in der Tiefe (%)',
+  surfaceGf: 'Oberflächen-GF (%)',
 };
 
 export default profile;

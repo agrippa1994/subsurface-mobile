@@ -135,7 +135,8 @@ for iOS and `x.android.tsx` for Android. Each layer of `src/` imports only from 
 before it, which ESLint checks (`eslint.config.js`): `i18n` and `constants`, `models`,
 `lib`, `queries`, `hooks`, `components` and `widgets`, `features`, `app`. Files in
 `app/` are routes: each names the screen in `features/` that it shows. A change to the logbook
-goes through `src/lib/logbook-write.ts`, whoever makes it.
+goes through `src/lib/logbook-write.ts`, whoever makes it. Screens and hooks do not call the
+native modules (`modules/`): `lib` and `queries` do, and ESLint checks that too.
 
 The upstream C++ core is vendored via the `subsurface/` git submodule, pinned to
 a fixed commit and consumed read-only. See

@@ -28,7 +28,7 @@ export function SurfaceGfCardView({ card, onOpen }: { card: SurfaceGfCard; onOpe
   const gfColor = card.aboveGfHigh ? theme.warning : LABEL;
   const modifiers = [
     accessibilityLabel(card.accessibilityLabel),
-    accessibilityHint(t('ui.opensTheSurfaceGfTimeline')),
+    accessibilityHint(t('surfaceGfScreen.cardHint')),
   ];
 
   if (card.phase === 'residual') {

@@ -5,20 +5,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking } from 'react-native';
 
+import { alertFailure, confirm } from '@/lib/alerts';
+import { operationFailed, operationSucceeded } from '@/lib/haptics';
 import {
   canWriteHealth,
-  isHealthAvailable,
-  requestHealthAuthorization,
-} from '../../../modules/dive-health/src';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import {
   enableHealth,
+  isHealthAvailable,
   removeAllFromHealth,
+  requestHealthAuthorization,
   syncHealth,
   useHealthSyncStatus,
 } from '@/lib/health/health-sync';
 import { formatInstant } from '@/models/date-format';
-import { describeError } from '@/models/errors';
 import { useGradientFactors, useSettings, useUpdateSettings } from '@/queries/settings';
 import { t } from '@/i18n';
 
@@ -38,7 +36,8 @@ export type HealthSection = {
 
 export function useHealthSection(): HealthSection {
   const { appleHealth } = useSettings();
-  const update = useUpdateSettings();
+  // Health must not go on being written to because the switch was not saved.
+  const update = useUpdateSettings({ strict: true });
   const gf = useGradientFactors();
   const sync = useHealthSyncStatus();
   const available = isHealthAvailable();
@@ -61,7 +60,7 @@ export function useHealthSection(): HealthSection {
         enableHealth(false);
         void update.mutateAsync({ appleHealth: false }).catch((error) => {
           enableHealth(true);
-          Alert.alert(t('health.failed'), describeError(error).message);
+          alertFailure(t('health.failed'), error);
         });
         return;
       }
@@ -70,20 +69,17 @@ export function useHealthSection(): HealthSection {
           const granted = await requestHealthAuthorization();
           setCanWrite(granted);
           if (!granted) {
-            warned();
-            Alert.alert(t('health.noAccessTitle'), t('health.noAccessMessage'), [
-              { text: t('ui.cancel'), style: 'cancel' },
-              {
-                text: t('health.openHealth'),
-                onPress: () => void Linking.openURL('x-apple-health://'),
-              },
-            ]);
+            confirm({
+              title: t('health.noAccessTitle'),
+              message: t('health.noAccessMessage'),
+              action: t('health.openHealth'),
+              onConfirm: () => void Linking.openURL('x-apple-health://'),
+            });
             return;
           }
           await update.mutateAsync({ appleHealth: true });
         } catch (error) {
-          operationFailed();
-          Alert.alert(t('health.failed'), describeError(error).message);
+          alertFailure(t('health.failed'), error);
         }
       })();
     },
@@ -95,34 +91,30 @@ export function useHealthSection(): HealthSection {
   }, [gf]);
 
   const removeAll = useCallback(() => {
-    warned();
-    Alert.alert(t('health.removeTitle'), t('health.removeMessage'), [
-      { text: t('ui.cancel'), style: 'cancel' },
-      {
-        text: t('health.remove'),
-        style: 'destructive',
-        onPress: () => {
-          setRemoving(true);
-          void (async () => {
-            try {
-              const count = await removeAllFromHealth(() =>
-                update.mutateAsync({ appleHealth: false }).catch((error) => {
-                  enableHealth(appleHealth);
-                  throw error;
-                }),
-              );
-              operationSucceeded();
-              Alert.alert(t('health.removedTitle'), t('health.removedMessage', { count }));
-            } catch (error) {
-              operationFailed();
-              Alert.alert(t('health.failed'), describeError(error).message);
-            } finally {
-              setRemoving(false);
-            }
-          })();
-        },
-      },
-    ]);
+    const remove = async () => {
+      setRemoving(true);
+      try {
+        const count = await removeAllFromHealth(() =>
+          update.mutateAsync({ appleHealth: false }).catch((error) => {
+            enableHealth(appleHealth);
+            throw error;
+          }),
+        );
+        operationSucceeded();
+        Alert.alert(t('health.removedTitle'), t('health.removedMessage', { count }));
+      } catch (error) {
+        alertFailure(t('health.failed'), error);
+      } finally {
+        setRemoving(false);
+      }
+    };
+    confirm({
+      title: t('health.removeTitle'),
+      message: t('health.removeMessage'),
+      action: t('common.remove'),
+      destructive: true,
+      onConfirm: () => void remove(),
+    });
   }, [appleHealth, update]);
 
   let status: string;

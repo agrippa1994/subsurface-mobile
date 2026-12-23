@@ -11,11 +11,12 @@ import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import { FormSection as Section, FormField as Field } from '@/components/form';
 import { t } from '@/i18n';
+import { alertFailure, confirm } from '@/lib/alerts';
 import type { EquipmentBook } from '@/lib/logbook-file';
 import type { Configuration } from '@/models/portable';
 import { useSaveEquipment } from '@/queries/equipment';
 import { equipmentHref } from './destination';
-import { Entry, describe, photoPaths, showError } from './ui';
+import { Entry, describe, photoPaths } from './ui';
 
 export function ItemChoices({
   book,
@@ -82,7 +83,7 @@ export function ConfigurationForm({
       router.back();
     } catch (error) {
       setBusy(false);
-      showError(error);
+      alertFailure(t('gear.saveFailed'), error);
     }
   };
 
@@ -104,7 +105,7 @@ export function ConfigurationForm({
       />
       <Section>
         <Field
-          label={t('gear.name')}
+          label={t('common.name')}
           value={draft.name}
           onChangeText={(name) => setDraft({ ...draft, name })}
         />
@@ -116,10 +117,13 @@ export function ConfigurationForm({
             destructive
             label={t('gear.deleteConfiguration')}
             onPress={() =>
-              Alert.alert(draft.name, t('gear.deleteConfirm'), [
-                { text: t('common.cancel'), style: 'cancel' },
-                { text: t('gear.delete'), style: 'destructive', onPress: () => write(true) },
-              ])
+              confirm({
+                title: draft.name,
+                message: t('gear.deleteConfirm'),
+                action: t('common.delete'),
+                destructive: true,
+                onConfirm: () => void write(true),
+              })
             }
           />
         </Section>

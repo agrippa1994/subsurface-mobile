@@ -43,7 +43,7 @@ export function ProfileLegend({
     }
   }
   if (plot.events.length > 0) {
-    items.push({ color: colors.event, label: t('ui.events') });
+    items.push({ color: colors.event, label: t('profile.events') });
   }
   return (
     <View style={styles.legend}>

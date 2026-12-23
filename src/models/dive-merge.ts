@@ -94,9 +94,9 @@ function nameDive(dive: DiveSummary, units: Units): string {
 export type MergeConfirmation = { title: string; message: string; confirmLabel: string };
 
 /**
- * The question before a merge. There is no undo, so it names both dives and
- * everything that changes beyond them: a site or a trip the merged dive does not
- * keep, and numbers that move. `dives` are the dives being merged and `trips` all
+ * The question before a merge. It names both dives and everything that changes
+ * beyond them, which shows nowhere else before it happens: a site or a trip the
+ * merged dive does not keep, and numbers that move. `dives` are the dives being merged and `trips` all
  * trips; the preview says which of them the core keeps.
  */
 export function mergeConfirmation(

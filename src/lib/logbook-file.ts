@@ -24,8 +24,6 @@ import {
   type Configuration,
   type Equipment,
   limit,
-  archiveLimit,
-  unarchive,
   type Snapshot,
 } from '@/models/portable';
 import { serialQueue } from './serial';
@@ -113,12 +111,6 @@ export function isBackup(path: string) {
   } finally {
     handle.close();
   }
-}
-
-export function readBackup(path: string) {
-  const file = new File(fromNativePath(path));
-  if (file.size > archiveLimit) throw new Error('Backup exceeds size limit');
-  return unarchive(file.bytesSync());
 }
 
 export class InvalidBackupError extends Error {}

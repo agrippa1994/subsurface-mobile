@@ -60,7 +60,7 @@ export function PreviousDiveCard({
     [
       {
         kind: 'site',
-        label: t('ui.site'),
+        label: t('common.site'),
         // A dive without a site has nothing to copy, even if a trip location
         // would give it a title.
         value: previous.siteUuid === 0 ? '' : previous.siteName.trim() || t('sites.unnamed'),
@@ -76,21 +76,21 @@ export function PreviousDiveCard({
       },
       {
         kind: 'diveguide',
-        label: t('ui.divemaster'),
+        label: t('dive.field.divemaster'),
         value: formatNameList(parseNameList(previous.diveguide)),
         symbol: 'person.fill.checkmark',
         run: onCopyDiveguide,
       },
       {
         kind: 'suit',
-        label: t('ui.suit'),
+        label: t('dive.field.suit'),
         value: previous.suit.trim(),
         symbol: 'tshirt.fill',
         run: onCopySuit,
       },
       {
         kind: 'cylinders',
-        label: t('ui.cylinders'),
+        label: t('common.cylinders'),
         value: previous.cylinders
           .map(
             (cylinder) =>
@@ -151,7 +151,7 @@ export function PreviousDiveCard({
         {actions.length > 1 ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={t('ui.copyEverythingFromThePreviousDive')}
+            accessibilityLabel={t('diveForm.copyEverything')}
             onPress={() => copy(actions)}
             style={({ pressed }) => [
               styles.allButton,

@@ -29,11 +29,17 @@ const diveList: typeof en = {
   noMatch: 'Kein Tauchgang passt zu „{{query}}“. Versuche einen Tauchplatz, Buddy oder ein Datum.',
   sectionSpoken: '{{title}}, {{subtitle}}, öffnet die Reise',
   opensTrip: 'Öffnet die Reise',
-  mergeWith: 'Zusammenführen mit',
-  nextDive: 'Nächster Tauchgang',
-  previousDive: 'Vorheriger Tauchgang',
   planned: 'geplant',
   invalid: 'ungültig',
+  addDive: 'Tauchgang hinzufügen',
+  loading: 'Tauchgänge werden geladen',
+  tripLocation: 'Ort der Reise',
+  tripActionsHint: 'Reiseaktionen für die ausgewählten Tauchgänge',
+  searchPlaceholder: 'Tauchplatz, Buddy, Datum',
+  emptyDetail:
+    'Lade sie von deinem Tauchcomputer herunter, füge einen von Hand hinzu oder importiere eine Suunto-Datenbank oder ein Subsurface-Logbuch.',
+  noMatches: 'Keine passenden Tauchgänge',
+  openFailed: 'Das Logbuch konnte nicht geöffnet werden',
 };
 
 export default diveList;

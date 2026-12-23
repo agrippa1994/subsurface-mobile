@@ -13,7 +13,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { selectionChanged } from '@/lib/haptics';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import { isExpired } from '@/models/ssi/certificates';
 import { useSsiCards } from '@/queries/certificates';
 
@@ -46,9 +46,9 @@ export function CardsScreen() {
       <StatusView
         kind="error"
         title={t('certificates.errorTitle')}
-        description={formatErrorLine(describeError(cards.error))}
+        description={errorText(cards.error)}
         systemImage="exclamationmark.triangle"
-        actionLabel={t('ui.tryAgain')}
+        actionLabel={t('common.tryAgain')}
         onAction={() => void cards.refetch()}
       />
     );
@@ -62,7 +62,7 @@ export function CardsScreen() {
         title={t('certificates.emptyTitle')}
         description={t('certificates.emptyMessage')}
         systemImage="person.text.rectangle"
-        actionLabel={t('ui.tryAgain')}
+        actionLabel={t('common.tryAgain')}
         onAction={() => void cards.refetch()}
       />
     );

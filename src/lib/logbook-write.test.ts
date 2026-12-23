@@ -4,8 +4,8 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 
-import { flush, hasPendingChanges, schedulePersist, setPersistTarget } from './logbook-persist';
-import { commitLogbook, orThrow } from './logbook-write';
+import { flush, hasPendingChanges, setPersistTarget, subscribeSaveFailures } from './logbook-persist';
+import { commitLogbook } from './logbook-write';
 
 const steps = vi.hoisted(() => [] as string[]);
 const saveToXML = vi.hoisted(() => vi.fn());
@@ -31,50 +31,42 @@ beforeEach(async () => {
 
 it('changes, saves and re-reads, in that order', async () => {
   const applied = () => void steps.push('applied');
-  await expect(commitLogbook(client, change, { save: 'now', applied })).resolves.toEqual({
-    result: 7,
-    saved: true,
-  });
+  await expect(commitLogbook(client, change, { applied })).resolves.toBe(7);
   expect(steps).toEqual(['change', 'applied', 'save', 'reread']);
+  expect(hasPendingChanges()).toBe(false);
 });
 
-it('leaves the save to the debounce unless told otherwise, but marks it at once', async () => {
+it('marks a change for saving in the same breath', async () => {
   const commit = commitLogbook(client, change);
   expect(hasPendingChanges()).toBe(true);
   await commit;
-  expect(steps).toEqual(['change', 'reread']);
 });
 
 it('resets what was read when ids do not hold, which the result may say', async () => {
   await commitLogbook(client, async () => 1, { refresh: 'reset' });
   await commitLogbook(client, () => 1, { refresh: (result) => (result ? 'reset' : 'reread') });
-  expect(steps).toEqual(['reset', 'reset']);
+  expect(steps).toEqual(['save', 'reset', 'save', 'reset']);
 });
 
 it('does nothing more for a change that was refused, or that changed nothing', async () => {
-  await expect(commitLogbook(client, diskFull, { save: 'now' })).rejects.toThrow();
-  await commitLogbook(client, () => 0, { save: 'now', changed: (count) => count > 0 });
+  await expect(commitLogbook(client, diskFull)).rejects.toThrow();
+  await commitLogbook(client, () => 0, { changed: (count) => count > 0 });
   expect(steps).toEqual([]);
   expect(hasPendingChanges()).toBe(false);
 });
 
-it('says so when the file could not be written, and retries the file alone', async () => {
-  saveToXML.mockImplementationOnce(diskFull).mockImplementationOnce(diskFull);
-  const commit = await commitLogbook(client, change, { save: 'now' });
-  if (commit.saved) throw new Error('expected a failure');
-  expect(() => orThrow(commit)).toThrow('disk full');
+// A caller that took this for a failure would make the change again: the same dive twice.
+it('succeeds when only the file could not be written, and has that told once', async () => {
+  const failures: unknown[] = [];
+  const unsubscribe = subscribeSaveFailures((error) => failures.push(error));
+  saveToXML.mockImplementationOnce(diskFull);
+  await expect(commitLogbook(client, change)).resolves.toBe(7);
+  unsubscribe();
   expect(steps).toEqual(['change', 'reread']);
-  await expect(commit.retry()).rejects.toThrow('disk full');
-  await expect(commit.retry()).resolves.toBe(true);
+  expect(failures).toEqual([new Error('disk full')]);
+  expect(hasPendingChanges()).toBe(true);
+  // The next write takes it along, without the change being made again.
+  await flush();
   expect(steps).toEqual(['change', 'reread', 'save']);
-});
-
-it('has nothing to retry once the logbook moved on or another was opened', async () => {
-  saveToXML.mockImplementation(diskFull);
-  const first = await commitLogbook(client, change, { save: 'now' });
-  schedulePersist();
-  expect(!first.saved && (await first.retry())).toBe(false);
-  const second = await commitLogbook(client, change, { save: 'now' });
-  setPersistTarget('/logbook.ssrf');
-  expect(!second.saved && (await second.retry())).toBe(false);
+  expect(hasPendingChanges()).toBe(false);
 });

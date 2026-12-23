@@ -1,5 +1,6 @@
 // AI-generated (Claude)
 // The planner's settings screen; both variants draw PLANNER_SETTING_SECTIONS with this.
+import { altitudeAt, surfacePressureAt } from '@/lib/calculators';
 import type { PlanDecoMode } from '@/models';
 import {
   PLANNER_SETTING_SECTIONS,
@@ -10,7 +11,6 @@ import {
 } from '@/models/planner-settings';
 import { unitStepper } from '@/models/unit-stepper';
 
-import { plannerSurface } from '../../../modules/ssrf-core/src';
 import { usePlanner } from './use-planner';
 
 const ALTITUDE = unitStepper('depth', {
@@ -27,8 +27,7 @@ export function usePlannerSettingsScreen() {
     settings: section.settings.filter((setting) => setting.visible?.(planner) ?? true),
   })).filter((section) => section.settings.length > 0);
 
-  const altitudeMm = plannerSurface({ surfacePressureMbar: planner.surfacePressureMbar }).altitudeMm;
-  const altitude = ALTITUDE.value(altitudeMm, units);
+  const altitude = ALTITUDE.value(altitudeAt(planner.surfacePressureMbar), units);
 
   return {
     planner,
@@ -49,11 +48,7 @@ export function usePlannerSettingsScreen() {
     altitudeRange: ALTITUDE.range(units),
     altitudeLabel: `Altitude  ${ALTITUDE.format(altitude, units)}`,
     setAltitude: (value: number) =>
-      setPlanner({
-        surfacePressureMbar: plannerSurface({
-          altitudeMm: ALTITUDE.raw(value, units),
-        }).surfacePressureMbar,
-      }),
+      setPlanner({ surfacePressureMbar: surfacePressureAt(ALTITUDE.raw(value, units)) }),
     restore: restorePlanner,
     gfFollowsSettings: planner.gfLow === null && planner.gfHigh === null,
   };

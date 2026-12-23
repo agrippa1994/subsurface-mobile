@@ -63,6 +63,7 @@ function dive(cylinders: Cylinder[]): Dive {
     planned: false,
     invalid: false,
     cylinderDescriptions: cylinders.map((c) => c.description).filter((d) => d !== ''),
+    mediaCount: 0,
     weightDescriptions: [],
     notes: '',
     wavesize: 0,

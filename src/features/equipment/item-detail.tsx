@@ -7,7 +7,11 @@ import { shareAsync } from 'expo-sharing';
 
 import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
-import { FormSection as Section, FormButtonRow as Row } from '@/components/form';
+import {
+  FormSection as Section,
+  FormButtonRow as Row,
+  FormValueRow,
+} from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDiveDate } from '@/models/date-format';
 import { t } from '@/i18n';
@@ -18,15 +22,14 @@ import { equipmentHref } from './destination';
 import { money } from './money';
 import {
   Entry,
-  Fact,
   Metrics,
   Photos,
   dateLabel,
   describe,
   local,
   receiptPaths,
-  showError,
 } from './ui';
+import { alertFailure } from '@/lib/alerts';
 
 function hours(seconds: number) {
   return Math.floor(seconds / 3600) + ':' + String(Math.floor(seconds / 60) % 60).padStart(2, '0');
@@ -69,19 +72,19 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
           ]}
         />
         {first && first !== last && (
-          <Fact label={t('gear.usage.first')} value={formatDiveDate(first.when)} />
+          <FormValueRow selectable label={t('gear.usage.first')} value={formatDiveDate(first.when)} />
         )}
-        {last && <Fact label={t('gear.usage.last')} value={formatDiveDate(last.when)} />}
+        {last && <FormValueRow selectable label={t('gear.usage.last')} value={formatDiveDate(last.when)} />}
         {hasCost && (
-          <Fact label={t('gear.usage.costPerDive')} value={money(u.costPerDive, item.currency)} />
+          <FormValueRow selectable label={t('gear.usage.costPerDive')} value={money(u.costPerDive, item.currency)} />
         )}
       </Section>
       <Section title={t('gear.section.service')}>
-        <Fact label={t('gear.service.next')} value={dateLabel(item.due)} />
-        <Fact label={t('gear.service.interval')} value={item.interval} />
+        <FormValueRow selectable label={t('gear.service.next')} value={dateLabel(item.due)} />
+        <FormValueRow selectable label={t('gear.service.interval')} value={item.interval} />
         {history.map((s, j) => (
           <View key={s.date + j} style={{ gap: 4 }}>
-            <Fact
+            <FormValueRow selectable
               label={dateLabel(s.date)!}
               value={money(s.cost, item.currency) ?? t('gear.service.done')}
             />
@@ -95,9 +98,9 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
       </Section>
       {item.serial || item.purchase || item.price || item.notes || receipts.length ? (
         <Section title={t('gear.section.info')}>
-          <Fact label={t('gear.field.serial')} value={item.serial} />
-          <Fact label={t('gear.details.purchased')} value={dateLabel(item.purchase)} />
-          <Fact label={t('gear.field.price')} value={money(item.price, item.currency)} />
+          <FormValueRow selectable label={t('gear.field.serial')} value={item.serial} />
+          <FormValueRow selectable label={t('gear.details.purchased')} value={dateLabel(item.purchase)} />
+          <FormValueRow selectable label={t('gear.field.price')} value={money(item.price, item.currency)} />
           {!!item.notes && (
             <Text selectable style={{ color: theme.text, fontSize: 16 }}>
               {item.notes}
@@ -108,7 +111,7 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
               key={path}
               label={t('gear.receipt.label', { number: i + 1 })}
               value={path.split('.').at(-1)?.toUpperCase()}
-              onPress={() => shareAsync(local(path)).catch(showError)}
+              onPress={() => shareAsync(local(path)).catch((error) => alertFailure(t('gear.saveFailed'), error))}
             />
           ))}
         </Section>

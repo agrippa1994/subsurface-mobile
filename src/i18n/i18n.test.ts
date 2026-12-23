@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import i18n, { pickLanguage, setLanguage, t } from './index';
 import de from './locales/de';
 import en from './locales/en';
-import { chartHeadline } from '@/models/stats-chart';
+import { chartHeadline } from '@/models/stats-chart-words';
 import { changeDone } from '@/models/logbook-history';
 import { formatGasMix, METRIC_UNITS, unitsSummary } from '@/models/units';
 import type { HistoryEntry, StatsChartConfig } from '@/models';

@@ -13,9 +13,8 @@ import {
   harvestNames,
   harvestTags,
   isEmptyPatch,
-  normalizeTags,
+  distinctNames,
   parseNameList,
-  parseTagInput,
   suggestNames,
 } from './dive-edit';
 
@@ -39,6 +38,7 @@ function summary(overrides: Partial<DiveSummary> = {}): DiveSummary {
     suit: '',
     tags: [],
     cylinderDescriptions: [],
+    mediaCount: 0,
     weightDescriptions: [],
     divemode: DiveMode.OC,
     dcModel: 'Suunto D5',
@@ -168,11 +168,11 @@ describe('patch building', () => {
 
 describe('tags', () => {
   it('normalizes and deduplicates', () => {
-    expect(normalizeTags([' boat ', 'Boat', '', 'deep'])).toEqual(['boat', 'deep']);
+    expect(distinctNames([' boat ', 'Boat', '', 'deep'])).toEqual(['boat', 'deep']);
   });
 
   it('parses the comma-separated input field', () => {
-    expect(parseTagInput('boat, deep,,night ')).toEqual(['boat', 'deep', 'night']);
+    expect(parseNameList('boat, deep,,night ')).toEqual(['boat', 'deep', 'night']);
   });
 });
 

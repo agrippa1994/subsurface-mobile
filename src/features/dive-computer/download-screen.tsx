@@ -87,27 +87,27 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
       ) : null}
 
       <FormSection
-        title={t('ui.diveComputer')}
-        footer={t('ui.switchOnBluetoothOnTheDive')}>
+        title={t('common.diveComputer')}
+        footer={t('download.bluetoothHint')}>
         <FormButtonRow
-          label={t('ui.vendor')}
+          label={t('download.vendor')}
           value={screen.vendor || t('download.choose')}
           onPress={() => setPicker('vendor')}
         />
         <FormButtonRow
-          label={t('ui.model')}
+          label={t('download.model')}
           value={screen.product || t('download.choose')}
           onPress={() => (screen.vendor === '' ? setPicker('vendor') : setPicker('product'))}
         />
         <FormButtonRow
-          label={t('ui.connection')}
+          label={t('download.connection')}
           value={screen.connection ? connectionLabel(screen.connection) : t('download.choose')}
           onPress={() => setPicker('connection')}
         />
       </FormSection>
 
       {screen.remembered.length > 0 ? (
-        <FormSection title={t('ui.previouslyUsed')}>
+        <FormSection title={t('download.previouslyUsed')}>
           {screen.remembered.map((computer) => (
             <FormButtonRow
               key={`${computer.vendor}/${computer.product}/${computer.address}`}
@@ -123,15 +123,15 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
         </FormSection>
       ) : null}
 
-      <FormSection title={t('ui.options')}>
+      <FormSection title={t('common.options')}>
         <OptionRow
-          label={t('ui.forceDownloadingAllDives')}
+          label={t('download.forceAll')}
           value={screen.force}
           disabled={running}
           onChange={screen.setForce}
         />
         <OptionRow
-          label={t('ui.syncDiveComputerTime')}
+          label={t('download.syncTime')}
           value={screen.syncTime}
           disabled={running}
           onChange={screen.setSyncTime}
@@ -165,7 +165,7 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
       ) : null}
 
       {running ? (
-        <PrimaryButton label={t('ui.cancel')} onPress={screen.cancel} />
+        <PrimaryButton label={t('common.cancel')} onPress={screen.cancel} />
       ) : (
         <PrimaryButton
           label={screen.downloadLabel}
@@ -176,12 +176,12 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
       )}
 
       {screen.shareLog && outcome.kind === 'failed' ? (
-        <PrimaryButton label={t('ui.shareTheLog')} onPress={screen.shareLog} />
+        <PrimaryButton label={t('download.shareLog')} onPress={screen.shareLog} />
       ) : null}
 
       <ChoicePicker
         visible={picker === 'vendor'}
-        title={t('ui.vendor')}
+        title={t('download.vendor')}
         choices={vendorChoices}
         selectedKey={screen.vendor}
         onSelect={(vendor) => {
@@ -201,7 +201,7 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
       />
       <ChoicePicker
         visible={picker === 'connection'}
-        title={t('ui.connection')}
+        title={t('download.connection')}
         searchable={false}
         choices={connectionChoices}
         selectedKey={screen.connection?.address}
@@ -213,11 +213,11 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
         footer={
           <View style={styles.pickerFooter}>
             <OptionRow
-              label={t('ui.showAllBluetoothDevices')}
+              label={t('download.showAllDevices')}
               value={screen.showAllDevices}
               onChange={screen.setShowAllDevices}
             />
-            <PrimaryButton label={t('ui.rescan')} onPress={screen.rescan} />
+            <PrimaryButton label={t('download.rescan')} onPress={screen.rescan} />
           </View>
         }
         onSelect={screen.setConnection}
@@ -296,7 +296,7 @@ function Review({ screen }: { screen: DiveComputerScreen }) {
           onPress={screen.accept}
         />
       )}
-      <PrimaryButton label={t('ui.discard')} disabled={screen.accepting} onPress={screen.discard} />
+      <PrimaryButton label={t('common.discard')} disabled={screen.accepting} onPress={screen.discard} />
     </ScrollView>
   );
 }

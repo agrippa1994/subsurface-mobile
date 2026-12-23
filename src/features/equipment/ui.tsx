@@ -76,10 +76,6 @@ export const photoPaths = (i: Equipment) =>
 export const receiptPaths = (i: Equipment) =>
   i.files?.filter((f) => f.startsWith('attachments/receipts/')) ?? [];
 
-export function showError(error: unknown) {
-  Alert.alert(t('gear.saveFailed'), error instanceof Error ? error.message : String(error));
-}
-
 export const local = (path: string) => new File(Paths.document, 'logbook', path).uri;
 
 export function Entry({
@@ -209,25 +205,6 @@ export function Photos({
   );
 }
 
-export function Fact({ label, value }: { label: string; value?: string }) {
-  const t = useTheme();
-  if (!value) return null;
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        alignItems: 'baseline',
-        gap: 12,
-        justifyContent: 'space-between',
-      }}
-    >
-      <Text style={{ color: t.textSecondary, fontSize: 15, flexShrink: 1 }}>{label}</Text>
-      <Text selectable style={{ color: t.text, fontSize: 16, textAlign: 'right', flexShrink: 1 }}>
-        {value}
-      </Text>
-    </View>
-  );
-}
 export function Metrics({ stats }: { stats: [string, string][] }) {
   const t = useTheme();
   return (

@@ -21,6 +21,16 @@ const ssiSite: typeof en = {
   monthCountHint: 'Tippe auf einen Monat für seine Anzahl',
   monthHint: 'Tippe auf einen Monat für seinen Mittelwert',
   ratings: 'Bewertungen',
+  entry: 'Einstieg',
+  about: 'Über diesen Tauchplatz',
+  offline: 'Verbinde dich, um SSI-Tauchplatzdetails zu laden',
+  loadFailed: 'SSI-Tauchplatzdetails konnten nicht geladen werden',
+  loadingDetails: 'SSI-Tauchplatzdetails werden geladen',
+  location: 'Ort',
+  atThisSite: 'An diesem Tauchplatz',
+  current: 'Strömung',
+  howDived: 'Wie hier getaucht wird',
+  wildlife: 'Tierwelt',
 };
 
 export default ssiSite;

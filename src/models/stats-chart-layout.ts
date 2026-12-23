@@ -7,8 +7,21 @@
 // one path: a monthly chart over twenty years is 240 rectangles, and a React element
 // for each is what would make it stutter.
 
-import { binLabel, monthYear, type ChartSelection } from './stats-chart';
-import type { StatsAxis, StatsChart, StatsChartItem } from './index';
+import { binLabel, monthYear } from './stats-chart-words';
+import type { ChartSelection } from './stats-chart-readout';
+import type {
+  StatsBin,
+  StatsBoxes,
+  StatsChart,
+  StatsCounts,
+  StatsDots,
+  StatsPie,
+  StatsScatter,
+  StatsSegment,
+  StatsSegments,
+  StatsValueAxis,
+  StatsValues,
+} from './index';
 
 export type Plot = { left: number; top: number; width: number; height: number };
 
@@ -125,7 +138,7 @@ export function thinLabels(labels: TickLabel[]): TickLabel[] {
 }
 
 /** Thinning for a histogram: its preferred ticks (a date axis' years) go first. */
-function thinHistogramLabels(items: StatsChartItem[], at: (value: number) => number): TickLabel[] {
+function thinHistogramLabels(items: readonly StatsBin[], at: (value: number) => number): TickLabel[] {
   const all = items.map((item) => ({ at: at(item.from), text: item.tick ?? '', prefer: item.prefer ?? true }));
   const preferred = all.filter((label) => label.prefer);
   const thinnedPreferred = thinLabels(preferred.length > 0 ? preferred : all);
@@ -197,286 +210,305 @@ function emptyScene(chart: StatsChart): ChartScene {
   };
 }
 
-export function buildScene(input: StatsChart, width: number, height: number): ChartScene {
-  const chart = input;
-  if (width <= 0 || height <= 0 || chart.family === 'empty') {
+export function buildScene(chart: StatsChart, width: number, height: number): ChartScene {
+  if (width <= 0 || height <= 0) {
     return emptyScene(chart);
   }
   switch (chart.family) {
-    case 'bar':
+    case 'counts':
+    case 'values':
+    case 'segments':
       return barScene(chart, width, height);
-    case 'box':
+    case 'boxes':
       return boxScene(chart, width, height);
     case 'pie':
       return pieScene(chart, width, height);
+    case 'dots':
     case 'scatter':
-      return scatterScene(chart, width, height);
-    default:
+      return pointScene(chart, width, height);
+    case 'empty':
       return emptyScene(chart);
   }
 }
 
-function numericBounds(axis: StatsAxis | undefined): { min: number; max: number; integer: boolean; decimals: number } {
-  if (axis && (axis.kind === 'value' || axis.kind === 'count')) {
-    return {
-      min: axis.min ?? 0,
-      max: axis.max ?? 1,
-      integer: axis.kind === 'count',
-      decimals: axis.decimals,
-    };
-  }
-  return { min: 0, max: 1, integer: false, decimals: 0 };
-}
-
-function yScale(axis: StatsAxis | undefined): AxisScale {
-  const bounds = numericBounds(axis);
-  return niceScale(bounds.min, bounds.max, 5, bounds.integer);
+/** The scale of an axis of numbers. A count has whole steps, but where it runs sideways. */
+function scaleOf(axis: StatsValueAxis, integer = axis.kind === 'count'): AxisScale {
+  return niceScale(axis.min ?? 0, axis.max ?? 1, 5, integer);
 }
 
 function formatTick(value: number, scale: AxisScale): string {
   return value.toFixed(scale.decimals);
 }
 
-function catDomain(items: StatsChartItem[]): { min: number; max: number } {
+function catDomain(items: readonly StatsBin[]): { min: number; max: number } {
   return { min: items[0]?.from ?? 0, max: items[items.length - 1]?.to ?? 1 };
 }
 
-function categoryLabels(items: StatsChartItem[], at: (value: number) => number): TickLabel[] {
-  return thinLabels(items.map((item) => ({ at: at((item.from + item.to) / 2), text: binLabel(item.label) })));
+function binLabels(
+  items: readonly StatsBin[],
+  histogram: boolean,
+  at: (value: number) => number,
+): TickLabel[] {
+  return histogram
+    ? thinHistogramLabels(items, at)
+    : thinLabels(
+        items.map((item) => ({ at: at((item.from + item.to) / 2), text: binLabel(item.label) })),
+      );
 }
 
-function barScene(chart: StatsChart, width: number, height: number): ChartScene {
-  const items = chart.items ?? [];
-  const scale = yScale(chart.valAxis);
-  const plot = plotFor(width, height, scale.ticks.map((t) => formatTick(t, scale)), Boolean(chart.catAxis?.title));
-  const domain = catDomain(items);
-  const toX = (value: number) => plot.left + ((value - domain.min) / (domain.max - domain.min || 1)) * plot.width;
-  const toY = (value: number) => plot.top + plot.height - ((value - scale.min) / (scale.max - scale.min || 1)) * plot.height;
+/** The plot, its value axis, and where a value is on either. */
+type Frame = Pick<ChartScene, 'plot' | 'yLabels' | 'yGrid'> & {
+  scale: AxisScale;
+  toX: (value: number, domain: { min: number; max: number }) => number;
+  toY: (value: number) => number;
+};
+
+function frameOf(
+  chart: { valAxis: StatsValueAxis; catAxis: { title: string } },
+  width: number,
+  height: number,
+): Frame {
+  const scale = scaleOf(chart.valAxis);
+  const texts = scale.ticks.map((tick) => formatTick(tick, scale));
+  const plot = plotFor(width, height, texts, chart.catAxis.title !== '');
+  const share = (value: number, { min, max }: { min: number; max: number }) =>
+    (value - min) / (max - min || 1);
+  const toY = (value: number) => plot.top + plot.height - share(value, scale) * plot.height;
+  return {
+    plot,
+    scale,
+    toX: (value, domain) => plot.left + share(value, domain) * plot.width,
+    toY,
+    yLabels: scale.ticks.map((tick, i) => ({ at: toY(tick), text: texts[i] })),
+    yGrid: scale.ticks.map(toY),
+  };
+}
+
+type Slot = { item: number; left: number; width: number; gap: number };
+
+function barScene(
+  chart: StatsCounts | StatsValues | StatsSegments,
+  width: number,
+  height: number,
+): ChartScene {
+  const { scale, toY, toX: on, ...frame } = frameOf(chart, width, height);
+  const domain = catDomain(chart.items);
+  const toX = (value: number) => on(value, domain);
   const baseline = toY(Math.max(scale.min, Math.min(scale.max, 0)));
-
-  const seriesCount = Math.max(1, chart.series?.length ?? 1);
-  const bars: BarMark[][] = Array.from({ length: seriesCount }, () => []);
-  let barWidth = 0;
-  items.forEach((item, index) => {
-    const left = toX(item.from);
-    const slot = toX(item.to) - left;
+  const slots: Slot[] = chart.items.map(({ from, to }, item) => {
+    const left = toX(from);
+    const slot = toX(to) - left;
     const gap = slot >= 4 ? 2 : 0;
-    if (item.segments) {
-      if (chart.stacked) {
-        let stacked = 0;
-        let top = -1;
-        item.segments.forEach((segment, series) => {
-          if (segment.count > 0) {
-            top = series;
-          }
-        });
-        item.segments.forEach((segment, series) => {
-          if (segment.count <= 0) {
-            return;
-          }
-          const y1 = toY(stacked);
-          const y2 = toY(stacked + segment.count);
-          stacked += segment.count;
-          bars[series].push({
-            x: left + gap / 2,
-            y: y2,
-            width: Math.max(1, slot - gap),
-            // A surface gap between stacked segments, where there is room for one.
-            height: Math.max(1, y1 - y2 - (series === top || y1 - y2 < 4 ? 0 : 1)),
-            item: index,
-            series,
-            rounded: series === top,
-          });
-        });
-        barWidth = Math.max(barWidth, slot - gap);
-      } else {
-        const each = (slot - gap) / seriesCount;
-        item.segments.forEach((segment, series) => {
-          if (segment.count <= 0) {
-            return;
-          }
-          const y2 = toY(segment.count);
-          bars[series].push({
-            x: left + gap / 2 + each * series,
-            y: y2,
-            width: Math.max(1, each - (each >= 4 ? 1 : 0)),
-            height: Math.max(1, baseline - y2),
-            item: index,
-            series,
-            rounded: true,
-          });
-        });
-        barWidth = Math.max(barWidth, each);
-      }
-      return;
-    }
-    const value = item.value ?? null;
-    if (value === null || value === 0) {
-      barWidth = Math.max(barWidth, slot - gap);
-      return;
-    }
-    const y = toY(value);
-    bars[0].push({
-      x: left + gap / 2,
-      y: Math.min(y, baseline),
-      width: Math.max(1, slot - gap),
-      height: Math.max(1, Math.abs(baseline - y)),
-      item: index,
-      series: 0,
-      rounded: value > 0,
-    });
-    barWidth = Math.max(barWidth, slot - gap);
+    return { item, left: left + gap / 2, width: slot - gap, gap };
   });
+  const widest = Math.max(0, ...slots.map((slot) => slot.width));
 
-  let xLabels: TickLabel[];
-  if (chart.histogram) {
-    xLabels = thinHistogramLabels(items, toX);
+  let bars: BarMark[][];
+  let barWidth = widest;
+  if (chart.family === 'segments') {
+    const { series, stacked } = chart;
+    const marks = slots.flatMap((slot) => {
+      const { segments } = chart.items[slot.item];
+      return stacked ? stackedBars(slot, segments, toY) : groupedBars(slot, segments, toY, baseline);
+    });
+    bars = series.map((_, index) => marks.filter((mark) => mark.series === index));
+    barWidth = stacked ? widest : widest / series.length;
   } else {
-    xLabels = categoryLabels(items, toX);
+    const values =
+      chart.family === 'counts'
+        ? chart.items.map((item) => item.count)
+        : chart.items.map((item) => item.value);
+    bars = [slots.flatMap((slot) => singleBar(slot, values[slot.item], toY, baseline))];
   }
 
-  const inDomain = (value: number | null | undefined) =>
-    value === null || value === undefined || value < domain.min || value > domain.max ? null : toX(value);
-
+  const inDomain = (value: number | null) =>
+    value === null || value < domain.min || value > domain.max ? null : toX(value);
   return {
     ...emptyScene(chart),
-    plot,
-    xLabels,
-    yLabels: scale.ticks.map((tick) => ({ at: toY(tick), text: formatTick(tick, scale) })),
-    yGrid: scale.ticks.map(toY),
+    ...frame,
+    xLabels: binLabels(chart.items, chart.histogram, toX),
     bars,
-    meanX: chart.histogram ? inDomain(chart.mean) : null,
-    medianX: chart.histogram ? inDomain(chart.median) : null,
+    meanX: chart.family === 'counts' ? inDomain(chart.mean) : null,
+    medianX: chart.family === 'counts' ? inDomain(chart.median) : null,
     barWidth,
   };
 }
 
-function boxScene(chart: StatsChart, width: number, height: number): ChartScene {
-  const items = chart.items ?? [];
-  const scale = yScale(chart.valAxis);
-  const plot = plotFor(width, height, scale.ticks.map((t) => formatTick(t, scale)), Boolean(chart.catAxis?.title));
-  const domain = catDomain(items);
-  const toX = (value: number) => plot.left + ((value - domain.min) / (domain.max - domain.min || 1)) * plot.width;
-  const toY = (value: number) => plot.top + plot.height - ((value - scale.min) / (scale.max - scale.min || 1)) * plot.height;
-  const boxes: BoxMark[] = [];
-  items.forEach((item, index) => {
-    if (!item.box) {
-      return;
+/** A bar from the zero line up, or down. None for a bin without a value. */
+function singleBar(
+  { item, left, width }: Slot,
+  value: number | null,
+  toY: (value: number) => number,
+  baseline: number,
+): BarMark[] {
+  if (value === null || value === 0) {
+    return [];
+  }
+  const y = toY(value);
+  return [
+    {
+      x: left,
+      y: Math.min(y, baseline),
+      width: Math.max(1, width),
+      height: Math.max(1, Math.abs(baseline - y)),
+      item,
+      series: 0,
+      rounded: value > 0,
+    },
+  ];
+}
+
+function stackedBars(
+  { item, left, width }: Slot,
+  segments: readonly StatsSegment[],
+  toY: (value: number) => number,
+): BarMark[] {
+  const top = segments.findLastIndex((segment) => segment.count > 0);
+  let stacked = 0;
+  return segments.flatMap(({ count }, series) => {
+    if (count <= 0) {
+      return [];
     }
-    const left = toX(item.from);
-    const slot = toX(item.to) - left;
-    boxes.push({
-      item: index,
-      center: left + slot / 2,
-      width: Math.max(2, Math.min(slot * 0.7, 44)),
-      top: toY(item.box.q3),
-      bottom: toY(item.box.q1),
-      median: toY(item.box.q2),
-      whiskerTop: toY(item.box.max),
-      whiskerBottom: toY(item.box.min),
-    });
+    const y1 = toY(stacked);
+    stacked += count;
+    const y2 = toY(stacked);
+    return {
+      x: left,
+      y: y2,
+      width: Math.max(1, width),
+      // A surface gap between stacked segments, where there is room for one.
+      height: Math.max(1, y1 - y2 - (series === top || y1 - y2 < 4 ? 0 : 1)),
+      item,
+      series,
+      rounded: series === top,
+    };
   });
+}
+
+function groupedBars(
+  { item, left, width }: Slot,
+  segments: readonly StatsSegment[],
+  toY: (value: number) => number,
+  baseline: number,
+): BarMark[] {
+  const each = width / segments.length;
+  return segments.flatMap(({ count }, series) => {
+    if (count <= 0) {
+      return [];
+    }
+    const y = toY(count);
+    return {
+      x: left + each * series,
+      y,
+      width: Math.max(1, each - (each >= 4 ? 1 : 0)),
+      height: Math.max(1, baseline - y),
+      item,
+      series,
+      rounded: true,
+    };
+  });
+}
+
+function boxScene(chart: StatsBoxes, width: number, height: number): ChartScene {
+  const { scale: _scale, toY, toX: on, ...frame } = frameOf(chart, width, height);
+  const domain = catDomain(chart.items);
+  const toX = (value: number) => on(value, domain);
   return {
     ...emptyScene(chart),
-    plot,
-    xLabels: chart.histogram ? thinHistogramLabels(items, toX) : categoryLabels(items, toX),
-    yLabels: scale.ticks.map((tick) => ({ at: toY(tick), text: formatTick(tick, scale) })),
-    yGrid: scale.ticks.map(toY),
-    boxes,
+    ...frame,
+    xLabels: binLabels(chart.items, chart.histogram, toX),
+    boxes: chart.items.flatMap(({ from, to, box }, item) => {
+      if (box === null) {
+        return [];
+      }
+      const slot = toX(to) - toX(from);
+      return {
+        item,
+        center: toX(from) + slot / 2,
+        width: Math.max(2, Math.min(slot * 0.7, 44)),
+        top: toY(box.q3),
+        bottom: toY(box.q1),
+        median: toY(box.q2),
+        whiskerTop: toY(box.max),
+        whiskerBottom: toY(box.min),
+      };
+    }),
   };
 }
 
-function pieScene(chart: StatsChart, width: number, height: number): ChartScene {
-  const items = chart.items ?? [];
-  const total = items.reduce((acc, item) => acc + item.count, 0) || 1;
-  const r = Math.max(10, Math.min(width, height) / 2 - 8);
-  const slices: PieMark[] = items.map((item, index) => ({
-    item,
-    index,
-  })).map(({ item, index }) => ({
-    item: index,
-    from: (item.from / total) * 2 * Math.PI,
-    to: (item.to / total) * 2 * Math.PI,
-  }));
+function pieScene(chart: StatsPie, width: number, height: number): ChartScene {
+  const total = chart.items.reduce((sum, item) => sum + item.count, 0) || 1;
+  const angle = (dives: number) => (dives / total) * 2 * Math.PI;
   return {
     ...emptyScene(chart),
     plot: { left: 0, top: 0, width, height },
-    pie: { cx: width / 2, cy: height / 2, r, slices },
+    pie: {
+      cx: width / 2,
+      cy: height / 2,
+      r: Math.max(10, Math.min(width, height) / 2 - 8),
+      slices: chart.items.map(({ from, to }, item) => ({ item, from: angle(from), to: angle(to) })),
+    },
   };
 }
 
-function scatterScene(chart: StatsChart, width: number, height: number): ChartScene {
-  const points = chart.points ?? { x: [], y: [], dives: [] };
-  const scale = yScale(chart.valAxis);
-  const catAxis = chart.catAxis;
-  const items = chart.items ?? [];
-
-  const plot = plotFor(width, height, scale.ticks.map((t) => formatTick(t, scale)), Boolean(catAxis?.title));
-  const toY = (value: number) => plot.top + plot.height - ((value - scale.min) / (scale.max - scale.min || 1)) * plot.height;
-
-  let toX: (value: number) => number;
-  let xLabels: TickLabel[];
-  if (catAxis?.kind === 'category') {
-    const domain = catDomain(items);
-    toX = (value) => plot.left + ((value - domain.min) / (domain.max - domain.min || 1)) * plot.width;
-    xLabels = categoryLabels(items, toX);
-  } else if (catAxis?.kind === 'date') {
+/** Where a dot's x goes, and the labels under the axis. */
+function pointAxis(chart: StatsDots | StatsScatter, on: Frame['toX']) {
+  if (chart.family === 'dots') {
+    const domain = catDomain(chart.items);
+    const toX = (value: number) => on(value, domain);
+    return { toX, xLabels: binLabels(chart.items, false, toX) };
+  }
+  const { catAxis } = chart;
+  if (catAxis.kind === 'date') {
     // A margin of a few days, so the first and last dots are not cut by the edge.
     const margin = Math.max(5, (catAxis.max - catAxis.min) * 0.02);
-    const min = catAxis.min - margin;
-    const max = catAxis.max + margin;
-    toX = (value) => plot.left + ((value - min) / (max - min || 1)) * plot.width;
-    xLabels = yearOrMonthLabels(min, max, toX);
-  } else {
-    const bounds = numericBounds(catAxis);
-    const xScale = niceScale(bounds.min, bounds.max, 5, false);
-    toX = (value) => plot.left + ((value - xScale.min) / (xScale.max - xScale.min || 1)) * plot.width;
-    xLabels = thinLabels(xScale.ticks.map((tick) => ({ at: toX(tick), text: formatTick(tick, xScale) })));
+    const domain = { min: catAxis.min - margin, max: catAxis.max + margin };
+    const toX = (value: number) => on(value, domain);
+    return { toX, xLabels: yearOrMonthLabels(domain.min, domain.max, toX) };
   }
+  const scale = scaleOf(catAxis, false);
+  const toX = (value: number) => on(value, scale);
+  const labels = scale.ticks.map((tick) => ({ at: toX(tick), text: formatTick(tick, scale) }));
+  return { toX, xLabels: thinLabels(labels) };
+}
 
-  const drawn = points.x.map((x, index) => ({ x: toX(x), y: toY(points.y[index]) }));
-
-  const quartiles: QuartileMark[] = [];
-  items.forEach((item, index) => {
-    if (!item.quartiles) {
-      return;
-    }
-    const left = toX(item.from);
-    const slot = toX(item.to) - left;
-    quartiles.push({
-      item: index,
-      x: left + slot / 2,
-      width: Math.min(slot * 0.7, 36),
-      ys: [toY(item.quartiles.q1), toY(item.quartiles.q2), toY(item.quartiles.q3)],
-    });
-  });
-
-  const regression = chart.regression ?? null;
-  const clampY = (value: number) => Math.max(plot.top, Math.min(plot.top + plot.height, value));
-  const line = regression
-    ? {
-        x1: toX(regression.fromX),
-        y1: clampY(toY(regression.a * regression.fromX + regression.b)),
-        x2: toX(regression.toX),
-        y2: clampY(toY(regression.a * regression.toX + regression.b)),
-      }
-    : null;
-  const band = (regression?.band ?? []).map((sample) => ({
-    x: toX(sample.x),
-    low: clampY(toY(sample.low)),
-    high: clampY(toY(sample.high)),
-  }));
-
-  return {
+function pointScene(chart: StatsDots | StatsScatter, width: number, height: number): ChartScene {
+  const { scale: _scale, toY, toX: on, ...frame } = frameOf(chart, width, height);
+  const { toX, xLabels } = pointAxis(chart, on);
+  const scene = {
     ...emptyScene(chart),
-    plot,
+    ...frame,
     xLabels,
-    yLabels: scale.ticks.map((tick) => ({ at: toY(tick), text: formatTick(tick, scale) })),
-    yGrid: scale.ticks.map(toY),
-    points: drawn,
-    line,
-    band,
-    quartiles,
+    points: chart.points.x.map((x, index) => ({ x: toX(x), y: toY(chart.points.y[index]) })),
+  };
+  if (chart.family === 'dots') {
+    const quartiles = chart.items.flatMap(({ from, to, quartiles }, item) => {
+      if (quartiles === null) {
+        return [];
+      }
+      const slot = toX(to) - toX(from);
+      const { q1, q2, q3 } = quartiles;
+      return {
+        item,
+        x: toX(from) + slot / 2,
+        width: Math.min(slot * 0.7, 36),
+        ys: [toY(q1), toY(q2), toY(q3)],
+      };
+    });
+    return { ...scene, quartiles };
+  }
+  const { regression } = chart;
+  if (regression === null) {
+    return scene;
+  }
+  const { plot } = frame;
+  const clampY = (value: number) =>
+    Math.max(plot.top, Math.min(plot.top + plot.height, toY(value)));
+  const { a, b, fromX, toX: endX, band } = regression;
+  return {
+    ...scene,
+    line: { x1: toX(fromX), y1: clampY(a * fromX + b), x2: toX(endX), y2: clampY(a * endX + b) },
+    band: band.map(({ x, low, high }) => ({ x: toX(x), low: clampY(low), high: clampY(high) })),
   };
 }
 
@@ -484,23 +516,28 @@ function scatterScene(chart: StatsChart, width: number, height: number): ChartSc
 
 export function hitTest(scene: ChartScene, x: number, y: number): ChartSelection {
   const { chart } = scene;
-  if (chart.family === 'pie') {
-    return hitPie(scene, x, y);
+  switch (chart.family) {
+    case 'pie':
+      return hitPie(scene, x, y);
+    case 'scatter':
+      return hitDot(scene, x, y);
+    case 'dots':
+      // Between the dots, a tap means the group.
+      return hitDot(scene, x, y) ?? hitSlot(scene, chart.items, x);
+    case 'segments':
+      return hitSegment(scene, chart, x, y);
+    case 'boxes':
+    case 'counts':
+    case 'values':
+      return hitSlot(scene, chart.items, x);
+    case 'empty':
+      return null;
   }
-  if (chart.family === 'scatter') {
-    return hitDot(scene, x, y);
-  }
-  if (chart.family === 'box') {
-    return hitSlot(scene, x);
-  }
-  if (chart.family === 'bar') {
-    return hitBars(scene, x, y);
-  }
-  return null;
 }
 
-function hitSlot(scene: ChartScene, x: number): ChartSelection {
-  const items = scene.chart.items ?? [];
+type ItemSelection = Extract<ChartSelection, { kind: 'item' }>;
+
+function hitSlot(scene: ChartScene, items: readonly StatsBin[], x: number): ItemSelection | null {
   const { plot } = scene;
   if (items.length === 0 || x < plot.left - 4 || x > plot.left + plot.width + 4) {
     return null;
@@ -512,28 +549,20 @@ function hitSlot(scene: ChartScene, x: number): ChartSelection {
   return index >= 0 ? { kind: 'item', item: index, segment: null } : null;
 }
 
-function hitBars(scene: ChartScene, x: number, y: number): ChartSelection {
-  const slot = hitSlot(scene, x);
-  if (!slot || slot.kind !== 'item') {
+/** Within the column, the exact segment if the finger is on one, else the whole. */
+function hitSegment(scene: ChartScene, chart: StatsSegments, x: number, y: number): ChartSelection {
+  const slot = hitSlot(scene, chart.items, x);
+  if (slot === null) {
     return null;
   }
-  const item = scene.chart.items?.[slot.item];
-  if (!item?.segments) {
-    return slot;
-  }
-  // Within the column, the exact segment if the finger is on one, else the whole.
-  for (const marks of scene.bars) {
-    for (const mark of marks) {
-      if (mark.item !== slot.item) {
-        continue;
-      }
-      const onX = scene.chart.stacked || (x >= mark.x - 1 && x <= mark.x + mark.width + 1);
-      if (onX && y >= mark.y - 2 && y <= mark.y + mark.height + 2) {
-        return { kind: 'item', item: slot.item, segment: mark.series };
-      }
-    }
-  }
-  return slot;
+  const hit = scene.bars.flat().find(
+    (mark) =>
+      mark.item === slot.item &&
+      (chart.stacked || (x >= mark.x - 1 && x <= mark.x + mark.width + 1)) &&
+      y >= mark.y - 2 &&
+      y <= mark.y + mark.height + 2,
+  );
+  return hit ? { ...slot, segment: hit.series } : slot;
 }
 
 function hitPie(scene: ChartScene, x: number, y: number): ChartSelection {
@@ -565,11 +594,7 @@ function hitDot(scene: ChartScene, x: number, y: number): ChartSelection {
       best = index;
     }
   });
-  if (best >= 0) {
-    return { kind: 'point', point: best };
-  }
-  // Between the dots of a categorical chart, a tap means the group.
-  return scene.chart.catAxis?.kind === 'category' ? hitSlot(scene, x) : null;
+  return best >= 0 ? { kind: 'point', point: best } : null;
 }
 
 /** The band of a confidence area as a closed outline, top edge then bottom edge. */

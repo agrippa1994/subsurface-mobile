@@ -61,15 +61,15 @@ export function ComputerPicker({
         </HStack>
       }
       modifiers={[
-        accessibilityLabel(t('ui.diveComputer')),
+        accessibilityLabel(t('common.diveComputer')),
         accessibilityValue(
           computerPositionText(labels[selectedIndex], selectedIndex, labels.length),
         ),
-        accessibilityHint(t('ui.showsTheProfileAndDetailsFrom')),
+        accessibilityHint(t('dive.computerHint')),
       ]}
     >
       <Picker
-        label={t('ui.diveComputer')}
+        label={t('common.diveComputer')}
         selection={selectedIndex}
         onSelectionChange={(index: number) => onSelect(index)}
         modifiers={[pickerStyle('inline')]}
@@ -97,7 +97,7 @@ export function ComputerPicker({
   return (
     <Host matchContents={{ vertical: true }} style={{ width: '100%' }}>
       <HStack>
-        <Text modifiers={[lineLimit(1)]}>{t('ui.computer')}</Text>
+        <Text modifiers={[lineLimit(1)]}>{t('dive.computer')}</Text>
         <Spacer />
         {menu}
       </HStack>

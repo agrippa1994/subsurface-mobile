@@ -28,9 +28,9 @@ export function GasCalculatorScreen() {
 
   return (
     <M3Screen>
-      <M3Section title={t('ui.gas')} footer={calculatorDisclaimer()}>
+      <M3Section title={t('toolsScreen.gas')} footer={calculatorDisclaimer()}>
         <M3MenuRow
-          label={t('ui.mix')}
+          label={t('toolsScreen.mix')}
           value={screen.mix}
           shown={screen.mix}
           options={screen.presets.map((preset) => ({ value: preset.label, label: preset.label }))}
@@ -49,13 +49,13 @@ export function GasCalculatorScreen() {
           onChange={screen.setHe}
         />
         <M3SegmentedRow
-          label={t('ui.water')}
+          label={t('common.water')}
           options={WATER_OPTIONS}
           value={input.water}
           onChange={screen.setWater}
         />
         <M3SwitchRow
-          label={t('ui.oxygenIsNarcotic')}
+          label={t('plannerSettings.label.o2Narcotic')}
           value={screen.o2Narcotic}
           onChange={screen.setO2Narcotic}
         />
@@ -63,13 +63,13 @@ export function GasCalculatorScreen() {
       </M3Section>
 
       {screen.error ? (
-        <M3Section title={t('ui.result')}>
+        <M3Section title={t('toolsScreen.result')}>
           <M3Note>{screen.error}</M3Note>
         </M3Section>
       ) : (
         <M3Section
           title={`pO₂ · MOD · ${screen.narcoticLabel}`}
-          footer={t('ui.modRoundedDownEndOrEad')}>
+          footer={t('gasCalculator.footer')}>
           {screen.rows.map((row) => (
             <M3ValueRow
               key={row.key}
@@ -89,7 +89,7 @@ export function GasCalculatorScreen() {
       )}
 
       <M3Section
-        title={t('ui.bestMix')}
+        title={t('toolsScreen.bestMix')}
         footer={t('toolsScreen.bestMixFooter', { po2: screen.bottomPo2Text })}>
         <M3StepperRow
           label={`${t('units.quantity.depth')}  ${screen.bestDepthLabel}`}
@@ -97,7 +97,7 @@ export function GasCalculatorScreen() {
           {...screen.bestDepthRange}
           onChange={screen.setBestDepth}
         />
-        {screen.bestMix ? <M3ValueRow inline label={t('ui.bestMix')} value={screen.bestMix} /> : null}
+        {screen.bestMix ? <M3ValueRow inline label={t('toolsScreen.bestMix')} value={screen.bestMix} /> : null}
       </M3Section>
     </M3Screen>
   );

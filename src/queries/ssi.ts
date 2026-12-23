@@ -27,8 +27,8 @@ import { ensureLogbookLoaded } from '@/lib/logbook-load';
 import { useReplaceLogbook } from '@/queries/logbook-mutations';
 
 import { background, listDives, listDiveSites } from '../../modules/ssrf-core/src';
-import { commitLogbook, orThrow, type Commit } from '@/lib/logbook-write';
-import { uploadAndTag } from '@/lib/ssi/upload';
+import { commitLogbook } from '@/lib/logbook-write';
+import { uploadAndTag, type SsiUpload } from '@/lib/ssi/upload';
 import { fetchSsiSiteDetail, fetchSsiSiteLookups } from '@/lib/ssi/site-detail';
 import { queryKeys } from '@/lib/query-keys';
 import {
@@ -217,12 +217,12 @@ export type SsiSyncInput = {
  * The number is fetched here rather than taken from the query above so that a
  * sync begun minutes after the screen opened still lands on a free number.
  */
-export function useSyncDiveToSsi(): UseMutationResult<Commit<void>, Error, SsiSyncInput> {
+export function useSyncDiveToSsi(): UseMutationResult<SsiUpload, Error, SsiSyncInput> {
   const client = useQueryClient();
 
   return useMutation({
     scope: { id: 'ssi-upload' },
-    mutationFn: async ({ dive, profile, site, ssiSiteId, ssiBuddyIds }: SsiSyncInput): Promise<Commit<void>> => {
+    mutationFn: async ({ dive, profile, site, ssiSiteId, ssiBuddyIds }: SsiSyncInput): Promise<SsiUpload> => {
       return uploadAndTag(client, dive.id, async (checkLogbook) => {
         const logbook = await client.fetchQuery({
           queryKey: queryKeys.ssiLogbook(),
@@ -269,7 +269,7 @@ export function useSsiDownload(): UseQueryResult<SsiDownload> {
 
 /**
  * Adds the chosen dives to the logbook. A chosen dive the logbook already has is left
- * alone: its original download beats SSI's copy. Saved straight away, as every import is.
+ * alone: its original download beats SSI's copy.
  */
 export function useImportSelectedSsiDives(): UseMutationResult<
   SsiToSsrfResult,
@@ -289,12 +289,9 @@ export function useImportSelectedSsiDives(): UseMutationResult<
       if (result.dives > 0) {
         const file = writeSsiSsrfFile(result.xml, 'ssi-import.ssrf');
         try {
-          const commit = await commitLogbook(
-            client,
-            () => background.importFile(file.nativePath),
-            { save: 'now', refresh: 'reset' },
-          );
-          orThrow(commit);
+          await commitLogbook(client, () => background.importFile(file.nativePath), {
+            refresh: 'reset',
+          });
         } finally {
           file.remove();
         }

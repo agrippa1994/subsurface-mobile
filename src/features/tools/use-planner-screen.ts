@@ -2,9 +2,10 @@
 // What the plan screen shows and does; both variants render this.
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
-import { Alert, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 
-import { operationFailed, operationSucceeded } from '@/lib/haptics';
+import { alertFailure } from '@/lib/alerts';
+import { operationSucceeded } from '@/lib/haptics';
 import { CylinderUse, formatDepth, PlanDiveMode } from '@/models';
 import {
   addCylinder,
@@ -64,10 +65,7 @@ export function usePlannerScreen() {
         operationSucceeded();
         router.navigate(`/dives/${id}`);
       },
-      onError: (error) => {
-        operationFailed();
-        Alert.alert(t('alerts.planFailed'), error.message);
-      },
+      onError: (error) => alertFailure(t('alerts.planFailed'), error),
     });
   };
 

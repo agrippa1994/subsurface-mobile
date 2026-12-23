@@ -14,9 +14,9 @@ export function PlannerSettingsScreen() {
   return (
     <Host style={{ flex: 1 }} useViewportSizeMeasurement>
       <Form>
-        <Section title={t('ui.decoModel')}>
+        <Section title={t('plannerScreen.decoModel')}>
           <Picker
-            label={t('ui.model')}
+            label={t('plannerSettings.model')}
             selection={screen.planner.decoMode}
             onSelectionChange={(value: number) => screen.setDecoMode(value as PlanDecoMode)}
             modifiers={[pickerStyle('segmented')]}
@@ -56,7 +56,7 @@ export function PlannerSettingsScreen() {
           </Section>
         ))}
 
-        <Section title={t('ui.altitude')}>
+        <Section title={t('common.altitude')}>
           <Stepper
             label={screen.altitudeLabel}
             value={screen.altitude}
@@ -74,7 +74,7 @@ export function PlannerSettingsScreen() {
         </Section>
 
         <Section>
-          <Button label={t('ui.restoreDefaults')} role="destructive" onPress={screen.restore} />
+          <Button label={t('plannerSettings.restoreDefaults')} role="destructive" onPress={screen.restore} />
         </Section>
       </Form>
     </Host>

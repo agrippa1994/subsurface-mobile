@@ -7,11 +7,12 @@
 // ./args. The data source is the `McpLogbook` interface rather than the module
 // itself, so the vitest suite drives the same tools through the host binary.
 
-import type { CsvFormat, DivePatch, DiveSummary, StatsFilter } from '../index';
+import { coreUnits, IMPERIAL_UNITS, METRIC_UNITS } from '../units';
+import type { CsvFormat, DivePatch, StatsFilter } from '../index';
 import { ToolArgumentError, type Args, type Params } from './args';
 import { BREAKDOWNS, diveOut, diveRow, siteOut, statsOut, type Breakdown } from './format';
 
-import { normalizeTags } from '../dive-edit';
+import { distinctNames } from '../dive-edit';
 import { isGearTag } from '../gear';
 import {
   MAX_WHEN,
@@ -109,25 +110,6 @@ function contains(haystack: string, needle: string): boolean {
   return haystack.toLowerCase().includes(needle.toLowerCase());
 }
 
-/**
- * Whether a dive passes a `StatsFilter`: apply_stats_filter() in
- * cpp/bindings/logbook-stats.cpp, clause for clause, so a list and the statistics for
- * the same filter always count the same dives.
- */
-export function matchesFilter(dive: DiveSummary, filter: StatsFilter): boolean {
-  const { tag, buddy } = filter;
-  return (
-    (filter.includeInvalid || !dive.invalid) &&
-    (!filter.fromWhen || dive.when >= filter.fromWhen) &&
-    (!filter.toWhen || dive.when <= filter.toWhen) &&
-    (!filter.siteUuid || dive.siteUuid === filter.siteUuid) &&
-    (!filter.minDepthMm || dive.maxDepthMm >= filter.minDepthMm) &&
-    (!filter.maxDepthMm || dive.maxDepthMm <= filter.maxDepthMm) &&
-    (!buddy || contains(dive.buddy, buddy) || contains(dive.diveguide, buddy)) &&
-    (!tag || dive.tags.some((name) => contains(name, tag)))
-  );
-}
-
 // --- The tools -------------------------------------------------------------
 
 const listDives = defineTool({
@@ -152,8 +134,8 @@ const listDives = defineTool({
     const filter = toFilter(args, args.includeInvalid ?? true);
     const { site, limit = 200, offset = 0 } = args;
     const direction = args.order === 'oldest' ? 1 : -1;
-    const matched = (await logbook.listDives())
-      .filter((dive) => matchesFilter(dive, filter) && (!site || contains(dive.siteName, site)))
+    const matched = (await logbook.listDives(filter))
+      .filter((dive) => !site || contains(dive.siteName, site))
       .sort((a, b) => direction * (a.when - b.when));
 
     const page = matched.slice(offset, offset + limit);
@@ -285,7 +267,7 @@ const exportDiveCsv = defineTool({
     const defaults = logbook.gradientFactors();
     return logbook.exportDiveCsv(await resolveDiveId(args, logbook), {
       format: args.format ?? 'profile',
-      imperial: args.imperial ?? false,
+      units: coreUnits(args.imperial ? IMPERIAL_UNITS : METRIC_UNITS),
       gf: { gfLow: args.gfLow ?? defaults.gfLow, gfHigh: args.gfHigh ?? defaults.gfHigh },
     });
   },
@@ -348,7 +330,7 @@ const editDive = defineTool({
     if (tags) {
       if (tags.some((t) => !t.trim() || t.includes(',') || isGearTag(t.trim())))
         throw new ToolArgumentError('Use nonempty individual tags and assign_equipment for gear');
-      patch.tags = [...normalizeTags(tags), ...dive.tags.filter((t) => isGearTag(t))];
+      patch.tags = [...distinctNames(tags), ...dive.tags.filter((t) => isGearTag(t))];
     }
     if (!Object.keys(patch).length)
       throw new ToolArgumentError('Supply at least one field to edit');

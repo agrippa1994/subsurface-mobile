@@ -2,6 +2,7 @@
 #include "import.h"
 
 #include "args.h"
+#include "download.h"
 #include "suunto-xml.h"
 #include "zip-reader.h"
 #include "core/dive.h"
@@ -134,24 +135,6 @@ struct staged_file {
 	}
 };
 
-} // namespace
-
-json import_suunto(const json &args)
-{
-	auto [contents, name] = read_source(args);
-	if (contents.empty())
-		fail("empty Suunto database: " + name);
-
-	struct divelog log;
-	{
-		staged_file file(args, contents, "-suunto.db");
-		parse_suunto_db_into(file.path, contents, name, log);
-	}
-	return merge_import_log(log, static_cast<int>(log.dives.size()), 0, import_flags::merge_all_trips);
-}
-
-namespace {
-
 bool looks_like_json(const std::string &bytes)
 {
 	for (char c : bytes) {
@@ -246,6 +229,16 @@ json import_file(const json &args)
 	if (!imported && !failed)
 		fail("no dives found in " + name);
 	return merge_import_log(log, imported, failed, import_flags::merge_all_trips);
+}
+
+json accept_download(const json &args)
+{
+	return dc_download_accept(args, [](struct divelog &log, int imported) {
+		// What the legacy app passes (DiveImportedModel::recordDives): the dive
+		// computer knows better than the log, and a dive that overlaps an
+		// existing one is the same dive.
+		return merge_import_log(log, imported, 0, import_flags::prefer_imported | import_flags::is_downloaded);
+	});
 }
 
 } // namespace ssrf

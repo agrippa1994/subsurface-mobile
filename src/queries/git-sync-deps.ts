@@ -35,47 +35,45 @@ import {
 import { limit, manifest } from '@/models/portable';
 import { bookDirectory, freezeBook, restore, toNativePath } from '@/lib/logbook-file';
 import { flush, logbookStamp, unchangedSince } from '@/lib/logbook-persist';
-import { commitLogbook, orThrow } from '@/lib/logbook-write';
+import { commitLogbook } from '@/lib/logbook-write';
 import { type SyncDeps } from '@/lib/git/sync';
 import { ensureLogbookLoaded } from '@/lib/logbook-load';
 import { adoptLogbook } from '@/queries/logbook-mutations';
 import { t } from '@/i18n';
-import { fromNativePath } from '@/lib/native-path';
 
-function removeSyncFile(path: string) {
-  const file = new File(fromNativePath(path));
-  if (file.exists) file.delete();
-}
+/** The logbook of a commit on the server, brought into the cache. */
+type ServerBook = {
+  logbook: File;
+  /** All of the book's files, or null for a commit that holds only a logbook. */
+  book: Directory | null;
+};
 
 /** Nothing in the module and nothing beside the dives: any book may take its place. */
 function emptyBook() {
   return listDives().length === 0 && listDiveSites().length === 0 && onlyDives(bookDirectory());
 }
 
-export function syncDeps(client: QueryClient): SyncDeps {
+export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
   /** The logbook as it was committed. */
   let committed = logbookStamp();
-  // The server's book, laid out on disk. Null for a commit that holds only a logbook.
-  let incoming: Directory | null = null;
   const cached = (name: string) => `git-${name}-${uuid.v4()}`;
   const extract: Extract = async (commit, path, destination) => {
     const found = await extractFile(commit, path, toNativePath(destination.uri));
-    if (found && destination.size > limit) throw new Error(t('ui.invalidBackup'));
+    if (found && destination.size > limit) throw new Error(t('errors.invalidBackup'));
     return found;
   };
   const read = reader(extract, new File(Paths.cache, cached('entry')));
-  const dropIncoming = () => {
-    if (incoming?.exists) incoming.delete();
-    incoming = null;
-  };
   return {
-    git: {
-      heads,
-      fetchBranch,
-      aheadBehind,
-      setBranch,
-      pushBranch,
-      async commitFile(args) {
+    git: { heads, fetchBranch, aheadBehind, setBranch, pushBranch },
+    logbook: {
+      async flush() {
+        // The commit must hold every edit made so far, and must not race the
+        // initial load (src/queries/logbook-mutations.ts explains that race).
+        await ensureLogbookLoaded(client);
+        await flush();
+        committed = logbookStamp();
+      },
+      async commit(args) {
         // Native Git runs off-thread. Freeze all files before its first read,
         // so an editor save during the commit belongs to the next sync.
         const dir = freezeBook();
@@ -91,53 +89,20 @@ export function syncDeps(client: QueryClient): SyncDeps {
             file,
             manifest(bytes),
           );
-          return await commitFile({ ...args, file, additional });
+          return (await commitFile({ ...args, file, additional })).commit;
         } finally {
           if (dir.exists) dir.delete();
         }
       },
-      async extractFile(commit, path, destination) {
-        dropIncoming();
-        const file = new File(fromNativePath(destination));
-        const found = await extract(commit, path, file);
-        const book = new Directory(Paths.cache, cached('incoming'));
-        try {
-          if (await remoteBook(extract, read, commit, path, found ? file : null, book))
-            incoming = book;
-        } finally {
-          if (!incoming && book.exists) book.delete();
-        }
-        return found;
+      async isEmpty() {
+        await ensureLogbookLoaded(client);
+        return emptyBook();
       },
-    },
-    logbook: {
-      flush: async () => {
-        // The commit must hold every edit made so far, and must not race the
-        // initial load (src/queries/logbook-mutations.ts explains that race).
-        const { path } = await ensureLogbookLoaded(client);
-        await flush();
-        committed = logbookStamp();
-        return path;
-      },
-      mergeFrom: async (path) => {
-        if (incoming && !(await compatible(bookDirectory(), incoming, true)))
-          throw new Error(t('ui.bookConflict'));
-        const merge = await commitLogbook(client, () => background.importFile(path), {
-          save: 'now',
-          refresh: 'reset',
-          // What came in is the server's, and is not the diver's to take back: a state
-          // from before it would overwrite it unasked. A sync with nothing to bring in
-          // leaves the history alone. Taking the server's logbook whole goes through
-          // replaceLogbook, which forgets by itself.
-          applied: () => clearHistory(),
-        });
-        orThrow(merge);
-      },
-      canUpgradeLegacy: async (local, remote, path) => {
+      async isLegacyCheckout(local, server, path) {
         const root = path.slice(0, path.lastIndexOf('/') + 1);
         if (
           (await read(local, root + 'manifest.json')) ||
-          !(await read(remote, root + 'manifest.json')) ||
+          !(await read(server, root + 'manifest.json')) ||
           !onlyDives(bookDirectory())
         )
           return false;
@@ -155,42 +120,59 @@ export function syncDeps(client: QueryClient): SyncDeps {
           if (prior.exists) prior.delete();
         }
       },
-      install: async (source, advance, legacyUpgrade) => {
+      async withServerBook(commit, path, work) {
+        const logbook = new File(Paths.cache, cached('sync') + '.ssrf');
+        const book = new Directory(Paths.cache, cached('incoming'));
+        try {
+          const found = await extract(commit, path, logbook);
+          const whole = await remoteBook(extract, read, commit, path, found ? logbook : null, book);
+          return await work(found ? { logbook, book: whole ? book : null } : null);
+        } finally {
+          if (logbook.exists) logbook.delete();
+          if (book.exists) book.delete();
+        }
+      },
+      async merge({ logbook, book }) {
+        if (book && !(await compatible(bookDirectory(), book, true)))
+          throw new Error(t('errors.bookConflict'));
+        await commitLogbook(client, () => background.importFile(toNativePath(logbook.uri)), {
+          refresh: 'reset',
+          // What came in is the server's, and is not the diver's to take back: a state
+          // from before it would overwrite it unasked. A sync with nothing to bring in
+          // leaves the history alone. Taking the server's logbook whole goes through
+          // replaceLogbook, which forgets by itself.
+          applied: () => clearHistory(),
+        });
+        // What is committed next is the file.
+        await flush();
+      },
+      async install({ logbook, book }, advance, adopt) {
         const { path } = await ensureLogbookLoaded(client);
         if (!unchangedSince(committed)) throw new Error(t('errors.logbookChanged'));
         await withLogbookReplacement(t('errors.syncRunning'), async (install) => {
           if (
-            incoming &&
-            !legacyUpgrade &&
-            !(await compatible(bookDirectory(), incoming, false)) &&
+            book &&
+            !adopt &&
+            !(await compatible(bookDirectory(), book, false)) &&
             !emptyBook()
           )
-            throw new Error(t('ui.bookConflict'));
-          let book = incoming;
-          if (!book) {
+            throw new Error(t('errors.bookConflict'));
+          let next = book;
+          if (!next) {
             // Only its dives are the server's to give: the rest stays as it is here.
-            book = freezeBook();
-            const dives = new File(book, 'logbook.ssrf');
+            next = freezeBook();
+            const dives = new File(next, 'logbook.ssrf');
             dives.delete();
-            new File(fromNativePath(source)).copySync(dives);
+            logbook.copySync(dives);
           }
           await restore(
-            book,
+            next,
             install,
             (lastLoad) => adoptLogbook(client, { path, lastLoad }),
             advance,
           );
         });
       },
-      isEmpty: async () => {
-        await ensureLogbookLoaded(client);
-        return emptyBook();
-      },
-    },
-    tempPath: () => toNativePath(new File(Paths.cache, cached('sync') + '.ssrf').uri),
-    removeFile: (path) => {
-      dropIncoming();
-      removeSyncFile(path);
     },
   };
 }

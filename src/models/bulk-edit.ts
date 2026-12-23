@@ -2,7 +2,8 @@
 // One edit for several dives: from what the diver filled in to a change per dive.
 
 import type { DiveEdit, DivePatch, DiveSummary } from './index';
-import { formatNameList, parseNameList, parseTagInput } from './dive-edit';
+import { MAX_WHEN } from './dive-basics';
+import { formatNameList, parseNameList } from './dive-edit';
 import { gearId, gearTag, isGearTag, splitTags } from './gear';
 
 /**
@@ -98,13 +99,13 @@ function integer(field: 'first' | 'minutes', value: string, min: number, max: nu
 
 const fold = (value: string) => value.toLocaleLowerCase();
 export function availableTags(tags: readonly string[], draft: Draft) {
-  const used = new Set(parseTagInput([draft.add, draft.remove].join(',')).map(fold));
+  const used = new Set(parseNameList([draft.add, draft.remove].join(',')).map(fold));
   return tags.filter((tag) => !used.has(fold(tag)));
 }
 
 function tagChanges(draft: Draft) {
-  const add = parseTagInput(draft.add ?? '');
-  const remove = parseTagInput(draft.remove ?? '');
+  const add = parseNameList(draft.add ?? '');
+  const remove = parseNameList(draft.remove ?? '');
   if ([...add, ...remove].some(isGearTag)) throw new BulkError('reserved');
   const removed = new Set(remove.map(fold));
   if (add.some((tag) => removed.has(fold(tag)))) throw new BulkError('conflict');
@@ -172,7 +173,7 @@ export function planBulk(
       }
       if (offset) {
         patch.when = before.when + offset;
-        if (patch.when < 1 || patch.when >= 1893456000) throw new BulkError('date');
+        if (patch.when < 1 || patch.when >= MAX_WHEN) throw new BulkError('date');
       }
       applyTags(before.tags, patch);
       return { id: before.id, before, patch };

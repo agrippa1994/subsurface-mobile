@@ -9,6 +9,7 @@
 #include "core/divesitetable.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 
@@ -40,6 +41,45 @@ int64_t require_int(const json &args, const char *key)
 	if (it == args.end() || !it->is_number())
 		fail(std::string("missing required numeric argument '") + key + "'");
 	return it->get<int64_t>();
+}
+
+bool get_bool(const json &args, const char *key, bool fallback)
+{
+	auto it = args.find(key);
+	if (it == args.end() || it->is_null())
+		return fallback;
+	if (!it->is_boolean())
+		fail(std::string("argument '") + key + "' must be a boolean");
+	return it->get<bool>();
+}
+
+int get_int(const json &args, const char *key, int fallback, int min, int max)
+{
+	auto it = args.find(key);
+	if (it == args.end() || it->is_null())
+		return fallback;
+	if (!it->is_number())
+		fail(std::string("argument '") + key + "' must be a number");
+	const double value = it->get<double>();
+	if (!std::isfinite(value) || value < min || value > max)
+		fail(std::string("argument '") + key + "' must be between " + std::to_string(min) + " and " +
+		     std::to_string(max));
+	return static_cast<int>(std::lround(value));
+}
+
+int require_int(const json &args, const char *key, int min, int max)
+{
+	if (!args.contains(key))
+		fail(std::string("missing required numeric argument '") + key + "'");
+	return get_int(args, key, 0, min, max);
+}
+
+const json &require_array(const json &args, const char *key)
+{
+	auto it = args.find(key);
+	if (it == args.end() || !it->is_array() || it->empty())
+		fail(std::string("argument '") + key + "' must be a non-empty array");
+	return *it;
 }
 
 std::string temp_dir()

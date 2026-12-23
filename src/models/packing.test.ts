@@ -3,12 +3,11 @@ import { expect, it } from 'vitest';
 import { strToU8 } from 'fflate';
 import { compose, merge, paste } from '@/models/packing';
 import {
-  archive,
-  unarchive,
   encodeConfigurations,
   decodeConfigurations,
   snapshot,
 } from '@/models/portable';
+import { archive, unarchive } from '../../tests/harness/backup';
 
 const id = '12345678-1234-4123-a123-123456789abc';
 const base = {

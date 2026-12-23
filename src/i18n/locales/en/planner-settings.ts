@@ -49,4 +49,6 @@ export default {
     displayVariations: 'Show plan variations',
     showIcd: 'Isobaric counterdiffusion check',
   },
+  model: 'Model',
+  restoreDefaults: 'Restore defaults',
 };

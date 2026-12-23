@@ -37,7 +37,7 @@ export function SettingsScreen() {
     <Host style={{ flex: 1 }} useViewportSizeMeasurement>
       <Form>
         <Section
-          title={t('ui.units')}
+          title={t('settingsScreen.units')}
           footer={
             <Text>
               {screen.showUnitRows
@@ -46,7 +46,7 @@ export function SettingsScreen() {
             </Text>
           }>
           <Picker
-            label={t('ui.measurements')}
+            label={t('settingsScreen.measurements')}
             selection={screen.unitPreset}
             onSelectionChange={(value: string) => screen.setUnitPreset(value as UnitPresetChoice)}
             modifiers={[pickerStyle('segmented')]}>
@@ -76,7 +76,7 @@ export function SettingsScreen() {
             : null}
         </Section>
 
-        <Section title={t('ui.decompression')} footer={<Text>{SETTINGS_FOOTERS.decompression}</Text>}>
+        <Section title={t('settingsScreen.decompression')} footer={<Text>{SETTINGS_FOOTERS.decompression}</Text>}>
           <Stepper
             label={`${t('plannerSettings.label.gfLow')}  ${screen.gfLow}%`}
             value={screen.gfLow}
@@ -95,7 +95,7 @@ export function SettingsScreen() {
           />
         </Section>
 
-        <Section title={t('ui.profile')} footer={<Text>{SETTINGS_FOOTERS.profile}</Text>}>
+        <Section title={t('common.profile')} footer={<Text>{SETTINGS_FOOTERS.profile}</Text>}>
           {PROFILE_TOGGLES.map((toggle) => (
             <Toggle
               key={toggle.key}
@@ -106,9 +106,9 @@ export function SettingsScreen() {
           ))}
         </Section>
 
-        <Section title={t('ui.newDives')} footer={<Text>{SETTINGS_FOOTERS.newDives}</Text>}>
+        <Section title={t('settingsScreen.newDives')} footer={<Text>{SETTINGS_FOOTERS.newDives}</Text>}>
           <Picker
-            label={t('ui.defaultCylinder')}
+            label={t('settingsScreen.defaultCylinder')}
             selection={screen.defaultCylinder.value}
             onSelectionChange={(value: string) => screen.defaultCylinder.set(value)}
             modifiers={[pickerStyle('menu')]}>
@@ -120,50 +120,50 @@ export function SettingsScreen() {
           </Picker>
         </Section>
 
-        <Section title={t('ui.logbook')}>
-          <LabeledContent label={t('ui.dives')}>
+        <Section title={t('common.logbook')}>
+          <LabeledContent label={t('common.dives')}>
             <Text>{String(screen.diveCount)}</Text>
           </LabeledContent>
-          <LabeledContent label={t('ui.diveSites')}>
+          <LabeledContent label={t('common.diveSites')}>
             <Text>{String(screen.siteCount)}</Text>
           </LabeledContent>
-          <LabeledContent label={t('ui.trips')}>
+          <LabeledContent label={t('common.trips')}>
             <Text>{String(screen.tripCount)}</Text>
           </LabeledContent>
-          <Button label={t('ui.ungroupAllDives')} role="destructive" onPress={screen.ungroupDives} />
+          <Button label={t('settingsScreen.ungroupAll')} role="destructive" onPress={screen.ungroupDives} />
         </Section>
 
         <Section
-          title={t('ui.transfer')}
+          title={t('settingsScreen.transfer')}
           footer={
             <Text>
               {t('settingsScreen.transferIos')}
             </Text>
           }>
-          <Button label={t('ui.downloadFromDiveComputer')} onPress={screen.diveComputers.open} />
+          <Button label={t('common.downloadFromComputer')} onPress={screen.diveComputers.open} />
           <Button
-            label={t('ui.importDives')}
+            label={t('settingsScreen.importDives')}
             modifiers={[disabled(screen.transfer.busy)]}
             onPress={screen.transfer.importFile}
           />
           <Button
-            label={t('ui.exportAndShare')}
+            label={t('settingsScreen.exportAndShare')}
             modifiers={[disabled(screen.transfer.busy)]}
             onPress={screen.transfer.shareLogbook}
           />
           <Button
-            label={t('ui.exportBackup')}
+            label={t('settingsScreen.exportBackup')}
             modifiers={[disabled(screen.transfer.busy)]}
             onPress={screen.transfer.shareBackup}
           />
           <Button
-            label={t('ui.openBookOrBackup')}
+            label={t('settingsScreen.openLogbook')}
             role="destructive"
             modifiers={[disabled(screen.transfer.busy)]}
             onPress={screen.transfer.openLogbook}
           />
           <Button
-            label={t('ui.forgetRememberedDiveComputers')}
+            label={t('settingsScreen.forgetComputers')}
             role="destructive"
             modifiers={[disabled(screen.diveComputers.remembered === 0)]}
             onPress={screen.diveComputers.forget}
@@ -171,32 +171,32 @@ export function SettingsScreen() {
         </Section>
 
         <Section
-          title={t('ui.ssi')}
+          title={t('nav.ssi')}
           footer={
             <Text>
               {t('settingsScreen.ssiIos')}
             </Text>
           }>
-          <LabeledContent label={t('ui.account')}>
+          <LabeledContent label={t('common.account')}>
             <Text>{screen.ssi.account ?? t('dive.ssi.notSignedIn')}</Text>
           </LabeledContent>
-          <LabeledContent label={t('ui.diveSites')}>
+          <LabeledContent label={t('common.diveSites')}>
             <Text>{screen.ssi.siteCatalogue}</Text>
           </LabeledContent>
-          <Button label={t('ui.ssiAccount')} onPress={screen.ssi.open} />
+          <Button label={t('settingsScreen.ssiAccount')} onPress={screen.ssi.open} />
         </Section>
 
         <Section
-          title={t('ui.gitSync')}
+          title={t('nav.gitSync')}
           footer={
             <Text>
-              {t('ui.keepTheLogbookInAGit')}
+              {t('settingsScreen.gitFooter')}
             </Text>
           }>
-          <LabeledContent label={t('ui.repository')}>
+          <LabeledContent label={t('gitScreen.repository')}>
             <Text>{screen.git.repository}</Text>
           </LabeledContent>
-          <LabeledContent label={t('ui.lastSync')}>
+          <LabeledContent label={t('gitScreen.lastSync')}>
             <Text>{screen.git.lastSync}</Text>
           </LabeledContent>
           {screen.git.ready ? (
@@ -206,7 +206,7 @@ export function SettingsScreen() {
               onPress={screen.git.sync}
             />
           ) : null}
-          <Button label={t('ui.gitSyncSettings')} onPress={screen.git.open} />
+          <Button label={t('settingsScreen.gitSyncSettings')} onPress={screen.git.open} />
         </Section>
 
         {health.available ? (
@@ -237,17 +237,17 @@ export function SettingsScreen() {
         ) : null}
 
         <Section
-          title={t('ui.mcpServer')}
+          title={t('settingsScreen.mcpServer')}
           footer={
             <Text>
-              {t('ui.letsAnAiAssistantOnA')}
+              {t('settingsScreen.mcpFooter')}
             </Text>
           }>
-          <Toggle label={t('ui.runMcpServer')} isOn={screen.mcp.on} onIsOnChange={screen.mcp.setOn} />
+          <Toggle label={t('settingsScreen.runMcpServer')} isOn={screen.mcp.on} onIsOnChange={screen.mcp.setOn} />
           {screen.mcp.running ? (
-            <Toggle label={t('ui.allowMcpEdits')} isOn={screen.mcp.edits} onIsOnChange={screen.mcp.setEdits} />
+            <Toggle label={t('settingsScreen.allowMcpEdits')} isOn={screen.mcp.edits} onIsOnChange={screen.mcp.setEdits} />
           ) : null}
-          <LabeledContent label={t('ui.status')}>
+          <LabeledContent label={t('settingsScreen.status')}>
             <Text>{screen.mcp.status}</Text>
           </LabeledContent>
           {screen.mcp.urls.map(({ kind, url }) => (
@@ -263,21 +263,21 @@ export function SettingsScreen() {
           ))}
         </Section>
 
-        <Section title={t('ui.problems')} footer={<Text>{privacyNotice()}</Text>}>
-          <LabeledContent label={t('ui.problemLog')}>
+        <Section title={t('settingsScreen.problems')} footer={<Text>{privacyNotice()}</Text>}>
+          <LabeledContent label={t('settingsScreen.problemLog')}>
             <Text>{screen.diagnostics}</Text>
           </LabeledContent>
-          <Button label={t('ui.shareTheProblemLog')} onPress={screen.shareDiagnostics} />
-          <Button label={t('ui.clearIt')} role="destructive" onPress={screen.clearDiagnostics} />
+          <Button label={t('settingsScreen.shareProblemLog')} onPress={screen.shareDiagnostics} />
+          <Button label={t('settingsScreen.clearProblemLog')} role="destructive" onPress={screen.clearDiagnostics} />
         </Section>
 
-        <Section title={t('ui.about')} footer={<Text>{`${diveDataDisclaimer()}\n\n${licenseNotice()} ${sourceNotice()}`}</Text>}>
+        <Section title={t('settingsScreen.about')} footer={<Text>{`${diveDataDisclaimer()}\n\n${licenseNotice()} ${sourceNotice()}`}</Text>}>
           {aboutRows(screen.about).map((row) => (
             <LabeledContent key={row.label} label={row.label}>
               <Text>{row.value}</Text>
             </LabeledContent>
           ))}
-          <Button label={t('ui.sourceCodeAndLicence')} onPress={screen.openSource} />
+          <Button label={t('settingsScreen.sourceCode')} onPress={screen.openSource} />
         </Section>
 
       </Form>

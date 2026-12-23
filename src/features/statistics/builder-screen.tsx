@@ -27,7 +27,7 @@ import {
 } from './use-builder';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
-import { variableLabel } from '@/models/stats-chart';
+import { variableLabel } from '@/models/stats-chart-words';
 
 function VariableRow({ field }: { field: VariableField }) {
   const theme = useTheme();
@@ -87,10 +87,10 @@ export function BuilderScreen() {
   const router = useRouter();
   return (
     <>
-      <HeaderAction label={t('ui.done')} done onPress={() => router.back()} />
+      <HeaderAction label={t('common.done')} done onPress={() => router.back()} />
       <Host style={{ flex: 1 }} useViewportSizeMeasurement>
         <Form>
-          <Section title={t('ui.whatToShow')} footer={<Text>{builder.description}</Text>}>
+          <Section title={t('builder.whatToShow')} footer={<Text>{builder.description}</Text>}>
             {builder.first ? <VariableRow field={builder.first} /> : null}
             {builder.fields.map((field) => (
               <ChoiceRow key={field.key} field={field} />
@@ -101,8 +101,8 @@ export function BuilderScreen() {
             ))}
           </Section>
           <Section
-            title={t('ui.howToShowIt')}
-            footer={<Text>{t('ui.theChartCountsTheDivesThe')}</Text>}
+            title={t('builder.howToShow')}
+            footer={<Text>{t('builder.footer')}</Text>}
           >
             {builder.display.map((field) => (
               <ChoiceRow key={field.key} field={field} />

@@ -33,7 +33,7 @@ export function SsiSiteDetailScreen({
     <>
       <Stack.Screen options={{ title: site?.name.trim() ?? t('nav.ssiSite'), headerLargeTitle: false }} />
       {site && onSelect ? (
-        <HeaderAction label={t('ui.select')} done onPress={() => onSelect(site)} />
+        <HeaderAction label={t('common.select')} done onPress={() => onSelect(site)} />
       ) : null}
       {site ? (
         <SsiSiteDetails site={site} />
@@ -64,7 +64,7 @@ function SsiSiteDetailsSkeleton({ site }: { site: SsiSite }) {
         gap: Spacing.four,
       }}
     >
-      <FormSection title={t('ui.location')}>
+      <FormSection title={t('ssiSite.location')}>
         <Text selectable style={{ color: theme.text }}>
           {describeSsiSite(site)}
         </Text>
@@ -72,8 +72,8 @@ function SsiSiteDetailsSkeleton({ site }: { site: SsiSite }) {
           {site.lat.toFixed(5)}, {site.lon.toFixed(5)}
         </Text>
       </FormSection>
-      <SkeletonGroup label={t('ui.loadingSsiSiteDetails')} style={{ gap: Spacing.four }}>
-        <FormSection title={t('ui.aboutThisSite')}>
+      <SkeletonGroup label={t('ssiSite.loadingDetails')} style={{ gap: Spacing.four }}>
+        <FormSection title={t('ssiSite.about')}>
           <SkeletonText style={paragraph} text="The site sits along a sloping wall that" />
           <SkeletonText style={paragraph} text="drops away from the shore in a series" />
           <SkeletonText style={paragraph} text="of ledges with plenty to look at on" />
@@ -100,15 +100,15 @@ export function SsiSiteDetails({ site }: { site: SsiSite }) {
     return (
       <StatusView
         kind="error"
-        title={t('ui.couldNotLoadSsiSiteDetails')}
+        title={t('ssiSite.loadFailed')}
         description={query.error.message}
-        actionLabel={t('ui.tryAgain')}
+        actionLabel={t('common.tryAgain')}
         onAction={() => void query.refetch()}
       />
     );
   if (query.data === undefined)
     return query.fetchStatus === 'paused' ? (
-      <StatusView kind="empty" title={t('ui.connectToLoadSsiSiteDetails')} />
+      <StatusView kind="empty" title={t('ssiSite.offline')} />
     ) : (
       <SsiSiteDetailsSkeleton site={site} />
     );
@@ -132,7 +132,7 @@ export function SsiSiteDetails({ site }: { site: SsiSite }) {
         gap: Spacing.four,
       }}
     >
-      <FormSection title={t('ui.location')}>
+      <FormSection title={t('ssiSite.location')}>
         <Text selectable style={{ color: theme.text }}>
           {describeSsiSite(site)}
         </Text>
@@ -146,7 +146,7 @@ export function SsiSiteDetails({ site }: { site: SsiSite }) {
         ) : null}
       </FormSection>
       {detail ? <SsiSiteInsights detail={detail} /> : null}
-      <FormSection title={t('ui.aboutThisSite')}>
+      <FormSection title={t('ssiSite.about')}>
         {descriptions.length > 1 ? (
           <Host matchContents>
             <Picker selectedValue={description?.descr_iso3 ?? language} onValueChange={setLanguage}>

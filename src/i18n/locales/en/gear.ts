@@ -9,7 +9,6 @@ export default {
   newItem: 'New item',
   editItem: 'Edit equipment',
   add: 'Add equipment',
-  name: 'Name',
   unknown: 'Unknown item',
   unavailable: 'This item is no longer in the logbook.',
   serviceDue: 'Service due',
@@ -117,7 +116,6 @@ export default {
     selectFirst: 'Select equipment and dives first',
     device: 'device {{id}}',
   },
-  delete: 'Delete',
   deleteConfiguration: 'Delete configuration',
   deleteConfirm: 'Delete this configuration? Dives keep their equipment.',
   picker: {

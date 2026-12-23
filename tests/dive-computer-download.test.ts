@@ -107,12 +107,12 @@ describe('telling a dive computer by its Bluetooth name', () => {
     ['EXCURSION', 'Deep Six', 'Excursion'],
   ])('%s is a %s %s', async (name, vendor, product) => {
     const host = await open();
-    expect(await host.call('dcDetect', { name })).toEqual({ vendor, product });
+    expect(await host.call('host.detect', { name })).toEqual({ vendor, product });
   });
 
   it.each(['Headphones', 'ZZ123456', '77_abcd'])('%s is not a dive computer', async (name) => {
     const host = await open();
-    expect(await host.call('dcDetect', { name })).toBeNull();
+    expect(await host.call('host.detect', { name })).toBeNull();
   });
 });
 

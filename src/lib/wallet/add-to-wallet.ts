@@ -10,6 +10,8 @@ import { PASS_IMAGES } from './pass-assets';
 import { readPassIdentity } from './identity';
 import { base64ToBytes, buildPkpass, bytesToBase64 } from './signing';
 
+export { canAddPasses } from '../../../modules/wallet-pass/src';
+
 export class NoPassIdentityError extends Error {
   constructor() {
     super('No Wallet signing certificate');

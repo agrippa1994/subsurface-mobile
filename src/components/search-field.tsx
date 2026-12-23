@@ -41,7 +41,7 @@ export function SearchField({
       {value !== '' ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={t('ui.clearSearch')}
+          accessibilityLabel={t('common.clearSearch')}
           hitSlop={Spacing.two}
           onPress={() => onChangeText('')}>
           <SymbolView name="xmark.circle.fill" size={17} tintColor={theme.textSecondary} />

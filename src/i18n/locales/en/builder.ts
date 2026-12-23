@@ -9,4 +9,7 @@ export default {
   calculate: 'Calculate',
   order: 'Order',
   chart: 'Chart',
+  howToShow: 'How to show it',
+  footer: 'The chart counts the dives the filter on the chart screen selects.',
+  whatToShow: 'What to show',
 };

@@ -6,14 +6,13 @@
 
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import type { CommitFileArgs, Remote } from '../../../modules/git-sync/src';
+import type { Remote } from '../../../modules/git-sync/src';
 import { DEFAULT_GIT_SYNC_CONFIG, type GitSyncConfig } from '../../models/git/sync-config';
 import { runSync, type SyncDeps } from './sync';
 
 type Commit = { id: string; parents: string[]; files: Record<string, string> };
 
 const PATH = 'logbook.ssrf';
-const WORKING = '/app/logbook.ssrf';
 
 const config: GitSyncConfig = { ...DEFAULT_GIT_SYNC_CONFIG, url: 'git@host:repo.git' };
 const remote: Remote = { url: config.url, privateKey: 'key' };
@@ -36,14 +35,15 @@ class World {
   local: string | null = null;
   tracking: string | null = null;
   server: string | null = null;
-  disk = new Map<string, string>();
-  reloads = 0;
+  /** The logbook on this device. */
+  book = logbook();
+  /** What isLegacyCheckout() answers. */
+  legacy = false;
+  installs: { adopt: boolean }[] = [];
+  /** Books of the server not cleaned up. */
+  serverBooks = 0;
   pushes = 0;
   private next = 1;
-
-  constructor() {
-    this.disk.set(WORKING, logbook());
-  }
 
   commit(parents: string[], files: Record<string, string>): string {
     const id = `c${this.next++}`;
@@ -71,26 +71,14 @@ class World {
     return seen;
   }
 
-  deps(): SyncDeps {
+  /** A book here is its text. */
+  deps(): SyncDeps<string> {
     return {
       git: {
         heads: async () => ({ local: this.local, remote: this.tracking }),
         fetchBranch: async () => {
           this.tracking = this.server;
           return this.server;
-        },
-        commitFile: async (args: CommitFileArgs) => {
-          const content = this.disk.get(args.file) as string;
-          const base = args.parents[0] ? (this.commits.get(args.parents[0]) as Commit).files : {};
-          if (
-            args.skipIfUnchanged &&
-            args.parents.length === 1 &&
-            base[args.pathInRepo] === content
-          ) {
-            return { commit: args.parents[0], created: false };
-          }
-          this.local = this.commit(args.parents, { ...base, [args.pathInRepo]: content });
-          return { commit: this.local, created: true };
         },
         aheadBehind: async (local, upstream) => {
           const mine = this.ancestors(local);
@@ -103,14 +91,6 @@ class World {
         setBranch: async (_branch, commit) => {
           this.local = commit;
         },
-        extractFile: async (commit, path, destination) => {
-          const content = (this.commits.get(commit) as Commit).files[path];
-          if (content === undefined) {
-            return false;
-          }
-          this.disk.set(destination, content);
-          return true;
-        },
         pushBranch: async () => {
           if (this.server !== null && !this.ancestors(this.local as string).has(this.server)) {
             throw new Error('non-fast-forward');
@@ -121,22 +101,34 @@ class World {
         },
       },
       logbook: {
-        flush: async () => WORKING,
-        mergeFrom: async (path) => {
-          const merged = logbook(...lines(this.disk.get(WORKING)), ...lines(this.disk.get(path)));
-          this.disk.set(WORKING, merged);
+        flush: async () => {},
+        commit: async ({ parents, pathInRepo, skipIfUnchanged }) => {
+          const content = this.book;
+          const base = parents[0] ? (this.commits.get(parents[0]) as Commit).files : {};
+          if (skipIfUnchanged && parents.length === 1 && base[pathInRepo] === content) {
+            return parents[0];
+          }
+          this.local = this.commit(parents, { ...base, [pathInRepo]: content });
+          return this.local;
         },
-        install: async (source, advance) => {
-          const content = this.disk.get(source)!;
+        isEmpty: async () => lines(this.book).length === 0,
+        isLegacyCheckout: async () => this.legacy,
+        withServerBook: async (commit, path, work) => {
+          this.serverBooks++;
+          try {
+            return await work((this.commits.get(commit) as Commit).files[path] ?? null);
+          } finally {
+            this.serverBooks--;
+          }
+        },
+        merge: async (book) => {
+          this.book = logbook(...lines(this.book), ...lines(book));
+        },
+        install: async (book, advance, adopt) => {
           await advance();
-          this.disk.set(WORKING, content);
-          this.reloads++;
+          this.book = book;
+          this.installs.push({ adopt });
         },
-        isEmpty: async () => lines(this.disk.get(WORKING)).length === 0,
-      },
-      tempPath: () => '/tmp/server.ssrf',
-      removeFile: (path) => {
-        this.disk.delete(path);
       },
     };
   }
@@ -162,7 +154,7 @@ beforeEach(() => {
 
 describe('runSync', () => {
   test('starts the history on an empty server', async () => {
-    world.disk.set(WORKING, logbook('dive 1'));
+    world.book = logbook('dive 1');
     const result = await world.sync();
     expect(result).toMatchObject({ outcome: 'sent', pushed: true, logbookChanged: false });
     expect(world.serverLogbook()).toBe(logbook('dive 1'));
@@ -171,7 +163,7 @@ describe('runSync', () => {
 
   test('a first sync merges into what the server has instead of overwriting it', async () => {
     world.serverCommits(logbook('server dive'));
-    world.disk.set(WORKING, logbook('phone dive'));
+    world.book = logbook('phone dive');
     const result = await world.sync();
     expect(result).toMatchObject({ outcome: 'merged', pushed: true, logbookChanged: true });
     expect(world.serverLogbook()).toBe(logbook('phone dive', 'server dive'));
@@ -179,23 +171,23 @@ describe('runSync', () => {
 
   test('a first sync on a fresh install just takes the server logbook', async () => {
     const server = world.serverCommits(logbook('server dive'));
-    world.disk.set(WORKING, logbook());
+    world.book = logbook();
     const result = await world.sync();
     expect(result).toMatchObject({ outcome: 'received', pushed: false, logbookChanged: true });
     expect(world.local).toBe(server);
-    expect(world.disk.get(WORKING)).toBe(logbook('server dive'));
+    expect(world.book).toBe(logbook('server dive'));
   });
 
   test('a first sync into a repository without a logbook adds it on top', async () => {
     const readme = world.serverCommits(null);
-    world.disk.set(WORKING, logbook('dive 1'));
+    world.book = logbook('dive 1');
     const result = await world.sync();
     expect(result).toMatchObject({ outcome: 'sent', pushed: true });
     expect(world.commits.get(world.server as string)?.parents).toEqual([readme]);
   });
 
   test('nothing new anywhere', async () => {
-    world.disk.set(WORKING, logbook('dive 1'));
+    world.book = logbook('dive 1');
     await world.sync();
     const pushes = world.pushes;
     const result = await world.sync();
@@ -205,29 +197,29 @@ describe('runSync', () => {
 
   test('pushes local edits', async () => {
     await world.sync();
-    world.disk.set(WORKING, logbook('dive 1', 'dive 2'));
+    world.book = logbook('dive 1', 'dive 2');
     const result = await world.sync();
     expect(result).toMatchObject({ outcome: 'sent', pushed: true });
     expect(world.serverLogbook()).toBe(logbook('dive 1', 'dive 2'));
   });
 
   test('takes the server logbook byte for byte when only the server changed', async () => {
-    world.disk.set(WORKING, logbook('dive 1', 'dive 2'));
+    world.book = logbook('dive 1', 'dive 2');
     await world.sync();
     // Another device deleted dive 2: a fast-forward must honour that.
     const server = world.serverCommits(logbook('dive 1'));
     const result = await world.sync();
     expect(result).toMatchObject({ outcome: 'received', pushed: false, logbookChanged: true });
-    expect(world.disk.get(WORKING)).toBe(logbook('dive 1'));
+    expect(world.book).toBe(logbook('dive 1'));
     expect(world.local).toBe(server);
-    expect(world.reloads).toBe(1);
+    expect(world.installs).toEqual([{ adopt: false }]);
   });
 
   test('merges when both sides changed, with both parents, then pushes', async () => {
-    world.disk.set(WORKING, logbook('dive 1'));
+    world.book = logbook('dive 1');
     await world.sync();
     const server = world.serverCommits(logbook('dive 1', 'from laptop'));
-    world.disk.set(WORKING, logbook('dive 1', 'from phone'));
+    world.book = logbook('dive 1', 'from phone');
 
     const result = await world.sync();
     expect(result).toMatchObject({ outcome: 'merged', pushed: true, logbookChanged: true });
@@ -235,11 +227,11 @@ describe('runSync', () => {
     const merge = world.commits.get(world.server as string) as Commit;
     expect(merge.parents).toHaveLength(2);
     expect(merge.parents[1]).toBe(server);
-    expect(world.disk.has('/tmp/server.ssrf')).toBe(false);
+    expect(world.serverBooks).toBe(0);
   });
 
   test('keeps the logbook when the server deleted it', async () => {
-    world.disk.set(WORKING, logbook('dive 1'));
+    world.book = logbook('dive 1');
     await world.sync();
     world.serverCommits(null);
     const result = await world.sync();
@@ -248,16 +240,16 @@ describe('runSync', () => {
   });
 
   test('a pull commits local edits but does not push them', async () => {
-    world.disk.set(WORKING, logbook('dive 1'));
+    world.book = logbook('dive 1');
     await world.sync();
     world.serverCommits(logbook('dive 1', 'from laptop'));
-    world.disk.set(WORKING, logbook('dive 1', 'from phone'));
+    world.book = logbook('dive 1', 'from phone');
     const server = world.server;
 
     const result = await world.pull();
     expect(result).toMatchObject({ outcome: 'merged', pushed: false, unpushed: true });
     expect(world.server).toBe(server);
-    expect(world.disk.get(WORKING)).toBe(logbook('dive 1', 'from laptop', 'from phone'));
+    expect(world.book).toBe(logbook('dive 1', 'from laptop', 'from phone'));
 
     // The next sync sends the merge.
     const next = await world.sync();
@@ -265,10 +257,23 @@ describe('runSync', () => {
     expect(world.serverLogbook()).toBe(logbook('dive 1', 'from laptop', 'from phone'));
   });
 
-  test('a push the server refuses fails the sync', async () => {
-    world.disk.set(WORKING, logbook('dive 1'));
+  test('a legacy checkout takes the server book before anything is committed', async () => {
+    world.book = logbook('dive 1');
     await world.sync();
-    world.disk.set(WORKING, logbook('dive 1', 'dive 2'));
+    const commits = world.commits.size;
+    const server = world.serverCommits(logbook('dive 1', 'whole book'));
+    world.legacy = true;
+
+    const result = await world.sync();
+    expect(result).toMatchObject({ outcome: 'received', pushed: false, head: server });
+    expect(world.installs).toEqual([{ adopt: true }]);
+    expect(world.commits.size).toBe(commits + 1);
+  });
+
+  test('a push the server refuses fails the sync', async () => {
+    world.book = logbook('dive 1');
+    await world.sync();
+    world.book = logbook('dive 1', 'dive 2');
     const deps = world.deps();
     deps.git.pushBranch = async () => {
       throw new Error('refused');
@@ -282,10 +287,10 @@ test('does not replace the working file when the staged log fails or the branch 
   const deps = world.deps();
   deps.git.setBranch = async () => { throw new Error('branch failed'); };
   await expect(runSync('pull', config, remote, messages, deps)).rejects.toThrow('branch failed');
-  expect(world.disk.get(WORKING)).toBe('');
-  expect(world.disk.size).toBe(1);
+  expect(world.book).toBe('');
+  expect(world.serverBooks).toBe(0);
   deps.logbook.install = async () => { throw new Error('parse failed'); };
   await expect(runSync('pull', config, remote, messages, deps)).rejects.toThrow('parse failed');
   expect(world.local).toBeNull();
-  expect(world.disk.size).toBe(1);
+  expect(world.serverBooks).toBe(0);
 });

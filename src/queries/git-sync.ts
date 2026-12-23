@@ -51,6 +51,9 @@ import {
 import { t } from '@/i18n';
 import { syncDeps } from '@/queries/git-sync-deps';
 
+/** What a sync fails with when it was git that failed. */
+export { GitSyncError } from '../../modules/git-sync/src';
+
 // --- Settings --------------------------------------------------------------
 
 export function useGitSyncConfig(): GitSyncConfig {

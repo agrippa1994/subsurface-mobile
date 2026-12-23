@@ -3,11 +3,17 @@
 //
 // The functions are api.ts's; this file is what carries their calls to the one native
 // entry point (`call(method, argsJson)`) and back. The native module owns the in-memory
-// divelog; all values are the core's raw integer units - see SsrfCore.types.ts.
+// divelog; all values are the core's raw integer units - see types/.
 import SsrfCoreModule from './SsrfCoreModule';
 import { createCore, type AsyncCore, type Carrier } from './api';
 import type { CoreMethod, CoreReplies } from './methods';
-import { SsrfCoreError, type CoreEvent, type HistoryState, type LoadResult } from './SsrfCore.types';
+import {
+  LogbookLockedError,
+  SsrfCoreError,
+  type CoreEvent,
+  type HistoryState,
+  type LoadResult,
+} from './SsrfCore.types';
 
 export * from './SsrfCore.types';
 
@@ -67,8 +73,6 @@ function callInBackground<M extends CoreMethod>(method: M, args: object): Promis
 
 // Keep reads available for React Query's cache refresh, but reject competing
 // writes synchronously. Queuing them would replay IDs from the previous log.
-export class LogbookLockedError extends Error {}
-
 let replacementError: string | undefined;
 
 function assertUnlocked() {
@@ -105,7 +109,6 @@ export const {
   saveToXML,
   exportDiveCSV,
   clear,
-  importSuunto,
   importFile,
   configure,
   configurePreferences,
@@ -125,7 +128,6 @@ export const {
   plannerOptions,
   plannerSurface,
   listDiveSites,
-  getLastError,
   upsertDiveSite,
   deleteDiveSite,
   updateDive,
@@ -140,7 +142,6 @@ export const {
   previewDive,
   ungroupDives,
   dcListComputers,
-  dcDetect,
   configureDownloads,
   dcDownloadStart,
   dcDownloadStatus,

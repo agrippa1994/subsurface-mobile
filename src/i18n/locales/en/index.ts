@@ -62,7 +62,6 @@ import transfer from './transfer';
 import transferScreen from './transfer-screen';
 import tripScreen from './trip-screen';
 import trips from './trips';
-import ui from './ui';
 import units from './units';
 import widgets from './widgets';
 
@@ -123,7 +122,6 @@ const en = {
   transferScreen,
   tripScreen,
   trips,
-  ui,
   units,
   widgets,
 };

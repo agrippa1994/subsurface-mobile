@@ -10,7 +10,6 @@ const gear: typeof en = {
   newItem: 'Neue Ausrüstung',
   editItem: 'Ausrüstung bearbeiten',
   add: 'Ausrüstung hinzufügen',
-  name: 'Name',
   unknown: 'Unbekannter Gegenstand',
   unavailable: 'Dieser Gegenstand ist nicht mehr im Logbuch.',
   serviceDue: 'Wartung fällig',
@@ -118,7 +117,6 @@ const gear: typeof en = {
     selectFirst: 'Zuerst Ausrüstung und Tauchgänge auswählen',
     device: 'Gerät {{id}}',
   },
-  delete: 'Löschen',
   deleteConfiguration: 'Konfiguration löschen',
   deleteConfirm: 'Diese Konfiguration löschen? Tauchgänge behalten ihre Ausrüstung.',
   picker: {

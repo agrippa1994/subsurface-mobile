@@ -13,7 +13,7 @@
 import { Barometer } from 'expo-sensors';
 import { useEffect, useState } from 'react';
 
-import type { BarometerState } from '@/models/surface-gf';
+import type { BarometerState } from '@/models/surface-gf-pressure';
 
 /** How long to wait for a first reading before calling the barometer unavailable. */
 const FIRST_READING_TIMEOUT_MS = 5000;

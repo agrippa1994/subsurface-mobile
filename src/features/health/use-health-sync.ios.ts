@@ -10,8 +10,7 @@
 import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { canWriteHealth } from '../../../modules/dive-health/src';
-import { enableHealth, syncHealth } from '@/lib/health/health-sync';
+import { canWriteHealth, enableHealth, syncHealth } from '@/lib/health/health-sync';
 import { useDives } from '@/queries/logbook';
 import { useGradientFactors, useSettings } from '@/queries/settings';
 

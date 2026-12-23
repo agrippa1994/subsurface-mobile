@@ -55,10 +55,10 @@ export function TripDetailView({
     <Host style={{ flex: 1 }}>
       <List modifiers={[listStyle('insetGrouped')]}>
         <Section
-          title={t('ui.summary')}
+          title={t('tripScreen.summary')}
           footer={summaryFooter ? <Text>{summaryFooter}</Text> : undefined}>
           {location.trim() === '' ? (
-            <Button label={t('ui.addALocation')} systemImage="mappin" onPress={onEdit} />
+            <Button label={t('tripScreen.addLocation')} systemImage="mappin" onPress={onEdit} />
           ) : null}
           {summary.map((row) => (
             <LabeledContent key={row.label} label={row.label}>
@@ -67,15 +67,15 @@ export function TripDetailView({
           ))}
         </Section>
 
-        <Section title={t('ui.notes')}>
+        <Section title={t('common.notes')}>
           {text !== '' ? (
             <Text>{text}</Text>
           ) : (
-            <Button label={t('ui.addNotes')} systemImage="square.and.pencil" onPress={onEdit} />
+            <Button label={t('tripScreen.addNotes')} systemImage="square.and.pencil" onPress={onEdit} />
           )}
         </Section>
 
-        <Section title={t('ui.dives')}>
+        <Section title={t('common.dives')}>
           {dives.map((dive) => {
             const row = toDiveRow(dive, units);
             return (
@@ -87,7 +87,7 @@ export function TripDetailView({
                 </Button>
                 <SwipeActions.Actions edge="trailing" allowsFullSwipe={false}>
                   <Button
-                    label={t('ui.remove')}
+                    label={t('common.remove')}
                     systemImage="minus.circle"
                     onPress={() => onRemoveDive(dive)}
                     modifiers={[tint('#FF9500')]}
@@ -99,8 +99,8 @@ export function TripDetailView({
         </Section>
 
         <Section
-          footer={<Text>{t('ui.theTripGoesAwayItsDives')}</Text>}>
-          <Button label={t('ui.ungroupTrip')} role="destructive" onPress={onUngroup} />
+          footer={<Text>{t('tripScreen.ungroupFooter')}</Text>}>
+          <Button label={t('tripScreen.ungroup')} role="destructive" onPress={onUngroup} />
         </Section>
       </List>
     </Host>

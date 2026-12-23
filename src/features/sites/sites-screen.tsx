@@ -121,7 +121,7 @@ export function SitesScreen() {
                 icon="arrow.uturn.backward"
                 onPress={() =>
                   Alert.alert(t('common.undoRedo'), undefined, [
-                    { text: t('ui.cancel'), style: 'cancel' },
+                    { text: t('common.cancel'), style: 'cancel' },
                     ...(historyMenu.canRedo
                       ? [{ text: historyMenu.redoTitle, onPress: historyMenu.redo }]
                       : []),
@@ -139,7 +139,7 @@ export function SitesScreen() {
                 Alert.alert(t('nav.sites'), undefined, [
                   { text: t('sitesScreen.ssiSites'), onPress: () => setSource('ssi') },
                   { text: t('sitesScreen.newSite'), onPress: openNew },
-                  { text: t('ui.cancel'), style: 'cancel' },
+                  { text: t('common.cancel'), style: 'cancel' },
                 ])
               }
             />
@@ -150,7 +150,7 @@ export function SitesScreen() {
   );
 
   const body = !logbook.isSuccess ? (
-    <StatusView kind="loading" title={t('ui.openingLogbook')} />
+    <StatusView kind="loading" title={t('common.openingLogbook')} />
   ) : sites.length === 0 ? (
     <StatusView
       kind="empty"

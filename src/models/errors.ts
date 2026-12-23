@@ -49,6 +49,11 @@ function normalize(text: string): string {
     .trim();
 }
 
+/** The failure as one line to show. */
+export function errorText(error: unknown): string {
+  return formatErrorLine(describeError(error));
+}
+
 /**
  * The message plus at most `limit` core details, joined for a single line.
  * Paths are shortened, and details that merely restate the message are dropped -

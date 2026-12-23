@@ -9,13 +9,14 @@
 // the whole cell is the tap target and they get the system's row highlight and
 // accessibility behaviour for free. That style tints its label with the
 // accent colour, so the row content sets the system label colour. Swiping a
-// row from the trailing edge offers Delete; the screen confirms before anything
-// is removed, so the button has no destructive role - that role makes SwiftUI
-// animate the row away before the user has answered. Swiping from the leading
-// edge, or a long press, offers the trip actions, and a trip's section header
-// leads to the trip. A long press also offers a merge with a neighbouring dive,
-// when the core would do one; the screen confirms first. Everything shown comes from the presentation model in src/models/dive-list.ts - no formatting
-// decisions are made here.
+// row from the trailing edge offers Delete, which is done at once and can be
+// undone. The button has no destructive role: that role makes SwiftUI animate the
+// row away by itself, and the dive is still there if deleting it fails. Swiping
+// from the leading edge, or a long press, offers the trip actions, and a trip's
+// section header leads to the trip. A long press also offers a merge with a
+// neighbouring dive, when the core would do one; the screen confirms that first.
+// Everything shown comes from the presentation model in src/models/dive-list.ts -
+// no formatting decisions are made here.
 //
 // A log of thousands of dives mounts its rows step by step, and the later ones only as the
 // list is scrolled towards them (use-mounted-rows.ts). Not with List.ForEach, whose
@@ -56,7 +57,7 @@ import { PlatformColor } from 'react-native';
 
 import { DiveRowContent } from '@/components/dive-row-swift';
 import { useMountedRows } from '@/hooks/use-mounted-rows';
-import type { DiveSummary , Units } from '@/models';
+import type { DiveSummary, Units } from '@/models';
 import { sectionSubtitle, skeletonRows, toDiveRow } from '@/models/dive-list';
 import { t } from '@/i18n';
 import type { DiveTripSection } from '@/models/dive-list';
@@ -67,7 +68,7 @@ export type DiveListViewProps = {
   sections: DiveTripSection[];
   units: Units;
   onSelectDive: (id: number) => void;
-  /** Asks to delete a dive. The screen confirms; the list only reports the gesture. */
+  /** Deletes a dive. The list only reports the gesture. */
   onDeleteDive: (dive: DiveSummary) => void;
   /** While searching: how many dives match, shown above the sections. */
   resultsText?: string;
@@ -206,12 +207,12 @@ const DiveListRow = memo(function DiveListRow({
           ))}
           <Divider />
           <Button
-            label={t('ui.select')}
+            label={t('common.select')}
             systemImage="checkmark.circle"
             onPress={() => onStartSelecting(dive.id)}
           />
           <Button
-            label={t('ui.delete')}
+            label={t('common.delete')}
             systemImage="trash"
             role="destructive"
             onPress={() => onDeleteDive(dive)}
@@ -237,7 +238,7 @@ const DiveListRow = memo(function DiveListRow({
       {swipe ? (
         <SwipeActions.Actions edge="leading" allowsFullSwipe={false}>
           <Button
-            label={swipe.kind === 'remove' ? t('ui.remove') : t('trips.action.add')}
+            label={swipe.kind === 'remove' ? t('common.remove') : t('trips.action.add')}
             systemImage={swipe.symbol}
             onPress={() => onTripAction(dive, swipe)}
             modifiers={[tint(ACCENT)]}
@@ -246,7 +247,7 @@ const DiveListRow = memo(function DiveListRow({
       ) : null}
       <SwipeActions.Actions edge="trailing">
         <Button
-          label={t('ui.delete')}
+          label={t('common.delete')}
           systemImage="trash"
           onPress={() => onDeleteDive(dive)}
           modifiers={[tint(DESTRUCTIVE)]}
@@ -360,9 +361,9 @@ export function DiveListSkeleton() {
           listStyle('insetGrouped'),
           redacted('placeholder'),
           disabled(true),
-          accessibilityLabel(t('ui.loadingDives')),
+          accessibilityLabel(t('diveList.loading')),
         ]}>
-        <Section header={<SectionHeader title={t('ui.tripLocation')} subtitle="8 dives - 12 Mar 2024" />}>
+        <Section header={<SectionHeader title={t('diveList.tripLocation')} subtitle="8 dives - 12 Mar 2024" />}>
           {rows.map((row) => (
             <VStack key={row.id} modifiers={[accessibilityHidden(true)]}>
               <DiveRowContent row={row} />

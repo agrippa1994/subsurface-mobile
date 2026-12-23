@@ -34,6 +34,13 @@ const ssiImport: typeof en = {
   selectNone: 'Keine auswählen',
   alreadyIn: 'bereits im Logbuch',
   inLogbook: 'im Logbuch',
+  offline: 'Verbinde dich, um dein SSI-Logbuch zu lesen',
+  readFailed: 'Dein SSI-Logbuch konnte nicht gelesen werden',
+  noDives: 'Keine Tauchgänge in deinem SSI-Logbuch',
+  reading: 'Dein SSI-Logbuch wird gelesen',
+  replaceFooter:
+    'Entfernt jeden Tauchgang in diesem Logbuch und setzt alle deine SSI-Tauchgänge an ihre Stelle.',
+  replaceAll: 'Logbuch durch alle SSI-Tauchgänge ersetzen',
 };
 
 export default ssiImport;

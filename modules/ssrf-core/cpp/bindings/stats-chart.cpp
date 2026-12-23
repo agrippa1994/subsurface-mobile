@@ -18,34 +18,19 @@
 #include "core/dive.h"
 #include "core/pref.h"
 #include "marshal.h"
+#include "restored.h"
 #include "stats-config.h"
 #include "stats-plot.h"
 
 namespace ssrf {
 
-namespace {
-
-// The unit in force for one call: the binners and every symbol read prefs.units, and
-// the app keeps its unit system in its own settings.
-class units_scope {
-public:
-	explicit units_scope(const json &args) : saved_(prefs.units)
-	{
-		prefs.units = args.value("imperial", false) ? IMPERIAL_units : SI_units;
-		if (args.contains("units"))
-			prefs.units = units_from_json(args.at("units"), prefs.units);
-	}
-	~units_scope() { prefs.units = saved_; }
-
-private:
-	struct units saved_;
-};
-
-} // namespace
-
 json stats_chart(const json &args, const std::vector<struct dive *> &dives)
 {
-	units_scope units(args);
+	// The binners and every symbol read prefs.units, and the app keeps its units in its own
+	// settings.
+	restored units(prefs.units);
+	auto given = args.find("units");
+	prefs.units = given != args.end() ? units_from_json(*given, SI_units) : SI_units;
 
 	StatsState state = stats_state_from(args.contains("config") ? args.at("config") : json());
 	auto change = args.find("change");

@@ -6,7 +6,6 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -22,13 +21,14 @@ import { StatusView } from '@/components/status-view';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
-import { operationFailed, operationSucceeded, selectionChanged } from '@/lib/haptics';
-import { NoPassIdentityError } from '@/lib/wallet/add-to-wallet';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { alertFailure } from '@/lib/alerts';
+import { operationSucceeded, selectionChanged } from '@/lib/haptics';
+import { canAddPasses, NoPassIdentityError } from '@/lib/wallet/add-to-wallet';
+import { errorText } from '@/models/errors';
 import { isExpired, type SsiCertificate } from '@/models/ssi/certificates';
 import { useAddCardToWallet, useSsiCard } from '@/queries/certificates';
 
-import { AddPassButton, canAddPasses } from '../../../modules/wallet-pass/src';
+import { AddPassButton } from '@/components/add-pass-button';
 import { CardFace } from './card-face';
 import { CARD_ASPECT, formatCardDate } from './certificate-card';
 import { todayIso } from './cards-screen';
@@ -125,7 +125,7 @@ export function CardDetailScreen() {
       <StatusView
         kind="error"
         title={t('certificates.errorTitle')}
-        description={query.error ? formatErrorLine(describeError(query.error)) : undefined}
+        description={query.error ? errorText(query.error) : undefined}
         systemImage="exclamationmark.triangle"
       />
     );
@@ -152,8 +152,7 @@ export function CardDetailScreen() {
             void wallet.setUp();
             return;
           }
-          operationFailed();
-          Alert.alert(t('certificates.wallet.failed'), formatErrorLine(describeError(error)));
+          alertFailure(t('certificates.wallet.failed'), error);
         },
       },
     );

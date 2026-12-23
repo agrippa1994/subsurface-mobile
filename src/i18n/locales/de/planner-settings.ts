@@ -51,6 +51,8 @@ const plannerSettings: typeof en = {
     displayVariations: 'Planvarianten anzeigen',
     showIcd: 'Prüfung auf isobare Gegendiffusion',
   },
+  model: 'Modell',
+  restoreDefaults: 'Standardwerte wiederherstellen',
 };
 
 export default plannerSettings;

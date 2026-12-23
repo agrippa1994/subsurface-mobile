@@ -10,11 +10,11 @@ import { useGitSection, type GitSection } from '@/features/git/use-git-section';
 import { useMcpSection, type McpSection } from '@/features/mcp/use-mcp-section';
 import { useSsiSection, type SsiSection } from '@/features/ssi/use-ssi-section';
 import { useTransfer, type Transfer } from '@/features/transfer/use-transfer';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { describeError } from '@/models/errors';
+import { alertFailure, confirm } from '@/lib/alerts';
+import { coreTanks } from '@/lib/calculators';
+import { operationSucceeded } from '@/lib/haptics';
 import type { ProfileSeries } from '@/models/profile-plot';
 import { defaultCylinderOptions, type DefaultCylinderOption } from '@/models/cylinder-edit';
-import { plannerOptions } from '../../../modules/ssrf-core/src';
 import { useDives, useSites, useTrips } from '@/queries/logbook';
 import { useUngroupDives } from '@/queries/logbook-mutations';
 import {
@@ -87,7 +87,7 @@ export function useSettingsScreen(): SettingsScreen {
   const defaultCylinderName = useDefaultCylinderName();
   const setDefaultCylinder = useSetDefaultCylinder();
   const defaultCylinder = useMemo(() => {
-    const options = defaultCylinderOptions(plannerOptions().tanks, units);
+    const options = defaultCylinderOptions(coreTanks(), units);
     return {
       value: defaultCylinderName,
       options,
@@ -98,17 +98,6 @@ export function useSettingsScreen(): SettingsScreen {
   const { gfLow, gfHigh } = useGradientFactors();
   const setGradientFactors = useSetGradientFactors();
 
-  // Raising gf low past gf high pushes gf high along with it, and lowering gf
-  // high pulls gf low down, so a stepper never lands on an inverted pair.
-  const setGfLow = useCallback(
-    (percent: number) => setGradientFactors({ gfLow: percent, gfHigh }),
-    [gfHigh, setGradientFactors],
-  );
-
-  const setGfHigh = useCallback(
-    (percent: number) => setGradientFactors({ gfLow: Math.min(gfLow, percent), gfHigh: percent }),
-    [gfLow, setGradientFactors],
-  );
   const profile = useProfileSeries();
   const setProfile = useSetProfileSeries();
 
@@ -123,29 +112,17 @@ export function useSettingsScreen(): SettingsScreen {
       Alert.alert(t('settingsScreen.noTrips'), t('settingsScreen.noTripsMessage'));
       return;
     }
-    warned();
-    Alert.alert(
-      t('ui.ungroupAllDives'),
-      t('settingsScreen.ungroupMessage', { count: tripCount }),
-      [
-        { text: t('ui.cancel'), style: 'cancel' },
-        {
-          text: t('settingsScreen.ungroup'),
-          style: 'destructive',
-          onPress: () => {
-            void (async () => {
-              try {
-                await ungroupInLog.mutateAsync();
-                operationSucceeded();
-              } catch (error) {
-                operationFailed();
-                Alert.alert(t('settingsScreen.ungroupFailed'), describeError(error).message);
-              }
-            })();
-          },
-        },
-      ],
-    );
+    confirm({
+      title: t('settingsScreen.ungroupAll'),
+      message: t('settingsScreen.ungroupMessage', { count: tripCount }),
+      action: t('settingsScreen.ungroup'),
+      destructive: true,
+      onConfirm: () =>
+        ungroupInLog.mutate(undefined, {
+          onSuccess: () => operationSucceeded(),
+          onError: (error) => alertFailure(t('settingsScreen.ungroupFailed'), error),
+        }),
+    });
   }, [tripCount, ungroupInLog]);
 
   const router = useRouter();
@@ -162,15 +139,13 @@ export function useSettingsScreen(): SettingsScreen {
       remembered: rememberedComputers.length,
       open: openDownload,
       forget: () => {
-        warned();
-        Alert.alert(
-          t('settingsScreen.forgetTitle'),
-          t('settingsScreen.forgetMessage'),
-          [
-            { text: t('ui.cancel'), style: 'cancel' },
-            { text: t('ui.forget'), style: 'destructive', onPress: forgetComputers },
-          ],
-        );
+        confirm({
+          title: t('settingsScreen.forgetTitle'),
+          message: t('settingsScreen.forgetMessage'),
+          action: t('common.forget'),
+          destructive: true,
+          onConfirm: forgetComputers,
+        });
       },
     }),
     [rememberedComputers.length, openDownload, forgetComputers],
@@ -189,8 +164,8 @@ export function useSettingsScreen(): SettingsScreen {
     defaultCylinder,
     gfLow,
     gfHigh,
-    setGfLow,
-    setGfHigh,
+    setGfLow: (gfLow) => setGradientFactors({ gfLow }),
+    setGfHigh: (gfHigh) => setGradientFactors({ gfHigh }),
     profile,
     setProfile,
     diveCount: dives.length,

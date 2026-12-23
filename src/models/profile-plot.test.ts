@@ -13,18 +13,12 @@ import {
   buildProfilePlot,
   dcCeilingMm,
   DEFAULT_PROFILE_SERIES,
-  depthTicks,
   EMPTY_PROFILE_PLOT,
-  nearestSampleIndex,
-  pressureAxis,
   profileSummary,
-  readoutAt,
-  readoutLayout,
-  temperatureAxis,
-  timeTicks,
-  windowPoints,
   type Point,
 } from './profile-plot';
+import { depthTicks, pressureAxis, temperatureAxis, timeTicks, windowPoints } from './profile-axes';
+import { nearestSampleIndex, readoutAt, readoutLayout } from './profile-readout';
 import { SsrfHost } from '../../tests/harness/ssrf-host';
 import { fixture, REPO_ROOT } from '../../tests/harness/fixtures';
 import { inUnit, IMPERIAL_UNITS, METRIC_UNITS } from './units';
@@ -223,7 +217,7 @@ describe('a Suunto-imported dive', () => {
 
   beforeAll(async () => {
     host = new SsrfHost();
-    await host.importSuunto(fixture('TestDiveDM4.db'));
+    await host.importFile(fixture('TestDiveDM4.db'));
     const [summary] = await host.listDives();
     dive = await host.getDive(summary.id);
     profile = await host.getProfile(summary.id);

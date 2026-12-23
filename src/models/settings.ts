@@ -12,12 +12,12 @@ import {
 } from './planner-settings';
 import { DEFAULT_PROFILE_SERIES, type ProfileSeries } from './profile-plot';
 import { defaultsOf, field, flag, readFields, whole, type ValuesOf } from './settings-schema';
-import { parseStatsConfig } from './stats-chart';
+import { parseStatsConfig } from './stats-chart-config';
 import {
   DEFAULT_SURFACE_GF_SETTINGS,
   parseSurfaceGfSettings,
   type SurfaceGfSettings,
-} from './surface-gf';
+} from './surface-gf-pressure';
 import type { StatsChartConfig } from './index';
 import { METRIC_UNITS, parseUnits, unitPreset, unitsForSystem, type Units } from './units';
 import { labelled, t } from '@/i18n';
@@ -75,7 +75,7 @@ export const DEFAULT_SETTINGS: Settings = defaultsOf(SETTINGS_FIELDS);
 
 /**
  * Allowed range for either gradient factor, in percent. Matches what the
- * bindings clamp to (modules/ssrf-core/cpp/bindings/api.cpp); keeping the UI
+ * bindings clamp to (modules/ssrf-core/cpp/bindings/gradient-factors.cpp); keeping the UI
  * inside it means the value shown is the value the profile was plotted with.
  */
 export const GF_RANGE = { min: 10, max: 150 } as const;
@@ -99,6 +99,17 @@ export function clampGradientFactors(
   const low = clampGf(gfLow, DEFAULT_SETTINGS.gfLow);
   const high = clampGf(gfHigh, DEFAULT_SETTINGS.gfHigh);
   return { gfLow: low, gfHigh: Math.max(low, high) };
+}
+
+/**
+ * The pair after one of them was moved. The other follows where it has to, so that a stepper
+ * never lands on an inverted pair.
+ */
+export function changeGradientFactors(
+  current: Pick<Settings, 'gfLow' | 'gfHigh'>,
+  { gfLow = current.gfLow, gfHigh = current.gfHigh }: Partial<Pick<Settings, 'gfLow' | 'gfHigh'>>,
+): Pick<Settings, 'gfLow' | 'gfHigh'> {
+  return clampGradientFactors(gfHigh < current.gfHigh ? Math.min(gfLow, gfHigh) : gfLow, gfHigh);
 }
 
 function legacyUnitSystem(units: Units): 'metric' | 'imperial' {

@@ -18,162 +18,130 @@ import type { GitSyncConfig } from '../../models/git/sync-config';
 import type { SyncMode, SyncOutcome, SyncResult } from '@/models/git/sync-plan';
 import { planSync } from '../../models/git/sync-plan';
 
-export type SyncDeps = {
+export type BookCommit = Omit<CommitFileArgs, 'file' | 'additional'>;
+
+/** `Book` is a server's logbook brought onto this device, however the device keeps it. */
+export type SyncDeps<Book> = {
   git: {
     heads(branch: string): Promise<Heads>;
     fetchBranch(branch: string, remote: Remote): Promise<string | null>;
-    commitFile(args: CommitFileArgs): Promise<{ commit: string; created: boolean }>;
     aheadBehind(local: string, upstream: string): Promise<{ ahead: number; behind: number }>;
     setBranch(branch: string, commit: string): Promise<void>;
-    extractFile(commit: string, pathInRepo: string, destination: string): Promise<boolean>;
     pushBranch(branch: string, remote: Remote): Promise<void>;
   };
   logbook: {
-    /** Writes pending edits to disk and returns the working logbook's path. */
-    flush(): Promise<string>;
-    /** Merges a logbook file into the loaded one and writes the result. */
-    mergeFrom(path: string): Promise<void>;
-    install(source: string, advance: () => Promise<void>, legacyUpgrade?: boolean): Promise<void>;
-    canUpgradeLegacy?(local: string, remote: string, path: string): Promise<boolean>;
-    /** True when the loaded logbook has no dives and no sites. */
+    /** Writes pending edits to disk. */
+    flush(): Promise<void>;
+    /** Commits the logbook as it is on disk, and resolves to the branch's commit. */
+    commit(args: BookCommit): Promise<string>;
+    /** True when there are no dives, no sites and nothing beside them. */
     isEmpty(): Promise<boolean>;
+    /**
+     * True when the logbook is, unchanged, what `local` holds: a commit of the dives alone,
+     * from before there was anything beside them, where `server` has a whole book by now.
+     */
+    isLegacyCheckout(local: string, server: string, pathInRepo: string): Promise<boolean>;
+    /** Runs `work` with the logbook of a commit, or null if it has none, and cleans up. */
+    withServerBook<T>(
+      commit: string,
+      pathInRepo: string,
+      work: (book: Book | null) => Promise<T>,
+    ): Promise<T>;
+    /** Merges the server's dives into the loaded logbook and writes the result. */
+    merge(book: Book): Promise<void>;
+    /**
+     * Puts the server's logbook in the place of this one, and the branch with it, through
+     * `advance`. Refuses another logbook than this one unless `adopt` says to take it.
+     */
+    install(book: Book, advance: () => Promise<void>, adopt: boolean): Promise<void>;
   };
-  /** A path to extract the server's logbook to. */
-  tempPath(): string;
-  removeFile(path: string): void;
 };
 
 export type CommitMessages = { update: string; merge: string };
 
-export async function runSync(
+export async function runSync<Book>(
   mode: SyncMode,
   config: GitSyncConfig,
   remote: Remote,
   messages: CommitMessages,
-  deps: SyncDeps,
+  { git, logbook }: SyncDeps<Book>,
 ): Promise<SyncResult> {
-  const { git, logbook } = deps;
-  const { branch, pathInRepo } = config;
+  const { branch, pathInRepo, authorName, authorEmail } = config;
 
-  const before = await git.heads(branch);
-  const remoteHead = await git.fetchBranch(branch, remote);
-  const logbookPath = await logbook.flush();
+  const { local: before } = await git.heads(branch);
+  const server = await git.fetchBranch(branch, remote);
+  await logbook.flush();
 
-  const commit = (parents: string[], message: string, skipIfUnchanged: boolean) =>
-    git.commitFile({
-      file: logbookPath,
+  const commit = (parents: string[], message: string, skipIfUnchanged = false) =>
+    logbook.commit({
       pathInRepo,
       branch,
       parents,
       message,
-      authorName: config.authorName,
-      authorEmail: config.authorEmail,
+      authorName,
+      authorEmail,
       skipIfUnchanged,
     });
+  const relation = async (local: string | null) =>
+    local === null || server === null || local === server ? null : git.aheadBehind(local, server);
 
-  // Merges the server's logbook into the loaded one. False when the server's
-  // commit has no logbook at that path (a fresh repository with a README).
-  const mergeServerLogbook = async (from: string): Promise<boolean> => {
-    const temp = deps.tempPath();
-    try {
-      if (!(await git.extractFile(from, pathInRepo, temp))) {
-        return false;
-      }
-      await logbook.mergeFrom(temp);
-      return true;
-    } finally {
-      deps.removeFile(temp);
-    }
+  // The files beside the dives are new to a legacy checkout: committing them would fork
+  // it, and give the same book a second identity.
+  const legacy =
+    before !== null &&
+    server !== null &&
+    (await relation(before))?.ahead === 0 &&
+    (await logbook.isLegacyCheckout(before, server, pathInRepo));
+  const local =
+    before === null || legacy ? before : await commit([before], messages.update, true);
+  const plan = planSync({
+    local,
+    server,
+    relation: await relation(local),
+    empty: local === null && (await logbook.isEmpty()),
+    legacy,
+  });
+
+  const done = async (
+    head: string,
+    outcome: SyncOutcome,
+    logbookChanged: boolean,
+  ): Promise<SyncResult> => {
+    const needsPush = server !== head;
+    const pushed = mode === 'sync' && needsPush;
+    if (pushed) await git.pushBranch(branch, remote);
+    return { outcome, logbookChanged, pushed, unpushed: needsPush && !pushed, head };
   };
 
-  let head: string;
-  let outcome: SyncOutcome;
-  let logbookChanged = false;
-
-  const takeServerLogbook = async (from: string, legacyUpgrade = false): Promise<boolean> => {
-    const temp = deps.tempPath();
-    try {
-      if (!(await git.extractFile(from, pathInRepo, temp))) return false;
-      await logbook.install(temp, () => git.setBranch(branch, from), legacyUpgrade);
-      return true;
-    } finally {
-      deps.removeFile(temp);
+  switch (plan.kind) {
+    case 'up-to-date':
+      return done(plan.head, 'up-to-date', false);
+    case 'push':
+      return done(plan.head, 'sent', false);
+    case 'start':
+      return done(await commit([], messages.update), 'sent', false);
+    case 'take': {
+      const taken = await logbook.withServerBook(plan.server, pathInRepo, async (book) => {
+        if (book === null) return false;
+        await logbook.install(book, () => git.setBranch(branch, plan.server), plan.adopt);
+        return true;
+      });
+      // A server without the logbook, new or removed: ours goes on top of its history
+      // rather than the deletion winning.
+      return taken
+        ? done(plan.server, 'received', true)
+        : done(await commit([plan.server], messages.update), 'sent', false);
     }
-  };
-
-  if (before.local === null && remoteHead !== null) {
-    // First sync against a repository that already has history. A device with
-    // nothing on it yet simply takes the server's logbook; anything else is
-    // merged into it, never put in its place.
-    if ((await logbook.isEmpty()) && (await takeServerLogbook(remoteHead))) {
-      head = remoteHead;
-      outcome = 'received';
-      logbookChanged = true;
-    } else {
-      logbookChanged = await mergeServerLogbook(remoteHead);
-      head = (await commit([remoteHead], messages.update, false)).commit;
-      outcome = logbookChanged ? 'merged' : 'sent';
-    }
-  } else if (before.local === null) {
-    // Nothing anywhere yet: this device starts the history.
-    head = (await commit([], messages.update, false)).commit;
-    outcome = 'sent';
-  } else if (
-    remoteHead &&
-    before.local !== remoteHead &&
-    (await logbook.canUpgradeLegacy?.(before.local, remoteHead, pathInRepo)) &&
-    (await git.aheadBehind(before.local, remoteHead)).ahead === 0 &&
-    (await takeServerLogbook(remoteHead, true))
-  ) {
-    // Committing generated sidecars first would fork an unchanged legacy
-    // checkout and invent a second identity for the same book.
-    logbookChanged = true;
-    head = remoteHead;
-    outcome = 'received';
-  } else {
-    const local = (await commit([before.local], messages.update, true)).commit;
-    const relation =
-      remoteHead !== null && remoteHead !== local ? await git.aheadBehind(local, remoteHead) : null;
-    const plan = planSync(local, remoteHead, relation);
-
-    switch (plan.kind) {
-      case 'up-to-date':
-        head = local;
-        outcome = 'up-to-date';
-        break;
-      case 'push':
-        head = local;
-        outcome = 'sent';
-        break;
-      case 'fast-forward': {
-        const server = remoteHead as string;
-        if (await takeServerLogbook(server)) {
-          logbookChanged = true;
-          head = server;
-          outcome = 'received';
-        } else {
-          // The server removed the logbook. Ours goes back on top of its
-          // history rather than the deletion winning.
-          head = (await commit([server], messages.update, false)).commit;
-          outcome = 'sent';
-        }
-        break;
-      }
-      case 'merge': {
-        const server = remoteHead as string;
-        logbookChanged = await mergeServerLogbook(server);
-        head = (await commit([local, server], messages.merge, false)).commit;
-        outcome = 'merged';
-        break;
-      }
+    case 'merge': {
+      const merged = await logbook.withServerBook(plan.server, pathInRepo, async (book) => {
+        if (book === null) return false;
+        await logbook.merge(book);
+        return true;
+      });
+      const head = await (plan.local === null
+        ? commit([plan.server], messages.update)
+        : commit([plan.local, plan.server], messages.merge));
+      return done(head, merged ? 'merged' : 'sent', merged);
     }
   }
-
-  const needsPush = remoteHead !== head;
-  let pushed = false;
-  if (mode === 'sync' && needsPush) {
-    await git.pushBranch(branch, remote);
-    pushed = true;
-  }
-  return { outcome, logbookChanged, pushed, unpushed: needsPush && !pushed, head };
 }

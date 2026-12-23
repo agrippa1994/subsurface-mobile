@@ -6,6 +6,7 @@
 import { File, type Directory } from 'expo-file-system';
 import { strFromU8, strToU8 } from 'fflate';
 
+import type { FileChange } from '../../../modules/git-sync/src';
 import { decodeConfigurations, decodeEquipment, limit, manifest } from '@/models/portable';
 import { checkBook } from '../zip-file';
 
@@ -124,30 +125,30 @@ export async function remoteBook(
   return true;
 }
 
-/** What to commit beside the dives: pairs of repository and local path, '' to remove. */
+/** What to commit beside the dives. */
 export async function additionalFiles(
   read: Read,
   parent: string | undefined,
   path: string,
   source: string,
   book: { id: string; paths: readonly string[] },
-) {
+): Promise<FileChange[]> {
   const root = prefix(path);
   const local = prefix(source);
   const prior = parent ? await read(parent, root + 'manifest.json') : null;
   const previous = prior ? manifest(gitManifest(prior, path, true)) : null;
   if (previous && previous.id !== book.id) throw new Error('Different logbook');
-  const pairs: string[] = [];
+  const changes: FileChange[] = [];
   for (const name of book.paths) {
     if (name === dives) continue;
     if (root + name === path || path.startsWith(root + name + '/'))
       throw new Error('Reserved logbook path');
     if (parent && !previous?.paths.includes(name) && (await read(parent, root + name)))
       throw new Error('Unmanaged file: ' + root + name);
-    pairs.push(root + name, local + name);
+    changes.push({ pathInRepo: root + name, source: local + name });
   }
   for (const name of previous?.paths ?? []) {
-    if (!book.paths.includes(name)) pairs.push(root + name, '');
+    if (!book.paths.includes(name)) changes.push({ pathInRepo: root + name, source: null });
   }
-  return pairs;
+  return changes;
 }

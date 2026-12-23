@@ -1,5 +1,4 @@
 // AI-generated (Claude)
-import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,31 +14,31 @@ import {
   View,
 } from 'react-native';
 
-import { getDive, listDives } from '../../../modules/ssrf-core/src';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
+import { alertFailure, confirm } from '@/lib/alerts';
 import { photos } from '@/lib/dive-photos';
 import { recordProblem } from '@/lib/diagnostics';
 import { logbookStamp, unchangedSince } from '@/lib/logbook-persist';
-import { savePhotoMatches } from '@/lib/save-photo-matches';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { findPhotoMatches } from '@/lib/photo-linking';
 import { formatDiveDateTime } from '@/models/date-format';
 import { diveRowTitle } from '@/models/dive-list';
 import { photoURI } from '@/models/dive-photos';
-import { matchLogbook, selectedGroups, type PhotoMatch } from '@/models/photo-matches';
+import { selectedGroups, type PhotoMatch } from '@/models/photo-matches';
 import { formatDuration } from '@/models/units';
+import { useLinkPhotos } from '@/queries/logbook-mutations';
 import { Thumb } from './photo-tiles';
 
 export function MatchMedia({ close }: { close: () => void }) {
   const theme = useTheme();
-  const client = useQueryClient();
   const [correction, setCorrection] = useState('0');
   const [review, setReview] = useState<PhotoMatch[]>();
   const [progress, setProgress] = useState('');
   const [limited, setLimited] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const link = useLinkPhotos();
+  const saving = link.isPending;
   const stamp = useRef(logbookStamp());
   const active = useRef(true);
   useEffect(() => {
@@ -70,23 +69,19 @@ export function MatchMedia({ close }: { close: () => void }) {
       const status = await library.access(true);
       if (!active.current) return;
       if (status !== 'full' && status !== 'limited') {
-        Alert.alert(t('dive.media.unavailable'), t('dive.media.retry'), [
-          { text: t('common.cancel'), style: 'cancel' },
-          { text: t('dive.media.settings'), onPress: () => void Linking.openSettings() },
-        ]);
+        confirm({
+          title: t('dive.media.unavailable'),
+          message: t('dive.media.retry'),
+          action: t('dive.media.settings'),
+          onConfirm: () => void Linking.openSettings(),
+        });
         return;
       }
       setLimited(status === 'limited');
       stamp.current = logbookStamp();
-      const matches = await matchLogbook(
-        listDives(),
+      const matches = await findPhotoMatches(
+        library,
         Number(correction),
-        {
-          read: getDive,
-          resolveCloudIDs: library.resolveCloudIDs?.bind(library),
-          matches: (a, b) => library.matches(a, b),
-          resolve: (id, cloud) => library.resolve(id, cloud),
-        },
         () => active.current,
         (done, total) => {
           if (done % 10 === 0 || done === total)
@@ -104,54 +99,22 @@ export function MatchMedia({ close }: { close: () => void }) {
     }
   }
 
-  async function save() {
+  function save() {
     if (!review || busy || !selected) return;
     if (!unchangedSince(stamp.current)) {
       setReview(undefined);
       Alert.alert(t('dive.media.changed'));
       return;
     }
-    setSaving(true);
-    let commit: Awaited<ReturnType<typeof savePhotoMatches>>;
-    try {
-      commit = await savePhotoMatches(client, selectedGroups(review));
-    } catch (error) {
-      // All or none: nothing was linked.
-      recordProblem('media link', error);
-      if (!active.current) return;
-      setSaving(false);
-      setReview(undefined);
-      Alert.alert(t('dive.media.error'), formatErrorLine(describeError(error)));
-      return;
-    }
-    if (!commit.saved) recordProblem('media write', commit.error);
-    if (!active.current) return;
-    setSaving(false);
-    setReview(undefined);
-    if (commit.saved) close();
-    else writeFailed(commit.error, commit.retry);
-  }
-
-  function writeFailed(error: unknown, retry: () => Promise<boolean>) {
-    Alert.alert(
-      t('alerts.saveFailed'),
-      t('dive.media.unsaved') + '\n\n' + formatErrorLine(describeError(error)),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('common.tryAgain'),
-          onPress: async () => {
-            try {
-              if (await retry()) close();
-              else Alert.alert(t('dive.media.changed'));
-            } catch (retryError) {
-              recordProblem('media write', retryError);
-              writeFailed(retryError, retry);
-            }
-          },
-        },
-      ],
-    );
+    link.mutate(selectedGroups(review), {
+      onSuccess: () => close(),
+      onError: (error) => {
+        // All or none: nothing was linked.
+        recordProblem('media link', error);
+        setReview(undefined);
+        alertFailure(t('dive.media.error'), error);
+      },
+    });
   }
 
   return (

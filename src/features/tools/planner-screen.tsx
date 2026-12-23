@@ -32,7 +32,7 @@ export function PlannerScreen() {
             disabled: !screen.view?.canSave || screen.saving,
             onPress: screen.savePlan,
           },
-          { label: t('ui.plannerSettings'), icon: 'gearshape', onPress: screen.openSettings },
+          { label: t('nav.plannerSettings'), icon: 'gearshape', onPress: screen.openSettings },
         ]}
       />
       <View style={{ flex: 1, flexDirection: 'row' }}>

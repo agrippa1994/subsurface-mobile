@@ -78,11 +78,6 @@ export function setLanguage(language: Language): void {
   }
 }
 
-/** The UI language in force. */
-export function currentLanguage(): Language {
-  return pickLanguage([i18n.language]);
-}
-
 /**
  * An option whose `label` is looked up each time it is read, for the option
  * lists modules export as constants: `labelled({ value: 'salt' }, () =>

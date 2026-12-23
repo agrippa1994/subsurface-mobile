@@ -144,9 +144,9 @@ export function SsiSiteBrowser({
     body = (
       <StatusView
         kind="error"
-        title={t('ui.couldNotLoadSsiSites')}
+        title={t('ssiBrowser.loadFailed')}
         description={catalogue.error.message}
-        actionLabel={t('ui.tryAgain')}
+        actionLabel={t('common.tryAgain')}
         onAction={() => void catalogue.refetch()}
       />
     );
@@ -157,9 +157,9 @@ export function SsiSiteBrowser({
         title={
           catalogue.fetchStatus === 'paused'
             ? t('ssiBrowser.connect')
-            : t('ui.downloadingSsiDiveSites')
+            : t('ssiBrowser.downloading')
         }
-        description={t('ui.theCatalogueIsSavedOnThis')}
+        description={t('ssiBrowser.downloadingDetail')}
       />
     );
   else if (view === 'map' && !cluster)

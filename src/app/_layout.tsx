@@ -24,12 +24,12 @@ import { useWidgetSync } from '@/features/widgets/use-widget-sync';
 import { usePhotoPromotion } from '@/hooks/use-photo-promotion';
 import { usePortraitLock } from '@/hooks/use-landscape';
 import { useNavigationTheme, useRootScreenOptions } from '@/hooks/use-navigation-theme';
-import { useFlushOnBackground } from '@/hooks/use-logbook-persist';
+import { useLogbookSaving } from '@/hooks/use-logbook-saving';
 import { t } from '@/i18n';
 import { useDeviceClock } from '@/lib/device-clock';
 import { installProblemHandlers, recordProblem } from '@/lib/diagnostics';
 import { queryClient } from '@/lib/query-client';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import { useLogbook } from '@/queries/logbook';
 import { useSyncCorePreferences } from '@/queries/settings';
 
@@ -48,7 +48,7 @@ export function ErrorBoundary({ error, retry }: { error: Error; retry: () => Pro
     <StatusView
       kind="error"
       title={t('app.errorTitle')}
-      description={formatErrorLine(describeError(error))}
+      description={errorText(error)}
       systemImage="exclamationmark.triangle"
       actionLabel={t('common.tryAgain')}
       onAction={() => void retry()}
@@ -95,8 +95,8 @@ function AppShell() {
   // handler belongs above every screen (task 11).
   useIncomingFileImports();
 
-  // Anything still inside the save debounce is written as the app backgrounds.
-  useFlushOnBackground();
+  // Speaks up when the logbook could not be written, whoever changed it.
+  useLogbookSaving();
 
   // Portrait on a phone; the dive profile opts back out while it is on screen.
   usePortraitLock();

@@ -34,7 +34,6 @@ const health: typeof en = {
   removeTitle: 'Tauchgänge aus Apple Health entfernen?',
   removeMessage:
     'Alle Trainings, die Subsurface geschrieben hat, werden samt ihren Messwerten aus Apple Health entfernt, und die Synchronisierung wird ausgeschaltet. Dein Logbuch bleibt unverändert.',
-  remove: 'Entfernen',
   removedTitle: 'Entfernt',
   removedMessage_one: '{{count}} Tauchgang wurde aus Apple Health entfernt.',
   removedMessage_other: '{{count}} Tauchgänge wurden aus Apple Health entfernt.',

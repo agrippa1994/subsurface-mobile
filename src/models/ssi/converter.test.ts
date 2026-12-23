@@ -115,6 +115,7 @@ function dive(overrides: Partial<Dive> = {}): Dive {
     planned: false,
     invalid: false,
     cylinderDescriptions: [],
+    mediaCount: 0,
     weightDescriptions: [],
     notes: 'Nice one',
     wavesize: 0,

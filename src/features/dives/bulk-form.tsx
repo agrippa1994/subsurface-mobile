@@ -227,11 +227,11 @@ export function BulkForm({
             {reset('siteUuid')}
           </EditRow>
         </Section>
-        <Section title={t('ui.people')} footer={t('ui.separateNamesWithCommas')}>
+        <Section title={t('diveForm.people')} footer={t('diveForm.separateNames')}>
           {textField('buddy')}
           {textField('diveguide')}
         </Section>
-        <Section title={t('ui.conditions')}>
+        <Section title={t('diveForm.conditions')}>
           <RatingField
             label={labels.rating}
             value={draft.rating ?? (current('rating') === mixed ? 0 : selected[0].rating)}
@@ -255,7 +255,7 @@ export function BulkForm({
           </View>
           {textField('suit')}
         </Section>
-        <Section title={t('ui.tags')} footer={t('bulk.tagHint')}>
+        <Section title={t('dive.field.tags')} footer={t('bulk.tagHint')}>
           {tagField('add')}
           {tagField('remove')}
         </Section>
@@ -285,7 +285,7 @@ export function BulkForm({
                   draft.gear?.actions[i.id] === 'add'
                     ? t('bulk.add')
                     : draft.gear?.actions[i.id] === 'remove'
-                      ? t('bulk.remove')
+                      ? t('common.remove')
                       : keep
                 }
                 onPress={() => toggle([i.id])}

@@ -22,7 +22,7 @@ export function PlannerCylinderScreen() {
   const palette = useMaterialColors();
   const { cylinder } = screen;
   if (!cylinder) {
-    return <StatusView kind="empty" title={t('ui.thisCylinderIsNoLongerIn')} />;
+    return <StatusView kind="empty" title={t('plannerScreen.cylinderGone')} />;
   }
   const name = gasName(cylinder.o2Percent, cylinder.hePercent);
 
@@ -30,9 +30,9 @@ export function PlannerCylinderScreen() {
     <>
       <Stack.Screen options={{ title: name }} />
       <M3Screen>
-        <M3Section title={t('ui.cylinder')}>
+        <M3Section title={t('plannerScreen.cylinder')}>
           <M3MenuRow
-            label={t('ui.type')}
+            label={t('common.type')}
             value={cylinder.tank}
             options={screen.tanks.map((tank) => ({ value: tank.name, label: tank.name }))}
             onChange={screen.setTank}
@@ -47,7 +47,7 @@ export function PlannerCylinderScreen() {
           />
           {screen.showUse ? (
             <M3SegmentedRow
-              label={t('ui.use')}
+              label={t('plannerScreen.use')}
               options={USE_OPTIONS}
               value={cylinder.use}
               onChange={screen.setUse}
@@ -55,9 +55,9 @@ export function PlannerCylinderScreen() {
           ) : null}
         </M3Section>
 
-        <M3Section title={t('ui.gas')}>
+        <M3Section title={t('toolsScreen.gas')}>
           <M3MenuRow
-            label={t('ui.mix')}
+            label={t('toolsScreen.mix')}
             value={name}
             shown={name}
             options={screen.presets.map((preset) => ({ value: preset.label, label: preset.label }))}
@@ -84,7 +84,7 @@ export function PlannerCylinderScreen() {
 
         <M3Section>
           {screen.canRemove ? (
-            <M3ActionRow label={t('ui.removeCylinder')} destructive onPress={screen.remove} />
+            <M3ActionRow label={t('common.removeCylinder')} destructive onPress={screen.remove} />
           ) : (
             <M3Note color={palette.onSurfaceVariant}>
               {screen.inUse

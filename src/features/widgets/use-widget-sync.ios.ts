@@ -3,7 +3,7 @@
 //
 // The widgets cannot read the logbook: it lives in this process's native
 // module, and a widget runs in an extension of its own. So the app pushes what
-// they show - computed by src/models/widgets.ts - whenever that changes: when
+// they show - src/lib/widget-snapshot.ts - whenever that changes: when
 // the dive list is re-read (every load, import, edit, undo), when the unit
 // system changes, and when the app comes to the foreground, since "this year"
 // and "the last twelve months" move on with the calendar while it sleeps.
@@ -16,10 +16,9 @@ import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
-import { getProfile } from '../../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
-import type { PlotEntry } from '@/models';
-import { buildWidgetSnapshot, latestDive, type WidgetSnapshot } from '@/models/widgets';
+import { widgetSnapshot } from '@/lib/widget-snapshot';
+import type { WidgetSnapshot } from '@/models/widgets';
 import { useDives } from '@/queries/logbook';
 import { useGradientFactors, useUnits } from '@/queries/settings';
 import DiveActivity from '@/widgets/dive-activity';
@@ -83,27 +82,6 @@ export function useWidgetSync(): void {
     if (!dives) {
       return;
     }
-    const latest = latestDive(dives);
-    let lastProfile: PlotEntry[] | null = null;
-    if (latest) {
-      try {
-        lastProfile = getProfile(latest.id, 0, gf).entry;
-      } catch (error) {
-        // The widget shows the dive without its profile rather than not at all.
-        recordProblem('widget profile', error);
-      }
-    }
-    const now = Date.now();
-    push(
-      buildWidgetSnapshot({
-        dives,
-        lastProfile,
-        units,
-        now,
-        timezoneOffsetMinutes: new Date(now).getTimezoneOffset(),
-        links: { url: appUrl },
-      }),
-      sent.current,
-    );
+    push(widgetSnapshot(dives, units, gf, appUrl), sent.current);
   }, [dives, units, gf, wake]);
 }

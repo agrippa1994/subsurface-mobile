@@ -14,4 +14,6 @@ export default {
   exportSaved: 'Export saved',
   exportFailed: 'Export failed',
   incoming: 'Add these dives to your logbook, or open the file instead? Opening replaces your logbook and cannot be undone.',
+  restoreMessage:
+    'Restore this backup? It replaces the current dives, equipment, configurations and attachments. This cannot be undone in the app.',
 };

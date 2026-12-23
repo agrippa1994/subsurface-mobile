@@ -30,22 +30,13 @@ vi.mock('@/lib/logbook-load', () => ({
 }));
 vi.mock('@/queries/logbook-mutations', () => ({ adoptLogbook: async () => {} }));
 vi.mock('../modules/git-sync/src/GitSyncModule', () => ({
-  default: new Proxy(
-    {},
-    {
-      get:
-        (_, op: string) =>
-        async (...args: unknown[]) => ({
-          ok: true,
-          result: JSON.parse(
-            execFileSync(root.binary, [root.path + '/repo.git', op, JSON.stringify(args)], {
-              encoding: 'utf8',
-              stdio: 'pipe',
-            }),
-          ),
-        }),
-    },
-  ),
+  default: {
+    call: async (method: string, argsJson: string) =>
+      execFileSync(root.binary, [root.path + '/repo.git', method, argsJson], {
+        encoding: 'utf8',
+        stdio: 'pipe',
+      }),
+  },
 }));
 function core(method: string, args: object) {
   const reply = JSON.parse(
@@ -80,8 +71,10 @@ beforeAll(() => {
     '-Werror',
     '-Imodules/git-sync/ios',
     '-Imodules/git-sync/cpp',
+    '-Imodules/ssrf-core/cpp/third_party',
     '-I' + prefix + '/include',
     'modules/git-sync/cpp/git-sync-core.cpp',
+    'modules/git-sync/cpp/git-sync-call.cpp',
     'modules/git-sync/ios/GitSyncBridge.mm',
     'tests/harness/git-bridge.mm',
     '-framework',

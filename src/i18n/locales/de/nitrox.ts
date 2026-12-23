@@ -15,6 +15,9 @@ const nitrox: typeof en = {
     contingency: 'Der pO2 in dieser Tiefe beträgt {{po2}} und überschreitet die Notfallgrenze von 1,60 bar.',
     working: 'Der pO2 in dieser Tiefe beträgt {{po2}} und überschreitet die Arbeitsgrenze von {{limit}}.',
   },
+  depthLimits: 'Tiefengrenzen',
+  maxPo2: 'Max. pO2',
+  contingencyMod: 'MOD bei 1,60 bar',
 };
 
 export default nitrox;

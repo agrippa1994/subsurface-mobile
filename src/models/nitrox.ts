@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The nitrox calculator on the Tools tab, minus the rendering.
 //
-// Every number comes from the core through `nitroxPlan` (cpp/bindings/api.cpp):
+// Every number comes from the core through `nitroxPlan` (cpp/bindings/nitrox.cpp):
 // the MOD from dive::gas_mod(), the best mix from dive::best_o2(), the
 // no-decompression limits from the Buehlmann model in deco.cpp. This file only
 // holds the inputs, turns them into the call's arguments, and labels the reply.
@@ -116,7 +116,7 @@ export function nitroxFigures(input: NitroxInput, plan: NitroxPlan, units: Units
         label: t('toolsScreen.modAt', { po2: formatPo2(input.maxPo2Mbar) }),
         value: formatDepthLimit(plan.modMm, units, 'down'),
       },
-      { label: t('ui.modAt160Bar'), value: formatDepthLimit(plan.contingencyModMm, units, 'down') },
+      { label: t('nitrox.contingencyMod'), value: formatDepthLimit(plan.contingencyModMm, units, 'down') },
       { label: t('toolsScreen.po2At', { depth }), value: formatPo2(plan.po2Mbar) },
       {
         label: t('toolsScreen.bestMixFor', { depth }),
@@ -127,7 +127,7 @@ export function nitroxFigures(input: NitroxInput, plan: NitroxPlan, units: Units
     ndlTitle: t('toolsScreen.ndlAt', { depth }),
     ndls: [
       { label: mixName(input.o2Percent), value: formatNdl(plan.ndlMin) },
-      { label: t('ui.air'), value: formatNdl(plan.airNdlMin) },
+      { label: t('units.gas.air'), value: formatNdl(plan.airNdlMin) },
     ] satisfies NitroxFigure[],
     comparison: ndlComparison(plan),
     warning: nitroxWarning(input, plan),

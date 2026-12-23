@@ -70,7 +70,7 @@ export function SiteMap({
         cameraPosition={{ coordinates, zoom: hasPosition ? SITE_ZOOM : WORLD_ZOOM }}
         markers={
           hasPosition
-            ? [{ id: 'site', coordinates, title: title ?? t('ui.diveSite'), systemImage: 'mappin' }]
+            ? [{ id: 'site', coordinates, title: title ?? t('common.diveSite'), systemImage: 'mappin' }]
             : []
         }
         onMapClick={

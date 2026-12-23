@@ -33,7 +33,7 @@ import { useSurfaceGfScreen, PRESSURE_SOURCE_OPTIONS } from './use-surface-gf-sc
 import { StatusView } from '@/components/status-view';
 import { SurfaceGfChart } from '@/components/surface-gf-chart';
 import { useTheme } from '@/hooks/use-theme';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import {
   BELOW_THRESHOLDS,
   formatGf,
@@ -41,10 +41,9 @@ import {
   singlePressureNote,
   surfaceGfDisclaimer,
   surfaceGfExplainer,
-  TIMELINE_SPANS,
-  type PressureSource,
-  type TimelineSpanKey,
 } from '@/models/surface-gf';
+import { TIMELINE_SPANS, type TimelineSpanKey } from '@/models/surface-gf-chart';
+import type { PressureSource } from '@/models/surface-gf-pressure';
 import { t } from '@/i18n';
 
 const SECONDARY = { type: 'hierarchical', style: 'secondary' } as const;
@@ -58,20 +57,20 @@ export function SurfaceGfScreen() {
     return (
       <StatusView
         kind="error"
-        title={t('ui.surfaceGfIsUnavailable')}
-        description={formatErrorLine(describeError(surface.error))}
+        title={t('surfaceGfScreen.unavailable')}
+        description={errorText(surface.error)}
         systemImage="exclamationmark.triangle"
       />
     );
   }
   if (!timeline || !readout || !window) {
     return surface.isPending ? (
-      <StatusView kind="loading" title={t('ui.workingOutTheSurfaceGf')} />
+      <StatusView kind="loading" title={t('surfaceGfScreen.computing')} />
     ) : (
       <StatusView
         kind="empty"
-        title={t('ui.noDivesYet')}
-        description={t('ui.theSurfaceGfFollowsTheLatest')}
+        title={t('common.noDivesYet')}
+        description={t('surfaceGfScreen.noDivesDetail')}
         systemImage="water.waves"
       />
     );
@@ -117,7 +116,7 @@ export function SurfaceGfScreen() {
             </View>
           </RNHostView>
           <Picker
-            label={t('ui.span')}
+            label={t('surfaceGfScreen.span')}
             selection={screen.span}
             onSelectionChange={(value: string) => screen.setSpan(value as TimelineSpanKey)}
             modifiers={[pickerStyle('segmented')]}>
@@ -128,28 +127,28 @@ export function SurfaceGfScreen() {
             ))}
           </Picker>
           <DatePicker
-            title={t('ui.showTheTime')}
+            title={t('surfaceGfScreen.showTime')}
             selection={new Date(screen.cursorMs)}
             displayedComponents={['date', 'hourAndMinute']}
             range={{ start: new Date(timeline.startMs), end: new Date(timeline.endMs) }}
             onDateChange={(date) => screen.setCursor(date.getTime())}
           />
           {screen.cursorFollowsNow ? null : (
-            <Button label={t('ui.backToNow')} systemImage="arrow.uturn.backward" onPress={screen.resetCursor} />
+            <Button label={t('surfaceGfScreen.backToNow')} systemImage="arrow.uturn.backward" onPress={screen.resetCursor} />
           )}
         </Section>
 
         {screen.pastSeries ? (
-          <Section footer={<Text>{t('ui.theTissuesWereCleanLongBefore')}</Text>}>
+          <Section footer={<Text>{t('surfaceGfScreen.cleanDetail')}</Text>}>
             <Button
-              label={t('ui.lookAtIt30MinAfter')}
+              label={t('surfaceGfScreen.after30Min')}
               systemImage="clock.arrow.circlepath"
               onPress={() => screen.setAsOfOverride(screen.asOfDefault)}
             />
           </Section>
         ) : null}
 
-        <Section title={t('ui.nextEntry')} footer={<Text>{t('ui.keptOnThisPhoneAsA')}</Text>}>
+        <Section title={t('surfaceGfScreen.nextEntryTitle')} footer={<Text>{t('surfaceGfScreen.ambientFooter')}</Text>}>
           {planned ? (
             <LabeledContent label={planned.whenText}>
               <Text
@@ -163,7 +162,7 @@ export function SurfaceGfScreen() {
             </LabeledContent>
           ) : null}
           <DatePicker
-            title={t('ui.plannedEntry')}
+            title={t('surfaceGfScreen.plannedEntry')}
             selection={new Date(screen.settings.plannedEntryMs ?? screen.asOf)}
             displayedComponents={['date', 'hourAndMinute']}
             onDateChange={(date) => screen.setPlannedEntry(date.getTime())}
@@ -179,13 +178,13 @@ export function SurfaceGfScreen() {
             ))}
           </HStack>
           {planned ? (
-            <Button label={t('ui.clearPlannedEntry')} role="destructive" onPress={() => screen.setPlannedEntry(null)} />
+            <Button label={t('surfaceGfScreen.clearPlannedEntry')} role="destructive" onPress={() => screen.setPlannedEntry(null)} />
           ) : null}
         </Section>
 
-        <Section title={t('ui.whenBelow')}>
+        <Section title={t('surfaceGfScreen.whenBelow')}>
           <Picker
-            label={t('ui.surfaceGfAtOrBelow')}
+            label={t('surfaceGfScreen.atOrBelow')}
             selection={screen.threshold}
             onSelectionChange={(value: number) => screen.setThreshold(value)}
             modifiers={[pickerStyle('menu')]}>
@@ -198,9 +197,9 @@ export function SurfaceGfScreen() {
           <Text modifiers={[monospacedDigit()]}>{screen.belowText ?? ''}</Text>
         </Section>
 
-        <Section title={t('ui.ambientPressure')} footer={<Text>{singlePressureNote()}</Text>}>
+        <Section title={t('surfaceGfScreen.ambientPressure')} footer={<Text>{singlePressureNote()}</Text>}>
           <Picker
-            label={t('ui.source')}
+            label={t('surfaceGfScreen.source')}
             selection={screen.settings.pressureSource}
             onSelectionChange={(value: string) => screen.setPressureSource(value as PressureSource)}
             modifiers={[pickerStyle('segmented')]}>
@@ -212,7 +211,7 @@ export function SurfaceGfScreen() {
           </Picker>
           {screen.settings.pressureSource === 'altitude' || surface.ambient.source !== 'barometer' ? (
             <Stepper
-              label={`${t('ui.altitude')}  ${screen.altitudeText}`}
+              label={`${t('common.altitude')}  ${screen.altitudeText}`}
               value={screen.settings.altitudeMm}
               min={screen.altitudeRangeMm.min}
               max={screen.altitudeRangeMm.max}
@@ -220,7 +219,7 @@ export function SurfaceGfScreen() {
               onValueChange={screen.setAltitudeMm}
             />
           ) : null}
-          <LabeledContent label={t('ui.inUse')}>
+          <LabeledContent label={t('surfaceGfScreen.inUse')}>
             <Text modifiers={[monospacedDigit()]}>{surface.ambient.label}</Text>
           </LabeledContent>
           {surface.ambient.fallbackNote ? (
@@ -231,14 +230,14 @@ export function SurfaceGfScreen() {
         </Section>
 
         <Section
-          title={t('ui.testing')}
+          title={t('surfaceGfScreen.testing')}
           footer={
             <Text>
-              {t('ui.followAnOlderDiveOrPretend')}
+              {t('surfaceGfScreen.testingFooter')}
             </Text>
           }>
           <Picker
-            label={t('ui.dive')}
+            label={t('common.dive')}
             selection={screen.referenceValue}
             onSelectionChange={(value: number) => screen.setReference(value)}
             modifiers={[pickerStyle('menu')]}>
@@ -249,13 +248,13 @@ export function SurfaceGfScreen() {
             ))}
           </Picker>
           <Toggle
-            label={t('ui.asOfAnotherTime')}
+            label={t('surfaceGfScreen.otherTime')}
             isOn={screen.asOfOverride !== null}
             onIsOnChange={(on: boolean) => screen.setAsOfOverride(on ? screen.asOfDefault : null)}
           />
           {screen.asOfOverride !== null ? (
             <DatePicker
-              title={t('ui.asOf')}
+              title={t('surfaceGfScreen.asOf')}
               selection={new Date(screen.asOfOverride)}
               displayedComponents={['date', 'hourAndMinute']}
               onDateChange={(date) => screen.setAsOfOverride(date.getTime())}

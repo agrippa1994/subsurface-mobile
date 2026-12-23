@@ -27,7 +27,7 @@ export type HeaderMenuItem = { label: string; icon?: SFSymbol; onPress: () => vo
 export function HeaderCancel({ onPress }: { onPress: () => void }) {
   return (
     <Stack.Toolbar placement="left">
-      <Stack.Toolbar.Button onPress={onPress}>{t('ui.cancel')}</Stack.Toolbar.Button>
+      <Stack.Toolbar.Button onPress={onPress}>{t('common.cancel')}</Stack.Toolbar.Button>
     </Stack.Toolbar>
   );
 }
@@ -51,7 +51,7 @@ export function HeaderActions({
   return (
     <Stack.Toolbar placement="right">
       {history && menu ? (
-        <Stack.Toolbar.Menu icon="arrow.uturn.backward" accessibilityLabel={t('ui.undoAndRedo')}>
+        <Stack.Toolbar.Menu icon="arrow.uturn.backward" accessibilityLabel={t('common.undoRedo')}>
           <Stack.Toolbar.MenuAction
             icon="arrow.uturn.backward"
             disabled={!menu.canUndo}

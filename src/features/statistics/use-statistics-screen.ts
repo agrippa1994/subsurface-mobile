@@ -12,7 +12,7 @@
 import { useMemo } from 'react';
 
 import type { DiveSite, StatsSummary } from '@/models';
-import { describeError, formatErrorLine } from '@/models/errors';
+import { errorText } from '@/models/errors';
 import {
   filterYears,
   isFiltered,
@@ -74,7 +74,7 @@ export function useStatisticsScreen(): StatisticsScreen {
 
   return {
     summary: filtered.data ?? null,
-    error: filtered.error ? formatErrorLine(describeError(filtered.error)) : null,
+    error: filtered.error ? errorText(filtered.error) : null,
     loading: filtered.isPending,
     filter,
     filtered: active,

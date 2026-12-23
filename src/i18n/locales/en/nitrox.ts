@@ -13,4 +13,7 @@ export default {
     contingency: 'The pO2 at this depth is {{po2}}, past the 1.60 bar contingency limit.',
     working: 'The pO2 at this depth is {{po2}}, past the working limit of {{limit}}.',
   },
+  depthLimits: 'Depth limits',
+  maxPo2: 'Max pO2',
+  contingencyMod: 'MOD at 1.60 bar',
 };

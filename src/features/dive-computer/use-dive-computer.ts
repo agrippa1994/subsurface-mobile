@@ -7,32 +7,28 @@
 // anything beyond what the form has chosen.
 
 import { useKeepAwake } from 'expo-keep-awake';
-import { File, Paths } from 'expo-file-system';
+import { File } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { ScanPermission } from './scan-permission';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, PermissionsAndroid, Platform } from 'react-native';
+import { Alert } from 'react-native';
 
-import {
-  addCoreEventListener,
-  bleScanStart,
-  bleScanStatus,
-  bleScanStop,
-  configureDownloads,
-  dcDownloadCancel,
-  dcDownloadDiscard,
-  dcDownloadStart,
-  dcDownloadStatus,
-  dcListComputers,
-  type BleDevice,
-  type BleScanStatus,
-  type DiveComputerVendor,
-  type DownloadStatus,
-} from '../../../modules/ssrf-core/src';
-
+import { alertFailure, confirm } from '@/lib/alerts';
 import { recordProblem } from '@/lib/diagnostics';
-import { operationFailed, operationSucceeded, warned } from '@/lib/haptics';
-import { fromNativePath, toNativePath } from '@/lib/native-path';
+import {
+  cancelDownload,
+  dcListComputers,
+  discardDownload,
+  downloadStatus,
+  openDownloads,
+  requestBluetooth,
+  startDownload,
+  startScan,
+  watchDiveComputer,
+} from '@/lib/dive-computer';
+import { operationFailed, operationSucceeded } from '@/lib/haptics';
+import { fromNativePath } from '@/lib/native-path';
+import type { BleDevice, BleScanStatus, DiveComputerVendor, DownloadStatus } from '@/models';
 import {
   acceptSummary,
   autoSelection,
@@ -43,7 +39,6 @@ import {
   type RememberedComputer,
 } from '@/models/dive-computer';
 import { importNeedsExplaining } from '@/models/transfer';
-import { describeError, formatErrorLine } from '@/models/errors';
 import { useAcceptDownload } from '@/queries/logbook-mutations';
 import {
   useRememberComputer,
@@ -52,23 +47,6 @@ import {
   useUpdateSettings,
 } from '@/queries/settings';
 import { t } from '@/i18n';
-
-/** Asks Android for what a scan needs. iOS asks by itself when the scan starts. */
-async function ensureBluetoothPermission(): Promise<boolean> {
-  if (Platform.OS !== 'android') {
-    return true;
-  }
-  const version = typeof Platform.Version === 'number' ? Platform.Version : 0;
-  const permissions =
-    version >= 31
-      ? [
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_SCAN,
-          PermissionsAndroid.PERMISSIONS.BLUETOOTH_CONNECT,
-        ]
-      : [PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION];
-  const results = await PermissionsAndroid.requestMultiple(permissions);
-  return Object.values(results).every((result) => result === PermissionsAndroid.RESULTS.GRANTED);
-}
 
 export type DiveComputerForm = {
   vendors: DiveComputerVendor[];
@@ -135,11 +113,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
   const [permissionDenied, setPermissionDenied] = useState(false);
 
   const [scan, setScan] = useState<BleScanStatus>(NO_SCAN);
-  const [status, setStatus] = useState<DownloadStatus>(() => {
-    // Before the first status, or the log would land next to nothing useful.
-    configureDownloads(pathOf(Paths.cache.uri));
-    return dcDownloadStatus();
-  });
+  const [status, setStatus] = useState<DownloadStatus>(openDownloads);
   const [selected, setSelected] = useState<ReadonlySet<number>>(() => allOf(status));
 
   const running = status.state === 'running';
@@ -165,8 +139,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
       return;
     }
     try {
-      bleScanStart(form.current.remembered.map((computer) => computer.address));
-      setScan(bleScanStatus());
+      setScan(startScan(form.current.remembered.map((computer) => computer.address)));
     } catch (error) {
       recordProblem('Bluetooth scan', error);
     }
@@ -174,27 +147,24 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
 
   const [scanRequest] = useState(() => new ScanPermission());
   const requestScan = useCallback(() => {
-    void scanRequest.request(ensureBluetoothPermission, beginScan, (error) => {
+    void scanRequest.request(requestBluetooth, beginScan, (error) => {
       setPermissionDenied(true);
       recordProblem('Bluetooth permission', error);
     });
   }, [beginScan, scanRequest]);
 
-  const refreshStatus = useCallback(() => {
-    const next = dcDownloadStatus();
+  /** Shows a session that is not running: a finished download, or none. */
+  const showStatus = useCallback((next: DownloadStatus) => {
     setStatus(next);
-    if (next.state === 'running') {
-      return;
-    }
     // Every dive is ticked to begin with, as in the legacy app.
     setSelected(allOf(next));
-    return next;
   }, []);
 
   // A download that reached the dive computer is worth offering again; the device
   // may have corrected which product it is.
   const onDownloadEnded = useCallback(
     (ended: DownloadStatus) => {
+      showStatus(ended);
       if (ended.state === 'failed' && ended.diveCount === 0) {
         recordProblem('Dive computer download', new Error(ended.error));
         operationFailed();
@@ -210,45 +180,22 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
         });
       }
     },
-    [remember],
+    [remember, showStatus],
   );
 
   useEffect(() => {
-    // Scan results come in a burst; one re-read per burst is plenty.
-    let scanTimer: ReturnType<typeof setTimeout> | null = null;
-    const subscription = addCoreEventListener((event) => {
-      if (event.type === 'download') {
-        if (event.state === 'running') {
-          // The whole status has nothing else that moves during a download.
-          setStatus((current) => ({ ...current, ...event }));
-        } else {
-          const ended = refreshStatus();
-          if (ended) {
-            onDownloadEnded(ended);
-          }
-        }
-      } else if (scanTimer === null) {
-        scanTimer = setTimeout(() => {
-          scanTimer = null;
-          setScan(bleScanStatus());
-        }, 150);
-      }
+    const stop = watchDiveComputer({
+      scan: setScan,
+      progress: ({ state, text, fraction }) =>
+        setStatus((current) => ({ ...current, state, text, fraction })),
+      ended: onDownloadEnded,
     });
     requestScan();
     return () => {
       scanRequest.cancel();
-      subscription.remove();
-      if (scanTimer !== null) {
-        clearTimeout(scanTimer);
-      }
-      bleScanStop();
-      // The back gesture is off while running, but the screen can still go away
-      // (another tab replacing the stack). Better a cancel than an orphan.
-      if (dcDownloadStatus().state === 'running') {
-        dcDownloadCancel();
-      }
+      stop();
     };
-  }, [requestScan, onDownloadEnded, refreshStatus, scanRequest]);
+  }, [requestScan, onDownloadEnded, scanRequest]);
 
   const setVendor = useCallback((next: string) => {
     setPicked({ vendor: next, product: '', connection: form.current.connection });
@@ -296,20 +243,19 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
       return;
     }
     try {
-      bleScanStop();
-      dcDownloadStart({
-        vendor,
-        product,
-        address: connection.address,
-        btName: connection.name,
-        force,
-        syncTime: settings.syncDiveComputerTime,
-      });
-      setStatus(dcDownloadStatus());
+      setStatus(
+        startDownload({
+          vendor,
+          product,
+          address: connection.address,
+          btName: connection.name,
+          force,
+          syncTime: settings.syncDiveComputerTime,
+        }),
+      );
     } catch (error) {
-      operationFailed();
       recordProblem('Dive computer download', error);
-      Alert.alert(t('alerts.downloadFailed'), formatErrorLine(describeError(error)));
+      alertFailure(t('alerts.downloadFailed'), error);
     }
   }, [connection, force, product, settings.syncDiveComputerTime, vendor]);
 
@@ -318,36 +264,37 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
       try {
         const result = await acceptDownload.mutateAsync([...selected]);
         operationSucceeded();
-        refreshStatus();
+        showStatus(downloadStatus());
         // As an import: a plain result is the toast's to report, with its Undo.
         if (importNeedsExplaining(result)) {
           Alert.alert(t('alerts.downloaded'), acceptSummary(result));
         }
         onDone();
       } catch (error) {
-        operationFailed();
         recordProblem('Accepting downloaded dives', error);
-        Alert.alert(t('alerts.saveFailed'), formatErrorLine(describeError(error)));
+        alertFailure(t('alerts.saveFailed'), error);
       }
     })();
-  }, [acceptDownload, onDone, refreshStatus, selected]);
+  }, [acceptDownload, onDone, showStatus, selected]);
 
   const discard = useCallback(() => {
     const finish = () => {
-      dcDownloadDiscard();
-      refreshStatus();
+      showStatus(discardDownload());
       onDone();
     };
     if (selected.size === 0) {
       finish();
       return;
     }
-    warned();
-    Alert.alert(t('download.discardTitle'), t('download.discardMessage'), [
-      { text: t('download.keepReviewing'), style: 'cancel' },
-      { text: t('ui.discard'), style: 'destructive', onPress: finish },
-    ]);
-  }, [onDone, refreshStatus, selected.size]);
+    confirm({
+      title: t('download.discardTitle'),
+      message: t('download.discardMessage'),
+      action: t('common.discard'),
+      keep: t('download.keepReviewing'),
+      destructive: true,
+      onConfirm: finish,
+    });
+  }, [onDone, showStatus, selected.size]);
 
   const logPath = status.logPath;
   const shareLog = useMemo(() => {
@@ -359,9 +306,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
         mimeType: 'text/plain',
         UTI: 'public.plain-text',
         dialogTitle: t('download.log'),
-      }).catch((error: unknown) => {
-        Alert.alert(t('alerts.logFailed'), formatErrorLine(describeError(error)));
-      });
+      }).catch((error: unknown) => alertFailure(t('alerts.logFailed'), error));
     };
   }, [logPath, status.state]);
 
@@ -398,7 +343,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
     canDownload: vendor !== '' && product !== '' && connection !== null && !running,
     downloadLabel: wentWrong ? t('download.retry') : t('download.download'),
     download,
-    cancel: dcDownloadCancel,
+    cancel: cancelDownload,
 
     selected,
     toggle: (index) =>
@@ -420,9 +365,4 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
 
 function allOf(status: DownloadStatus): ReadonlySet<number> {
   return new Set(status.dives.map((dive) => dive.index));
-}
-
-/** A directory's path, without the slash its URI ends in. */
-function pathOf(uri: string): string {
-  return toNativePath(uri).replace(/\/$/, '');
 }

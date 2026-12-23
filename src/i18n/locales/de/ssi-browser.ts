@@ -25,6 +25,12 @@ const ssiBrowser: typeof en = {
   useMap: 'Verwende die Karte oder suche nach einem Tauchplatz.',
   cluster_one: '{{count}} SSI-Tauchplatz — zum Zoomen tippen',
   cluster_other: '{{count}} SSI-Tauchplätze — zum Zoomen tippen',
+  nearest: 'Am nächsten',
+  recentlyUsed: 'Zuletzt verwendet',
+  sortBy: 'Sortieren nach',
+  loadFailed: 'SSI-Tauchplätze konnten nicht geladen werden',
+  downloading: 'SSI-Tauchplätze werden heruntergeladen',
+  downloadingDetail: 'Der Katalog wird zum Offline-Durchsuchen auf diesem Gerät gespeichert.',
 };
 
 export default ssiBrowser;

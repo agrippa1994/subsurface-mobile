@@ -8,9 +8,16 @@
 
 import { useForm, useStore } from '@tanstack/react-form';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
-import { fieldError, FormButtonRow, FormField, FormSection, RatingField } from '@/components/form';
+import {
+  fieldError,
+  FormButtonRow,
+  FormField,
+  FormSection,
+  FormValueRow,
+  RatingField,
+} from '@/components/form';
 import { NameField } from '@/components/name-field';
 import { SuggestField, SuggestionChips } from '@/components/suggest-field';
 import { Spacing } from '@/constants/theme';
@@ -20,46 +27,44 @@ import { SitePicker } from '@/features/dives/site-picker';
 import { WeightEditor } from '@/features/dives/weight-editor';
 import { WhenField } from '@/features/dives/when-field';
 import { useTheme } from '@/hooks/use-theme';
+import { previewSac } from '@/lib/dive-preview';
 import { operationFailed } from '@/lib/haptics';
 import type { Dive, Units } from '@/models';
-import { depthUnitName, formatDepth, formatDuration, formatSac, temperatureUnitName, unitLabel } from '@/models';
+import {
+  depthUnitName,
+  formatDepth,
+  formatDuration,
+  formatSac,
+  temperatureUnitName,
+  unitLabel,
+} from '@/models';
 import {
   dateNotes,
   parseDurationInput,
   validateDiveBasics,
-  type DiveBasicsDraft,
   type DiveBasicsRules,
 } from '@/models/dive-basics';
-import { copyCylinderSetup, copyWeights, findPreviousDive, mergeNames } from '@/models/copy-previous';
-import { newCylinderDraft, validateCylinderDrafts, type CylinderDraft } from '@/models/cylinder-edit';
+import {
+  copyCylinderSetup,
+  copyWeights,
+  findPreviousDive,
+  mergeNames,
+} from '@/models/copy-previous';
+import { newCylinderDraft, validateCylinderDrafts } from '@/models/cylinder-edit';
+import { diveFormProblem, type DiveFormValues } from '@/models/dive-form';
 import {
   harvestCylinderDescriptions,
   harvestNames,
   harvestSuits,
   harvestTags,
-  isGearTag,
   harvestWeightDescriptions,
-  parseTagInput,
-  type DiveDraft,
+  parseNameList,
 } from '@/models/dive-edit';
-import { newWeightDraft, validateWeightDrafts, type WeightDraft } from '@/models/weight-edit';
+import { newWeightDraft, validateWeightDrafts } from '@/models/weight-edit';
 import { GearPicker } from '@/features/equipment/picker';
 import { useDive, useDives, useSites, useTrips } from '@/queries/logbook';
 import { useDefaultCylinder } from '@/queries/settings';
 import { t } from '@/i18n';
-
-/**
- * The draft, plus the things that are input rather than data: the raw tag text
- * (so a trailing comma survives being typed) and the cylinder and weight rows,
- * which carry the identity a row needs to survive a re-render (the drafts'
- * `key`).
- */
-export type DiveFormValues = DiveDraft &
-  DiveBasicsDraft & {
-    tagText: string;
-    cylinders: CylinderDraft[];
-    weights: WeightDraft[];
-  };
 
 export function useDiveForm({
   initial,
@@ -78,16 +83,16 @@ export function useDiveForm({
       // The per-row messages are already on screen in red next to the fields
       // they belong to; this is the line that says why Save did nothing.
       onSubmit: ({ value }) => {
-        if (Object.keys(validateDiveBasics(value, units, rules)).length > 0) {
-          return t('diveForm.fixFields');
+        switch (diveFormProblem(value, units, rules)) {
+          case 'fields':
+            return t('diveForm.fixFields');
+          case 'cylinders':
+            return t('diveForm.fixCylinders');
+          case 'weights':
+            return t('diveForm.fixWeights');
+          default:
+            return undefined;
         }
-        if (Object.keys(validateCylinderDrafts(value.cylinders, units)).length > 0) {
-          return t('diveForm.fixCylinders');
-        }
-        if (Object.keys(validateWeightDrafts(value.weights, units)).length > 0) {
-          return t('diveForm.fixWeights');
-        }
-        return undefined;
       },
     },
     onSubmitInvalid: () => operationFailed(),
@@ -96,17 +101,6 @@ export function useDiveForm({
 }
 
 export type DiveForm = ReturnType<typeof useDiveForm>;
-
-/** A figure that is shown here but not edited here. */
-function ValueRow({ label, value }: { label: string; value: string }) {
-  const theme = useTheme();
-  return (
-    <View style={styles.valueRow} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={[styles.valueLabel, { color: theme.text }]}>{label}</Text>
-      <Text style={[styles.value, { color: theme.textSecondary }]}>{value}</Text>
-    </View>
-  );
-}
 
 /** When, how deep and how long. */
 function BasicsSection({
@@ -146,7 +140,7 @@ function BasicsSection({
         : t('diveForm.fromComputer');
 
   return (
-    <FormSection title={t('ui.dive')} footer={footer}>
+    <FormSection title={t('common.dive')} footer={footer}>
       <form.Field name="when">
         {(field) => <WhenField value={field.state.value} onChange={field.handleChange} />}
       </form.Field>
@@ -169,28 +163,28 @@ function BasicsSection({
                 onChangeText={field.handleChange}
                 error={shown('maxDepthText')}
                 keyboardType="decimal-pad"
-                placeholder={t('ui.required')}
+                placeholder={t('diveForm.required')}
               />
             )}
           </form.Field>
           <form.Field name="durationText">
             {(field) => (
               <FormField
-                label={t('ui.durationMinOrHMm')}
-                accessibilityLabel={t('ui.durationInMinutesOrHoursAnd')}
+                label={t('diveForm.durationUnit')}
+                accessibilityLabel={t('diveForm.durationSpoken')}
                 value={field.state.value}
                 onChangeText={field.handleChange}
                 error={shown('durationText')}
                 keyboardType="numbers-and-punctuation"
-                placeholder={t('ui.required')}
+                placeholder={t('diveForm.required')}
               />
             )}
           </form.Field>
         </>
       ) : self ? (
         <>
-          <ValueRow label={t('ui.maximumDepth')} value={formatDepth(self.maxDepthMm, units)} />
-          <ValueRow label={t('ui.duration')} value={formatDuration(self.durationSec)} />
+          <FormValueRow label={t('diveForm.maxDepth')} value={formatDepth(self.maxDepthMm, units)} />
+          <FormValueRow label={t('dive.field.duration')} value={formatDuration(self.durationSec)} />
         </>
       ) : null}
     </FormSection>
@@ -216,7 +210,7 @@ function DetailsSection({
 
   return (
     <FormSection
-      title={t('ui.details')}
+      title={t('diveForm.details')}
       footer={manual ? t('diveForm.averageEmpty') : undefined}>
       {manual ? (
         <form.Field name="meanDepthText">
@@ -232,7 +226,7 @@ function DetailsSection({
           )}
         </form.Field>
       ) : self && self.meanDepthMm > 0 ? (
-        <ValueRow label={t('ui.averageDepth')} value={formatDepth(self.meanDepthMm, units)} />
+        <FormValueRow label={t('dive.field.averageDepth')} value={formatDepth(self.meanDepthMm, units)} />
       ) : null}
       <form.Field name="waterTempText">
         {(field) => (
@@ -262,12 +256,12 @@ function DetailsSection({
         <form.Field name="numberText">
           {(field) => (
             <FormField
-              label={t('ui.diveNumber')}
+              label={t('diveForm.diveNumber')}
               value={field.state.value}
               onChangeText={field.handleChange}
               error={errors.numberText}
               keyboardType="number-pad"
-              placeholder={t('ui.none')}
+              placeholder={t('diveForm.none')}
             />
           )}
         </form.Field>
@@ -281,15 +275,12 @@ export function DiveFormSections({
   self,
   rules,
   units,
-  previewSac,
   errors = [],
 }: {
   form: DiveForm;
   self?: Dive;
   rules: DiveBasicsRules;
   units: Units;
-  /** SAC as the core would compute it from these values, 0 for none. */
-  previewSac: (values: DiveFormValues) => number;
   /** Failures of the screen's own actions, shown with the form's. */
   errors?: readonly unknown[];
 }) {
@@ -328,15 +319,15 @@ export function DiveFormSections({
 
       <BasicsSection form={form} self={self} rules={rules} units={units} />
 
-      <FormSection title={t('ui.place')}>
+      <FormSection title={t('diveForm.place')}>
         <form.Field name="siteUuid">
           {(field) => (
             <>
               <FormButtonRow
-                label={t('ui.diveSite')}
+                label={t('common.diveSite')}
                 value={
                   field.state.value === 0
-                    ? t('ui.none')
+                    ? t('diveForm.none')
                     : sites.find((site) => site.uuid === field.state.value)?.name ||
                       t('sites.unnamed')
                 }
@@ -383,11 +374,11 @@ export function DiveFormSections({
 
       <DetailsSection form={form} self={self} rules={rules} units={units} />
 
-      <FormSection title={t('ui.people')} footer={t('ui.separateNamesWithCommas')}>
+      <FormSection title={t('diveForm.people')} footer={t('diveForm.separateNames')}>
         <form.Field name="buddy">
           {(field) => (
             <NameField
-              label={t('ui.buddy')}
+              label={t('dive.field.buddy')}
               value={field.state.value}
               corpus={names}
               placeholder="Alice, Bob"
@@ -398,7 +389,7 @@ export function DiveFormSections({
         <form.Field name="diveguide">
           {(field) => (
             <NameField
-              label={t('ui.divemaster')}
+              label={t('dive.field.divemaster')}
               value={field.state.value}
               corpus={names}
               onChange={field.handleChange}
@@ -407,11 +398,11 @@ export function DiveFormSections({
         </form.Field>
       </FormSection>
 
-      <FormSection title={t('ui.conditions')}>
+      <FormSection title={t('diveForm.conditions')}>
         <form.Field name="rating">
           {(field) => (
             <RatingField
-              label={t('ui.rating')}
+              label={t('dive.field.rating')}
               value={field.state.value}
               onChange={field.handleChange}
             />
@@ -420,7 +411,7 @@ export function DiveFormSections({
         <form.Field name="visibility">
           {(field) => (
             <RatingField
-              label={t('ui.visibility')}
+              label={t('dive.field.visibility')}
               value={field.state.value}
               onChange={field.handleChange}
             />
@@ -429,10 +420,10 @@ export function DiveFormSections({
         <form.Field name="suit">
           {(field) => (
             <SuggestField
-              label={t('ui.suit')}
+              label={t('dive.field.suit')}
               value={field.state.value}
               corpus={knownSuits}
-              placeholder={t('ui.n5mmWetsuit')}
+              placeholder={t('diveForm.suitPlaceholder')}
               onChange={field.handleChange}
             />
           )}
@@ -465,21 +456,17 @@ export function DiveFormSections({
       </form.Field>
 
       <FormSection
-        title={t('ui.gasConsumption')}
-        footer={t('ui.surfaceAirConsumptionComputedFromThe')}
+        title={t('diveForm.gasConsumption')}
+        footer={t('diveForm.sacFooter')}
       >
         <form.Subscribe selector={(state) => state.values}>
           {(values) => {
-            const sac = previewSac(values);
+            const sac = previewSac(self ?? null, values, units, rules);
             return (
-              <View style={styles.valueRow}>
-                <Text style={[styles.valueLabel, { color: theme.text }]}>
-                  {t('dive.field.sac')}
-                </Text>
-                <Text style={[styles.sacValue, { color: theme.text }]}>
-                  {sac > 0 ? formatSac(sac, units) : t('diveForm.notEnoughData')}
-                </Text>
-              </View>
+              <FormValueRow
+                label={t('dive.field.sac')}
+                value={sac > 0 ? formatSac(sac, units) : t('diveForm.notEnoughData')}
+              />
             );
           }}
         </form.Subscribe>
@@ -503,20 +490,20 @@ export function DiveFormSections({
           />
         )}
       </form.Subscribe>
-      <FormSection title={t('ui.tags')}>
+      <FormSection title={t('dive.field.tags')}>
         <form.Subscribe selector={(state) => state.values.tags}>
           {(tags) => (
             <>
               <form.Field name="tagText">
                 {(field) => (
                   <FormField
-                    label={t('ui.tags')}
+                    label={t('dive.field.tags')}
                     value={field.state.value}
                     onChangeText={(text) => {
                       field.handleChange(text);
-                      form.setFieldValue('tags', parseTagInput(text));
+                      form.setFieldValue('tags', parseNameList(text));
                     }}
-                    placeholder={t('ui.boatDeepNight')}
+                    placeholder={t('diveForm.tagsPlaceholder')}
                     autoCapitalize="none"
                     autoCorrect={false}
                   />
@@ -527,7 +514,7 @@ export function DiveFormSections({
                 onSelect={(tag) => {
                   const next = [...tags, tag];
                   form.setFieldValue('tags', next);
-                  form.setFieldValue('tagText', next.filter((tag) => !isGearTag(tag)).join(', '));
+                  form.setFieldValue('tagText', next.join(', '));
                 }}
               />
             </>
@@ -535,11 +522,11 @@ export function DiveFormSections({
         </form.Subscribe>
       </FormSection>
 
-      <FormSection title={t('ui.notes')}>
+      <FormSection title={t('common.notes')}>
         <form.Field name="notes">
           {(field) => (
             <FormField
-              label={t('ui.notes')}
+              label={t('common.notes')}
               value={field.state.value}
               onChangeText={field.handleChange}
               onBlur={field.handleBlur}
@@ -568,21 +555,5 @@ const styles = StyleSheet.create({
   },
   note: {
     fontSize: 13,
-  },
-  valueRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  valueLabel: {
-    fontSize: 17,
-  },
-  value: {
-    fontSize: 17,
-  },
-  sacValue: {
-    fontSize: 17,
-    fontWeight: '600',
   },
 });

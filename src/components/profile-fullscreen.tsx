@@ -79,7 +79,7 @@ export function ProfileFullscreen({
               {IS_TABLET ? (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={t('ui.closeFullScreenProfile')}
+                  accessibilityLabel={t('profile.closeFullScreen')}
                   hitSlop={Spacing.two}
                   onPress={onClose}>
                   <SymbolView name="xmark.circle.fill" size={30} tintColor={theme.textSecondary} />

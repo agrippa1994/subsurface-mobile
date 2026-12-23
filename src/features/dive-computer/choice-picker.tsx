@@ -53,14 +53,14 @@ export function ChoicePicker<T>({
         <View style={styles.header}>
           <Text style={[styles.title, { color: theme.text }]}>{title}</Text>
           <Pressable onPress={onClose} accessibilityRole="button" hitSlop={Spacing.two}>
-            <Text style={[styles.action, { color: theme.accent }]}>{t('ui.done')}</Text>
+            <Text style={[styles.action, { color: theme.accent }]}>{t('common.done')}</Text>
           </Pressable>
         </View>
         {searchable ? (
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder={t('ui.search')}
+            placeholder={t('common.search')}
             placeholderTextColor={theme.textSecondary}
             autoCorrect={false}
             style={[
