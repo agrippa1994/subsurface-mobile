@@ -1,6 +1,6 @@
 # AI-generated (Claude)
 # Runs the TypeScript checks and the vitest suite, and builds the Android app. The iOS app
-# is not built here: its build and the e2e flows run on a developer's Mac, see README.
+# is built and driven nightly, see e2e.yml.
 #
 # macOS for the tests, because the golden tests drive the real C++ bindings: the suite builds
 # modules/ssrf-core for the host (see modules/ssrf-core/scripts/build-host.sh),

@@ -257,8 +257,11 @@ command line tools and the system image `system-images;android-36;google_apis;ar
 A step that differs between the platforms is a file in `tests/e2e/shared`, or says so with
 `when: platform`. The tag `ios` or `android` keeps a flow to one of them.
 
-The flows need a simulator or an emulator and do not run in CI: run them before a release.
-CI builds the Android app on every pull request, but no flow runs against it.
+CI builds the iOS app and runs its flows every night, and on pull requests that change them
+(`.github/workflows/e2e.yml`). A run can be started by hand for any branch from the Actions
+tab. A failed flow gets a second try there; one that needed it is named in a warning. The
+Android app is built on every pull request, but its flows run only locally: run them before
+a release.
 
 ```sh
 bun run test          # vitest: models + golden tests against the real C++ bindings
