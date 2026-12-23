@@ -8,6 +8,7 @@ tags: [seed]
 - scrollUntilVisible:
     element: ".*Merge with Next Dive.*"
     centerElement: true
+    timeout: 60000
 - tapOn: ".*Merge with Next Dive.*"
 - assertVisible: "Merge these dives\\?"
 - tapOn:

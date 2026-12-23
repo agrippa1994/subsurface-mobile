@@ -4,6 +4,10 @@
 //   npm run e2e:ios                      build, then run every flow
 //   npm run e2e:ios -- --skip-build      run against the last build
 //   npm run e2e:ios -- sites planner     run only these flows
+//   npm run e2e:ios -- --build-only      build, and run nothing
+//
+// E2E_WORKERS is how many simulators run at once (2), E2E_RETRIES how many more tries a
+// failed flow gets (0), E2E_DEVICE_TYPE the simulator to create.
 //
 // Every flow starts from a fresh install, which wipes the app's data. The
 // simulators are therefore this script's own, found by name and created when
@@ -15,7 +19,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism, loadavg } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 import { IMPORT_FIXTURE, ROOT, finish, flows, maestro, run, seed, skipBuild } from './e2e.mjs';
@@ -26,6 +32,7 @@ const APP = join(DERIVED, 'Build/Products/Release-iphonesimulator/Subsurface.app
 const APP_ID = 'codes.mani.subsurface-react';
 const DEVICE_TYPE = process.env.E2E_DEVICE_TYPE ?? 'iPhone 18 Pro';
 const WORKERS = Number(process.env.E2E_WORKERS ?? 2);
+const RETRIES = Number(process.env.E2E_RETRIES ?? 0);
 
 const simctl = (...rest) => execFileSync('xcrun', ['simctl', ...rest], { encoding: 'utf8' });
 
@@ -46,8 +53,23 @@ function build() {
   );
 }
 
+/**
+ * A new simulator keeps the Mac busy for minutes after its first boot. On a GitHub runner
+ * Maestro could not start its driver in that time, and the first flow failed.
+ */
+async function settle() {
+  const started = Date.now();
+  const minutes = () => (Date.now() - started) / 60_000;
+  // The load is an average over the last minute, so it says nothing before that.
+  do {
+    await sleep(15_000);
+  } while (minutes() < 1 || (loadavg()[0] > availableParallelism() && minutes() < 10));
+  const load = loadavg()[0].toFixed(1);
+  console.log(`New simulator: waited ${minutes().toFixed(1)} min, the load is ${load}`);
+}
+
 /** This script's own simulator, booted. */
-function simulator(worker) {
+async function simulator(worker) {
   const name = `Subsurface E2E ${worker + 1}`;
   const devices = Object.values(JSON.parse(simctl('list', 'devices', 'available', '-j')).devices);
   const known = devices.flat().find((device) => device.name === name);
@@ -62,6 +84,7 @@ function simulator(worker) {
   simctl('spawn', udid, 'defaults', 'write', '-g', 'AppleLocale', 'en_GB');
   simctl('shutdown', udid);
   simctl('bootstatus', udid, '-b');
+  await settle();
   return udid;
 }
 
@@ -88,14 +111,28 @@ async function runFlow(udid, { name, tags }) {
 if (!skipBuild) {
   build();
 }
+if (process.argv.includes('--build-only')) {
+  process.exit(0);
+}
 const queue = flows('ios');
 let failures = 0;
+const flaky = [];
 await Promise.all(
   Array.from({ length: Math.min(WORKERS, queue.length) }, async (_, worker) => {
-    const udid = simulator(worker);
+    const udid = await simulator(worker);
     for (let flow = queue.shift(); flow !== undefined; flow = queue.shift()) {
-      if (!(await runFlow(udid, flow))) failures++;
+      let passed = await runFlow(udid, flow);
+      for (let retry = 0; !passed && retry < RETRIES; retry++) {
+        passed = await runFlow(udid, flow);
+        if (passed) flaky.push(flow.name);
+      }
+      if (!passed) failures++;
     }
   }),
 );
+if (flaky.length > 0) {
+  // On GitHub, the prefix makes it a warning on the run.
+  const prefix = process.env.GITHUB_ACTIONS ? '::warning title=Flaky e2e flows::' : '';
+  console.log(`${prefix}Passed only on another try: ${flaky.join(', ')}`);
+}
 finish(failures);

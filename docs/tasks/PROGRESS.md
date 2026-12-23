@@ -43,6 +43,11 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
 
   **Not verified.** The Android app was not built or run; iPad; a physical device.
 
+- 2026-12-23 - **iOS build on GitHub**: `e2e.yml` builds the app with Xcode 27 and runs the
+  iOS flows nightly, on pull requests that change them, and by hand. It uses a standard
+  runner, which is free for a public repository. This replaces the decision of 2026-12-22
+  below. **Not verified:** the run on GitHub.
+
 - 2026-12-22 - **CI**: `test.yml` builds the Android app on every pull request. The iOS app
   is not built on GitHub, to keep an open source project free of its cost; the e2e flows
   run locally. The performance tests compare a small log with a large one

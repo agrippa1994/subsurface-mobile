@@ -8,6 +8,7 @@ tags: [seed, ios]
 - scrollUntilVisible:
     element: "Sync dives to Apple Health"
     centerElement: true
+    timeout: 60000
 # The switch itself: its row does not toggle it.
 - tapOn:
     text: "0"
@@ -47,6 +48,7 @@ tags: [seed, ios]
 - scrollUntilVisible:
     element: "Rating 4 of 5"
     centerElement: true
+    timeout: 60000
 - tapOn: "Rating 4 of 5"
 - tapOn: "Save"
 - runFlow: shared/launch.yaml
@@ -54,6 +56,7 @@ tags: [seed, ios]
 - scrollUntilVisible:
     element: "Sync now"
     centerElement: true
+    timeout: 60000
 - tapOn: "Sync now"
 - extendedWaitUntil:
     visible: "Status, Up to date"

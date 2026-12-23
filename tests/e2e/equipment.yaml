@@ -39,6 +39,7 @@ tags: [seed]
 - tapOn: ".*dive number 1,.*"
 - scrollUntilVisible:
     element: ".*Regulator.*"
+    timeout: 60000
 - tapOn:
     text: "Dives"
     index: 0

@@ -38,3 +38,4 @@ tags: [seed]
 - tapOn: ".*dive number 2,.*"
 - scrollUntilVisible:
     element: "Rating, 3 of 5"
+    timeout: 60000

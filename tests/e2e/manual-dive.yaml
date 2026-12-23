@@ -74,6 +74,7 @@ tags: [empty]
 - scrollUntilVisible:
     element: "Delete dive"
     direction: DOWN
+    timeout: 60000
 - tapOn: "Delete dive"
 - assertVisible: "No dives yet"
 - runFlow: shared/launch.yaml

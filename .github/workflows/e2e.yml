@@ -1,0 +1,115 @@
+# AI-generated (Claude)
+# Runs the Maestro flows in tests/e2e against a Release build in the iOS simulator.
+#
+# Nightly rather than on every push: the build and 16 flows take the better part of an
+# hour on a hosted runner. A pull request runs it when it changes the flows, the script
+# or this file; for any other one, start it by hand from the Actions tab.
+
+name: e2e
+
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      flows:
+        description: Flows to run, separated by spaces (all when empty)
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/e2e.yml
+      - scripts/e2e.mjs
+      - scripts/e2e-ios.mjs
+      - tests/e2e/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    # The Xcode 27 image. macos-26 has Xcode 26 and its simulators only. A standard runner,
+    # free for a public repository; the -large and -xlarge ones are always billed.
+    runs-on: xcode-27
+    timeout-minutes: 150
+    env:
+      # A hosted runner has few cores and little memory: a second simulator slows both
+      # down until flows time out. For the same reason a flow gets a second try. One that
+      # needed it is named in a warning on the run.
+      E2E_WORKERS: 1
+      E2E_RETRIES: 1
+      MAESTRO_VERSION: 2.11.0
+      MAESTRO_SHA256: 5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
+      # Named here, because its default is not the same on every Mac. Outside the checkout,
+      # where Metro would look through it.
+      CCACHE_DIR: /Users/runner/ccache
+      CCACHE_MAXSIZE: 2G
+      EXPO_NO_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_27.2.app
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: bun install --frozen-lockfile
+
+      - name: Install ccache
+        run: brew install ccache
+
+      # Most of the build is C++ that has not changed since the last run.
+      - uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-ios-
+
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" \
+            "https://github.com/mobile-dev-inc/Maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | shasum -a 256 -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Build the app
+        run: |
+          node scripts/e2e-ios.mjs --build-only
+          ccache --show-stats
+
+      # Before the flows: a flow that fails must not cost the next run its cache.
+      - uses: actions/cache/save@v4
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Run the flows
+        env:
+          FLOWS: ${{ inputs.flows }}
+        run: |
+          read -r -a flows <<< "$FLOWS"
+          node scripts/e2e-ios.mjs --skip-build ${flows[@]+"${flows[@]}"}
+
+      # Screenshots, view hierarchies and simulator logs. The logbooks in them are the
+      # fixtures.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-results
+          path: ios/build/e2e/results
+          retention-days: 7
+          if-no-files-found: ignore
