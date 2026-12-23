@@ -21,6 +21,7 @@ import { StatusView } from '@/components/status-view';
 import { DiveFormSections, diveFormStyles, useDiveForm } from '@/features/dives/dive-form';
 import { useTheme } from '@/hooks/use-theme';
 import { useLastRestore, useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
+import { loggedDiveSac } from '@/lib/dive-preview';
 import { operationSucceeded } from '@/lib/haptics';
 import { rememberScreenOfLastChange } from '@/lib/logbook-history';
 import { diveScreenOfEditor } from '@/models/logbook-history';
@@ -134,6 +135,7 @@ function DiveEditForm({ dive, units }: { dive: Dive; units: Units }) {
         self={dive}
         rules={rules}
         units={units}
+        sacOf={loggedDiveSac(dive, units, rules)}
         errors={[updateDive.error, deleteDive.error]}
       />
 

@@ -20,15 +20,14 @@
 #include "core/units.h"
 #include "core/xmlparams.h"
 
-#include <strings.h>
 #include <algorithm>
 #include <memory>
+#include <regex>
 #include <string>
-#include <string_view>
 #include <utility>
 
-// Made non-static by patch 0011.
-extern void save_dives_buffer(struct membuffer *b, bool select_only, bool anonymize);
+// Made non-static by patch 0013.
+extern void save_one_dive_site(struct membuffer *b, const struct dive_site &ds, bool anonymize);
 
 namespace ssrf {
 
@@ -40,10 +39,13 @@ constexpr const char *MARKER = "shared='dive'";
 constexpr unsigned int SAME_SITE_METERS = 1000;
 
 // `ssi` says the dive is in the sender's SSI logbook (src/models/ssi/tag.ts), and
-// `gear:<uuid>` names an item of the sender's inventory (src/models/gear.ts).
+// `gear:<uuid>` names an item of the sender's inventory (src/models/gear.ts). Any other
+// tag is the diver's, `gear:rental` too. tests/shared-dive.test.ts holds this to those files.
 bool is_senders_own(const std::string &tag)
 {
-	return strcasecmp(tag.c_str(), "ssi") == 0 || strncasecmp(tag.c_str(), "gear:", 5) == 0;
+	static const std::regex own("ssi|gear:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}",
+				    std::regex::ECMAScript | std::regex::icase);
+	return std::regex_match(tag, own);
 }
 
 // Takes off the dive what only means something in the logbook it comes from. Done on the
@@ -56,24 +58,6 @@ void strip(struct dive &d)
 	d.tags.erase(std::remove_if(d.tags.begin(), d.tags.end(),
 				    [](const divetag *tag) { return is_senders_own(tag->name); }),
 		     d.tags.end());
-}
-
-// The site of the dive as the core writes it, "" for none. save_one_dive_site() is static,
-// so this cuts it out of an export of the one dive. The rest of that export is not for
-// sharing: it holds the fingerprints of all the sender's dive computers.
-std::string site_xml(const struct dive &d)
-{
-	for (auto &other : divelog.dives)
-		other->selected = other.get() == &d;
-	membuffer buf;
-	save_dives_buffer(&buf, true, false);
-	const std::string_view xml(buf.buffer, buf.len);
-	constexpr std::string_view open = "<divesites>\n", close = "</divesites>";
-	const size_t start = xml.find(open);
-	const size_t end = xml.find(close);
-	if (start == std::string_view::npos || end == std::string_view::npos)
-		return std::string();
-	return std::string(xml.substr(start + open.size(), end - start - open.size()));
 }
 
 bool is_shared_dive(const std::string &contents)
@@ -109,8 +93,9 @@ struct dive_site *find_known_site(const struct dive_site &site)
 
 // Comes out the same each time for one file and one logbook, which is what lets a patch
 // made against the reply of readSharedDive be applied by addSharedDive.
-void parse_shared_dive(const std::string &contents, const std::string &name, shared_dive &out)
+shared_dive parse_shared_dive(const std::string &contents, const std::string &name)
 {
+	shared_dive out;
 	struct xml_params params;
 	if (parse_xml_buffer(name.c_str(), contents.c_str(), static_cast<int>(contents.size()), &out.log, &params))
 		fail("failed to parse " + name);
@@ -134,6 +119,7 @@ void parse_shared_dive(const std::string &contents, const std::string &name, sha
 	}
 	divelog.dives.update_cylinder_related_info(d);
 	out.dive = &d;
+	return out;
 }
 
 json shared_dive_to_json(const shared_dive &shared, const struct dive &d)
@@ -160,18 +146,22 @@ json export_shared_dive(const json &args)
 	if (path.empty())
 		fail("missing required argument 'path'");
 
-	const std::string site = site_xml(original);
 	struct dive copy = original;
 	strip(copy);
-	// An empty site is not written, and must not be referred to.
-	if (site.empty())
+	// Nor does a logbook keep a site that says nothing.
+	if (copy.dive_site && copy.dive_site->is_empty())
 		copy.dive_site = nullptr;
-	membuffer buf;
-	save_one_dive_to_mb(&buf, copy, false);
 
-	write_file(path, std::string("<divelog program='subsurface' version='3' ") + MARKER + ">\n<divesites>\n" +
-				 site + "</divesites>\n<dives>\n" + std::string(buf.buffer, buf.len) +
-				 "</dives>\n</divelog>\n");
+	// Without the settings of a whole logbook, which hold the fingerprints of the sender's
+	// dive computers.
+	membuffer buf;
+	put_format(&buf, "<divelog program='subsurface' version='3' %s>\n<divesites>\n", MARKER);
+	if (copy.dive_site)
+		save_one_dive_site(&buf, *copy.dive_site, false);
+	put_string(&buf, "</divesites>\n<dives>\n");
+	save_one_dive_to_mb(&buf, copy, false);
+	put_string(&buf, "</dives>\n</divelog>\n");
+	write_file(path, std::string(buf.buffer, buf.len));
 	return json{ { "path", path } };
 }
 
@@ -180,8 +170,7 @@ json read_shared_dive(const json &args)
 	auto [contents, name] = read_source(args);
 	if (!is_shared_dive(contents))
 		return nullptr;
-	shared_dive shared;
-	parse_shared_dive(contents, name, shared);
+	shared_dive shared = parse_shared_dive(contents, name);
 
 	json overlaps = json::array();
 	for (const auto &d : divelog.dives) {
@@ -198,37 +187,45 @@ json read_shared_dive(const json &args)
 json preview_shared_dive(const json &args)
 {
 	auto [contents, name] = read_source(args);
-	shared_dive shared;
-	parse_shared_dive(contents, name, shared);
+	shared_dive shared = parse_shared_dive(contents, name);
 	apply_dive_patch(*shared.dive, require_patch(args));
 	divelog.dives.update_cylinder_related_info(*shared.dive);
 	return shared_dive_to_json(shared, *shared.dive);
 }
+
+namespace {
+
+// The site the dive goes to in this logbook. `own` is the one it came with, if any, and is
+// moved into the logbook if it is new here.
+struct dive_site *settle_site(shared_dive &shared, struct dive_site *own, const json &patch)
+{
+	if (patch.contains("siteUuid")) {
+		const uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0));
+		return uuid ? &require_site(uuid) : nullptr;
+	}
+	if (shared.known_site)
+		return shared.known_site;
+	if (!own || own->is_empty())
+		return nullptr;
+	// The plain pull: the sorted one searches by uuid, which parse_shared_dive() may have
+	// changed.
+	return divelog.sites.register_site(shared.log.sites.owning_table<dive_site>::pull(own).ptr).ptr;
+}
+
+} // namespace
 
 // Never merged into a dive that is there, unlike an import: the diver was asked.
 json add_shared_dive(const json &args)
 {
 	auto [contents, name] = read_source(args);
 	const json &patch = require_patch(args);
-	shared_dive shared;
-	parse_shared_dive(contents, name, shared);
+	shared_dive shared = parse_shared_dive(contents, name);
 	apply_dive_patch(*shared.dive, patch);
 
-	struct dive_site *site = shared.known_site;
-	const bool other_site = patch.contains("siteUuid");
-	if (other_site) {
-		const uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0));
-		site = uuid ? &require_site(uuid) : nullptr;
-	}
-
-	// Nothing below can be refused: from here on the logbook changes.
-	struct dive_site *own_site = unregister_dive_from_dive_site(shared.dive);
+	// The last that can be refused, and before anything else is in the logbook.
+	struct dive_site *site = settle_site(shared, unregister_dive_from_dive_site(shared.dive), patch);
 	auto [owned, idx] = shared.log.dives.pull(shared.dive);
 	struct dive *added = divelog.dives.register_dive(std::move(owned));
-	// The plain pull: the sorted one searches by uuid, which parse_shared_dive() may have
-	// changed.
-	if (own_site && !own_site->is_empty() && !site && !other_site)
-		site = divelog.sites.register_site(shared.log.sites.owning_table<dive_site>::pull(own_site).ptr).ptr;
 	if (site)
 		site->add_dive(added);
 	return dive_to_json(*added);

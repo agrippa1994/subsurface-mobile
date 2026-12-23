@@ -1,7 +1,8 @@
 // AI-generated (Claude)
 import { serialQueue } from '@/lib/serial';
 
-export type Delivery = 'success' | 'cancelled' | 'failed';
+/** `editing`: a shared dive is in the editor, which adds it or not. */
+export type Delivery = 'success' | 'editing' | 'cancelled' | 'failed';
 
 // The OS can deliver the launch URL twice. Hold it until the user's decision
 // and the operation have both completed. Reusing the same name later is valid.

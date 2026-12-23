@@ -27,9 +27,9 @@ import { SitePicker } from '@/features/dives/site-picker';
 import { WeightEditor } from '@/features/dives/weight-editor';
 import { WhenField } from '@/features/dives/when-field';
 import { useTheme } from '@/hooks/use-theme';
-import { previewSac } from '@/lib/dive-preview';
+import type { SacOf } from '@/lib/dive-preview';
 import { operationFailed } from '@/lib/haptics';
-import type { Dive, DivePatch, Units } from '@/models';
+import type { Dive, Units } from '@/models';
 import {
   depthUnitName,
   formatDepth,
@@ -273,15 +273,14 @@ function DetailsSection({
 export function DiveFormSections({
   form,
   self,
-  preview,
+  sacOf,
   rules,
   units,
   errors = [],
 }: {
   form: DiveForm;
   self?: Dive;
-  /** What a change would make of `self`, if that is not in the log yet. */
-  preview?: (patch: DivePatch) => Dive;
+  sacOf: SacOf;
   rules: DiveBasicsRules;
   units: Units;
   /** Failures of the screen's own actions, shown with the form's. */
@@ -466,7 +465,7 @@ export function DiveFormSections({
       >
         <form.Subscribe selector={(state) => state.values}>
           {(values) => {
-            const sac = previewSac(self ?? null, values, units, rules, preview);
+            const sac = sacOf(values);
             return (
               <FormValueRow
                 label={t('dive.field.sac')}

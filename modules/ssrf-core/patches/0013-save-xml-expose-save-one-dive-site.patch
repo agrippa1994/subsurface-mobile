@@ -1,0 +1,19 @@
+Let the bindings write one dive site as the core does.
+
+A dive shared with another diver goes into a file of its own, with its site
+(cpp/bindings/share.cpp). save_dives_buffer() would write the site too, but only
+along with the fingerprints of the sender's dive computers. Removes `static` from
+save_one_dive_site(), and changes nothing else. Applies on top of 0012, which
+touches the same file.
+
+--- a/core/save-xml.cpp
++++ b/core/save-xml.cpp
+@@ -628,7 +628,7 @@
+ 	put_format(b, "</filterpresets>\n");
+ }
+ 
+-static void save_one_dive_site(struct membuffer *b, const struct dive_site &ds, bool anonymize)
++void save_one_dive_site(struct membuffer *b, const struct dive_site &ds, bool anonymize)
+ {
+ 	put_format(b, "<site uuid='%8x'", ds.uuid);
+ 	show_utf8_blanked(b, ds.name.c_str(), " name='", "'", 1, anonymize);

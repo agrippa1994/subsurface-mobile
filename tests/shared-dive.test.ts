@@ -8,11 +8,13 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { Dive } from '../src/models';
+import { gearTag, isGearTag } from '../src/models/gear';
+import { SSI_TAG } from '../src/models/ssi/tag';
 import { fixture, tempDir } from './harness/fixtures';
 import { SsrfHost } from './harness/ssrf-host';
 
 const dir = tempDir('ssrf-shared-dive-');
-const GEAR = 'gear:12345678-1234-4123-a123-123456789abc';
+const GEAR = gearTag('12345678-1234-4123-a123-123456789abc');
 const file = join(dir, 'shared.ssrf');
 
 describe('sharing a dive', () => {
@@ -62,6 +64,19 @@ describe('sharing a dive', () => {
 
   it('leaves the dive in the log as it was', async () => {
     expect(await host.getDive(original.id)).toEqual(original);
+  });
+
+  // The rule is in share.cpp, and what the tags are in gear.ts and ssi/tag.ts.
+  it('leaves out the tags the app gives a meaning to, and no others', async () => {
+    const meant = [SSI_TAG, SSI_TAG.toUpperCase(), GEAR, GEAR.toUpperCase()];
+    const plain = ['gear:rental', 'ssi course', 'wreck'];
+    expect(meant.slice(2).every(isGearTag)).toBe(true);
+    expect(plain.some(isGearTag)).toBe(false);
+    await host.updateDive(original.id, { tags: [...meant, ...plain] });
+    const tagged = join(dir, 'tagged.ssrf');
+    await host.exportSharedDive(original.id, tagged);
+    expect([...(await host.readSharedDive(tagged))!.dive.tags].sort()).toEqual(plain.sort());
+    await host.undo();
   });
 
   it('is an ordinary logbook to everything else', async () => {

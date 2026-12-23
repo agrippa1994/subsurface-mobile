@@ -13,16 +13,26 @@ tags: [seed]
 - tapOn: "Import"
 - assertVisible: "Harbour Wreck.*maximum depth 30 m.*"
 - assertVisible: ".*dive number 3,.*"
+# With a dive open, an import goes back to the list there is, not to a second one over it.
+- tapOn: "Harbour Wreck.*maximum depth 30 m.*"
+- assertVisible: "Edit|More options"
 # Once more: a dive already in the log is matched, not added.
 - runFlow: shared/open-import.yaml
 - tapOn: "Import"
 - assertVisible: "1 dive already in the logbook. The logbook now holds 4 dives."
 - tapOn: "OK"
+- assertVisible: ".*dive number 3,.*"
+- assertNotVisible:
+    id: "BackButton"
+- assertNotVisible: "Navigate up"
+# From another tab too.
+- tapOn: "Tools"
 # Opening replaces the whole logbook, on disk too.
 - runFlow: shared/open-import.yaml
 - tapOn: "Open"
 - assertVisible: "1 dive, 1 dive site."
 - tapOn: "OK"
+- assertVisible: "Harbour Wreck.*maximum depth 30 m.*"
 - runFlow: shared/launch.yaml
 - assertVisible: "Harbour Wreck.*maximum depth 30 m.*"
 - assertNotVisible: ".*dive number 3,.*"

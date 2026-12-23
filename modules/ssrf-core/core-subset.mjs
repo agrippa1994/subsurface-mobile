@@ -116,6 +116,7 @@ export const PATCHES = [
 	'0010-planner-wait-until-relative-to-the-stop.patch',
 	'0011-save-xml-expose-save-dives-buffer.patch',
 	'0012-save-xml-expose-transform-xslt.patch',
+	'0013-save-xml-expose-save-one-dive-site.patch',
 ];
 
 // Patches applied to the copied stylesheets in `resources/xslt/`, with

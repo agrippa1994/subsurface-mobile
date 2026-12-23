@@ -186,3 +186,7 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
     the sheet of "Add dive"). Save adds the dive with its site as one undo step; Cancel
     leaves the logbook alone. The number is one above the highest in the log.
   - A dive already there at the same time is asked about, and never merged with.
+  - After a review: the editor reads a copy of the file its route names
+    (`src/lib/shared-dive-file.ts`), what a file is gets decided in one place
+    (`inspect-file.ts`), and the site is written by the core's own function (patch 0013).
+  - Fixed on the way: a file opened while a dive was on screen put a second dive list over it.

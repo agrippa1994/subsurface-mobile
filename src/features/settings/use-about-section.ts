@@ -2,13 +2,14 @@
 // The end of Settings: what this build is, and the problem log. Nothing leaves the
 // device unless the diver shares it.
 import Constants from 'expo-constants';
-import { File, Paths } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
+import { File } from 'expo-file-system';
 import { useCallback, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 
 import { t } from '@/i18n';
 import { clearDiagnostics, readDiagnostics } from '@/lib/diagnostics';
+import { fromNativePath } from '@/lib/native-path';
+import { shareFile } from '@/lib/share-file';
 import type { AboutInfo } from '@/models/about';
 import { diagnosticsSummary } from '@/models/diagnostics';
 
@@ -53,23 +54,20 @@ export function useAboutSection(): AboutSection {
         Alert.alert(t('settingsScreen.nothingToShare'), t('settingsScreen.nothingToShareMessage'));
         return;
       }
-      // Copied under a name that says what it is, because the name is what the
-      // receiving app shows.
-      const target = new File(Paths.cache, 'subsurface-problems.txt');
-      if (target.exists) {
-        target.delete();
-      }
-      target.create();
-      target.write(log);
-      if (!(await Sharing.isAvailableAsync())) {
-        Alert.alert(t('settingsScreen.problemLog'), log);
-        return;
-      }
-      await Sharing.shareAsync(target.uri, {
-        UTI: 'public.plain-text',
-        mimeType: 'text/plain',
-        dialogTitle: t('settingsScreen.shareProblemLog'),
-      });
+      await shareFile(
+        'subsurface-problems.txt',
+        (path) => {
+          const target = new File(fromNativePath(path));
+          target.create();
+          target.write(log);
+        },
+        {
+          UTI: 'public.plain-text',
+          mimeType: 'text/plain',
+          dialogTitle: t('settingsScreen.shareProblemLog'),
+          unavailable: () => Alert.alert(t('settingsScreen.problemLog'), log),
+        },
+      );
     })();
   }, []);
 

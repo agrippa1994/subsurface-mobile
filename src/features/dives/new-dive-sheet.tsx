@@ -12,8 +12,9 @@ import { HeaderAction, HeaderCancel } from '@/components/header-action';
 import { DiveFormSections, diveFormStyles, useDiveForm } from './dive-form';
 import { useTheme } from '@/hooks/use-theme';
 import { confirm } from '@/lib/alerts';
+import type { SacOf } from '@/lib/dive-preview';
 import { operationFailed, operationSucceeded } from '@/lib/haptics';
-import type { Dive, DivePatch, Units } from '@/models';
+import type { Dive, Units } from '@/models';
 import type { DiveFormValues } from '@/models/dive-form';
 import type { DiveBasicsRules } from '@/models/dive-basics';
 import { t } from '@/i18n';
@@ -21,7 +22,7 @@ import { t } from '@/i18n';
 export function NewDiveSheet({
   initial,
   self,
-  preview,
+  sacOf,
   rules,
   units,
   save,
@@ -30,7 +31,7 @@ export function NewDiveSheet({
   initial: DiveFormValues;
   /** The dive as it arrived, if there is one to start from. */
   self?: Dive;
-  preview?: (patch: DivePatch) => Dive;
+  sacOf: SacOf;
   rules: DiveBasicsRules;
   units: Units;
   /** Adds the dive. */
@@ -127,7 +128,7 @@ export function NewDiveSheet({
       <DiveFormSections
         form={form}
         self={self}
-        preview={preview}
+        sacOf={sacOf}
         rules={rules}
         units={units}
         errors={[error]}

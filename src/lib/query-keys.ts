@@ -28,6 +28,8 @@ export const queryKeys = {
   sites: () => ['log', 'data', 'sites'] as const,
   trips: () => ['log', 'data', 'trips'] as const,
   mergePairs: () => ['log', 'data', 'merge-pairs'] as const,
+  /** The dive in a file another diver shared, held against the log: its number, its site. */
+  sharedDive: (file: string) => ['log', 'data', 'shared-dive', file] as const,
   dive: (id: number) => ['log', 'data', 'dive', id] as const,
   /**
    * One plotted profile. The gradient factors are part of the key because they
