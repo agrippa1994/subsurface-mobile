@@ -44,7 +44,11 @@ jobs:
       MAESTRO_VERSION: 2.11.0
       MAESTRO_SHA256: 5384593cb4e7a106489e75a821d157dd43f4e438df6bc308b72e82c685e1283a
       MAESTRO_CLI_NO_ANALYTICS: 1
-      MAESTRO_DRIVER_STARTUP_TIMEOUT: 180000
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 600000
+      # Named here, because its default is not the same on every Mac. Outside the checkout,
+      # where Metro would look through it.
+      CCACHE_DIR: /Users/runner/ccache
+      CCACHE_MAXSIZE: 2G
       EXPO_NO_TELEMETRY: 1
     steps:
       - uses: actions/checkout@v4
@@ -70,7 +74,7 @@ jobs:
       # Most of the build is C++ that has not changed since the last run.
       - uses: actions/cache/restore@v4
         with:
-          path: ~/Library/Caches/ccache
+          path: ${{ env.CCACHE_DIR }}
           key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: ccache-ios-
 
@@ -83,12 +87,14 @@ jobs:
           echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
 
       - name: Build the app
-        run: node scripts/e2e-ios.mjs --build-only
+        run: |
+          node scripts/e2e-ios.mjs --build-only
+          ccache --show-stats
 
       # Before the flows: a flow that fails must not cost the next run its cache.
       - uses: actions/cache/save@v4
         with:
-          path: ~/Library/Caches/ccache
+          path: ${{ env.CCACHE_DIR }}
           key: ccache-ios-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run the flows

@@ -19,7 +19,9 @@
 
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { availableParallelism, loadavg } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 import { IMPORT_FIXTURE, ROOT, finish, flows, maestro, run, seed, skipBuild } from './e2e.mjs';
@@ -51,8 +53,23 @@ function build() {
   );
 }
 
+/**
+ * A new simulator keeps the Mac busy for minutes after its first boot. On a GitHub runner
+ * Maestro could not start its driver in that time, and the first flow failed.
+ */
+async function settle() {
+  const started = Date.now();
+  const minutes = () => (Date.now() - started) / 60_000;
+  // The load is an average over the last minute, so it says nothing before that.
+  do {
+    await sleep(15_000);
+  } while (minutes() < 1 || (loadavg()[0] > availableParallelism() && minutes() < 10));
+  const load = loadavg()[0].toFixed(1);
+  console.log(`New simulator: waited ${minutes().toFixed(1)} min, the load is ${load}`);
+}
+
 /** This script's own simulator, booted. */
-function simulator(worker) {
+async function simulator(worker) {
   const name = `Subsurface E2E ${worker + 1}`;
   const devices = Object.values(JSON.parse(simctl('list', 'devices', 'available', '-j')).devices);
   const known = devices.flat().find((device) => device.name === name);
@@ -67,6 +84,7 @@ function simulator(worker) {
   simctl('spawn', udid, 'defaults', 'write', '-g', 'AppleLocale', 'en_GB');
   simctl('shutdown', udid);
   simctl('bootstatus', udid, '-b');
+  await settle();
   return udid;
 }
 
@@ -101,7 +119,7 @@ let failures = 0;
 const flaky = [];
 await Promise.all(
   Array.from({ length: Math.min(WORKERS, queue.length) }, async (_, worker) => {
-    const udid = simulator(worker);
+    const udid = await simulator(worker);
     for (let flow = queue.shift(); flow !== undefined; flow = queue.shift()) {
       let passed = await runFlow(udid, flow);
       for (let retry = 0; !passed && retry < RETRIES; retry++) {
