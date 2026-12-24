@@ -10,7 +10,8 @@
 // patch mentions, so echoing untouched fields back would resurrect stale values
 // if the log were reloaded underneath the editor.
 
-import type { Dive, DivePatch, DiveSummary } from './index';
+import { changedFields } from './changed-fields';
+import type { DivePatch, DiveSummary } from './index';
 import { isGearTag, splitTags, withGear } from './gear';
 
 /**
@@ -46,7 +47,7 @@ export const BLANK_DIVE_DRAFT: DiveDraft = {
   siteUuid: 0,
 };
 
-export function diveDraftFrom(dive: Dive): DiveDraft {
+export function diveDraftFrom(dive: RecordedDive): DiveDraft {
   const { ordinary, gear } = splitTags(dive.tags);
   return {
     notes: dive.notes,
@@ -194,6 +195,19 @@ function sameTags(a: readonly string[], b: readonly string[]): boolean {
 /** What a dive has on record: its tags with the equipment references among them. */
 export type RecordedDive = Omit<DiveDraft, 'gear'>;
 
+/** Everything but the tags, as a save writes it. */
+function saved({ notes, buddy, diveguide, suit, rating, visibility, siteUuid }: RecordedDive) {
+  return {
+    notes,
+    buddy: formatNameList(parseNameList(buddy)),
+    diveguide: formatNameList(parseNameList(diveguide)),
+    suit: suit.trim(),
+    rating: clampRating(rating),
+    visibility: clampRating(visibility),
+    siteUuid,
+  };
+}
+
 /**
  * The smallest patch that turns `dive` into `draft`. Returns an empty object
  * when nothing changed, which the caller uses to skip the write (and with it
@@ -203,28 +217,7 @@ export type RecordedDive = Omit<DiveDraft, 'gear'>;
  * "Alice,Bob" to "Alice, Bob" is not a change.
  */
 export function buildDivePatch(dive: RecordedDive, draft: DiveDraft): DivePatch {
-  const patch: DivePatch = {};
-
-  if (draft.notes !== dive.notes) {
-    patch.notes = draft.notes;
-  }
-  const buddy = formatNameList(parseNameList(draft.buddy));
-  if (buddy !== formatNameList(parseNameList(dive.buddy))) {
-    patch.buddy = buddy;
-  }
-  const diveguide = formatNameList(parseNameList(draft.diveguide));
-  if (diveguide !== formatNameList(parseNameList(dive.diveguide))) {
-    patch.diveguide = diveguide;
-  }
-  if (draft.suit.trim() !== dive.suit.trim()) {
-    patch.suit = draft.suit.trim();
-  }
-  if (clampRating(draft.rating) !== dive.rating) {
-    patch.rating = clampRating(draft.rating);
-  }
-  if (clampRating(draft.visibility) !== dive.visibility) {
-    patch.visibility = clampRating(draft.visibility);
-  }
+  const patch: DivePatch = changedFields(saved(dive), saved(draft));
 
   // References to equipment stay as the dive has them, but for those the draft changes.
   const worn = dive.tags.filter(isGearTag);
@@ -235,10 +228,6 @@ export function buildDivePatch(dive: RecordedDive, draft: DiveDraft): DivePatch 
   if (!sameTags(tags, distinctNames([...splitTags(dive.tags).ordinary, ...worn]))) {
     patch.tags = tags;
   }
-  if (draft.siteUuid !== dive.siteUuid) {
-    patch.siteUuid = draft.siteUuid;
-  }
-
   return patch;
 }
 

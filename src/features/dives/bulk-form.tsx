@@ -1,13 +1,14 @@
 // AI-generated (Claude)
 import { useState, useMemo, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import type { EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/equipment-book';
 import type { DiveSite, DiveSummary } from '@/models';
 import { t } from '@/i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { availableTags, toggleGear, type Draft } from '@/models/bulk-edit';
 import { Row, fieldLabels } from './bulk-controls';
-import { SymbolView, type SFSymbol } from '@/components/symbol';
+import { SymbolView } from '@/components/symbol';
+import type { SFSymbol } from '@/constants/symbols';
 import { FormSection as Section, FormField as Field, RatingField } from '@/components/form';
 import { NameField } from '@/components/name-field';
 import { SuggestField, SuggestionChips } from '@/components/suggest-field';
@@ -171,7 +172,6 @@ export function BulkForm({
       <View style={{ gap: 8 }}>
         <Field
           label={label}
-          accessibilityLabel={label}
           value={value}
           autoCapitalize="none"
           autoCorrect={false}

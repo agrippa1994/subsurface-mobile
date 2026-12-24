@@ -1,4 +1,6 @@
 // AI-generated (Claude)
+import { instantOf } from './wall-clock';
+
 export type PhotoAsset = {
   local: string;
   cloud?: string;
@@ -26,10 +28,9 @@ export function parsePhotoURI(uri: string) {
   }
 }
 
-// SSRF stores wall time as UTC fields. Prefer the computer's zone at the dive.
-export function captureStart(when: number, zone: number | undefined, correction: number) {
-  const fallback = -new Date(when * 1000).getTimezoneOffset() * 60;
-  return when - (zone != null && Math.abs(zone) <= 50400 ? zone : fallback) - correction;
+/** The start of the dive on the camera's clock, in seconds. */
+export function captureStart(when: number, zoneSec: number | null, correction: number) {
+  return instantOf(when, zoneSec) / 1000 - correction;
 }
 
 // Retain the exact source URI, including any noncanonical percent escapes.

@@ -169,7 +169,7 @@ describe('the replies have the fields of their types', () => {
     await host.planDive({ ...plan, decoMode: 1 });
     const { id } = await host.savePlan(plan);
     await host.getDive(id);
-    await host.surfaceGf({ gfLow: 30, gfHigh: 75 });
+    await host.surfaceGf({ id, gfLow: 30, gfHigh: 75 });
     await host.nitroxPlan({ depthMm: 30000, o2Permille: 320 });
     await host.nitroxPlan({ depthMm: 3000, o2Permille: 320 });
     await host.gasInfo({ o2Permille: 320 });

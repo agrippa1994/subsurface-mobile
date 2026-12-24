@@ -15,6 +15,7 @@ import { Stack } from 'expo-router';
 import { useState } from 'react';
 
 import { M3Icon } from '@/components/material/icon';
+import type { SFSymbol } from '@/constants/symbols';
 import { useHistoryMenu } from '@/hooks/use-history-actions';
 
 import type { HeaderActionProps, HeaderMenuItem } from './header-action';
@@ -64,14 +65,12 @@ function MenuItems({ items, onChosen }: { items: HeaderMenuItem[]; onChosen: () 
 
 function ActionMenu({
   label,
-  icon,
-  name,
+  icon = 'ellipsis',
   items,
   disabled = false,
 }: {
   label: string;
-  icon?: string;
-  name?: 'more_vert';
+  icon?: SFSymbol;
   items: HeaderMenuItem[];
   disabled?: boolean;
 }) {
@@ -80,7 +79,7 @@ function ActionMenu({
     <DropdownMenu expanded={open} onDismissRequest={() => setOpen(false)}>
       <DropdownMenu.Trigger>
         <IconButton enabled={!disabled} onClick={() => setOpen(true)}>
-          <M3Icon name={name} symbol={icon} label={label} />
+          <M3Icon symbol={icon} label={label} />
         </IconButton>
       </DropdownMenu.Trigger>
       <MenuItems items={items} onChosen={() => setOpen(false)} />
@@ -121,7 +120,6 @@ function Actions({ actions, history }: { actions: HeaderActionProps[]; history: 
         {overflow.length > 0 ? (
           <ActionMenu
             label={t('common.moreOptions')}
-            name="more_vert"
             items={overflow.map((action) => ({
               label: action.label,
               onPress: action.onPress ?? (() => undefined),

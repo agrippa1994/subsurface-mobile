@@ -13,7 +13,7 @@ import { FlatList, Modal, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { errorText } from '@/models/errors';
-import { sortSitesByName, toSiteRow } from '@/models/site-edit';
+import { sortSitesByName, toSiteRow } from '@/models/site-list';
 import { useSites } from '@/queries/logbook';
 import { useSaveSite } from '@/queries/logbook-mutations';
 import { t } from '@/i18n';

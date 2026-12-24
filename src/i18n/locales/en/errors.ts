@@ -2,6 +2,7 @@
 export default {
   unreadable: 'The logbook could not be read.',
   unknown: 'Unknown error',
+  more: '(+{{number}} more)',
   noLogbook: 'No logbook is open, so the change could not be saved.',
   logbookChanged: 'The logbook changed during this operation.',
   syncRunning: 'A sync is running. Try again when it has finished.',

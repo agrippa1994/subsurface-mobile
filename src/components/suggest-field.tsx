@@ -46,10 +46,7 @@ export function SuggestionChips({
   );
 }
 
-// `onChange` is TextInput's own event handler; this field takes the text
-// instead, so the inherited one is dropped rather than intersected with it.
-export type SuggestFieldProps = Omit<FormFieldProps, 'onChange' | 'onChangeText'> & {
-  value: string;
+export type SuggestFieldProps = Omit<FormFieldProps, 'onChangeText'> & {
   /** Every known value, e.g. from `harvestSuits(dives)`. */
   corpus: readonly string[];
   onChange: (value: string) => void;

@@ -9,7 +9,6 @@ import { alertFailure } from '@/lib/alerts';
 import { shareFile } from '@/lib/share-file';
 import type { CsvFormat, DiveSummary } from '@/models';
 import { csvFileName } from '@/models/transfer';
-import { coreUnits } from '@/models/units';
 import { useExportDiveCSV } from '@/queries/logbook-mutations';
 import { useGradientFactors, useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
@@ -38,7 +37,7 @@ export function useDiveCsvExport(dive: Pick<DiveSummary, 'id' | 'number' | 'when
               exportCsv.mutateAsync({
                 id: dive.id,
                 path,
-                options: { format, units: coreUnits(units), gf },
+                options: { format, units, gf },
               }),
             {
               UTI: 'public.comma-separated-values-text',

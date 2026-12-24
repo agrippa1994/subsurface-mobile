@@ -9,7 +9,7 @@
 //   ssrf-smoke repl                line protocol on stdin, one JSON reply per line
 
 #include "../cpp/bindings/api.h"
-#include "../cpp/bindings/download.h"
+#include "../cpp/bindings/dc-detect.h"
 #include "../cpp/bindings/methods.h"
 #include "fake-dive-computer.h"
 #include "selection.h"
@@ -161,7 +161,8 @@ std::string host_call(const std::string &method, const json &args)
 			result[m.name] = ssrf::effect_name(m.acts);
 	} else if (method == "host.detect") {
 		// The dive computer behind a Bluetooth name, which a scan looks up by itself.
-		result = ssrf::dc_detect(args);
+		if (const auto found = ssrf::detect_dive_computer(args.at("name")))
+			result = { { "vendor", found->vendor }, { "product", found->product } };
 	} else if (method == "host.desktopCsv") {
 		// The CSV of one dive as upstream writes it, in one unit system for all.
 		for (auto &d : divelog.dives)

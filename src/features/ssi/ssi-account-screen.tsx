@@ -155,9 +155,8 @@ export function SsiAccountScreen() {
                 error={fieldError(field.state.meta.errors)}
                 autoCapitalize="none"
                 autoCorrect={false}
-                autoComplete="email"
                 keyboardType="email-address"
-                textContentType="username"
+                autofill="username"
                 placeholder={t('ssiScreen.emailPlaceholder')}
               />
             )}
@@ -174,9 +173,8 @@ export function SsiAccountScreen() {
                 secureTextEntry
                 autoCapitalize="none"
                 autoCorrect={false}
-                autoComplete="current-password"
-                textContentType="password"
-                onSubmitEditing={() => void form.handleSubmit()}
+                autofill="password"
+                onSubmit={() => void form.handleSubmit()}
               />
             )}
           </form.Field>

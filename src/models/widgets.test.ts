@@ -14,13 +14,12 @@ import {
   buildWidgetSnapshot,
   diveEndInstant,
   downsampleProfile,
-  formatDiveMinutes,
-  formatTotalHours,
-  latestDive,
   type WidgetSnapshotInput,
 } from './widgets';
+import { latestDive, wasDived } from './dive-list';
 import { SsrfHost } from '../../tests/harness/ssrf-host';
 import { REPO_ROOT } from '../../tests/harness/fixtures';
+import { inZone } from '../../tests/harness/zone';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
 // Dates read as tests/setup-device-clock.ts sets the device: en-GB, 24-hour.
@@ -75,38 +74,32 @@ function input(
     dives,
     units: METRIC_UNITS,
     now: NOW,
-    timezoneOffsetMinutes: 0,
     links,
     ...overrides,
   };
 }
 
-describe('formatting', () => {
-  it('writes dive minutes the way a dive is talked about', () => {
-    expect(formatDiveMinutes(47 * 60 + 20)).toBe('47 min');
-    expect(formatDiveMinutes(60 * 60)).toBe('1 h');
-    expect(formatDiveMinutes(72 * 60)).toBe('1 h 12 min');
-    expect(formatDiveMinutes(-5)).toBe('0 min');
-  });
-
-  it('gives total hours one decimal below ten, none above', () => {
-    expect(formatTotalHours(0)).toBe('0 h');
-    expect(formatTotalHours(7.5 * 3600)).toBe('7.5 h');
-    expect(formatTotalHours(184.4 * 3600)).toBe('184 h');
-  });
-});
-
 describe('diveEndInstant', () => {
   it('reads the stored wall clock in the phone zone', () => {
-    // 10:00 wall clock, 50 min long, phone two hours east of UTC (offset -120):
-    // the dive ended 10:50 local, which is 08:50 UTC.
+    // 10:00 wall clock, 50 min long, in Cairo two hours east of UTC: the dive ended
+    // 10:50 local, which is 08:50 UTC.
     const dive = { when: wall(2026, 11, 1), durationSec: 50 * 60 };
-    expect(diveEndInstant(dive, -120, NOW)).toBe(Date.UTC(2026, 10, 1, 8, 50));
+    expect(inZone('Africa/Cairo', () => diveEndInstant(dive, NOW))).toBe(
+      Date.UTC(2026, 10, 1, 8, 50),
+    );
+  });
+
+  it('goes by the zone of the day of the dive, not of today', () => {
+    // Summer time in Vienna ended on 25 October 2026, between the dive and NOW.
+    const dive = { when: wall(2026, 10, 24, 14), durationSec: 3600 };
+    expect(inZone('Europe/Vienna', () => diveEndInstant(dive, NOW))).toBe(
+      Date.UTC(2026, 9, 24, 13),
+    );
   });
 
   it('never lies in the future', () => {
     const dive = { when: wall(2026, 11, 9, 13), durationSec: 3600 };
-    expect(diveEndInstant(dive, 0, NOW)).toBe(NOW);
+    expect(diveEndInstant(dive, NOW)).toBe(NOW);
   });
 });
 
@@ -248,7 +241,7 @@ describe('buildWidgetSnapshot', () => {
   });
 
   it('counts the surface interval from the end of the last dive', () => {
-    const { surfaceInterval } = buildWidgetSnapshot(input(dives, { timezoneOffsetMinutes: 60 }));
+    const { surfaceInterval } = inZone('Atlantic/Azores', () => buildWidgetSnapshot(input(dives)));
     expect(surfaceInterval).toMatchObject({
       hasDive: true,
       title: 'Canyon',
@@ -323,7 +316,7 @@ describe('the bundled sample logbook', () => {
     const deepestSample = Math.max(...profile.map((e) => e.depthMm)) / 1000;
     expect(snapshot.lastDive.profileMaxDepth).toBeCloseTo(deepestSample, 1);
     expect(snapshot.totals.periods.all.dives).toBe(
-      dives.filter((d) => !d.planned && !d.invalid).length,
+      dives.filter(wasDived).length,
     );
   });
 });

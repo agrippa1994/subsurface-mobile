@@ -12,6 +12,7 @@ import type { DiveSummary } from './index';
 import {
   buildDiveSearchIndex,
   groupDivesByTrip,
+  latestDive,
   noTripLabel,
   untitledTripLabel,
   ratingStars,
@@ -51,6 +52,27 @@ describe('sortDivesNewestFirst', () => {
     const dives = [summary({ id: 1, when: 100 }), summary({ id: 2, when: 300 })];
     sortDivesNewestFirst(dives);
     expect(dives.map((d) => d.id)).toEqual([1, 2]);
+  });
+});
+
+describe('latestDive', () => {
+  it('is the one that ended last, not the one that started last', () => {
+    const dives = [
+      summary({ id: 1, when: 100, durationSec: 3600 }),
+      summary({ id: 2, when: 200, durationSec: 60 }),
+    ];
+    expect(latestDive(dives)?.id).toBe(1);
+  });
+
+  it('passes over a plan and a dive marked invalid', () => {
+    const dives = [
+      summary({ id: 1, when: 100 }),
+      summary({ id: 2, when: 300, planned: true }),
+      summary({ id: 3, when: 200, invalid: true }),
+    ];
+    expect(latestDive(dives)?.id).toBe(1);
+    expect(latestDive(dives.slice(1))).toBeNull();
+    expect(latestDive([])).toBeNull();
   });
 });
 

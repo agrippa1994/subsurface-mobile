@@ -2,7 +2,8 @@
 import { applyConfiguration } from '@/models/gear';
 import { expect, it } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
-import { snapshot, validate, archiveLimit } from '@/models/portable';
+import { snapshot, validate } from '@/models/book-format';
+import { archiveLimit } from '@/models/book-zip';
 import { archive, unarchive } from '../../tests/harness/backup';
 
 const id = '12345678-1234-4123-a123-123456789abc';

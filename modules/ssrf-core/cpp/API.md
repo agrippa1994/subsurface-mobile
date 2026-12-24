@@ -43,7 +43,8 @@ call; `api.cpp` installs the `set_error_cb` sink that collects them.
 
 ## Units
 
-Raw core units, always integers, never formatted:
+Raw core units, always integers, never formatted. An argument that does not fit the
+integer it is for is refused, not cut to size, and a fraction is rounded:
 
 | Quantity | Unit | Suffix |
 | --- | --- | --- |
@@ -90,7 +91,7 @@ rendered metric or imperial.
 | `getStatistics` | `{ filter? }` | `StatsSummary` |
 | `statsChart` | `{ config?, change?, filter?, units?, plot? }` | `{ config, options, dives, chart? }` |
 | `nitroxPlan` | `{ depthMm, o2Permille, maxPo2Mbar?, salinity?, gfLow?, gfHigh? }` | `NitroxPlan` |
-| `surfaceGf` | `{ id?, ambientMbar?, stepSec?, horizonSec?, gfLow?, gfHigh? }` | `SurfaceGfSeries` |
+| `surfaceGf` | `{ id, ambientMbar?, stepSec?, horizonSec?, gfLow?, gfHigh? }` | `SurfaceGfSeries` |
 | `planDive` | `PlanInput` | `PlanResult` |
 | `savePlan` | `PlanInput` | `{ id, dives }` |
 | `gasInfo` | `{ o2Permille, hePermille?, o2Narcotic?, salinity?, surfacePressureMbar?, bestMix? }` | `GasInfo` |
@@ -106,7 +107,6 @@ rendered metric or imperial.
 | `deleteDiveSite` | `{ uuid }` | `{ sites }` |
 | `addDive` | `NewDiveInput` | `Dive` |
 | `previewNewDive` | `NewDiveInput` | `Dive` |
-| `updateDive` | `{ id, patch }` | `Dive` |
 | `updateDives` | `{ rows: { id, patch, before? }[], exclusive?, historyKind? }` | `Dive[]`, in input order |
 | `listSampleHashes` | `{}` | `{ id, hash }[]` |
 | `deleteDive` | `{ id }` | `{ dives, trips }` |
@@ -235,14 +235,12 @@ directly and avoids the copy.
   started from surface-saturated tissues: minutes are added until the ceiling
   leaves the surface, and the last minute without one is the answer. `null`
   means no limit within 300 minutes. A scratch `dive` carries the surface
-  pressure (1 atm) and `salinity` (10300 sea, 10000 fresh). The gradient
+  pressure (1 atm) and `salinity` (10000 fresh to 10300 sea). The gradient
   factors are applied as for `getProfile`, and `prefs.modpO2` is set to the
   working pO2 because `best_o2()` reads it from there.
 - **`surfaceGf`** (`cpp/bindings/surface-gf.cpp`) is the live surface
   gradient factor: how desaturated the diver is after a dive and how that goes
   on over the surface interval. It reads the logbook and changes nothing.
-  - *Which dive*: `id`, or without it the valid dive with the latest
-    `dive::endtime()`. No dive fails the call.
   - *Tissues at the end of the dive*: `init_decompression()` loads what the
     earlier dives left (the same residual nitrogen `getProfile` starts from),
     then the dive's own `create_plot_info_new()` points are walked with the
@@ -362,9 +360,17 @@ directly and avoids the copy.
   the middle of it. The dive joins no trip, whatever dates it falls between. No
   default cylinder is added: the core's has no pressures, so gives no SAC, and
   says "unknown". `previewNewDive` returns the same dive without adding it.
-- **`updateDive`** applies only the keys present in `patch`, then calls
-  `dive::invalidate_cache()` because the full-text cache indexes notes, buddy
-  and tags. `siteUuid: 0` detaches the dive from its site.
+- **`updateDives`** patches distinct dives, all or none: every patch is tried on a copy
+  first, so one the core refuses changes nothing. A row with `before`, the dive's row from
+  `listDives` when the edit was made up, is refused if the dive has changed since. With
+  `exclusive`, so is a batch that would give a dive number or a photo to a second
+  dive, in the batch or outside it. One history entry, filed as `updateDive` for one
+  dive and as `bulkEdit` for more, unless `historyKind` says otherwise. `updateDive` in
+  `src/api.ts` is a batch of one.
+
+  Only the keys present in `patch` are applied, and then `dive::invalidate_cache()` is
+  called, because the full-text cache indexes notes, buddy and tags. `siteUuid: 0`
+  detaches the dive from its site.
 
   `when`, `airTempMkelvin` and `waterTempMkelvin` go for any dive; a date also sets
   the first computer's, as legacy's `checkDate` does, and sorts the tables, as
@@ -403,16 +409,10 @@ directly and avoids the copy.
   typed is no longer one derived from the type; an entry carrying only
   `sourceIndex` leaves the flag alone. New entries are passed to
   `add_weightsystem_description()` so `ws_info_table` learns the type.
-- **`updateDives`** is `updateDive` for several distinct dives, all or none: every
-  patch is tried on a copy first. A row with `before`, the dive's row from `listDives`
-  when the edit was made up, is refused if the dive has changed since. With
-  `exclusive`, so is a batch that would give a dive number or a photo to a second
-  dive, in the batch or outside it. One history entry, filed as `updateDive` for one
-  dive and as `bulkEdit` for more, unless `historyKind` says otherwise.
 - **`listSampleHashes`** covers the samples (time, depth, temperature, heart rate)
   and event times of all of a dive's computers: equal hashes, equal plotted series.
   It leaves out pressures, gases, deco and residual tissue loading.
-- **`previewDive`** is `updateDive` against a throwaway copy of the dive: it
+- **`previewDive`** applies a `patch` of `updateDives` to a throwaway copy of the dive: it
   returns what the dive *would* look like and mutates nothing. It exists for the
   editor's live SAC readout, which depends on gas compressibility
   (`cylinder_t::gas_volume`) and the dive's mean depth - computing that in
@@ -573,9 +573,14 @@ file, which is the only way a load-then-query sequence can work.
 
 ## Undo and redo
 
-`cpp/bindings/history.cpp` wraps the dispatch: a method it does not list as leaving
-the log alone counts as a change. If the log serializes differently afterwards, the
-call becomes an entry in the history, so a new mutation has undo with no code here.
+`cpp/bindings/history.cpp` wraps the dispatch. If the log serializes differently after a
+method that edits it, the call becomes an entry in the history, so a new mutation has undo
+with no code there.
+
+An edit takes an `edit_step` (`edit-step.h`) and may tell it two things where it makes the
+change: which dives it changes, so that only those are serialized again, and the facts its
+undo is named by. An edit that names one dive has to name them all: the host build compares
+with a full serialization, and the tests run against that.
 
 | Method | Args | Result |
 | --- | --- | --- |

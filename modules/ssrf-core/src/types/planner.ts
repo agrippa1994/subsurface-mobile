@@ -6,14 +6,18 @@ import type { CylinderUse, Dive } from './dive';
 import type { GradientFactors, PlotInfo } from './profile';
 
 /** `enum deco_mode` in core/pref.h. */
-export const PlanDecoMode = { Buehlmann: 0, Recreational: 1, VpmB: 2 } as const;
-
-export type PlanDecoMode = (typeof PlanDecoMode)[keyof typeof PlanDecoMode];
+export enum PlanDecoMode {
+  Buehlmann = 0,
+  Recreational = 1,
+  VpmB = 2,
+}
 
 /** `enum divemode_t` in core/divemode.h, the three a plan can be in. */
-export const PlanDiveMode = { OpenCircuit: 0, Ccr: 1, Pscr: 2 } as const;
-
-export type PlanDiveMode = (typeof PlanDiveMode)[keyof typeof PlanDiveMode];
+export enum PlanDiveMode {
+  OpenCircuit = 0,
+  Ccr = 1,
+  Pscr = 2,
+}
 
 export type PlanCylinderInput = {
   description?: string;
@@ -102,7 +106,6 @@ export type PlannedCylinder = {
   description: string;
   o2Permille: number;
   hePermille: number;
-  name: string;
   use: CylinderUse;
   sizeMl: number;
   switchDepthMm: number;
@@ -164,7 +167,6 @@ export type GasInfoInput = {
 export type GasInfoRow = { po2Mbar: number; modMm: number; narcoticDepthMm: number };
 
 export type GasInfo = {
-  name: string;
   /** Whether `narcoticDepthMm` is an END (true) or an EAD. */
   o2Narcotic: boolean;
   rows: GasInfoRow[];
@@ -185,7 +187,7 @@ export type NitroxPlanInput = {
   o2Permille: number;
   /** Working pO2 limit, 1000-1600. Defaults to 1400. */
   maxPo2Mbar?: number;
-  /** g/10l: 10300 sea water (the default), 10000 fresh. */
+  /** g/10l, from 10000 (fresh) to 10300 (sea water, the default). */
   salinity?: number;
   gfLow?: number;
   gfHigh?: number;
@@ -212,8 +214,8 @@ export type NitroxPlan = {
 
 /** Arguments of `surfaceGf` - see cpp/API.md. */
 export type SurfaceGfInput = GradientFactors & {
-  /** The dive the surface interval follows. Default: the latest valid dive by end time. */
-  id?: number;
+  /** The dive the surface interval follows. */
+  id: number;
   /** Ambient pressure on the surface, 500-1100 mbar. Default: the dive's own surface pressure. */
   ambientMbar?: number;
   /** Spacing of the series, 10-600 s. Default 60. */

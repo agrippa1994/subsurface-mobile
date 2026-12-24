@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Surface GF over time: the timeline chart of the surface GF screen, and the
-// sparkline of the dive list's card on Android and the web (iOS draws its own
-// with Swift Charts).
+// sparkline of the dive list's card on Android (iOS draws its own with Swift
+// Charts).
 //
 // Skia draws the marks, React Native text the labels, as in the profile chart
 // (profile-chart.tsx): labels then follow the platform font and Dynamic Type.

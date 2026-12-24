@@ -13,7 +13,6 @@ import {
   divesOverTime,
   durationHistogram,
   filterYears,
-  formatTotalTime,
   isFiltered,
   pickGranularity,
   sacAxisUnit,
@@ -151,15 +150,6 @@ describe('summaryTiles', () => {
   it('names the matched count when invalid dives were dropped', () => {
     const tiles = summaryTiles(summary({ total: stats({ selectionSize: 4 }), matched: 5 }), METRIC_UNITS);
     expect(tiles[0].detail).toBe('5 matched');
-  });
-});
-
-describe('formatTotalTime', () => {
-  it('is hours and minutes, unlike a single dive duration', () => {
-    expect(formatTotalTime(0)).toBe('0 min');
-    expect(formatTotalTime(45 * 60)).toBe('45 min');
-    expect(formatTotalTime(3600)).toBe('1 h 0 min');
-    expect(formatTotalTime(48709)).toBe('13 h 32 min');
   });
 });
 

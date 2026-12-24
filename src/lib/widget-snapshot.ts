@@ -4,7 +4,8 @@
 import { getProfile } from '../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
 import type { DiveSummary, GradientFactors, PlotEntry, Units } from '@/models';
-import { buildWidgetSnapshot, latestDive, type WidgetSnapshot } from '@/models/widgets';
+import { latestDive } from '@/models/dive-list';
+import { buildWidgetSnapshot, type WidgetSnapshot } from '@/models/widgets';
 
 export function widgetSnapshot(
   dives: DiveSummary[],
@@ -12,18 +13,16 @@ export function widgetSnapshot(
   gf: GradientFactors,
   url: (path: string) => string,
 ): WidgetSnapshot {
-  const now = Date.now();
   return buildWidgetSnapshot({
     dives,
     lastProfile: profileOf(latestDive(dives), gf),
     units,
-    now,
-    timezoneOffsetMinutes: new Date(now).getTimezoneOffset(),
+    now: Date.now(),
     links: { url },
   });
 }
 
-function profileOf(dive: DiveSummary | undefined, gf: GradientFactors): PlotEntry[] | null {
+function profileOf(dive: DiveSummary | null, gf: GradientFactors): PlotEntry[] | null {
   try {
     return dive ? getProfile(dive.id, 0, gf).entry : null;
   } catch (error) {

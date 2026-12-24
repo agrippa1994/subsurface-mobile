@@ -11,7 +11,6 @@ const planner: typeof en = {
   openCircuit: 'Offener Kreislauf',
   cylinderSummary: '{{tank}}, gefüllt auf {{pressure}}',
   firstLevelTooShort: 'Die erste Stufe ist kürzer als der Abstieg von {{minutes}} min auf {{depth}}. Gib ihr mehr Zeit oder wähle eine geringere Tiefe.',
-  minutes: '{{minutes}} min',
   gas: {
     usedOf: '{{used}} von {{carried}}',
     endsAt: 'Endet bei {{end}} von {{start}}',

@@ -23,11 +23,6 @@ const surfaceGf: typeof en = {
     beforeEnd: 'Vor dem Ende dieses Tauchgangs',
     accessibility: 'Geplanter Einstieg {{when}}. {{gf}}.',
   },
-  duration: {
-    minutes: '{{minutes}} min',
-    hours: '{{hours}} h {{minutes}} min',
-    days: '{{days}} d {{hours}} h',
-  },
   clock: {
     tomorrow: 'morgen {{time}}',
     yesterday: 'gestern {{time}}',

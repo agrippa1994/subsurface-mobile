@@ -27,7 +27,7 @@ import { formatDiveDateTime } from '@/models/date-format';
 import { diveRowTitle } from '@/models/dive-list';
 import { photoURI } from '@/models/dive-photos';
 import { selectedGroups, type PhotoMatch } from '@/models/photo-matches';
-import { formatDuration } from '@/models/units';
+import { formatDuration } from '@/models/duration';
 import { useLinkPhotos } from '@/queries/logbook-mutations';
 import { Thumb } from './photo-tiles';
 

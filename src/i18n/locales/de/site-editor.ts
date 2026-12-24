@@ -6,7 +6,6 @@ const siteEditor: typeof en = {
   mapsFailedMessage: 'Keine Karten-App auf diesem Gerät hat den Tauchplatz übernommen.',
   noDives: 'Noch keine Tauchgänge an diesem Tauchplatz.',
   positionMap: 'Tippe auf die Karte, um die Markierung zu verschieben, oder gib Koordinaten ein - Dezimalgrad oder Grad und Minuten mit Himmelsrichtung.',
-  positionType: 'Gib Koordinaten ein - Dezimalgrad oder Grad und Minuten mit Himmelsrichtung.',
   positionInvalid: 'Diese Position kann nicht gelesen werden.',
   duplicates_one: 'Ein anderer Tauchplatz hat bereits diesen Namen.',
   duplicates_other: '{{count}} andere Tauchplätze haben bereits diesen Namen.',

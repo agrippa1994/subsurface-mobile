@@ -4,23 +4,19 @@
 
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter, type Href } from 'expo-router';
-import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { alertFailure } from '@/lib/alerts';
 import { operationSucceeded } from '@/lib/haptics';
-import {
-  logbookHistory,
-  screenToReopen,
-  stepHistory,
-  subscribeLogbookHistory,
-} from '@/lib/logbook-history';
+import { logbookHistory, screenToReopen, stepHistory } from '@/lib/logbook-history';
+import { useStore } from '@/lib/store';
 import { redoTitle, undoTitle, type HistoryDirection } from '@/models/logbook-history';
 import type { HistoryState } from '@/models';
 import { t } from '@/i18n';
 
 /** The history as it stands, for what renders from it. */
 export function useLogbookHistory(): HistoryState {
-  return useSyncExternalStore(subscribeLogbookHistory, logbookHistory);
+  return useStore(logbookHistory);
 }
 
 export function useHistoryActions(): { step: (direction: HistoryDirection) => void } {

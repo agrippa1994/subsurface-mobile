@@ -7,7 +7,6 @@
 #include "dive-edit.h"
 #include "dive-list.h"
 #include "download.h"
-#include "edit-notes.h"
 #include "history.h"
 #include "import.h"
 #include "logbook-io.h"
@@ -81,6 +80,7 @@ template <json (*run)()> json plain(const json &)
 
 const std::vector<method> &methods()
 {
+	// A row without an effect is an edit.
 	static const std::vector<method> table = {
 		// The log and its file
 		{ "loadFromXML", effect::replaces, load_from_xml },
@@ -88,11 +88,11 @@ const std::vector<method> &methods()
 		{ "saveToXML", effect::reads, save_to_xml },
 		{ "clear", effect::replaces, clear_logbook },
 		{ "exportDiveCSV", effect::reads, export_dive_csv },
-		{ "importFile", effect::edits, import_file },
+		{ "importFile", import_file },
 		{ "exportSharedDive", effect::reads, export_shared_dive },
 		{ "readSharedDive", effect::reads, read_shared_dive },
 		{ "previewSharedDive", effect::reads, preview_shared_dive },
-		{ "addSharedDive", effect::edits, add_shared_dive, no_dive },
+		{ "addSharedDive", add_shared_dive },
 		{ "configure", effect::reads, configure },
 
 		// Reads
@@ -120,23 +120,22 @@ const std::vector<method> &methods()
 		{ "defaultCylinder", effect::reads, plain<default_cylinder_json> },
 
 		// Dives
-		{ "addDive", effect::edits, add_dive, no_dive },
-		{ "savePlan", effect::edits, save_plan, no_dive },
-		{ "updateDive", effect::edits, update_dive, the_dive, tell_dive },
-		{ "updateDives", effect::edits, update_dives, the_rows, tell_rows },
-		{ "deleteDive", effect::edits, delete_dive, no_dive, tell_dive },
-		{ "makeFirstDiveComputer", effect::edits, make_first_dive_computer, the_dive, tell_first_computer },
-		{ "mergeDives", effect::edits, merge_dives, nullptr, tell_merge },
-		{ "promotePhotoLinks", effect::edits, promote_photo_links },
+		{ "addDive", add_dive },
+		{ "savePlan", save_plan },
+		{ "updateDives", update_dives },
+		{ "deleteDive", delete_dive },
+		{ "makeFirstDiveComputer", make_first_dive_computer },
+		{ "mergeDives", merge_dives },
+		{ "promotePhotoLinks", promote_photo_links },
 
 		// Sites and trips
-		{ "upsertDiveSite", effect::edits, upsert_dive_site, no_dive, tell_site },
-		{ "deleteDiveSite", effect::edits, delete_dive_site, the_dives_of_the_site, tell_deleted_site },
-		{ "createTrip", effect::edits, create_trip, the_listed_dives, tell_new_trip },
-		{ "addDivesToTrip", effect::edits, add_dives_to_trip, the_listed_dives, tell_trip_joined },
-		{ "removeDivesFromTrip", effect::edits, remove_dives_from_trip, the_listed_dives, tell_trip_left },
-		{ "updateTrip", effect::edits, update_trip, no_dive, tell_trip },
-		{ "ungroupDives", effect::edits, plain<ungroup_dives>, no_dive },
+		{ "upsertDiveSite", upsert_dive_site },
+		{ "deleteDiveSite", delete_dive_site },
+		{ "createTrip", create_trip },
+		{ "addDivesToTrip", add_dives_to_trip },
+		{ "removeDivesFromTrip", remove_dives_from_trip },
+		{ "updateTrip", update_trip },
+		{ "ungroupDives", ungroup_dives },
 
 		// The undo history
 		{ "historyState", effect::reads, history_state },
@@ -150,7 +149,7 @@ const std::vector<method> &methods()
 		{ "dcDownloadStart", effect::reads, dc_download_start },
 		{ "dcDownloadStatus", effect::reads, plain<dc_download_status> },
 		{ "dcDownloadCancel", effect::reads, plain<dc_download_cancel> },
-		{ "dcDownloadAccept", effect::edits, accept_download },
+		{ "dcDownloadAccept", accept_download },
 		{ "dcDownloadDiscard", effect::reads, plain<dc_download_discard> },
 		{ "bleScanStart", effect::reads, ble_scan_start },
 		{ "bleScanStop", effect::reads, plain<ble_scan_stop> },

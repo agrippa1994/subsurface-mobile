@@ -32,6 +32,7 @@ import {
 import { reduceSsiSites, type SsiSite } from '@/models/ssi/sites';
 
 import { createSsiClient, ssiData } from './api';
+import { readText, writeText } from '../files';
 import { t } from '@/i18n';
 
 /** The reduced catalogue, in app documents so it survives a cache eviction. */
@@ -75,11 +76,11 @@ const NO_INDEX: SsiSiteIndexInfo = { count: 0, downloadedAt: null, complete: fal
 /** What Settings shows about the catalogue. Reads the sidecar, not the index. */
 export function siteIndexInfo(): SsiSiteIndexInfo {
   try {
-    const info = infoFile();
-    if (!info.exists || !indexFile().exists) {
+    const info = readText(infoFile());
+    if (info === null || !indexFile().exists) {
       return NO_INDEX;
     }
-    const stored = JSON.parse(info.textSync()) as Partial<SsiSiteIndexInfo> & {
+    const stored = JSON.parse(info) as Partial<SsiSiteIndexInfo> & {
       version?: unknown;
     };
     return {
@@ -94,11 +95,7 @@ export function siteIndexInfo(): SsiSiteIndexInfo {
 
 function readIndex(): SsiSite[] | null {
   try {
-    const file = indexFile();
-    if (!file.exists) {
-      return null;
-    }
-    const stored = JSON.parse(file.textSync()) as unknown;
+    const stored = JSON.parse(readText(indexFile()) ?? 'null') as unknown;
     return Array.isArray(stored) ? (stored as SsiSite[]) : null;
   } catch {
     // A truncated or half-written index is not worth recovering: it is
@@ -107,18 +104,11 @@ function readIndex(): SsiSite[] | null {
   }
 }
 
-function write(file: File, contents: string): void {
-  if (!file.exists) {
-    file.create({ intermediates: true });
-  }
-  file.write(contents);
-}
-
 function store(sites: readonly SsiSite[], complete: boolean): void {
   // The index first: the sidecar is what `siteIndexInfo` trusts, so it must
   // not claim a catalogue that is not fully written yet.
-  write(indexFile(), JSON.stringify(sites));
-  write(
+  writeText(indexFile(), JSON.stringify(sites));
+  writeText(
     infoFile(),
     JSON.stringify({
       count: sites.length,
@@ -232,9 +222,4 @@ export async function ensureSiteIndex(
     void downloadSiteIndex().then(onUpgraded, () => {});
   }
   return stored;
-}
-
-/** Fetches a fresh catalogue. The stored one stays in place if that fails. */
-export function refreshSiteIndex(): Promise<SsiSite[]> {
-  return downloadSiteIndex();
 }

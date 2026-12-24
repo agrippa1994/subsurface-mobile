@@ -32,8 +32,10 @@ import {
   sameFile,
   type Extract,
 } from '@/lib/git/managed';
-import { limit, manifest } from '@/models/portable';
-import { bookDirectory, freezeBook, restore, toNativePath } from '@/lib/logbook-file';
+import { BOOK, limit, manifest } from '@/models/book-format';
+import { discard } from '@/lib/files';
+import { bookDirectory, freezeBook, restore } from '@/lib/logbook-file';
+import { toNativePath } from '@/lib/native-path';
 import { flush, logbookStamp, unchangedSince } from '@/lib/logbook-persist';
 import { commitLogbook } from '@/lib/logbook-write';
 import { type SyncDeps } from '@/lib/git/sync';
@@ -78,10 +80,10 @@ export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
         // so an editor save during the commit belongs to the next sync.
         const dir = freezeBook();
         try {
-          const own = new File(dir, 'manifest.json');
+          const own = new File(dir, BOOK.manifest);
           const bytes = own.bytesSync();
           own.writeSync(gitManifest(bytes, args.pathInRepo));
-          const file = toNativePath(new File(dir, 'logbook.ssrf').uri);
+          const file = toNativePath(new File(dir, BOOK.dives).uri);
           const additional = await additionalFiles(
             read,
             args.parents[0],
@@ -91,7 +93,7 @@ export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
           );
           return (await commitFile({ ...args, file, additional })).commit;
         } finally {
-          if (dir.exists) dir.delete();
+          discard(dir);
         }
       },
       async isEmpty() {
@@ -101,8 +103,8 @@ export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
       async isLegacyCheckout(local, server, path) {
         const root = path.slice(0, path.lastIndexOf('/') + 1);
         if (
-          (await read(local, root + 'manifest.json')) ||
-          !(await read(server, root + 'manifest.json')) ||
+          (await read(local, root + BOOK.manifest)) ||
+          !(await read(server, root + BOOK.manifest)) ||
           !onlyDives(bookDirectory())
         )
           return false;
@@ -110,14 +112,14 @@ export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
         try {
           if (
             !(await extract(local, path, prior)) ||
-            !(await sameFile(prior, new File(bookDirectory(), 'logbook.ssrf')))
+            !(await sameFile(prior, new File(bookDirectory(), BOOK.dives)))
           )
             return false;
           // Reject partial metadata sets even if the parent lacks a manifest.
           await refuseUnmanaged(read, local, path);
           return true;
         } finally {
-          if (prior.exists) prior.delete();
+          discard(prior);
         }
       },
       async withServerBook(commit, path, work) {
@@ -128,8 +130,8 @@ export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
           const whole = await remoteBook(extract, read, commit, path, found ? logbook : null, book);
           return await work(found ? { logbook, book: whole ? book : null } : null);
         } finally {
-          if (logbook.exists) logbook.delete();
-          if (book.exists) book.delete();
+          discard(logbook);
+          discard(book);
         }
       },
       async merge({ logbook, book }) {
@@ -161,7 +163,7 @@ export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
           if (!next) {
             // Only its dives are the server's to give: the rest stays as it is here.
             next = freezeBook();
-            const dives = new File(next, 'logbook.ssrf');
+            const dives = new File(next, BOOK.dives);
             dives.delete();
             logbook.copySync(dives);
           }

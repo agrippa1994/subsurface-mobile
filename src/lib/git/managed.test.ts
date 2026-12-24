@@ -6,7 +6,7 @@ import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Directory, File } from 'expo-file-system';
 import { strToU8 } from 'fflate';
 import { readBook } from '../../../tests/harness/filesystem';
-import { encodeConfigurations, manifest, snapshot, type Snapshot } from '@/models/portable';
+import { encodeConfigurations, manifest, snapshot, type Snapshot } from '@/models/book-format';
 import {
   additionalFiles,
   compatible,

@@ -2,12 +2,9 @@
 // Where the git sync keeps its settings and its key.
 //
 // The settings are a JSON file next to the logbook, like settings.json. The
-// private key goes to the keychain, the same way the SSI password does
-// (src/lib/ssi/auth.ts): the Documents directory is visible in the Files app,
-// and a key left there would leave the device with the next backup.
+// private key goes to the keychain (src/lib/keychain.ts).
 
 import { File, Paths } from 'expo-file-system';
-import * as SecureStore from 'expo-secure-store';
 
 import {
   DEFAULT_GIT_SYNC_CONFIG,
@@ -15,34 +12,25 @@ import {
   serializeGitSyncConfig,
   type GitSyncConfig,
 } from '@/models/git/sync-config';
+import { readText, writeText } from '../files';
+import { keychain } from '../keychain';
 
 const CONFIG_FILENAME = 'git-sync.json';
 const KEY_ITEM = 'git-ssh-key';
 
-/** Unlocked device only, never in iCloud or a device backup. */
-const KEYCHAIN_OPTIONS: SecureStore.SecureStoreOptions = {
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-};
-
-function configFile(): File {
-  return new File(Paths.document, CONFIG_FILENAME);
-}
+const configFile = () => new File(Paths.document, CONFIG_FILENAME);
 
 export function readConfig(): GitSyncConfig {
   try {
-    const file = configFile();
-    return file.exists ? parseGitSyncConfig(file.textSync()) : DEFAULT_GIT_SYNC_CONFIG;
+    const stored = readText(configFile());
+    return stored === null ? DEFAULT_GIT_SYNC_CONFIG : parseGitSyncConfig(stored);
   } catch {
     return DEFAULT_GIT_SYNC_CONFIG;
   }
 }
 
 export function writeConfig(config: GitSyncConfig): void {
-  const file = configFile();
-  if (!file.exists) {
-    file.create({ intermediates: true });
-  }
-  file.write(serializeGitSyncConfig(config));
+  writeText(configFile(), serializeGitSyncConfig(config));
 }
 
 export function updateConfig(change: (config: GitSyncConfig) => GitSyncConfig): GitSyncConfig {
@@ -61,7 +49,7 @@ export type StoredKey = {
 
 export async function readKey(): Promise<StoredKey | null> {
   try {
-    const raw = await SecureStore.getItemAsync(KEY_ITEM, KEYCHAIN_OPTIONS);
+    const raw = await keychain.read(KEY_ITEM);
     if (raw === null) {
       return null;
     }
@@ -81,9 +69,9 @@ export async function readKey(): Promise<StoredKey | null> {
 }
 
 export async function writeKey(key: StoredKey): Promise<void> {
-  await SecureStore.setItemAsync(KEY_ITEM, JSON.stringify(key), KEYCHAIN_OPTIONS);
+  await keychain.write(KEY_ITEM, JSON.stringify(key));
 }
 
 export async function deleteKey(): Promise<void> {
-  await SecureStore.deleteItemAsync(KEY_ITEM, KEYCHAIN_OPTIONS);
+  await keychain.remove(KEY_ITEM);
 }

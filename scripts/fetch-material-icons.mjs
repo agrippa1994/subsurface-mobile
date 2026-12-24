@@ -4,7 +4,7 @@
 //
 // Compose's Icon draws an Android vector drawable, not the font expo-symbols uses,
 // so each symbol is a file the bundler has to see through a static require. The
-// names come from MATERIAL_SYMBOLS in src/components/symbol.tsx, plus EXTRA below for
+// names come from MATERIAL_SYMBOLS in src/constants/symbols.ts, plus EXTRA below for
 // what only Compose draws. Run it after adding a symbol there:
 //
 //   node scripts/fetch-material-icons.mjs
@@ -19,7 +19,7 @@ const BASE = 'https://raw.githubusercontent.com/google/material-design-icons/mas
 /** Drawn by the Compose screens without an SF Symbol to go through. */
 const EXTRA = ['arrow_drop_down', 'check_box', 'check_box_outline_blank', 'remove', 'star_half'];
 
-const source = readFileSync(join(ROOT, 'src/components/symbol.tsx'), 'utf8');
+const source = readFileSync(join(ROOT, 'src/constants/symbols.ts'), 'utf8');
 const names = [...source.matchAll(/^\s+['\w.]+: '(\w+)',$/gm)].map((match) => match[1]);
 const all = [...new Set([...names, ...EXTRA])].sort();
 

@@ -386,7 +386,7 @@ describe('undo and redo', () => {
   it('records a change it was never told about, under a general kind', async () => {
     // `historyKind` stands in for a method added later: nothing lists it.
     const [dive] = await dives();
-    await host.call('updateDive', { id: dive.id, patch: { notes: 'x' }, historyKind: 'somethingNew' });
+    await host.updateDive(dive.id, { notes: 'x' }, 'somethingNew');
     expect((await host.getHistoryState()).undo?.kind).toBe('somethingNew');
   });
 

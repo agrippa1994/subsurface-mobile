@@ -21,10 +21,8 @@ static constexpr int GF_MAX = 150;
 // into `prefs`.
 void apply_gradient_factors(const json &args)
 {
-	int gfLow = static_cast<int>(get_int(args, "gfLow", 30));
-	int gfHigh = static_cast<int>(get_int(args, "gfHigh", 75));
-	gfLow = std::clamp(gfLow, GF_MIN, GF_MAX);
-	gfHigh = std::clamp(gfHigh, GF_MIN, GF_MAX);
+	int gfLow = std::clamp(get_int(args, "gfLow", 30), GF_MIN, GF_MAX);
+	int gfHigh = std::clamp(get_int(args, "gfHigh", 75), GF_MIN, GF_MAX);
 	// A gf_low above gf_high has no meaning for the Buehlmann model; the
 	// stricter of the two wins rather than the call failing.
 	if (gfLow > gfHigh)

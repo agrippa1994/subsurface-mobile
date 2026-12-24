@@ -1,24 +1,8 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
-import { gasName, statsOut, wallClock } from './format';
+import { statsOut, wallClock } from './format';
 import type { Stats } from '../index';
-
-const mix = (o2: number, he = 0) => ({
-  o2Permille: o2,
-  hePermille: he,
-  o2EffectivePermille: o2,
-  heEffectivePermille: he,
-});
-
-describe('gasName', () => {
-  it('names air, nitrox, oxygen and trimix', () => {
-    expect(gasName(mix(209))).toBe('air');
-    expect(gasName(mix(320))).toBe('EAN32');
-    expect(gasName(mix(1000))).toBe('oxygen');
-    expect(gasName(mix(180, 450))).toBe('Tx18/45');
-  });
-});
 
 describe('wallClock', () => {
   it('reads the stored time as the local time of the dive, without a zone', () => {

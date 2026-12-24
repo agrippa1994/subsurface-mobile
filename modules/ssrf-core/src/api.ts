@@ -15,7 +15,6 @@ import { fromByteArray } from 'base64-js';
 import type {
   CorePreferences,
   CsvExportOptions,
-  Dive,
   DivePatch,
   DiveEdit,
   NewDiveInput,
@@ -224,9 +223,9 @@ export function createCore(call: Carrier, write: Carrier = call) {
     },
 
     /**
-     * Surface gradient factor over the surface interval after a dive (the latest
-     * by default), with residual loading from the dives before it, stepped forward
-     * on air at `ambientMbar`. Reads the logbook, changes nothing.
+     * Surface gradient factor over the surface interval after a dive, with residual
+     * loading from the dives before it, stepped forward on air at `ambientMbar`. Reads
+     * the logbook, changes nothing.
      */
     surfaceGf(input: SurfaceGfInput) {
       return call('surfaceGf', input);
@@ -279,11 +278,12 @@ export function createCore(call: Carrier, write: Carrier = call) {
     },
 
     /**
-     * Applies a partial update; absent fields are left alone. `historyKind` files the
-     * change under something other than an edit, for one the diver did not make as such.
+     * Applies a partial update; absent fields are left alone, and if the core refuses one
+     * of the others, all are. `historyKind` files the change under something other than an
+     * edit, for one the diver did not make as such.
      */
     updateDive(id: number, patch: DivePatch, historyKind?: string) {
-      return write('updateDive', { id, patch, ...(historyKind ? { historyKind } : {}) });
+      return write('updateDives', { rows: [{ id, patch }], historyKind }, ([dive]) => dive);
     },
 
     /**
@@ -470,8 +470,8 @@ export function createCore(call: Carrier, write: Carrier = call) {
     },
 
     /**
-     * Patches several dives as `updateDive` does, all or none, as one undo step. Costs what
-     * one edit costs, since the log is written out once. Resolves the dives in input order.
+     * Patches several dives, all or none, as one undo step. Costs what one edit costs,
+     * since the log is written out once. Resolves the dives in input order.
      *
      * A row with `before`, the dive as it was when the edit was made up, is refused if the
      * dive has changed since. `exclusive` refuses a batch that would give a dive number or

@@ -311,10 +311,6 @@ function chartFormName(type: StatsChartType, subtype: StatsChartSubtype): string
   }
 }
 
-export function chartOptionKey(option: { type: StatsChartType; subtype: StatsChartSubtype }): string {
-  return `${option.type}/${option.subtype}`;
-}
-
 // --- What the chart shows, in plain words ---------------------------------------------
 
 /** A date binned per year reads "year" rather than "Date group". */

@@ -7,21 +7,14 @@
 // grouped-list convention - a section title above a rounded card of rows.
 
 import { SymbolView } from '@/components/symbol';
-import { forwardRef } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-  type TextInputInstance,
-  type TextInputProps,
-} from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { selectionChanged } from '@/lib/haptics';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
+
+import type { FormFieldProps } from './form-field';
 
 export function FormSection({
   title,
@@ -44,38 +37,29 @@ export function FormSection({
   );
 }
 
-export type FormFieldProps = TextInputProps & {
-  label: string;
-  /** Shown under the field: what it is for, or what it accepts. */
-  hint?: string;
-  /**
-   * Why the value is not accepted. Takes the place of the hint and is drawn in
-   * the danger colour - a rejection and an explanation must not look alike.
-   */
-  error?: string;
-};
-
-export const FormField = forwardRef<TextInputInstance, FormFieldProps>(function FormField(
-  { label, hint, error, style, multiline, ...props },
-  ref
-) {
+export function FormField({
+  label,
+  spokenLabel = label,
+  hint,
+  error,
+  multiline,
+  autofill,
+  onSubmit,
+  ...input
+}: FormFieldProps) {
   const theme = useTheme();
   const note = error ?? hint;
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.textSecondary }]}>{label}</Text>
       <TextInput
-        ref={ref}
-        accessibilityLabel={label}
-        style={[
-          styles.input,
-          { color: theme.text },
-          multiline ? styles.inputMultiline : null,
-          style,
-        ]}
+        accessibilityLabel={spokenLabel}
+        style={[styles.input, { color: theme.text }, multiline ? styles.inputMultiline : null]}
         placeholderTextColor={theme.textSecondary}
         multiline={multiline}
-        {...props}
+        textContentType={autofill}
+        onSubmitEditing={onSubmit}
+        {...input}
       />
       {note ? (
         <Text style={[styles.hint, { color: error ? theme.danger : theme.textSecondary }]}>
@@ -84,8 +68,10 @@ export const FormField = forwardRef<TextInputInstance, FormFieldProps>(function 
       ) : null}
     </View>
   );
-});
+}
 
+export type { FormFieldProps } from './form-field';
+export { FormFieldRow } from './form-field-row';
 export { fieldError } from './field-error';
 export { FormValueRow } from './form-value-row';
 
@@ -197,15 +183,6 @@ export function RatingField({
               name={star <= value ? 'star.fill' : 'star'}
               size={22}
               tintColor={star <= value ? theme.accent : theme.textSecondary}
-              fallback={
-                <Text
-                  style={[
-                    styles.star,
-                    { color: star <= value ? theme.accent : theme.textSecondary },
-                  ]}>
-                  {star <= value ? '*' : '-'}
-                </Text>
-              }
             />
           </Pressable>
         ))}
@@ -283,8 +260,5 @@ const styles = StyleSheet.create({
   stars: {
     flexDirection: 'row',
     gap: Spacing.two,
-  },
-  star: {
-    fontSize: 22,
   },
 });

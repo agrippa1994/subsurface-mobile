@@ -5,20 +5,16 @@
 // last week is not what opening the planner should show.
 import { useSyncExternalStore } from 'react';
 
+import { createSignal } from '@/lib/store';
 import type { DiveSummary, Units } from '@/models';
 import { defaultPlanDraft, defaultPlanWhen, type PlanDraft, type PlanTankTemplate } from '@/models/planner';
+import { nowWhen } from '@/models/wall-clock';
 
 let draft: PlanDraft | null = null;
-const listeners = new Set<() => void>();
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
+const changed = createSignal();
 
 function freshDraft(units: Units, dives: readonly DiveSummary[], tank: PlanTankTemplate | null): PlanDraft {
-  const now = Date.now();
-  return defaultPlanDraft(units, defaultPlanWhen(now, new Date(now).getTimezoneOffset(), dives), tank);
+  return defaultPlanDraft(units, defaultPlanWhen(nowWhen(), dives), tank);
 }
 
 /** Made the first time a screen asks: the default depends on the units, the log and the default cylinder. */
@@ -32,7 +28,7 @@ export function usePlanDraft(
   dives: readonly DiveSummary[],
   tank: PlanTankTemplate | null,
 ): PlanDraft {
-  return useSyncExternalStore(subscribe, () => currentDraft(units, dives, tank));
+  return useSyncExternalStore(changed.subscribe, () => currentDraft(units, dives, tank));
 }
 
 export function updatePlanDraft(change: (current: PlanDraft) => PlanDraft): void {
@@ -40,10 +36,10 @@ export function updatePlanDraft(change: (current: PlanDraft) => PlanDraft): void
     return;
   }
   draft = change(draft);
-  listeners.forEach((listener) => listener());
+  changed.emit();
 }
 
 export function resetPlanDraft(units: Units, dives: readonly DiveSummary[], tank: PlanTankTemplate | null): void {
   draft = freshDraft(units, dives, tank);
-  listeners.forEach((listener) => listener());
+  changed.emit();
 }

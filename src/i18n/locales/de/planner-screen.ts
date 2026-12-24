@@ -6,6 +6,8 @@ const plannerScreen: typeof en = {
   noPlan: 'Kein Plan',
   cylinder: 'Flasche',
   cylinderGone: 'Diese Flasche ist nicht mehr im Plan',
+  cylinderInUse: 'Auf einer Stufe wird aus dieser Flasche geatmet, daher lässt sie sich nicht entfernen.',
+  onlyCylinder: 'Ein Plan braucht mindestens eine Flasche.',
   use: 'Verwendung',
   noPlanToShow: 'Kein Plan zum Anzeigen',
   addLevel: 'Stufe hinzufügen',

@@ -2,8 +2,9 @@
 import { it, expect } from 'vitest';
 import type { DiveSummary } from '@/models';
 import { diveEquipmentCosts, localDay, usage } from './equipment';
-import { snapshot } from '@/models/portable';
+import { snapshot } from '@/models/book-format';
 import { applyConfiguration, indexGear } from './gear';
+import { inZone } from '../../tests/harness/zone';
 
 const id = '12345678-1234-4123-a123-123456789abc';
 const item = {
@@ -50,14 +51,12 @@ it('rejects invalid dates, undeclared media and negative prices', () => {
 });
 
 it.each([
-  ['2026-01-01T23:30:00Z', -60, '2026-01-02'],
-  ['2026-01-02T03:30:00Z', 300, '2026-01-01'],
-  ['2026-03-29T00:59:59Z', -60, '2026-03-29'],
-  ['2026-03-29T01:00:00Z', -120, '2026-03-29'],
-] as const)('uses the device calendar day at %s with offset %i', (instant, offset, expected) => {
-  const date = new Date(instant);
-  date.getTimezoneOffset = () => offset;
-  expect(localDay(date)).toBe(expected);
+  ['2026-01-01T23:30:00Z', 'Europe/Vienna', '2026-01-02'],
+  ['2026-01-02T03:30:00Z', 'America/New_York', '2026-01-01'],
+  ['2026-03-29T00:59:59Z', 'Europe/Vienna', '2026-03-29'],
+  ['2026-03-29T01:00:00Z', 'Europe/Vienna', '2026-03-29'],
+] as const)('uses the device calendar day at %s in %s', (instant, zone, expected) => {
+  expect(inZone(zone, () => localDay(new Date(instant)))).toBe(expected);
 });
 
 it('groups per-dive costs by normalized currency and retains missing equipment in order', () => {

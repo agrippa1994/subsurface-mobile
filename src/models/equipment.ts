@@ -4,14 +4,15 @@
 // Derived, never stored, so it always agrees with the logbook.
 
 import type { DiveSummary } from './index';
-import type { Equipment } from '@/models/portable';
+import type { Equipment } from '@/models/inventory';
 import type { GearIndex } from './gear';
+import { wallClockOf } from './wall-clock';
 
 export const day = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
 
 // Device instants use local dates. Stored dives already encode wall time as UTC.
 export function localDay(date = new Date()) {
-  return day(date.getTime() / 1000 - date.getTimezoneOffset() * 60);
+  return day(wallClockOf(date.getTime()));
 }
 
 export type Usage = {

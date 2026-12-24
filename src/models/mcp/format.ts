@@ -1,4 +1,3 @@
-import { splitTags } from '../gear';
 // AI-generated (Claude)
 // What the MCP tools reply with: the module's dives, sites and statistics in
 // units a person or a model reads without a lookup table - metres, minutes,
@@ -19,11 +18,13 @@ import {
   type DiveComputer,
   type DiveSite,
   type DiveSummary,
-  type GasMix,
   type Stats,
   type StatsDurationBin,
   type StatsSummary,
 } from '../index';
+import { formatDuration } from '../duration';
+import { englishGasName } from '../gas';
+import { splitTags } from '../gear';
 import {
   gramsToKg,
   mbarToBar,
@@ -60,25 +61,6 @@ const kilograms = known(gramsToKg, 2);
  */
 export function wallClock(when: number): string {
   return new Date(when * 1000).toISOString().slice(0, 19);
-}
-
-/** `mm:ss` of a time into the dive. */
-function clock(sec: number): string {
-  const sign = sec < 0 ? '-' : '';
-  const abs = Math.abs(sec);
-  return `${sign}${Math.floor(abs / 60)}:${String(abs % 60).padStart(2, '0')}`;
-}
-
-export function gasName(mix: GasMix): string {
-  const o2 = Math.round(mix.o2EffectivePermille / 10);
-  const he = Math.round(mix.heEffectivePermille / 10);
-  if (he > 0) {
-    return `Tx${o2}/${he}`;
-  }
-  if (o2 === 21) {
-    return 'air';
-  }
-  return o2 === 100 ? 'oxygen' : `EAN${o2}`;
 }
 
 const DIVE_MODES: Record<DiveMode, string> = {
@@ -143,7 +125,7 @@ function cylinderOut(cylinder: Cylinder, index: number): Json {
     description: cylinder.description || null,
     sizeL: liters(cylinder.sizeMl),
     workingPressureBar: bar(cylinder.workingPressureMbar),
-    gas: gasName(cylinder.gasmix),
+    gas: englishGasName(cylinder.gasmix),
     o2Percent: round(cylinder.gasmix.o2EffectivePermille / 10, 1),
     hePercent: round(cylinder.gasmix.heEffectivePermille / 10, 1),
     // The pressures the user entered, else the first and last sample.
@@ -176,12 +158,12 @@ function diveComputerOut(dc: DiveComputer, index: number): Json {
     events: dc.events
       .filter((event) => !event.hidden)
       .map((event) => ({
-        time: clock(event.timeSec),
+        time: formatDuration(event.timeSec),
         timeSec: event.timeSec,
         name: event.name,
         value: event.value,
         severity: label(SEVERITIES, event.severity),
-        ...(event.gasmix ? { gas: gasName(event.gasmix) } : {}),
+        ...(event.gasmix ? { gas: englishGasName(event.gasmix) } : {}),
         ...(event.gasIndex !== undefined && event.gasIndex >= 0
           ? { cylinderIndex: event.gasIndex }
           : {}),

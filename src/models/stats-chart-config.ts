@@ -1,4 +1,5 @@
 // AI-generated (Claude)
+import type { SFSymbol } from '@/constants/symbols';
 import type { StatsChartConfig, StatsChartConfigInput } from './index';
 import { t } from '@/i18n';
 
@@ -9,8 +10,7 @@ export type StatsPreset = {
   /** Getters on the presets below: looked up in the language in force. */
   readonly title: string;
   readonly detail: string;
-  /** An SF Symbol; see src/components/symbol.tsx. */
-  icon: string;
+  icon: SFSymbol;
   config: StatsChartConfigInput;
 };
 

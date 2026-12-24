@@ -15,9 +15,10 @@ import {
 import { useTheme } from '@/hooks/use-theme';
 import { formatDiveDate } from '@/models/date-format';
 import { t } from '@/i18n';
-import type { Equipment } from '@/models/portable';
+import type { Equipment } from '@/models/inventory';
 import { usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
+import { formatHoursClock } from '@/models/duration';
 import { equipmentHref } from './destination';
 import { money } from './money';
 import {
@@ -30,10 +31,6 @@ import {
   receiptPaths,
 } from './ui';
 import { alertFailure } from '@/lib/alerts';
-
-function hours(seconds: number) {
-  return Math.floor(seconds / 3600) + ':' + String(Math.floor(seconds / 60) % 60).padStart(2, '0');
-}
 
 export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex }) {
   const router = useRouter();
@@ -67,7 +64,7 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
         <Metrics
           stats={[
             [String(u.linked.length), t('gear.usage.dives')],
-            [hours(u.seconds), t('gear.usage.time')],
+            [formatHoursClock(u.seconds), t('gear.usage.time')],
             [String(u.since), t('gear.usage.since')],
           ]}
         />

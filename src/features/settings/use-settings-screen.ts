@@ -1,6 +1,5 @@
 // AI-generated (Claude)
-// Everything the Settings screen does, minus the rendering, so the iOS and the
-// Android variant of the screen cannot drift apart.
+// Everything the Settings screen does, minus the rendering.
 
 import { useRouter } from 'expo-router';
 import { useCallback, useMemo } from 'react';

@@ -102,7 +102,6 @@ export function WeightEditor({
           name="plus"
           size={16}
           tintColor={theme.accent}
-          fallback={<Text style={{ color: theme.accent }}>+</Text>}
         />
         <Text style={[styles.addText, { color: theme.accent }]}>{t('diveForm.addWeight')}</Text>
       </Pressable>

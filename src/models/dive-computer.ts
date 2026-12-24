@@ -15,7 +15,8 @@ import type {
   ImportResult,
 } from '../../modules/ssrf-core/src/SsrfCore.types';
 import { formatDiveDateTime } from './date-format';
-import { formatDepth, formatDuration, type Units } from './units';
+import { formatDepth, type Units } from './units';
+import { formatDuration } from './duration';
 import { t } from '@/i18n';
 
 export type RememberedComputer = DiveComputerIdentity & {

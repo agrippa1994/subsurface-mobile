@@ -13,22 +13,11 @@ import {
   Text as ComposeText,
   useMaterialColors,
   useNativeState,
-  type TextFieldImeAction,
-  type TextFieldKeyboardActions,
   type TextFieldKeyboardType,
-  type TextFieldRef,
 } from '@expo/ui/jetpack-compose';
-import { fillMaxWidth, weight } from '@expo/ui/jetpack-compose/modifiers';
-import { forwardRef, useEffect, useImperativeHandle, useRef, type ReactNode } from 'react';
-import {
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-  type KeyboardTypeOptions,
-  type TextInputInstance,
-  type TextInputProps,
-} from 'react-native';
+import { fillMaxWidth, semantics, weight } from '@expo/ui/jetpack-compose/modifiers';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Pressable, StyleSheet, Text, View, type KeyboardTypeOptions } from 'react-native';
 
 import { M3Icon } from '@/components/material/icon';
 import { SymbolView } from '@/components/symbol';
@@ -36,6 +25,10 @@ import { Spacing } from '@/constants/theme';
 import { selectionChanged } from '@/lib/haptics';
 import { t } from '@/i18n';
 
+import type { FormFieldProps } from './form-field';
+
+export type { FormFieldProps } from './form-field';
+export { FormFieldRow } from './form-field-row';
 export { fieldError } from './field-error';
 export { FormValueRow } from './form-value-row';
 
@@ -60,14 +53,6 @@ export function FormSection({
   );
 }
 
-export type FormFieldProps = TextInputProps & {
-  label: string;
-  /** Shown under the field: what it is for, or what it accepts. */
-  hint?: string;
-  /** Why the value is not accepted. Takes the place of the hint, in the error colour. */
-  error?: string;
-};
-
 function keyboardType(type: KeyboardTypeOptions | undefined): TextFieldKeyboardType {
   switch (type) {
     case 'number-pad':
@@ -86,108 +71,65 @@ function keyboardType(type: KeyboardTypeOptions | undefined): TextFieldKeyboardT
   }
 }
 
-function imeAction(key: TextInputProps['returnKeyType']): TextFieldImeAction {
-  switch (key) {
-    case 'done':
-    case 'go':
-    case 'next':
-    case 'search':
-    case 'send':
-      return key;
-    default:
-      return 'default';
-  }
-}
-
-export const FormField = forwardRef<TextInputInstance, FormFieldProps>(function FormField(
-  {
-    label,
-    hint,
-    error,
-    value,
-    defaultValue,
-    placeholder,
-    multiline = false,
-    editable = true,
-    secureTextEntry = false,
-    autoFocus,
-    maxLength,
-    autoCapitalize,
-    autoCorrect,
-    keyboardType: keyboard,
-    returnKeyType,
-    onChangeText,
-    onFocus,
-    onBlur,
-    onSubmitEditing,
-  },
-  ref,
-) {
+export function FormField({
+  label,
+  hint,
+  error,
+  value,
+  placeholder,
+  multiline = false,
+  autoFocus,
+  secureTextEntry = false,
+  autofill,
+  autoCapitalize = 'sentences',
+  autoCorrect = true,
+  keyboardType: keyboard,
+  returnKeyType,
+  onChangeText,
+  onBlur,
+  onSubmit,
+}: FormFieldProps) {
   const palette = useMaterialColors();
-  const initial = value ?? defaultValue ?? '';
-  const text = useNativeState(initial);
-  const field = useRef<TextFieldRef>(null);
+  const text = useNativeState(value);
 
   // The native field holds what is being typed. The form is told, and what it says
   // back must not rewrite a field that has moved on; only a change that came from
   // elsewhere, such as a suggestion or a filled-in cylinder, is written to it.
-  const typed = useRef(initial);
+  const typed = useRef(value);
   useEffect(() => {
-    if (value !== undefined && value !== typed.current) {
+    if (value !== typed.current) {
       typed.current = value;
       text.set(value);
     }
   }, [text, value]);
-
-  useImperativeHandle(
-    ref,
-    () =>
-      ({
-        focus: () => void field.current?.focus(),
-        blur: () => void field.current?.blur(),
-      }) as unknown as TextInputInstance,
-    [],
-  );
-
-  const submit = (entered: string) =>
-    onSubmitEditing?.({
-      nativeEvent: { text: entered },
-    } as Parameters<NonNullable<TextInputProps['onSubmitEditing']>>[0]);
-  const action = imeAction(returnKeyType);
-  const actions: TextFieldKeyboardActions =
-    onSubmitEditing && action !== 'default'
-      ? { [`on${action[0].toUpperCase()}${action.slice(1)}`]: submit }
-      : {};
   const note = error ?? hint;
 
   return (
     <Host matchContents={{ vertical: true }}>
       <OutlinedTextField
-        ref={field}
         value={text}
-        enabled={editable}
         autoFocus={autoFocus}
         isError={error !== undefined}
         singleLine={!multiline}
         minLines={multiline ? 3 : undefined}
-        maxLength={maxLength}
         visualTransformation={secureTextEntry ? 'password' : 'none'}
         keyboardOptions={{
-          capitalization: autoCapitalize === 'none' ? 'none' : (autoCapitalize ?? 'sentences'),
-          autoCorrectEnabled: autoCorrect ?? true,
+          capitalization: autoCapitalize,
+          autoCorrectEnabled: autoCorrect,
           keyboardType: secureTextEntry ? 'password' : keyboardType(keyboard),
-          imeAction: action,
+          imeAction: returnKeyType ?? (onSubmit ? 'done' : 'default'),
         }}
-        keyboardActions={actions}
+        keyboardActions={{ onDone: onSubmit }}
         onValueChange={(next) => {
           typed.current = next;
-          onChangeText?.(next);
+          onChangeText(next);
         }}
         onFocusChanged={(focused) => {
-          // The shared forms only read that these happened, not the event.
-          (focused ? onFocus : onBlur)?.(undefined as never);
+          if (!focused) {
+            onBlur?.();
+          }
         }}
-        modifiers={[fillMaxWidth()]}>
+        modifiers={[fillMaxWidth(), semantics({ contentType: autofill })]}>
         <OutlinedTextField.Label>
           <ComposeText>{label}</ComposeText>
         </OutlinedTextField.Label>
@@ -204,7 +146,7 @@ export const FormField = forwardRef<TextInputInstance, FormFieldProps>(function 
       </OutlinedTextField>
     </Host>
   );
-});
+}
 
 /** One of a few: filter chips, wrapping as needed. */
 export function OptionField<T extends string | number>({

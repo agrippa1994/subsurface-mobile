@@ -1,13 +1,13 @@
 // AI-generated (Claude)
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
-import { MAPS_AVAILABLE } from '@/components/site-map';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { createMapViewport, type MapViewport } from '@/models/map-viewport';
-import { distanceMeters, NEARBY_ZOOM } from '@/models/site-edit';
+import { distanceMeters } from '@/models/coordinates';
+import { NEARBY_ZOOM } from '@/models/map-camera';
 import {
   browseSsiSites,
   fitSsiSitesCamera,
@@ -43,7 +43,7 @@ export function SsiSiteBrowser({
   const history = useSsiLogbook(Boolean(account.data));
   const [query, setQuery] = useState('');
   const searchQuery = useDeferredValue(query);
-  const [view, setView] = useState<SsiBrowserView>(onSelect || !MAPS_AVAILABLE ? 'list' : 'map');
+  const [view, setView] = useState<SsiBrowserView>(onSelect ? 'list' : 'map');
   const [sort, setSort] = useState<SsiSiteSort>('nearest');
   const { position, locating, locate, locationGranted } = useUserLocation(initialPosition);
   const [cluster, setCluster] = useState<SsiSite[] | null>(null);
@@ -124,7 +124,6 @@ export function SsiSiteBrowser({
       onBack={back}
       onClose={onClose}
       onMySites={onMySites}
-      mapsAvailable={MAPS_AVAILABLE}
     />
   );
   const listHint =

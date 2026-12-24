@@ -4,13 +4,8 @@
 import type { PlotInfo } from './index';
 import { plotPressureAt } from './index';
 import { dcCeilingMm, gfNowPercent, type ProfileSeries } from './profile-plot';
-import {
-  formatDepth,
-  formatDuration,
-  formatPressure,
-  formatTemperature,
-  type Units,
-} from './units';
+import { formatDepth, formatPressure, formatTemperature, type Units } from './units';
+import { formatDuration } from './duration';
 import { t } from '@/i18n';
 
 export type ProfileReadout = {

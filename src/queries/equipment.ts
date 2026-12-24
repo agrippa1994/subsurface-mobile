@@ -19,7 +19,7 @@ import {
   saveEquipment,
   savePacking,
   type EquipmentBook,
-} from '@/lib/logbook-file';
+} from '@/lib/equipment-book';
 import { queryKeys } from '@/lib/query-keys';
 import type { DiveSummary } from '@/models';
 import { indexGear } from '@/models/gear';

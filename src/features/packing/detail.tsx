@@ -7,7 +7,7 @@ import { HeaderAction } from '@/components/header-action';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { alertFailure, confirm } from '@/lib/alerts';
-import type { EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/equipment-book';
 import { applyPacking, type Packing } from '@/models/packing';
 import { progressQueue } from './progress';
 import { useRereadGear, useSavePacking } from '@/queries/equipment';

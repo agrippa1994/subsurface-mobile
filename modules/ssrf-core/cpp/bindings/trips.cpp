@@ -20,8 +20,9 @@ namespace ssrf {
 
 namespace {
 
-dive_trip &require_trip(int id)
+dive_trip &require_trip(const json &args, const char *key)
 {
+	const int id = require_int(args, key);
 	dive_trip *trip = divelog.trips.get_by_uniq_id(id);
 	if (!trip)
 		fail("no trip with id " + std::to_string(id));
@@ -32,10 +33,11 @@ dive_trip &require_trip(int id)
 // with its last dive (location and notes included), and into the new one. The
 // table is sorted by each trip's first dive and pull() searches it binarily, so
 // it is sorted first - as in divelog::delete_single_dive().
-void move_dive_to_trip(struct dive &d, dive_trip *to)
+void move_dive_to_trip(edit_step &step, struct dive &d, dive_trip *to)
 {
 	if (d.divetrip == to)
 		return;
+	step.changes(d);
 	dive_trip *from = unregister_dive_from_trip(&d);
 	if (to)
 		to->add_dive(&d);
@@ -65,15 +67,16 @@ json list_trips()
 // CreateTrip of command_divelist.cpp: named by create_trip_from_dive() after the
 // site of the first dive, unless the caller already knows better. Not `autogen`:
 // the user made this one.
-json create_trip(const json &args)
+json create_trip(const json &args, edit_step &step)
 {
 	std::vector<struct dive *> dives = require_dives(args);
+	step.facts["diveCount"] = dives.size();
+	step.facts["tripLocation"] = get_string(args, "location");
 	std::unique_ptr<dive_trip> created = create_trip_from_dive(dives.front());
-	if (args.contains("location"))
-		created->location = get_string(args, "location");
+	overwrite(args, "location", created->location);
 	dive_trip *trip = divelog.trips.put(std::move(created)).ptr;
 	for (struct dive *d : dives)
-		move_dive_to_trip(*d, trip);
+		move_dive_to_trip(step, *d, trip);
 	// A trip's place in the table follows its first dive, which has only now
 	// been decided.
 	divelog.trips.sort();
@@ -81,11 +84,14 @@ json create_trip(const json &args)
 }
 
 // AddDivesToTrip of command_divelist.cpp. A dive that is in another trip moves.
-json add_dives_to_trip(const json &args)
+json add_dives_to_trip(const json &args, edit_step &step)
 {
-	dive_trip &trip = require_trip(static_cast<int>(require_int(args, "tripId")));
-	for (struct dive *d : require_dives(args))
-		move_dive_to_trip(*d, &trip);
+	dive_trip &trip = require_trip(args, "tripId");
+	const std::vector<struct dive *> dives = require_dives(args);
+	step.facts["diveCount"] = dives.size();
+	step.facts["tripLocation"] = trip.location;
+	for (struct dive *d : dives)
+		move_dive_to_trip(step, *d, &trip);
 	divelog.trips.sort();
 	return trip_to_json(trip);
 }
@@ -94,13 +100,15 @@ json add_dives_to_trip(const json &args)
 // this dive out, so desktop Subsurface must not group it again if autogrouping
 // is on there. That is the difference to ungroup_dives(), which cleans up after
 // the app itself and has no such intent to record.
-json remove_dives_from_trip(const json &args)
+json remove_dives_from_trip(const json &args, edit_step &step)
 {
-	for (struct dive *d : require_dives(args)) {
+	const std::vector<struct dive *> dives = require_dives(args);
+	step.facts["diveCount"] = dives.size();
+	for (struct dive *d : dives) {
 		if (!d->divetrip)
 			continue;
 		d->notrip = true;
-		move_dive_to_trip(*d, nullptr);
+		move_dive_to_trip(step, *d, nullptr);
 	}
 	divelog.trips.sort();
 	return json{ { "trips", static_cast<int>(divelog.trips.size()) } };
@@ -108,13 +116,13 @@ json remove_dives_from_trip(const json &args)
 
 // EditTripLocation and EditTripNotes of command_edit_trip.cpp. Absent fields are
 // left alone, the same partial-update rule the dive patch follows.
-json update_trip(const json &args)
+json update_trip(const json &args, edit_step &step)
 {
-	dive_trip &trip = require_trip(static_cast<int>(require_int(args, "id")));
-	if (args.contains("location"))
-		trip.location = get_string(args, "location");
-	if (args.contains("notes"))
-		trip.notes = get_string(args, "notes");
+	step.changes_no_dive();
+	dive_trip &trip = require_trip(args, "id");
+	overwrite(args, "location", trip.location);
+	overwrite(args, "notes", trip.notes);
+	step.facts["tripLocation"] = trip.location;
 	return trip_to_json(trip);
 }
 
@@ -128,8 +136,9 @@ json update_trip(const json &args)
 // it. `notrip` is deliberately left alone: with autogrouping off, nothing would
 // regroup these dives anyway, and setting it would write tripflag='NOTRIP' into
 // a file that desktop Subsurface then honours forever.
-json ungroup_dives()
+json ungroup_dives(const json &, edit_step &step)
 {
+	step.changes_no_dive();
 	for (auto &d : divelog.dives)
 		unregister_dive_from_trip(d.get());
 	divelog.trips.clear();

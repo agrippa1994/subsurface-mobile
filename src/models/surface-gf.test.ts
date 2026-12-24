@@ -12,7 +12,6 @@ import {
 import {
   belowText,
   formatClock,
-  formatDuration,
   formatGf,
   gfAt,
   phaseAt,
@@ -25,6 +24,7 @@ import {
   type SurfaceGfTimeline,
 } from './surface-gf';
 import { gfAxisMax, hourTicks, cursorReadout, timelineWindow } from './surface-gf-chart';
+import { inZone } from '../../tests/harness/zone';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -51,7 +51,7 @@ function series(overrides: Partial<SurfaceGfSeries> = {}): SurfaceGfSeries {
 }
 
 function timeline(overrides: Partial<SurfaceGfSeries> = {}): SurfaceGfTimeline {
-  return toTimeline(series(overrides), 0);
+  return toTimeline(series(overrides));
 }
 
 const START = 1_700_000_000_000;
@@ -115,13 +115,13 @@ describe('settings', () => {
 
 describe('timeline', () => {
   it("puts the core's wall clock on the phone's", () => {
-    const t = toTimeline(series(), -60);
+    const t = inZone('Africa/Lagos', timeline);
     expect(t.startMs).toBe(START - HOUR);
     expect(t.stepMs).toBe(10 * MIN);
     expect(t.endMs).toBe(t.startMs + 18 * 10 * MIN);
     expect(t.gfZeroMs).toBe(t.startMs + HOUR);
     expect(t.cleanMs).toBe(t.startMs + 2 * HOUR);
-    expect(toTimeline(series({ cleanSec: null }), 0).cleanMs).toBeNull();
+    expect(timeline({ cleanSec: null }).cleanMs).toBeNull();
   });
 
   it('interpolates between steps, is null before the start and holds the last value', () => {
@@ -234,11 +234,7 @@ describe('card', () => {
 });
 
 describe('texts', () => {
-  it('formats durations and percentages', () => {
-    expect(formatDuration(45 * MIN)).toBe('45 min');
-    expect(formatDuration(125 * MIN)).toBe('2 h 05 min');
-    expect(formatDuration(31 * HOUR)).toBe('1 d 7 h');
-    expect(formatDuration(-5 * MIN)).toBe('0 min');
+  it('formats percentages', () => {
     expect(formatGf(54.6)).toBe('55 %');
     expect(formatGf(-0.2)).toBe('0 %');
   });

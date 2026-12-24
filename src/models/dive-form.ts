@@ -13,11 +13,11 @@ import {
   type CylinderDraft,
 } from './cylinder-edit';
 import {
+  BLANK_BASICS,
   buildDiveBasicsPatch,
-  buildNewDiveBasics,
   diveBasicsDraftFrom,
-  newDiveBasicsDraft,
   validateDiveBasics,
+  type BasicsOfDive,
   type DiveBasicsDraft,
   type DiveBasicsRules,
 } from './dive-basics';
@@ -48,7 +48,18 @@ export type DiveFormValues = DiveDraft &
     weights: WeightDraft[];
   };
 
-export function diveFormValues(dive: Dive, units: Units): DiveFormValues {
+/** What the form reads of a dive. */
+type DiveOfForm = RecordedDive & BasicsOfDive & Pick<Dive, 'cylinders' | 'weightsystems'>;
+
+/** What a new dive is a change of. */
+const BLANK_DIVE: DiveOfForm = {
+  ...BLANK_DIVE_DRAFT,
+  ...BLANK_BASICS,
+  cylinders: [],
+  weightsystems: [],
+};
+
+export function diveFormValues(dive: DiveOfForm, units: Units): DiveFormValues {
   const draft = diveDraftFrom(dive);
   return {
     ...draft,
@@ -66,11 +77,9 @@ export function newDiveFormValues(
   cylinder: Cylinder | null,
 ): DiveFormValues {
   return {
-    ...BLANK_DIVE_DRAFT,
-    ...newDiveBasicsDraft(when),
-    tagText: '',
+    ...diveFormValues(BLANK_DIVE, units),
+    when,
     cylinders: cylinder ? [newCylinderDraft(cylinder, units)] : [],
-    weights: [],
   };
 }
 
@@ -93,32 +102,24 @@ export function diveFormProblem(
 }
 
 /**
- * Everything but the basics, which a new dive has to have. Throws if the rows were
+ * The smallest patch that turns `dive` into what the form says. Throws if the rows were
  * reordered, which the editor cannot do: that would be a bug.
  */
-function restOfPatch(
-  before: RecordedDive & Pick<Dive, 'cylinders' | 'weightsystems'>,
-  values: DiveFormValues,
-  units: Units,
-): DivePatch {
-  const cylinders = buildCylinderPatches(before, values.cylinders, units);
-  const weightsystems = buildWeightPatches(before, values.weights, units);
+export function diveFormPatch(dive: DiveOfForm, values: DiveFormValues, units: Units): DivePatch {
+  const cylinders = buildCylinderPatches(dive, values.cylinders, units);
+  const weightsystems = buildWeightPatches(dive, values.weights, units);
   return {
-    ...buildDivePatch(before, values),
+    ...buildDivePatch(dive, values),
+    ...buildDiveBasicsPatch(dive, values, units),
     ...(cylinders && { cylinders }),
     ...(weightsystems && { weightsystems }),
   };
 }
 
-/** The smallest patch that turns `dive` into what the form says. */
-export function diveFormPatch(dive: Dive, values: DiveFormValues, units: Units): DivePatch {
-  return { ...restOfPatch(dive, values, units), ...buildDiveBasicsPatch(dive, values, units) };
-}
-
 /** The dive the form describes, once `diveFormProblem` has passed it. */
 export function newDiveInput(values: DiveFormValues, units: Units): NewDiveInput {
-  const blank = { ...BLANK_DIVE_DRAFT, cylinders: [], weightsystems: [] };
-  return { ...restOfPatch(blank, values, units), ...buildNewDiveBasics(values, units) };
+  const { durationSec = 0, maxDepthMm = 0, ...rest } = diveFormPatch(BLANK_DIVE, values, units);
+  return { ...rest, when: values.when, durationSec, maxDepthMm };
 }
 
 /** The part of a change the gas consumption follows from: the gas used, and the profile. */

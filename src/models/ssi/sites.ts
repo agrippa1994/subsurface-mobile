@@ -14,7 +14,7 @@
 
 import type { Site } from 'divessi-client';
 
-import { distanceMeters } from '../site-edit';
+import { distanceMeters } from '../coordinates';
 import { t } from '@/i18n';
 
 /** The compact cache entry inferred from the catalogue mapping. */

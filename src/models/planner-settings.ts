@@ -2,19 +2,21 @@
 // The planner's settings: what the legacy app's setup page has
 // (qml/DivePlannerSetup.qml), persisted in settings.json.
 //
-// Kept in the core's own units, so a unit switch loses nothing. The screens are
-// drawn from PLANNER_SETTING_SECTIONS below, one table for the SwiftUI form and the
-// Compose one, so a setting is added in one place.
+// Kept in the core's own units, so a unit switch loses nothing. The screen is drawn from
+// PLANNER_SETTING_SECTIONS below, so a setting is added in one place.
 
 import type { PlanSettingsInput } from './index';
 import { PlanDecoMode } from './index';
 import { defaultsOf, field, flag, readFields, whole, type ValuesOf } from './settings-schema';
-import { unitStepper, type StepRange, type UnitStepper } from './unit-stepper';
-import { coreUnits, type Units } from './units';
+import { type StepRange, toStep, unitStepper, type UnitStepper } from './unit-stepper';
+import { type Units } from './units';
 import { t } from '@/i18n';
 import type en from '@/i18n/locales/en';
 
 const DECO_MODES = [PlanDecoMode.Buehlmann, PlanDecoMode.Recreational, PlanDecoMode.VpmB];
+
+/** In mbar, as the desktop has it and the bindings check it. */
+export const SURFACE_PRESSURE_RANGE = { min: 689, max: 1100, step: 1 } as const;
 
 /**
  * What the bindings accept, so that no file leaves a plan they refuse with no way to fix it
@@ -44,7 +46,7 @@ const PLANNER_FIELDS = {
   switchAtRequiredStop: flag(false),
   minSwitchSec: whole(60, 0, 600),
   surfaceSegmentSec: whole(0, 0, 3600),
-  surfacePressureMbar: whole(1013, 689, 1100),
+  surfacePressureMbar: whole(1013, SURFACE_PRESSURE_RANGE.min, SURFACE_PRESSURE_RANGE.max),
   reserveGasMbar: whole(40000, 0, 300000),
   safetyStop: flag(true),
   bottomSacMl: whole(20000, 100, 100000),
@@ -85,7 +87,7 @@ export function plannerSettingsInput(
   const low = gfLow ?? gf.gfLow;
   return {
     ...rest,
-    units: coreUnits(units),
+    units,
     gfLow: low,
     // A low above a high means nothing to the model; the bindings refuse it.
     gfHigh: Math.max(low, gfHigh ?? gf.gfHigh),
@@ -369,9 +371,7 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
   },
 ];
 
-/** Moves a stepper's value by hand-picked floating steps without collecting float dust. */
-export function snapToStep(value: number, range: StepRange): number {
-  const snapped = Math.round(value / range.step) * range.step;
-  const clamped = Math.min(range.max, Math.max(range.min, snapped));
-  return Number(clamped.toFixed(2));
+/** A stepper's value on its step and inside its range. */
+export function snapToStep(value: number, { min, max, step }: StepRange): number {
+  return Math.min(max, Math.max(min, toStep(value, step)));
 }

@@ -27,7 +27,7 @@ import { SymbolView } from '@/components/symbol';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { alertFailure, confirm } from '@/lib/alerts';
-import type { EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/equipment-book';
 import {
   applyPacking,
   copyList,

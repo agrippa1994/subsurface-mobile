@@ -133,12 +133,15 @@ TS / React Native (Expo Router, @expo/ui, react-native-skia) over a native
 The SSRF file is the source of truth — no separate database.
 
 The app runs on iOS and Android, not on the web. A file with two versions is `x.tsx`
-for iOS and `x.android.tsx` for Android. Each layer of `src/` imports only from those
+for iOS and `x.android.tsx` for Android. A form is written once: its rows are
+`src/components/native-rows`, which is SwiftUI on one platform and Compose on the other,
+with the same props (`native-rows.types.ts`). Each layer of `src/` imports only from those
 before it, which ESLint checks (`eslint.config.js`): `i18n` and `constants`, `models`,
 `lib`, `queries`, `hooks`, `components` and `widgets`, `features`, `app`. Files in
 `app/` are routes: each names the screen in `features/` that it shows. A change to the logbook
 goes through `src/lib/logbook-write.ts`, whoever makes it. Screens and hooks do not call the
-native modules (`modules/`): `lib` and `queries` do, and ESLint checks that too.
+native modules (`modules/`): `lib` and `queries` do. The modules know nothing of `src/`. ESLint
+checks both.
 
 The upstream C++ core is vendored via the `subsurface/` git submodule, pinned to
 a fixed commit and consumed read-only. See

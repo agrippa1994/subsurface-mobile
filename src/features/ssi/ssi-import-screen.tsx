@@ -35,7 +35,8 @@ import {
   previewSsiLogbook,
   type SsiDivePreview,
 } from '@/models/ssi/ssrf-import';
-import { formatDepth, formatDuration, type Units } from '@/models/units';
+import { formatDepth, type Units } from '@/models/units';
+import { formatDuration } from '@/models/duration';
 import { useDives, useSites } from '@/queries/logbook';
 import { useSettings } from '@/queries/settings';
 import {

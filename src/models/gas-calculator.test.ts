@@ -2,25 +2,17 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  GAS_CALCULATOR_DEFAULTS,
   gasInfoInput,
   gasRowLevel,
   hypoxicLine,
   narcoticLabel,
   rowTexts,
-  withHe,
-  withO2,
 } from './gas-calculator';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
 const options = { o2Narcotic: true, surfacePressureMbar: 1013, bottomPo2Mbar: 1400, bestMixEndMm: 30000 };
 
 describe('the mix', () => {
-  it('stays a mix, with the other gas giving way', () => {
-    expect(withO2({ ...GAS_CALCULATOR_DEFAULTS, hePercent: 60 }, 50)).toMatchObject({ o2Percent: 50, hePercent: 50 });
-    expect(withHe({ ...GAS_CALCULATOR_DEFAULTS, o2Percent: 50 }, 80)).toMatchObject({ o2Percent: 20, hePercent: 80 });
-  });
-
   it('becomes the arguments of gasInfo', () => {
     const input = gasInfoInput({ o2Percent: 18, hePercent: 45, water: 'fresh', bestMixDepthMm: 60000 }, options);
     expect(input).toMatchObject({ o2Permille: 180, hePermille: 450, salinity: 10000, o2Narcotic: true });

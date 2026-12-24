@@ -8,7 +8,8 @@
 
 import { diveRowTitle, toDiveRow, tripTitle } from './dive-list';
 import type { DiveSummary, MergePair, MergePreview, Trip } from './index';
-import { formatDepth, formatDuration, type Units } from './units';
+import { formatDepth, type Units } from './units';
+import { formatDuration, formatMinutes } from './duration';
 import { t } from '@/i18n';
 
 export type MergeAction = {
@@ -34,7 +35,7 @@ export function mergeNeighbours(pairs: readonly MergePair[]): Map<number, MergeN
 
 /** "5 min", rounded up: a gap of 20 seconds is still a gap. */
 function gapText(seconds: number): string {
-  return t('common.minutesShort', { minutes: Math.ceil(seconds / 60) });
+  return formatMinutes(Math.ceil(seconds / 60) * 60);
 }
 
 function actionDetail(other: DiveSummary | undefined, kind: MergeAction['kind'], gap: number) {

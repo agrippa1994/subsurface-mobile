@@ -27,7 +27,11 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   started = [];
-  native.call.mockReset().mockReturnValue(JSON.stringify({ ok: true, result: { revision: 1 } }));
+  native.call
+    .mockReset()
+    .mockImplementation((method) =>
+      JSON.stringify({ ok: true, result: method === 'updateDives' ? [] : { revision: 1 } }),
+    );
   native.callAsync.mockReset().mockImplementation(
     (method) =>
       new Promise((resolve) => {
@@ -68,7 +72,7 @@ describe('background calls', () => {
     await settle();
     // An edit that ran after the undo, but whose reply is read before it.
     native.call.mockReturnValue(
-      JSON.stringify({ ok: true, result: {}, history: { revision: 102 } }),
+      JSON.stringify({ ok: true, result: [], history: { revision: 102 } }),
     );
     updateDive(1, { notes: 'later' });
     started[0].answer({ ok: true, result: {}, history: { revision: 101 } });

@@ -7,6 +7,7 @@ import { Alert } from 'react-native';
 
 import { t } from '@/i18n';
 import { toNativePath } from '@/lib/native-path';
+import { discard } from './files';
 
 type ShareOptions = Sharing.SharingOptions & {
   /** What to do on a device that cannot share. Says where the file is unless given. */
@@ -36,9 +37,7 @@ export async function shareFile(
   options: ShareOptions,
 ): Promise<void> {
   const target = new File(Paths.cache, name);
-  if (target.exists) {
-    target.delete();
-  }
+  discard(target);
   await write(toNativePath(target.uri));
   await shareExisting(target.uri, options);
 }

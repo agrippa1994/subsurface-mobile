@@ -5,6 +5,7 @@
 // Nothing here is secret - the private key is in the keychain - but it is also
 // not a preference anyone wants exported with the settings.
 
+import { BOOK } from '../book-format';
 import { hostKeyId, parseRemoteUrl } from './remote-url';
 import { t } from '@/i18n';
 
@@ -25,7 +26,7 @@ export type GitSyncConfig = {
 export const DEFAULT_GIT_SYNC_CONFIG: GitSyncConfig = {
   url: '',
   branch: 'main',
-  pathInRepo: 'logbook.ssrf',
+  pathInRepo: BOOK.dives,
   authorName: 'Subsurface Mobile',
   authorEmail: 'subsurface-mobile@localhost',
   knownHosts: {},

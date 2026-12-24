@@ -3,12 +3,14 @@
 
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import { Alert, Share, StyleSheet, Text } from 'react-native';
+import { useState } from 'react';
+import { Share, StyleSheet, Text } from 'react-native';
 
-import { FormButtonRow, FormSection } from '@/components/form';
+import { FormButtonRow, FormField, FormSection } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { alertFailure, confirm } from '@/lib/alerts';
+import { discard } from '@/lib/files';
 import { operationSucceeded } from '@/lib/haptics';
 import { describePrivateKey } from '@/models/git/ssh-key';
 import { useDeleteKey, useGenerateKey, useGitKey, useImportKey } from '@/queries/git-sync';
@@ -29,21 +31,38 @@ async function pickText(): Promise<string | null> {
   } finally {
     // The cache copy is a private key in plain text; it goes as soon as it
     // has been read, whatever happens next.
-    if (copy.exists) {
-      copy.delete();
-    }
+    discard(copy);
   }
 }
 
-function askPassphrase(answered: (passphrase: string) => void) {
-  Alert.prompt(
-    t('gitScreen.passphrase'),
-    t('gitScreen.passphraseMessage'),
-    [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('common.import'), onPress: (value?: string) => answered(value ?? '') },
-    ],
-    'secure-text',
+/**
+ * What a protected key still needs. Asked in the form, not in an alert: only iOS has one
+ * that takes text, and `Alert.prompt` does nothing at all on Android.
+ */
+function Passphrase({
+  onImport,
+  onCancel,
+}: {
+  onImport: (passphrase: string) => void;
+  onCancel: () => void;
+}) {
+  const [passphrase, setPassphrase] = useState('');
+  return (
+    <>
+      <FormField
+        label={t('gitScreen.passphrase')}
+        hint={t('gitScreen.passphraseMessage')}
+        value={passphrase}
+        onChangeText={setPassphrase}
+        onSubmit={() => onImport(passphrase)}
+        secureTextEntry
+        autoFocus
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
+      <FormButtonRow label={t('common.import')} onPress={() => onImport(passphrase)} />
+      <FormButtonRow label={t('common.cancel')} onPress={onCancel} />
+    </>
   );
 }
 
@@ -53,6 +72,8 @@ export function KeySection() {
   const generateKey = useGenerateKey();
   const importKey = useImportKey();
   const deleteKey = useDeleteKey();
+  /** The text of a key that was picked and waits for its passphrase. */
+  const [locked, setLocked] = useState<string | null>(null);
 
   const generate = () => {
     const run = () =>
@@ -73,6 +94,18 @@ export function KeySection() {
     });
   };
 
+  const store = (text: string, passphrase?: string) =>
+    importKey.mutate(
+      { text, passphrase },
+      {
+        onSuccess: () => {
+          setLocked(null);
+          operationSucceeded();
+        },
+        onError: (error) => alertFailure(t('gitScreen.importFailed'), error),
+      },
+    );
+
   const pick = async () => {
     let text: string | null;
     try {
@@ -84,19 +117,11 @@ export function KeySection() {
     if (text === null) {
       return;
     }
-    const store = (passphrase?: string) =>
-      importKey.mutate(
-        { text, passphrase },
-        {
-          onSuccess: () => operationSucceeded(),
-          onError: (error) => alertFailure(t('gitScreen.importFailed'), error),
-        },
-      );
     try {
       if (describePrivateKey(text).encrypted) {
-        askPassphrase(store);
+        setLocked(text);
       } else {
-        store();
+        store(text);
       }
     } catch (error) {
       alertFailure(t('gitScreen.notPrivate'), error);
@@ -133,9 +158,20 @@ export function KeySection() {
           {t('gitScreen.importedKey')}
         </Text>
       ) : null}
-      <FormButtonRow label={t('gitScreen.generateKey')} onPress={generate} />
-      <FormButtonRow label={t('gitScreen.importKey')} onPress={() => void pick()} />
-      {key ? <FormButtonRow label={t('gitScreen.removeKey')} destructive onPress={remove} /> : null}
+      {locked === null ? (
+        <>
+          <FormButtonRow label={t('gitScreen.generateKey')} onPress={generate} />
+          <FormButtonRow label={t('gitScreen.importKey')} onPress={() => void pick()} />
+          {key ? (
+            <FormButtonRow label={t('gitScreen.removeKey')} destructive onPress={remove} />
+          ) : null}
+        </>
+      ) : (
+        <Passphrase
+          onImport={(passphrase) => store(locked, passphrase)}
+          onCancel={() => setLocked(null)}
+        />
+      )}
     </FormSection>
   );
 }

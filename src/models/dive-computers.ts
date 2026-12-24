@@ -7,7 +7,8 @@
 // computer's next to its name, so this file decides what belongs to a computer.
 
 import { DiveMode, type DiveComputer } from './index';
-import { formatDepth, formatDuration, formatTemperature, type Units } from './units';
+import { formatDepth, formatTemperature, type Units } from './units';
+import { formatDuration } from './duration';
 import { t } from '@/i18n';
 
 /** A dive mode's name; an unknown one reads as open circuit, which is 0. */

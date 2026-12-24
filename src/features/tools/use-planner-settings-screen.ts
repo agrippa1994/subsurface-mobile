@@ -1,10 +1,13 @@
 // AI-generated (Claude)
-// The planner's settings screen; both variants draw PLANNER_SETTING_SECTIONS with this.
+// The planner's settings screen, minus the rendering: PLANNER_SETTING_SECTIONS as it stands
+// for the settings the diver has.
+import { t } from '@/i18n';
 import { altitudeAt, surfacePressureAt } from '@/lib/calculators';
 import type { PlanDecoMode } from '@/models';
 import {
   PLANNER_SETTING_SECTIONS,
   snapToStep,
+  SURFACE_PRESSURE_RANGE,
   type PlannerSetting,
   type PlannerSettingSection,
   type StepperSetting,
@@ -43,13 +46,14 @@ export function usePlannerSettingsScreen() {
     setToggle: (setting: Extract<PlannerSetting, { kind: 'toggle' }>, value: boolean) =>
       setPlanner({ [setting.key]: value }),
     setDecoMode: (decoMode: PlanDecoMode) => setPlanner({ decoMode }),
+    surfacePressureRange: SURFACE_PRESSURE_RANGE,
+    surfacePressureLabel: `${t('toolsScreen.surfacePressure')}  ${planner.surfacePressureMbar} mbar`,
     setSurfacePressure: (surfacePressureMbar: number) => setPlanner({ surfacePressureMbar }),
     altitude,
     altitudeRange: ALTITUDE.range(units),
-    altitudeLabel: `Altitude  ${ALTITUDE.format(altitude, units)}`,
+    altitudeLabel: `${t('common.altitude')}  ${ALTITUDE.format(altitude, units)}`,
     setAltitude: (value: number) =>
       setPlanner({ surfacePressureMbar: surfacePressureAt(ALTITUDE.raw(value, units)) }),
     restore: restorePlanner,
-    gfFollowsSettings: planner.gfLow === null && planner.gfHigh === null,
   };
 }

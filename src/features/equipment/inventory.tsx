@@ -12,7 +12,7 @@ import { HeaderAction } from '@/components/header-action';
 import { FormSection as Section } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
-import type { EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/equipment-book';
 import { isInactive, usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
 import { equipmentHref } from './destination';

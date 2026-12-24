@@ -14,13 +14,8 @@
 
 import type { DiveEvent, PlotEntry, PlotInfo } from './index';
 import { EventSeverity, plotPressureAt } from './index';
-import {
-  formatDepth,
-  formatDuration,
-  formatPressure,
-  formatTemperature,
-  type Units,
-} from './units';
+import { formatDepth, formatPressure, formatTemperature, type Units } from './units';
+import { formatDuration } from './duration';
 import { t } from '@/i18n';
 
 export type Point = { sec: number; value: number };

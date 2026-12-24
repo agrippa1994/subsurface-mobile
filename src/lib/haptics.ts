@@ -11,14 +11,8 @@
 // an error.
 
 import * as Haptics from 'expo-haptics';
-import { Platform } from 'react-native';
-
-const supported = Platform.OS === 'ios' || Platform.OS === 'android';
 
 function run(work: () => Promise<void>): void {
-  if (!supported) {
-    return;
-  }
   void work().catch(() => undefined);
 }
 

@@ -1,6 +1,5 @@
 // AI-generated (Claude)
-// State and derived values of the surface GF timeline screen, shared by its
-// iOS, Android and React Native variants so they cannot behave differently.
+// Everything the surface GF timeline screen does, minus the rendering.
 //
 // What the screen holds itself (not persisted): the time cursor, the span the
 // chart shows, the "below X %" threshold, and for testing the dive the interval
@@ -9,8 +8,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useWindowDimensions } from 'react-native';
 
-import { latestDive, useSurfaceGf } from './use-surface-gf';
+import { useSurfaceGf } from './use-surface-gf';
 import { formatDiveDate } from '@/models/date-format';
+import { latestDive, sortDivesNewestFirst, wasDived } from '@/models/dive-list';
 import {
   altitudeStepMm,
   ALTITUDE_RANGE_MM,
@@ -22,7 +22,7 @@ import {
   cursorReadout,
   gfAxisMax,
   timelineWindow,
-  type TimelineSpanKey,
+  type TimelineSpan,
 } from '@/models/surface-gf-chart';
 import { useDives } from '@/queries/logbook';
 import { useUnits } from '@/queries/settings';
@@ -41,7 +41,7 @@ export function useSurfaceGfScreen() {
   const units = useUnits();
   const settings = useSurfaceGfSettings();
   const setSettings = useSetSurfaceGfSettings();
-  const [span, setSpan] = useState<TimelineSpanKey>('12h');
+  const [span, setSpan] = useState<TimelineSpan>('12h');
   const [cursor, setCursor] = useState<number | null>(null);
   const [threshold, setThreshold] = useState(30);
   const [diveId, setDiveId] = useState<number | null>(null);
@@ -52,14 +52,14 @@ export function useSurfaceGfScreen() {
 
   const dives = useDives().data;
   const referenceOptions = useMemo(() => {
-    const sorted = [...(dives ?? [])].filter((dive) => !dive.invalid).sort((a, b) => b.when - a.when);
-    const latest = dives ? latestDive(dives) : null;
+    const dived = (dives ?? []).filter(wasDived);
+    const latest = latestDive(dived);
     return [
       { value: -1, label: latest
           ? t('surfaceGfScreen.latestDive', { number: latest.number, date: formatDiveDate(latest.when) })
           : t('surfaceGfScreen.latest'),
       },
-      ...sorted.slice(0, REFERENCE_DIVES).map((dive) => ({
+      ...sortDivesNewestFirst(dived).slice(0, REFERENCE_DIVES).map((dive) => ({
         value: dive.id,
         label: `#${dive.number}, ${formatDiveDate(dive.when)}`,
       })),
@@ -106,7 +106,7 @@ export function useSurfaceGfScreen() {
     readout: timeline ? cursorReadout(timeline, cursorMs, asOf) : null,
     /** The series ended before "now": an old log seen without an "as of". */
     pastSeries: timeline !== null && asOf > timeline.endMs,
-    chartWidth: Math.min(width, 700) - 72,
+    paneWidth: Math.min(width, 700),
     span,
     setSpan,
     cursorMs,
@@ -121,8 +121,7 @@ export function useSurfaceGfScreen() {
     applyPreset: (minutes: number) => setPlannedEntry(plannedFromPreset(asOf, minutes)),
     setPressureSource: (pressureSource: PressureSource) => setSettings({ pressureSource }),
     altitudeText: formatAltitude(settings.altitudeMm, units.depth),
-    altitudeStepMm: altitudeStepMm(units.depth),
-    altitudeRangeMm: ALTITUDE_RANGE_MM,
+    altitudeRange: { ...ALTITUDE_RANGE_MM, step: altitudeStepMm(units.depth) },
     setAltitudeMm: (altitudeMm: number) =>
       setSettings({
         altitudeMm: Math.min(ALTITUDE_RANGE_MM.max, Math.max(ALTITUDE_RANGE_MM.min, Math.round(altitudeMm))),

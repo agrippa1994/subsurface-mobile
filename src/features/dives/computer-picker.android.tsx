@@ -11,8 +11,8 @@ import {
 } from '@expo/ui/jetpack-compose';
 import { useState } from 'react';
 
-import { M3MenuRow } from '@/components/material/list';
 import { M3Icon } from '@/components/material/icon';
+import { MenuRow } from '@/components/native-rows';
 
 import { makeFirstLabel } from '@/models/dive-computers';
 
@@ -33,7 +33,7 @@ export function ComputerPicker({
   if (!compact) {
     return (
       <Host matchContents={{ vertical: true }}>
-        <M3MenuRow
+        <MenuRow
           label={t('dive.computer')}
           value={selectedIndex}
           options={labels.map((label, index) => ({ value: index, label }))}

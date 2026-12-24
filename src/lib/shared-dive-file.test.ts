@@ -14,6 +14,9 @@ vi.mock('expo-file-system', () => {
     get exists() {
       return fs.files.has(this.uri);
     }
+    get parentDirectory(): Entry {
+      return new Entry(this.uri.slice(0, this.uri.lastIndexOf('/')));
+    }
     get md5() {
       return fs.files.get(this.uri) ?? null;
     }

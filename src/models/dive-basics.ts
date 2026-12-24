@@ -11,7 +11,7 @@
 // date, temperatures and number on any dive, depth and duration only on a manually
 // added one, since elsewhere they come from the samples. The bindings refuse the rest.
 
-import type { Dive, DivePatch, DiveSummary, NewDiveInput, Trip } from './index';
+import type { Dive, DivePatch, DiveSummary, Trip } from './index';
 import { parseUnitInput, unitInputText } from './unit-input';
 import { celsiusToMkelvin, unitLabel, type Units } from './units';
 import { t } from '@/i18n';
@@ -35,16 +35,6 @@ export const MAX_AIR_TEMP_MKELVIN = celsiusToMkelvin(70);
 export const MAX_WHEN = 1893456000;
 /** A day ahead, since a diver's phone can be on a different time from the dive's. */
 const FUTURE_SLACK_SEC = 24 * 3600;
-
-// --- Local time --------------------------------------------------------------
-
-/**
- * Now, as the core would store it: dive times are wall-clock time written as if it
- * were UTC. To the minute, as nobody logs the seconds of a start.
- */
-export function localNowWhen(nowMs: number, tzOffsetMin: number): number {
-  return Math.floor((nowMs / 1000 - tzOffsetMin * 60) / 60) * 60;
-}
 
 // --- Duration ----------------------------------------------------------------
 
@@ -87,8 +77,9 @@ export function formatDurationInput(seconds: number): string {
   return `${hours}:${minutes}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-// --- The draft ---------------------------------------------------------------
+// --- The fields --------------------------------------------------------------
 
+/** What the form holds: the date, and a text for each figure. */
 export type DiveBasicsDraft = {
   when: number;
   durationText: string;
@@ -99,28 +90,143 @@ export type DiveBasicsDraft = {
   numberText: string;
 };
 
-export function diveBasicsDraftFrom(dive: Dive, units: Units): DiveBasicsDraft {
-  return {
-    when: dive.when,
-    durationText: formatDurationInput(dive.durationSec),
-    maxDepthText: unitInputText('depth', dive.maxDepthMm, units),
-    meanDepthText: unitInputText('depth', dive.meanDepthMm, units),
-    airTempText: unitInputText('temperature', dive.airTempMkelvin, units),
-    waterTempText: unitInputText('temperature', dive.waterTempMkelvin, units),
-    numberText: dive.number > 0 ? String(dive.number) : '',
-  };
-}
+/** A figure read out of its text: undefined for empty, null for anything unreadable. */
+type Parsed = number | null | undefined;
 
-export function newDiveBasicsDraft(when: number): DiveBasicsDraft {
-  return {
-    when,
-    durationText: '',
-    maxDepthText: '',
-    meanDepthText: '',
-    airTempText: '',
-    waterTempText: '',
-    numberText: '',
-  };
+/** One figure: where it is on a dive, how it is shown and read, and what is wrong with it. */
+type Figure = {
+  text: Exclude<keyof DiveBasicsDraft, 'when'>;
+  /** Its name on a dive, which is its name in a patch. */
+  raw: 'durationSec' | 'maxDepthMm' | 'meanDepthMm' | 'airTempMkelvin' | 'waterTempMkelvin' | 'number';
+  /** Only on a manual dive the diver's to set; on others it comes from the samples. */
+  ofProfile: boolean;
+  shown: (raw: number, units: Units) => string;
+  parse: (text: string, units: Units) => Parsed;
+  problem: (value: Parsed, units: Units, draft: DiveBasicsDraft) => string | undefined;
+};
+
+/** The date and the figures of a dive, and what says whether they can be changed. */
+export type BasicsOfDive = Pick<Dive, 'when' | 'dcModel' | Figure['raw']>;
+
+/** A manual dive nobody has filled in: what a new one is told apart from. */
+export const BLANK_BASICS: BasicsOfDive = {
+  when: 0,
+  dcModel: MANUAL_DC_MODEL,
+  durationSec: 0,
+  maxDepthMm: 0,
+  meanDepthMm: 0,
+  airTempMkelvin: 0,
+  waterTempMkelvin: 0,
+  number: 0,
+};
+
+const depth = (text: Figure['text'], raw: Figure['raw'], problem: Figure['problem']): Figure => ({
+  text,
+  raw,
+  ofProfile: true,
+  shown: (value, units) => unitInputText('depth', value, units),
+  parse: (value, units) => parseUnitInput('depth', value, units),
+  problem,
+});
+
+const temperature = (
+  text: Figure['text'],
+  raw: Figure['raw'],
+  min: number,
+  max: number,
+): Figure => ({
+  text,
+  raw,
+  ofProfile: false,
+  shown: (value, units) => unitInputText('temperature', value, units),
+  parse: (value, units) => parseUnitInput('temperature', value, units),
+  problem: (value, units) => {
+    if (value === undefined) {
+      return undefined;
+    }
+    if (value === null) {
+      return t('diveBasics.temperature.invalid');
+    }
+    return value < min || value > max
+      ? t('diveBasics.temperature.range', {
+          min: unitInputText('temperature', min, units),
+          max: unitInputText('temperature', max, units),
+          unit: unitLabel('temperature', units),
+        })
+      : undefined;
+  },
+});
+
+const FIGURES: readonly Figure[] = [
+  {
+    text: 'durationText',
+    raw: 'durationSec',
+    ofProfile: true,
+    shown: formatDurationInput,
+    parse: parseDurationInput,
+    problem: (seconds) => {
+      if (seconds === undefined) {
+        return t('diveBasics.duration.missing');
+      }
+      if (seconds === null) {
+        return t('diveBasics.duration.invalid');
+      }
+      if (seconds < 1) {
+        return t('diveBasics.duration.tooShort');
+      }
+      return seconds > MAX_DURATION_SEC ? t('diveBasics.duration.tooLong') : undefined;
+    },
+  },
+  depth('maxDepthText', 'maxDepthMm', (mm, units) => {
+    if (mm === undefined) {
+      return t('diveBasics.depth.missing');
+    }
+    return mm === null || mm < MIN_DEPTH_MM || mm > MAX_DEPTH_MM
+      ? t('diveBasics.depth.range', {
+          min: unitInputText('depth', MIN_DEPTH_MM, units),
+          max: unitInputText('depth', MAX_DEPTH_MM, units),
+          unit: unitLabel('depth', units),
+        })
+      : undefined;
+  }),
+  depth('meanDepthText', 'meanDepthMm', (mean, units, draft) => {
+    if (mean === null) {
+      return t('diveBasics.meanDepth.invalid');
+    }
+    const max = parseUnitInput('depth', draft.maxDepthText, units);
+    if (typeof mean !== 'number' || typeof max !== 'number') {
+      return undefined;
+    }
+    if (mean >= max) {
+      return t('diveBasics.meanDepth.tooDeep');
+    }
+    // `fake_dc` would quietly put a figure of its own in place of this one.
+    return mean < max / 10 ? t('diveBasics.meanDepth.tooShallow') : undefined;
+  }),
+  temperature('airTempText', 'airTempMkelvin', MIN_AIR_TEMP_MKELVIN, MAX_AIR_TEMP_MKELVIN),
+  temperature('waterTempText', 'waterTempMkelvin', MIN_WATER_TEMP_MKELVIN, MAX_WATER_TEMP_MKELVIN),
+  {
+    text: 'numberText',
+    raw: 'number',
+    ofProfile: false,
+    shown: (number) => (number > 0 ? String(number) : ''),
+    parse: (text) => {
+      const digits = text.trim();
+      return digits === '' ? undefined : /^\d+$/.test(digits) ? Number(digits) : null;
+    },
+    problem: (number) => (number === null ? t('diveBasics.number.invalid') : undefined),
+  },
+];
+
+/** The figures that are the diver's to set. */
+const settable = (profileEditable: boolean) =>
+  FIGURES.filter((figure) => profileEditable || !figure.ofProfile);
+
+// --- The draft ---------------------------------------------------------------
+
+export function diveBasicsDraftFrom(dive: BasicsOfDive, units: Units): DiveBasicsDraft {
+  const texts = FIGURES.map(({ text, raw, shown }) => [text, shown(dive[raw], units)]);
+  return { when: dive.when, ...(Object.fromEntries(texts) as Record<Figure['text'], string>) };
 }
 
 export type DiveBasicsErrors = Partial<Record<keyof DiveBasicsDraft, string>>;
@@ -130,7 +236,7 @@ export type DiveBasicsRules = {
   profileEditable: boolean;
   /** A plan is dated ahead on purpose. */
   allowFuture: boolean;
-  /** `localNowWhen`. */
+  /** `nowWhen()`. */
   now: number;
   /** The draft as it opened: what was there already is not the diver's mistake. */
   seed?: DiveBasicsDraft;
@@ -146,26 +252,14 @@ export function rulesForDive(dive: Dive, units: Units, now: number): DiveBasicsR
   };
 }
 
-function temperatureError(
-  text: string,
-  units: Units,
-  min: number,
-  max: number,
-): string | undefined {
-  const mkelvin = parseUnitInput('temperature', text, units);
-  if (mkelvin === undefined) {
-    return undefined;
+function dateProblem(when: number, { now, allowFuture }: DiveBasicsRules): string | undefined {
+  if (when >= MAX_WHEN) {
+    return t('diveBasics.when.tooLate');
   }
-  if (mkelvin === null) {
-    return t('diveBasics.temperature.invalid');
+  if (when <= 0) {
+    return t('diveBasics.when.tooEarly');
   }
-  return mkelvin < min || mkelvin > max
-    ? t('diveBasics.temperature.range', {
-        min: unitInputText('temperature', min, units),
-        max: unitInputText('temperature', max, units),
-        unit: unitLabel('temperature', units),
-      })
-    : undefined;
+  return !allowFuture && when > now + FUTURE_SLACK_SEC ? t('diveBasics.when.future') : undefined;
 }
 
 /** What is wrong, per field. Empty when the draft can be saved. */
@@ -175,152 +269,37 @@ export function validateDiveBasics(
   rules: DiveBasicsRules,
 ): DiveBasicsErrors {
   const errors: DiveBasicsErrors = {};
-  const { seed } = rules;
-
-  if (draft.when !== seed?.when) {
-    if (draft.when >= MAX_WHEN) {
-      errors.when = t('diveBasics.when.tooLate');
-    } else if (draft.when <= 0) {
-      errors.when = t('diveBasics.when.tooEarly');
-    } else if (!rules.allowFuture && draft.when > rules.now + FUTURE_SLACK_SEC) {
-      errors.when = t('diveBasics.when.future');
+  const check = (key: keyof DiveBasicsDraft, problem: () => string | undefined) => {
+    const found = draft[key] === rules.seed?.[key] ? undefined : problem();
+    if (found !== undefined) {
+      errors[key] = found;
     }
-  }
-
-  if (rules.profileEditable) {
-    const seconds = parseDurationInput(draft.durationText);
-    if (seconds === undefined) {
-      errors.durationText = t('diveBasics.duration.missing');
-    } else if (seconds === null) {
-      errors.durationText = t('diveBasics.duration.invalid');
-    } else if (seconds < 1) {
-      errors.durationText = t('diveBasics.duration.tooShort');
-    } else if (seconds > MAX_DURATION_SEC) {
-      errors.durationText = t('diveBasics.duration.tooLong');
-    }
-
-    const depth = parseUnitInput('depth', draft.maxDepthText, units);
-    const range = t('diveBasics.depth.range', {
-      min: unitInputText('depth', MIN_DEPTH_MM, units),
-      max: unitInputText('depth', MAX_DEPTH_MM, units),
-      unit: unitLabel('depth', units),
-    });
-    if (depth === undefined) {
-      errors.maxDepthText = t('diveBasics.depth.missing');
-    } else if (depth === null) {
-      errors.maxDepthText = range;
-    } else if (depth < MIN_DEPTH_MM || depth > MAX_DEPTH_MM) {
-      errors.maxDepthText = range;
-    }
-
-    const mean = parseUnitInput('depth', draft.meanDepthText, units);
-    if (mean === null) {
-      errors.meanDepthText = t('diveBasics.meanDepth.invalid');
-    } else if (
-      typeof mean === 'number' &&
-      typeof depth === 'number' &&
-      // After a new maximum the old average is the core's to replace (see below).
-      draft.meanDepthText !== seed?.meanDepthText
-    ) {
-      if (mean >= depth) {
-        errors.meanDepthText = t('diveBasics.meanDepth.tooDeep');
-      } else if (mean < depth / 10) {
-        // `fake_dc` would quietly put a figure of its own in place of this one.
-        errors.meanDepthText = t('diveBasics.meanDepth.tooShallow');
-      }
-    }
-  }
-
-  errors.airTempText = temperatureError(
-    draft.airTempText,
-    units,
-    MIN_AIR_TEMP_MKELVIN,
-    MAX_AIR_TEMP_MKELVIN,
-  );
-  errors.waterTempText = temperatureError(
-    draft.waterTempText,
-    units,
-    MIN_WATER_TEMP_MKELVIN,
-    MAX_WATER_TEMP_MKELVIN,
-  );
-  if (draft.airTempText === seed?.airTempText) {
-    delete errors.airTempText;
-  }
-  if (draft.waterTempText === seed?.waterTempText) {
-    delete errors.waterTempText;
-  }
-
-  if (!/^\d*$/.test(draft.numberText.trim())) {
-    errors.numberText = t('diveBasics.number.invalid');
-  }
-
-  for (const key of Object.keys(errors) as (keyof DiveBasicsDraft)[]) {
-    if (errors[key] === undefined) {
-      delete errors[key];
-    }
+  };
+  check('when', () => dateProblem(draft.when, rules));
+  for (const { text, parse, problem } of settable(rules.profileEditable)) {
+    check(text, () => problem(parse(draft[text], units), units, draft));
   }
   return errors;
 }
 
 /**
- * The smallest patch for these fields. A temperature left empty is cleared. A new
- * depth or duration with the average left as it was sends no average, and the core
- * drops it for a new one (`EditDepth`): that average described the old profile.
+ * The smallest patch for these fields. A figure left empty is cleared. A new depth or
+ * duration with the average left as it was sends no average, and the core drops it for a
+ * new one (`EditDepth`): that average described the old profile.
  */
 export function buildDiveBasicsPatch(
-  dive: Dive,
+  dive: BasicsOfDive,
   draft: DiveBasicsDraft,
   units: Units,
 ): DivePatch {
   const seed = diveBasicsDraftFrom(dive, units);
-  const patch: DivePatch = {};
-
-  if (draft.when !== seed.when) {
-    patch.when = draft.when;
-  }
-  if (draft.airTempText.trim() !== seed.airTempText) {
-    patch.airTempMkelvin = parseUnitInput('temperature', draft.airTempText, units) ?? 0;
-  }
-  if (draft.waterTempText.trim() !== seed.waterTempText) {
-    patch.waterTempMkelvin = parseUnitInput('temperature', draft.waterTempText, units) ?? 0;
-  }
-  if (draft.numberText.trim() !== seed.numberText) {
-    patch.number = Number(draft.numberText.trim() || 0);
-  }
-  if (isManualDive(dive)) {
-    if (draft.durationText.trim() !== seed.durationText) {
-      patch.durationSec = parseDurationInput(draft.durationText) ?? 0;
-    }
-    if (draft.maxDepthText.trim() !== seed.maxDepthText) {
-      patch.maxDepthMm = parseUnitInput('depth', draft.maxDepthText, units) ?? 0;
-    }
-    if (draft.meanDepthText.trim() !== seed.meanDepthText) {
-      patch.meanDepthMm = parseUnitInput('depth', draft.meanDepthText, units) ?? 0;
+  const patch: DivePatch = draft.when === seed.when ? {} : { when: draft.when };
+  for (const { text, raw, parse } of settable(isManualDive(dive))) {
+    if (draft[text].trim() !== seed[text]) {
+      patch[raw] = parse(draft[text], units) ?? 0;
     }
   }
   return patch;
-}
-
-/** The figures of a new dive, once `validateDiveBasics` has passed them. */
-export function buildNewDiveBasics(draft: DiveBasicsDraft, units: Units): NewDiveInput {
-  const input: NewDiveInput = {
-    when: draft.when,
-    durationSec: parseDurationInput(draft.durationText) ?? 0,
-    maxDepthMm: parseUnitInput('depth', draft.maxDepthText, units) ?? 0,
-  };
-  const mean = parseUnitInput('depth', draft.meanDepthText, units);
-  if (typeof mean === 'number' && mean > 0) {
-    input.meanDepthMm = mean;
-  }
-  const air = parseUnitInput('temperature', draft.airTempText, units);
-  if (typeof air === 'number') {
-    input.airTempMkelvin = air;
-  }
-  const water = parseUnitInput('temperature', draft.waterTempText, units);
-  if (typeof water === 'number') {
-    input.waterTempMkelvin = water;
-  }
-  return input;
 }
 
 // --- What a date runs into ---------------------------------------------------

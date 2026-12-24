@@ -157,10 +157,7 @@ built_plan build_plan(const json &args)
 	struct diveplan &plan = out.plan;
 	make_planner_dc(&d.dcs[0]);
 
-	auto when = args.find("when");
-	timestamp_t timestamp = when != args.end() && when->is_number() ? when->get<int64_t>() : 0;
-	d.when = timestamp;
-	plan.when = timestamp;
+	d.when = plan.when = get_when(args, "when");
 	d.dcs[0].divemode = dive_mode;
 
 	const int first_gas = require_int(segments.front(), "cylinder", 0, static_cast<int>(cylinders.size()) - 1);
@@ -380,7 +377,6 @@ json planned_cylinders_to_json(const built_plan &built)
 			{ "description", cyl.type.description },
 			{ "o2Permille", get_o2(cyl.gasmix) },
 			{ "hePermille", get_he(cyl.gasmix) },
-			{ "name", cyl.gasmix.name() },
 			{ "use", static_cast<int>(cyl.cylinder_use) },
 			{ "sizeMl", cyl.type.size.mliter },
 			{ "switchDepthMm", cyl.depth.mm },
@@ -470,8 +466,9 @@ json plan_dive(const json &args)
 	return out;
 }
 
-json save_plan(const json &args)
+json save_plan(const json &args, edit_step &step)
 {
+	step.changes_no_dive();
 	restored scope(prefs);
 	prefs = default_prefs;
 	apply_planner_prefs(args);
@@ -539,7 +536,6 @@ json gas_info(const json &args)
 	depth_t min_depth = d.gas_mod(mix, pressure_t{ .mbar = 160 }, 1_mm);
 
 	json out{
-		{ "name", mix.name() },
 		{ "o2Narcotic", o2_narcotic },
 		{ "rows", std::move(rows) },
 		// The depth above which this gas has less than 0.16 bar of oxygen; 0 when it is

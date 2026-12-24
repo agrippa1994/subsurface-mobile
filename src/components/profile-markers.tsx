@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
 import { t } from '@/i18n';
-import { formatDuration } from '@/models/units';
+import { formatDuration } from '@/models/duration';
 
 /** `duration` is a video's, and 0 for a photo. */
 export type ProfileMarker = {

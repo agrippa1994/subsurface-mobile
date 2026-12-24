@@ -5,6 +5,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 
 import { copyContentUri } from '../../modules/ssrf-core/src';
 import { fromNativePath, toNativePath } from '@/lib/native-path';
+import { discard } from './files';
 
 export type IncomingFile = {
   /** Where the core can read it. */
@@ -20,7 +21,7 @@ export async function receiveFile(uri: string): Promise<IncomingFile> {
   return {
     path,
     discard: () => {
-      if (copy?.exists) copy.delete();
+      if (copy) discard(copy);
     },
   };
 }

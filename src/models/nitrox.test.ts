@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import type { NitroxPlan } from './index';
 import {
   formatNdl,
-  mixName,
   nitroxFigures,
   NITROX_DEFAULTS,
   NITROX_DEPTH,
@@ -55,10 +54,7 @@ describe('nitrox presentation', () => {
     expect(formatDepthLimit(33273, IMPERIAL_UNITS, 'down')).toBe('109 ft');
   });
 
-  it('names the mix and the open-ended NDL', () => {
-    expect(mixName(21)).toBe('Air');
-    expect(mixName(32)).toBe('EAN32');
-    expect(mixName(100)).toBe('Oxygen');
+  it('says when the NDL is open-ended', () => {
     expect(formatNdl(null)).toBe('Over 300 min');
     expect(formatNdl(14)).toBe('14 min');
   });

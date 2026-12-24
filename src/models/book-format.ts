@@ -1,95 +1,43 @@
-import type { Packing } from '@/models/packing';
-// AI-generated (Codex)
+// AI-generated (Claude)
+// The files of a logbook: a manifest, the dives, and what the app keeps beside them. How each
+// is written, and what is taken for one. Reading and writing them is src/lib's.
+
 import { strFromU8, strToU8 } from 'fflate';
 
+import {
+  attributes,
+  dateOk,
+  money,
+  statuses,
+  type Configuration,
+  type Equipment,
+  type Identity,
+} from './inventory';
+import type { Packing } from './packing';
+
+/** A book's files, by their path in it. */
 export type Snapshot = Record<string, Uint8Array>;
-export const attributes = [
-  'category',
-  'manufacturer',
-  'model',
-  'serial',
-  'purchase',
-  'price',
-  'currency',
-  'notes',
-  'due',
-  'interval',
-  'suit',
-  'weight',
-  'cylinder',
-] as const;
-export const statuses = ['owned', 'rented', 'borrowed', 'retired', 'sold', 'archived'] as const;
-export type Attribute = (typeof attributes)[number];
-export type Status = (typeof statuses)[number];
-export type Service = { date: string; cost: string; notes: string };
-/** What equipment and configurations share: a stable UUID and a display name. */
-export type Identity = { id: string; name: string };
-export type Equipment = Identity & {
-  status?: Status;
-  services?: Service[];
-  files?: string[];
-} & Partial<Record<Attribute, string>>;
-/** A named set of items, copied onto dives as individual references. */
-export type Configuration = Identity & { itemIds: string[] };
-export function dateOk(s: string) {
-  return (
-    /^\d{4}-\d{2}-\d{2}$/.test(s) &&
-    Number.isFinite(Date.parse(s)) &&
-    new Date(s).toISOString().startsWith(s)
-  );
-}
-export function money(s: string) {
-  return !s || (/^\d+(?:\.\d+)?$/.test(s) && Number.isFinite(Number(s)));
-}
-function validateEquipment(row: Equipment, paths: readonly string[]) {
-  check(
-    Object.keys(row).every((k) =>
-      ['id', 'name', 'status', 'services', 'files', ...attributes].includes(k),
-    ),
-  );
-  for (const k of attributes) check(!(k in row) || typeof row[k] === 'string');
-  check(!('status' in row) || statuses.includes(row.status!));
-  check(
-    (!row.purchase || dateOk(row.purchase)) &&
-      (!row.due || dateOk(row.due)) &&
-      money(row.price ?? '') &&
-      (!row.interval || /^[1-9]\d{0,7}$/.test(row.interval)),
-  );
-  if ('services' in row) {
-    check(Array.isArray(row.services));
-    for (const s of row.services) {
-      fields(s, ['date', 'cost', 'notes']);
-      check(
-        typeof s.date === 'string' &&
-          dateOk(s.date) &&
-          typeof s.cost === 'string' &&
-          money(s.cost) &&
-          typeof s.notes === 'string',
-      );
-    }
-  }
-  if ('files' in row)
-    check(
-      Array.isArray(row.files) &&
-        row.files.every(
-          (p) =>
-            typeof p === 'string' &&
-            /^attachments\/(equipment|receipts)\//.test(p) &&
-            paths.includes(p),
-        ),
-    );
-}
+
+/** What a book may take in all. */
 export const limit = 256 * 1024 * 1024;
-const mapping = {
+/** The files every book has. What else is in it, its attachments, the manifest lists. */
+export const BOOK = {
+  manifest: 'manifest.json',
   dives: 'logbook.ssrf',
   equipment: 'equipment.json',
   configurations: 'configurations.json',
+} as const;
+/** As the manifest names them. */
+const mapping = {
+  dives: BOOK.dives,
+  equipment: BOOK.equipment,
+  configurations: BOOK.configurations,
 };
 const uuid = /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/;
 const attachment =
   /^attachments\/(receipts|equipment|certificates)\/[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$/;
 
-function check(ok: unknown): asserts ok {
+export function check(ok: unknown): asserts ok {
   if (!ok) throw new Error('Invalid or unsupported Subsurface Mobile backup');
 }
 function fields(value: object, expected: string[]) {
@@ -114,10 +62,10 @@ export function snapshot(
 ): Snapshot {
   const paths = Object.keys(attachments).sort();
   const files: Snapshot = {
-    'manifest.json': encodeManifest(id, paths),
-    'logbook.ssrf': dives,
-    'equipment.json': encodeEquipment(items),
-    'configurations.json': encodeConfigurations(configurations),
+    [BOOK.manifest]: encodeManifest(id, paths),
+    [BOOK.dives]: dives,
+    [BOOK.equipment]: encodeEquipment(items),
+    [BOOK.configurations]: encodeConfigurations(configurations),
   };
   for (const path of paths) files[path] = attachments[path];
   validate(files);
@@ -143,7 +91,7 @@ export function manifest(bytes: Uint8Array) {
         (p: unknown) => typeof p === 'string' && p.length <= 200 && attachment.test(p),
       ),
   );
-  const paths = ['manifest.json', ...Object.values(mapping), ...m.attachments] as string[];
+  const paths = [BOOK.manifest, ...Object.values(mapping), ...m.attachments] as string[];
   check(new Set(paths.map((p) => p.toLowerCase())).size === paths.length);
   return { id: m.id as string, paths };
 }
@@ -193,14 +141,14 @@ export function decodeConfigurations(bytes: Uint8Array) {
 }
 
 export function validate(files: Snapshot) {
-  const m = manifest(files['manifest.json']);
+  const m = manifest(files[BOOK.manifest]);
   check(
     Object.keys(files).length === m.paths.length &&
       m.paths.every((p) => files[p] instanceof Uint8Array),
   );
-  check(files['logbook.ssrf'].length);
-  decodeEquipment(files['equipment.json'], m.paths);
-  decodeConfigurations(files['configurations.json']);
+  check(files[BOOK.dives].length);
+  decodeEquipment(files[BOOK.equipment], m.paths);
+  decodeConfigurations(files[BOOK.configurations]);
   return m;
 }
 
@@ -225,76 +173,46 @@ export function encodeManifest(id: string, attachments: readonly string[]) {
   return json({ format: 'subsurface-mobile', version: 1, id, files: mapping, attachments: paths });
 }
 
-// Version 1 uses STORE only. Verify both directories and CRC before exposing
-// any entry. No extraction to disk and no allocation based on declared sizes.
-export const archiveLimit = limit + 150000;
-const crcTable = Uint32Array.from({ length: 256 }, (_, index) => {
-  let v = index;
-  for (let i = 0; i < 8; i++) v = (v >>> 1) ^ (v & 1 ? 0xedb88320 : 0);
-  return v;
-});
-export function crcUpdate(crc: number, data: Uint8Array) {
-  for (let j = 0; j < data.length; j++) crc = (crc >>> 8) ^ crcTable[(crc ^ data[j]) & 255];
-  return crc;
-}
-
-export type RangeReader = (start: number, length: number) => Uint8Array;
-export function zipIndex(length: number, read: RangeReader) {
-  check(length >= 22 && length <= archiveLimit);
-  const end = length - 22;
-  const view = (i: number, n: number) => {
-    check(i >= 0 && i + n <= length);
-    const bytes = read(i, n);
-    check(bytes.length === n);
-    return new DataView(bytes.buffer, bytes.byteOffset, n);
-  };
-  const u = (i: number) => view(i, 4).getUint32(0, true);
-  const s = (i: number) => view(i, 2).getUint16(0, true);
-  const count = s(end + 10);
-  let c = u(end + 16),
-    l = 0;
+function validateEquipment(row: Equipment, paths: readonly string[]) {
   check(
-    u(end) === 0x06054b50 &&
-      !u(end + 4) &&
-      !s(end + 20) &&
-      count === s(end + 8) &&
-      count <= 256 &&
-      c + u(end + 12) === end,
+    Object.keys(row).every((k) =>
+      ['id', 'name', 'status', 'services', 'files', ...attributes].includes(k),
+    ),
   );
-  const entries = new Map<string, { start: number; size: number; crc: number }>();
-  let total = 0;
-  for (let i = 0; i < count; i++) {
-    check(u(c) === 0x02014b50 && u(l) === 0x04034b50 && u(c + 42) === l);
-    const n = s(c + 28),
-      size = u(c + 24);
-    check(
-      n <= 200 &&
-        n === s(l + 26) &&
-        !u(c + 8) &&
-        !u(l + 6) &&
-        !s(l + 28) &&
-        !u(c + 30) &&
-        !s(c + 34),
-    );
-    check(
-      size === u(c + 20) &&
-        size === u(l + 18) &&
-        size === u(l + 22) &&
-        l + 30 + n + size <= u(end + 16),
-    );
-    const name = strFromU8(read(c + 46, n));
-    check(!entries.has(name) && name === strFromU8(read(l + 30, n)));
-    check(u(c + 16) === u(l + 14) && (total += size) <= limit);
-    l += 30 + n;
-    entries.set(name, { start: l, size, crc: u(c + 16) });
-    l += size;
-    c += 46 + n;
+  for (const k of attributes) check(!(k in row) || typeof row[k] === 'string');
+  check(!('status' in row) || statuses.includes(row.status!));
+  check(
+    (!row.purchase || dateOk(row.purchase)) &&
+      (!row.due || dateOk(row.due)) &&
+      money(row.price ?? '') &&
+      (!row.interval || /^[1-9]\d{0,7}$/.test(row.interval)),
+  );
+  if ('services' in row) {
+    check(Array.isArray(row.services));
+    for (const s of row.services) {
+      fields(s, ['date', 'cost', 'notes']);
+      check(
+        typeof s.date === 'string' &&
+          dateOk(s.date) &&
+          typeof s.cost === 'string' &&
+          money(s.cost) &&
+          typeof s.notes === 'string',
+      );
+    }
   }
-  check(c === end && l === u(end + 16));
-  return entries;
+  if ('files' in row)
+    check(
+      Array.isArray(row.files) &&
+        row.files.every(
+          (p) =>
+            typeof p === 'string' &&
+            /^attachments\/(equipment|receipts)\//.test(p) &&
+            paths.includes(p),
+        ),
+    );
 }
 
-export function validatePacking(lists: Packing[]) {
+function validatePacking(lists: Packing[]) {
   check(Array.isArray(lists));
   const ids = new Set<string>();
   const validId = (v: string) => typeof v === 'string' && uuid.test(v);

@@ -30,14 +30,7 @@ import { useTheme } from '@/hooks/use-theme';
 import type { SacOf } from '@/lib/dive-preview';
 import { operationFailed } from '@/lib/haptics';
 import type { Dive, Units } from '@/models';
-import {
-  depthUnitName,
-  formatDepth,
-  formatDuration,
-  formatSac,
-  temperatureUnitName,
-  unitLabel,
-} from '@/models';
+import { depthUnitName, formatDepth, formatSac, temperatureUnitName, unitLabel } from '@/models';
 import {
   dateNotes,
   parseDurationInput,
@@ -61,6 +54,7 @@ import {
   parseNameList,
 } from '@/models/dive-edit';
 import { newWeightDraft, validateWeightDrafts } from '@/models/weight-edit';
+import { formatDuration } from '@/models/duration';
 import { GearPicker } from '@/features/equipment/picker';
 import { useDive, useDives, useSites, useTrips } from '@/queries/logbook';
 import { useDefaultCylinder } from '@/queries/settings';
@@ -158,7 +152,7 @@ function BasicsSection({
             {(field) => (
               <FormField
                 label={t('diveForm.maxDepthUnit', { unit: unitLabel('depth', units) })}
-                accessibilityLabel={t('diveForm.maxDepthSpoken', { unit: depthUnitName(units) })}
+                spokenLabel={t('diveForm.maxDepthSpoken', { unit: depthUnitName(units) })}
                 value={field.state.value}
                 onChangeText={field.handleChange}
                 error={shown('maxDepthText')}
@@ -171,7 +165,7 @@ function BasicsSection({
             {(field) => (
               <FormField
                 label={t('diveForm.durationUnit')}
-                accessibilityLabel={t('diveForm.durationSpoken')}
+                spokenLabel={t('diveForm.durationSpoken')}
                 value={field.state.value}
                 onChangeText={field.handleChange}
                 error={shown('durationText')}
@@ -217,7 +211,7 @@ function DetailsSection({
           {(field) => (
             <FormField
               label={t('diveForm.avgDepthUnit', { unit: unitLabel('depth', units) })}
-              accessibilityLabel={t('diveForm.avgDepthSpoken', { unit: depthUnitName(units) })}
+              spokenLabel={t('diveForm.avgDepthSpoken', { unit: depthUnitName(units) })}
               value={field.state.value}
               onChangeText={field.handleChange}
               error={errors.meanDepthText}
@@ -232,7 +226,7 @@ function DetailsSection({
         {(field) => (
           <FormField
             label={t('diveForm.waterTempUnit', { unit })}
-            accessibilityLabel={t('diveForm.waterTempSpoken', { unit: temperatureUnitName(units) })}
+            spokenLabel={t('diveForm.waterTempSpoken', { unit: temperatureUnitName(units) })}
             value={field.state.value}
             onChangeText={field.handleChange}
             error={errors.waterTempText}
@@ -244,7 +238,7 @@ function DetailsSection({
         {(field) => (
           <FormField
             label={t('diveForm.airTempUnit', { unit })}
-            accessibilityLabel={t('diveForm.airTempSpoken', { unit: temperatureUnitName(units) })}
+            spokenLabel={t('diveForm.airTempSpoken', { unit: temperatureUnitName(units) })}
             value={field.state.value}
             onChangeText={field.handleChange}
             error={errors.airTempText}

@@ -7,8 +7,6 @@ import type { Ref } from 'react';
 
 import type { PlatformMapProps } from './platform-map';
 
-export const MAPS_AVAILABLE = true;
-
 export function PlatformMap({
   ref,
   style,

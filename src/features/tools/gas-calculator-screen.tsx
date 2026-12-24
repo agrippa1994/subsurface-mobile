@@ -1,121 +1,77 @@
 // AI-generated (Claude)
-// The gas calculator, iOS variant. It is the legacy calculator's table with a live
-// answer in place of its Calculate button; the depths are the core's, see
-// src/models/gas-calculator.ts and `gasInfo` in cpp/bindings/planner.cpp.
-import { Form, Host, LabeledContent, Picker, Section, Stepper, Text, Toggle } from '@expo/ui/swift-ui';
-import { foregroundStyle, monospacedDigit, pickerStyle, tag } from '@expo/ui/swift-ui/modifiers';
-
-import { useGasCalculatorScreen } from './use-gas-calculator-screen';
-import { useTheme } from '@/hooks/use-theme';
-import { calculatorDisclaimer } from '@/models/disclaimer';
-import { WATER_OPTIONS, type Water } from '@/models/planner';
+// The gas calculator: the legacy calculator's table with a live answer in place of its
+// Calculate button. The depths are the core's, see src/models/gas-calculator.ts and `gasInfo`
+// in cpp/bindings/planner.cpp.
+import {
+  NativeForm,
+  NoteRow,
+  Section,
+  SegmentedRow,
+  StepperRow,
+  SwitchRow,
+  ValueRow,
+} from '@/components/native-rows';
 import { t } from '@/i18n';
+import { calculatorDisclaimer } from '@/models/disclaimer';
+import { WATER_OPTIONS } from '@/models/planner';
+
+import { MixRows } from './mix-rows';
+import { useGasCalculatorScreen } from './use-gas-calculator-screen';
+
+const ROW_TONES = { working: undefined, contingency: 'caution', beyond: 'danger' } as const;
 
 export function GasCalculatorScreen() {
   const screen = useGasCalculatorScreen();
-  const theme = useTheme();
   const { input } = screen;
-  const isPreset = screen.presets.some((preset) => preset.label === screen.mix);
-
   return (
-    <Host style={{ flex: 1 }} useViewportSizeMeasurement>
-      <Form>
-        <Section title={t('toolsScreen.gas')} footer={<Text>{calculatorDisclaimer()}</Text>}>
-          <Picker
-            label={t('toolsScreen.mix')}
-            selection={isPreset ? screen.mix : 'Custom'}
-            onSelectionChange={(value: string) => screen.setPreset(value)}
-            modifiers={[pickerStyle('menu')]}
-          >
-            {[
-              ...(isPreset ? [] : [<Text key="Custom" modifiers={[tag('Custom')]}>{screen.mix}</Text>]),
-              ...screen.presets.map((preset) => (
-                <Text key={preset.label} modifiers={[tag(preset.label)]}>
-                  {preset.label}
-                </Text>
-              )),
-            ]}
-          </Picker>
-          <Stepper
-            label={`${t('toolsScreen.oxygen')}  ${input.o2Percent}%`}
-            value={input.o2Percent}
-            {...screen.o2Range}
-            onValueChange={screen.setO2}
-          />
-          <Stepper
-            label={`${t('toolsScreen.helium')}  ${input.hePercent}%`}
-            value={input.hePercent}
-            {...screen.heRange}
-            onValueChange={screen.setHe}
-          />
-          <Picker
-            label={t('common.water')}
-            selection={input.water}
-            onSelectionChange={(value: string) => screen.setWater(value as Water)}
-            modifiers={[pickerStyle('segmented')]}
-          >
-            {WATER_OPTIONS.map((option) => (
-              <Text key={option.value} modifiers={[tag(option.value)]}>
-                {option.label}
-              </Text>
-            ))}
-          </Picker>
-          <Toggle label={t('plannerSettings.label.o2Narcotic')} isOn={screen.o2Narcotic} onIsOnChange={screen.setO2Narcotic} />
-          {screen.hypoxic ? (
-            <Text modifiers={[foregroundStyle(theme.danger)]}>{screen.hypoxic}</Text>
-          ) : null}
-        </Section>
+    <NativeForm>
+      <Section title={t('toolsScreen.gas')} footer={calculatorDisclaimer()}>
+        <MixRows mix={input} onChange={screen.setMix} />
+        <SegmentedRow
+          label={t('common.water')}
+          options={WATER_OPTIONS}
+          value={input.water}
+          onChange={screen.setWater}
+        />
+        <SwitchRow
+          label={t('plannerSettings.label.o2Narcotic')}
+          value={screen.o2Narcotic}
+          onChange={screen.setO2Narcotic}
+        />
+        {screen.hypoxic ? <NoteRow tone="danger" text={screen.hypoxic} /> : null}
+      </Section>
 
-        {screen.error ? (
-          <Section title={t('toolsScreen.result')}>
-            <Text>{screen.error}</Text>
-          </Section>
-        ) : (
-          <Section
-            title={`pO₂ · MOD · ${screen.narcoticLabel}`}
-            footer={
-              <Text>{t('gasCalculator.footer')}</Text>
-            }
-          >
-            {screen.rows.map((row) => (
-              <LabeledContent
-                key={row.key}
-                label={row.po2}
-                modifiers={[
-                  foregroundStyle(
-                    row.level === 'beyond'
-                      ? theme.danger
-                      : row.level === 'contingency'
-                        ? theme.warning
-                        : { type: 'hierarchical', style: 'primary' },
-                  ),
-                ]}
-              >
-                <Text modifiers={[monospacedDigit()]}>{`${row.mod}  ·  ${row.narcotic}`}</Text>
-              </LabeledContent>
-            ))}
-          </Section>
-        )}
-
-        <Section
-          title={t('toolsScreen.bestMix')}
-          footer={
-            <Text>{t('toolsScreen.bestMixFooter', { po2: screen.bottomPo2Text })}</Text>
-          }
-        >
-          <Stepper
-            label={`${t('units.quantity.depth')}  ${screen.bestDepthLabel}`}
-            value={screen.bestDepth}
-            {...screen.bestDepthRange}
-            onValueChange={screen.setBestDepth}
-          />
-          {screen.bestMix ? (
-            <LabeledContent label={t('toolsScreen.bestMix')}>
-              <Text>{screen.bestMix}</Text>
-            </LabeledContent>
-          ) : null}
+      {screen.error ? (
+        <Section title={t('toolsScreen.result')}>
+          <NoteRow text={screen.error} />
         </Section>
-      </Form>
-    </Host>
+      ) : (
+        <Section title={`pO₂ · MOD · ${screen.narcoticLabel}`} footer={t('gasCalculator.footer')}>
+          {screen.rows.map((row) => (
+            <ValueRow
+              key={row.key}
+              inline
+              label={row.po2}
+              value={`${row.mod}  ·  ${row.narcotic}`}
+              tone={ROW_TONES[row.level]}
+            />
+          ))}
+        </Section>
+      )}
+
+      <Section
+        title={t('toolsScreen.bestMix')}
+        footer={t('toolsScreen.bestMixFooter', { po2: screen.bottomPo2Text })}>
+        <StepperRow
+          label={`${t('units.quantity.depth')}  ${screen.bestDepthLabel}`}
+          value={screen.bestDepth}
+          {...screen.bestDepthRange}
+          onChange={screen.setBestDepth}
+        />
+        {screen.bestMix ? (
+          <ValueRow inline label={t('toolsScreen.bestMix')} value={screen.bestMix} />
+        ) : null}
+      </Section>
+    </NativeForm>
   );
 }

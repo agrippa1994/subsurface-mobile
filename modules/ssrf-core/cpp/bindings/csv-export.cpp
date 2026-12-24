@@ -38,10 +38,8 @@ namespace ssrf {
 // not. The patched stylesheets take one switch per quantity (patches/xslt-0001).
 json export_dive_csv(const json &args)
 {
-	struct dive &target = require_dive(static_cast<int>(require_int(args, "id")));
-	std::string path = get_string(args, "path");
-	if (path.empty())
-		fail("missing required argument 'path'");
+	struct dive &target = require_dive(args);
+	const std::string path = require_string(args, "path");
 	std::string format = get_string(args, "format", "details");
 	auto given = args.find("units");
 	const struct units chosen = given != args.end() ? units_from_json(*given, SI_units) : SI_units;

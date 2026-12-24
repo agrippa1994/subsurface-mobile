@@ -14,6 +14,7 @@
 // switched on - and listens again when the app comes back to the foreground.
 
 import { UploadSession, readAttachment, removeAttachment } from './attachments';
+import { discard } from '../files';
 import { uuid } from 'expo';
 import { serialQueue } from '@/lib/serial';
 import { commitDiveChanges } from '@/lib/dive-changes';
@@ -26,10 +27,10 @@ import {
   unchangedSince,
 } from '@/lib/logbook-persist';
 import { refreshLogbook } from '@/lib/logbook-write';
+import { createStore, useStore } from '@/lib/store';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 import Constants from 'expo-constants';
 import { File, Paths } from 'expo-file-system';
-import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import {
@@ -45,7 +46,8 @@ import {
   listDiveSites,
 } from '../../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
-import { equipmentBook, saveEquipment, savePacking, toNativePath } from '@/lib/logbook-file';
+import { equipmentBook, saveEquipment, savePacking } from '@/lib/equipment-book';
+import { toNativePath } from '@/lib/native-path';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
 import { labelAddresses, MCP_DEFAULT_PORT } from '@/models/mcp/address';
@@ -70,13 +72,24 @@ export type McpServerState =
     }
   | { status: 'interrupted'; error: string | null };
 
+const state = createStore<McpServerState>({ status: 'off', error: null });
+
+export const useMcpServer = () => useStore(state);
+
+/** The server while there is one. */
+function running() {
+  const now = state.get();
+  return now.status === 'running' ? now : null;
+}
+
 const requests = serialQueue();
 let permissionEpoch = 0;
 export function setMcpEdits(edits: boolean) {
-  if (state.status !== 'running') return;
+  const server = running();
+  if (!server) return;
   permissionEpoch++;
-  state.uploads.dispose();
-  setState({ ...state, edits });
+  server.uploads.dispose();
+  setState({ ...server, edits });
 }
 
 /** The screens re-read the log after a client changed it. */
@@ -94,10 +107,7 @@ function requestBook(epoch: number, admitted: LogbookStamp): McpLogbook {
   // What the client could have read. Edits queued before this one have run by now.
   let seen = logbookStamp();
   const canWrite = () =>
-    epoch === permissionEpoch &&
-    state.status === 'running' &&
-    state.edits &&
-    sameLogbook(admitted);
+    epoch === permissionEpoch && !!running()?.edits && sameLogbook(admitted);
   function check() {
     if (!canWrite()) {
       throw Error(
@@ -127,8 +137,9 @@ function requestBook(epoch: number, admitted: LogbookStamp): McpLogbook {
     },
     readAttachment,
     async uploadAttachment(args) {
-      if (state.status !== 'running') throw Error('MCP server stopped');
-      const result = await state.uploads.append(args, check);
+      const server = running();
+      if (!server) throw Error('MCP server stopped');
+      const result = await server.uploads.append(args, check);
       if ('path' in result) await refresh();
       return result;
     },
@@ -180,15 +191,11 @@ function requestBook(epoch: number, admitted: LogbookStamp): McpLogbook {
       // The core writes CSV to a path only; the file is read back and dropped.
       const target = new File(Paths.cache, `mcp-dive-${id}-${options.format}.csv`);
       try {
-        if (target.exists) {
-          target.delete();
-        }
+        discard(target);
         exportDiveCSV(id, toNativePath(target.uri), options);
         return target.textSync();
       } finally {
-        if (target.exists) {
-          target.delete();
-        }
+        discard(target);
       }
     },
     gradientFactors() {
@@ -214,18 +221,15 @@ function handler(request: HttpRequest) {
   });
 }
 
-let state: McpServerState = { status: 'off', error: null };
 /** Bumped by every start and stop, so a start that was overtaken drops its result. */
 let attempt = 0;
-const listeners = new Set<() => void>();
 
 function setState(next: McpServerState): void {
   if (next.status !== 'running') {
     permissionEpoch++;
-    if (state.status === 'running') state.uploads.dispose();
+    running()?.uploads.dispose();
   }
-  state = next;
-  listeners.forEach((listener) => listener());
+  state.set(next);
 }
 
 function message(error: unknown): string {
@@ -263,24 +267,23 @@ async function listen(): Promise<void> {
 }
 
 export function startMcpServer(): void {
-  if (state.status === 'off' || state.status === 'interrupted') {
+  const { status } = state.get();
+  if (status === 'off' || status === 'interrupted') {
     void listen();
   }
 }
 
 export function stopMcpServer(): void {
   attempt++;
-  const previous = state;
+  const previous = running();
   setState({ status: 'off', error: null });
-  if (previous.status === 'running') {
-    void previous.stop();
-  }
+  void previous?.stop();
 }
 
 // Back in the foreground: the system may have taken the socket while the app
 // was suspended.
 const lifecycle = AppState.addEventListener('change', (next) => {
-  if (next === 'active' && state.status === 'interrupted') {
+  if (next === 'active' && state.get().status === 'interrupted') {
     void listen();
   }
 });
@@ -291,20 +294,11 @@ let hadBook = persistTarget() !== null;
 const unsubscribeSession = subscribeSession(() => {
   const replaced = hadBook;
   hadBook = persistTarget() !== null;
-  if (replaced && state.status === 'running' && state.edits) setMcpEdits(false);
+  if (replaced && running()?.edits) setMcpEdits(false);
 });
-
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
 
 /** The addresses this device can be reached at now, Wi-Fi first. */
 export const serverAddresses = () => labelAddresses(networkAddresses());
-
-export function useMcpServer(): McpServerState {
-  return useSyncExternalStore(subscribe, () => state);
-}
 
 // A hot replacement resets the Settings switch. Revoke writes and remove
 // the previous listener before another instance can take ownership.

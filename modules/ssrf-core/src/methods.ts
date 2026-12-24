@@ -100,7 +100,6 @@ export type CoreReplies = {
   surfaceGf: SurfaceGfSeries;
   undo: HistoryStepResult;
   ungroupDives: UngroupResult;
-  updateDive: Dive;
   updateDives: Dive[];
   updateTrip: Trip;
   upsertDiveSite: { uuid: number };

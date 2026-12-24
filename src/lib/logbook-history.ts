@@ -18,10 +18,11 @@ import {
 import { commitLogbook } from '@/lib/logbook-write';
 import { reconcileMerges } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
+import { createStore } from '@/lib/store';
 import type { HistoryDirection } from '@/models/logbook-history';
 import { t } from '@/i18n';
 
-let state: HistoryState = {
+export const logbookHistory = createStore<HistoryState>({
   canUndo: false,
   canRedo: false,
   undo: null,
@@ -31,35 +32,19 @@ let state: HistoryState = {
   bytes: 0,
   revision: 0,
   lastAction: 'none',
-};
+});
 /** The revision of the last undo or redo: what lets a screen tell why its dive went. */
 let lastRestore = 0;
 
-const listeners = new Set<(state: HistoryState) => void>();
-
 subscribeHistory((next) => {
-  state = next;
   if (next.lastAction === 'undo' || next.lastAction === 'redo') {
     lastRestore = next.revision;
   }
-  for (const listener of listeners) {
-    listener(next);
-  }
+  logbookHistory.set(next);
 });
-
-export function logbookHistory(): HistoryState {
-  return state;
-}
 
 export function lastRestoreRevision(): number {
   return lastRestore;
-}
-
-export function subscribeLogbookHistory(listener: (state: HistoryState) => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
 }
 
 // Screens a change closed, to open again if it is undone. Keyed by entry, since the
@@ -68,8 +53,9 @@ const screenOfChange = new Map<number, string>();
 
 /** Says where the newest change was made from, for its undo to go back there. */
 export function rememberScreenOfLastChange(href: string): void {
-  if (state.undo) {
-    screenOfChange.set(state.undo.serial, href);
+  const newest = logbookHistory.get().undo;
+  if (newest) {
+    screenOfChange.set(newest.serial, href);
   }
 }
 

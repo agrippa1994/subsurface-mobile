@@ -1,39 +1,14 @@
 // AI-generated (Claude)
 // Building blocks shared by the equipment screens.
-import {
-  ActionSheetIOS,
-  Alert,
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from 'react-native';
+import { Image, Pressable, ScrollView, Text, View } from 'react-native';
 import { File, Paths } from 'expo-file-system';
-import { SymbolView, type SFSymbol } from '@/components/symbol';
+import { SymbolView } from '@/components/symbol';
+import type { SFSymbol } from '@/constants/symbols';
 import { useTheme } from '@/hooks/use-theme';
-import type { Equipment } from '@/models/portable';
+import type { Equipment } from '@/models/inventory';
 import { t } from '@/i18n';
 import { formatDiveDate } from '@/models/date-format';
 
-export function choose(title: string, options: { label: string; run: () => void }[]) {
-  const cancel = t('common.cancel');
-  if (Platform.OS === 'ios') {
-    ActionSheetIOS.showActionSheetWithOptions(
-      {
-        title,
-        options: [...options.map((o) => o.label), cancel],
-        cancelButtonIndex: options.length,
-      },
-      (i) => options[i]?.run(),
-    );
-  } else
-    Alert.alert(title, undefined, [
-      ...options.map((o) => ({ text: o.label, onPress: o.run })),
-      { text: cancel, style: 'cancel' },
-    ]);
-}
 /** The scrolling page every equipment screen but the dive picker sits in. */
 export function Page({ children }: { children: React.ReactNode }) {
   const theme = useTheme();

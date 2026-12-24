@@ -99,19 +99,6 @@ export function parseUnits(value: unknown, fallback: Units = METRIC_UNITS): Unit
   };
 }
 
-/**
- * Guards the formatters against the old call shape. A unit system string
- * would otherwise fall through every `units.depth === 'ft'` test and render
- * metric without a word.
- */
-export function assertUnits(units: unknown): asserts units is Units {
-  if (typeof units !== 'object' || units === null || !('depth' in units)) {
-    throw new TypeError(
-      `expected Units (one unit per quantity), got ${JSON.stringify(units)}; a unit system alone is not enough`
-    );
-  }
-}
-
 // --- Depth -----------------------------------------------------------------
 
 export function mmToMeters(mm: number): number {
@@ -267,7 +254,6 @@ export const UNIT_DIGITS: Readonly<Record<Units[Quantity], number>> = {
 };
 
 function scale(quantity: Quantity, units: Units): Scale {
-  assertUnits(units);
   return (SCALES[quantity] as Record<string, Scale>)[units[quantity]];
 }
 
@@ -283,7 +269,6 @@ export function fromUnit(quantity: Quantity, value: number, units: Units): numbe
 
 /** The unit as it is written after a figure: "ft", "psi", "cuft", "F", "lbs". */
 export function unitLabel<Q extends Quantity>(quantity: Q, units: Units): Units[Q] {
-  assertUnits(units);
   return units[quantity];
 }
 
@@ -343,58 +328,11 @@ export function formatSac(mlPerMin: number, units: Units): string {
 
 /** Spoken names, for accessibility labels: "feet", "degrees Celsius". */
 export function depthUnitName(units: Units): string {
-  assertUnits(units);
   return units.depth === 'ft' ? t('units.spoken.feet') : t('units.spoken.meters');
 }
 
 export function temperatureUnitName(units: Units): string {
-  assertUnits(units);
   return units.temperature === 'F' ? t('units.spoken.fahrenheit') : t('units.spoken.celsius');
-}
-
-/**
- * The shape the bindings take for the core's `prefs.units` (cpp/API.md): the
- * core formats some text itself - planner notes, statistics binners, CSV -
- * and must use the same units the screens do.
- */
-export type CoreUnits = Units;
-
-export function coreUnits(units: Units): CoreUnits {
-  assertUnits(units);
-  return {
-    depth: units.depth,
-    pressure: units.pressure,
-    volume: units.volume,
-    temperature: units.temperature,
-    weight: units.weight,
-  };
-}
-
-/** Dive durations are shown as `h:mm:ss` or `m:ss`, like the desktop app. */
-export function formatDuration(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const s = total % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-}
-
-/**
- * Name of a gas mix, following the core's convention: an o2 fraction of 0 means
- * air, helium makes it trimix, anything else is nitrox.
- */
-export function formatGasMix(o2Permille: number, hePermille: number): string {
-  if (hePermille > 0) {
-    return t('units.gas.trimix', { o2: Math.round(o2Permille / 10), he: Math.round(hePermille / 10) });
-  }
-  if (o2Permille === 0 || o2Permille === 209) {
-    return t('units.gas.air');
-  }
-  if (o2Permille === 1000) {
-    return t('units.gas.oxygen');
-  }
-  return `EAN${Math.round(o2Permille / 10)}`;
 }
 
 // --- Settings rows -----------------------------------------------------------
@@ -474,7 +412,6 @@ export const UNIT_ROWS: readonly UnitRow[] = [
 
 /** A footer line naming the units in force, e.g. "Meters, bar, liters, Celsius, kilograms." */
 export function unitsSummary(units: Units): string {
-  assertUnits(units);
   const names = UNIT_ROWS.map((row) => {
     const option = row.options.find((candidate) => candidate.value === units[row.key]);
     return option ? t(`units.inline.${option.value as InlineUnit}`) : '';

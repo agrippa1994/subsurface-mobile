@@ -1,10 +1,10 @@
 // AI-generated (Claude)
-// The two alerts nearly every screen needs: something failed, and "are you sure?".
+// The alerts nearly every screen needs: something failed, "are you sure?", and "which?".
 //
 // In one place so that a failure says the same thing everywhere, down to what the core
 // reported, and so that the haptics that go with them are not a thing to remember.
 
-import { Alert } from 'react-native';
+import { ActionSheetIOS, Alert, Platform } from 'react-native';
 
 import { t } from '@/i18n';
 import { operationFailed, warned } from '@/lib/haptics';
@@ -48,5 +48,25 @@ export function confirm({
   Alert.alert(title, message, [
     { text: keep, style: 'cancel', onPress: onCancel },
     { text: action, style: destructive ? 'destructive' : 'default', onPress: onConfirm },
+  ]);
+}
+
+/** Asks which of a few things to do. Android's alert has room for two of them and Cancel. */
+export function choose(title: string, options: readonly { label: string; run: () => void }[]): void {
+  const cancel = t('common.cancel');
+  if (Platform.OS === 'ios') {
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        title,
+        options: [...options.map((option) => option.label), cancel],
+        cancelButtonIndex: options.length,
+      },
+      (index) => options[index]?.run(),
+    );
+    return;
+  }
+  Alert.alert(title, undefined, [
+    ...options.map((option) => ({ text: option.label, onPress: option.run })),
+    { text: cancel, style: 'cancel' },
   ]);
 }

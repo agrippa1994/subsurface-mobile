@@ -86,9 +86,6 @@ json parse_logbook(const std::string &contents, const std::string &name)
 // history is still of the log that was there before.
 json write_logbook(const std::string &path, const std::string *original, bool replacing)
 {
-	if (path.empty())
-		fail("missing required argument 'path'");
-
 	// Atomic: serialize to a sibling temp file, then rename over the target, so
 	// a crash mid-write can never truncate the logbook. rename(2) is atomic
 	// within a filesystem and the temp file is deliberately a sibling.
@@ -130,20 +127,23 @@ json load_from_xml(const json &args)
 
 json save_to_xml(const json &args)
 {
-	return write_logbook(get_string(args, "path"), nullptr, false);
+	return write_logbook(require_string(args, "path"), nullptr, false);
 }
 
 // Under the core lock, retain the previous object graph (including IDs) until
 // the candidate has parsed and its sibling temp file has been renamed.
 json replace_logbook(const json &args)
 {
+	const std::string source = require_string(args, "source");
+	const std::string path = require_string(args, "path");
+	const bool preserve = get_bool(args, "preserveBytes", false);
 	// process_loaded_dives changes the global selection outside the divelog.
 	const auto selection = getDiveSelection();
 	auto previous = std::move(divelog);
 	try {
-		auto bytes = read_file(args.at("source").get<std::string>());
-		auto result = parse_logbook(bytes, args.at("source").get<std::string>());
-		write_logbook(get_string(args, "path"), args.value("preserveBytes", false) ? &bytes : nullptr, true);
+		auto bytes = read_file(source);
+		auto result = parse_logbook(bytes, source);
+		write_logbook(path, preserve ? &bytes : nullptr, true);
 		return result;
 	} catch (...) {
 		divelog = std::move(previous);

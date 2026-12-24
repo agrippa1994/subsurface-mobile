@@ -2,8 +2,8 @@
 // Undo and redo for the logbook.
 //
 // Wraps the methods of the API rather than each mutation: what a method does to the log
-// is said in the table (methods.h), and one that says "edits" has undo from its first
-// line. See history.cpp for how, and docs/tasks/PROGRESS-archive.md for why.
+// is said in the table (methods.h), and an edit has undo from its first line. See
+// history.cpp for how, and docs/tasks/PROGRESS-archive.md for why.
 #pragma once
 
 #include <memory>

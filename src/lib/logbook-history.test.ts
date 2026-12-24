@@ -35,7 +35,6 @@ const {
   rememberScreenOfLastChange,
   screenToReopen,
   stepHistory,
-  subscribeLogbookHistory,
 } = await import('./logbook-history');
 const { setPersistTarget } = await import('./logbook-persist');
 const { currentDiveId, recordMerge } = await import('./merged-dives');
@@ -126,9 +125,9 @@ describe('stepHistory', () => {
 describe('the state the screens read', () => {
   it('follows what the module reports, and tells a restore from a change', () => {
     const seen: HistoryState[] = [];
-    const unsubscribe = subscribeLogbookHistory((state) => seen.push(state));
+    const unsubscribe = logbookHistory.subscribe((state) => seen.push(state));
     report({ revision: 11 });
-    expect(logbookHistory().revision).toBe(11);
+    expect(logbookHistory.get().revision).toBe(11);
     const before = lastRestoreRevision();
     report({ revision: 12, lastAction: 'undo' });
     expect(lastRestoreRevision()).toBe(12);

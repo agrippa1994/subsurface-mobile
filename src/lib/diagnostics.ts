@@ -14,6 +14,7 @@ import {
   toEntry,
   type DiagnosticEntry,
 } from '@/models/diagnostics';
+import { discard, readText, writeText } from './files';
 
 /** Kept in the cache directory: useful, but never worth restoring from backup. */
 export const DIAGNOSTICS_FILENAME = 'diagnostics.log';
@@ -22,18 +23,13 @@ export function diagnosticsFile(): File {
   return new File(Paths.cache, DIAGNOSTICS_FILENAME);
 }
 
+/** The Settings screen reads this while rendering: a few kilobytes at most (see MAX_ENTRIES). */
 export function readDiagnostics(): string {
-  const file = diagnosticsFile();
-  // Synchronous on purpose: the Settings screen reads this while rendering, and
-  // the file is a few kilobytes at most (see MAX_ENTRIES).
-  return file.exists ? file.textSync() : '';
+  return readText(diagnosticsFile()) ?? '';
 }
 
 export function clearDiagnostics(): void {
-  const file = diagnosticsFile();
-  if (file.exists) {
-    file.delete();
-  }
+  discard(diagnosticsFile());
 }
 
 /**
@@ -44,12 +40,8 @@ export function clearDiagnostics(): void {
 export function recordProblem(context: string, error: unknown): DiagnosticEntry | null {
   try {
     const entry = toEntry(context, error);
-    const file = diagnosticsFile();
-    const next = appendLine(readDiagnostics(), formatEntry(entry));
-    if (!file.exists) {
-      file.create({ intermediates: true });
-    }
-    file.write(next);
+    // On disk when this returns: the app may be about to die of it.
+    writeText(diagnosticsFile(), appendLine(readDiagnostics(), formatEntry(entry)));
     return entry;
   } catch {
     return null;

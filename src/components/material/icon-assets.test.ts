@@ -11,7 +11,7 @@ const ROOT = join(__dirname, '../../..');
 const source = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
 describe('material symbol assets', () => {
-  const symbols = [...source('src/components/symbol.tsx').matchAll(/^\s+['\w.]+: '(\w+)',$/gm)].map(
+  const symbols = [...source('src/constants/symbols.ts').matchAll(/^\s+['\w.]+: '(\w+)',$/gm)].map(
     (match) => match[1],
   );
   const table = [

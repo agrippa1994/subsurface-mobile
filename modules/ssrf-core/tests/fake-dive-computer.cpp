@@ -1,7 +1,8 @@
 // AI-generated (Claude)
 #include "fake-dive-computer.h"
 
-#include "../cpp/bindings/ble-stream.h"
+#include "../cpp/bindings/gatt-driver.h"
+#include "../cpp/bindings/gatt-services.h"
 
 #include <nlohmann/json.hpp>
 

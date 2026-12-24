@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Where an SSI dive was, as a site of the logbook: one that is there already if there is one.
 
-import { distanceMeters } from '../site-edit';
+import { distanceMeters } from '../coordinates';
 import { fnv1a32, hex32 } from '../fnv1a';
 import { num, positive, str, type Json } from './raw-fields';
 import { element, tag, wrap } from './ssrf-xml';

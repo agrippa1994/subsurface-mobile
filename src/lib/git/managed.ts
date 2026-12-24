@@ -7,14 +7,15 @@ import { File, type Directory } from 'expo-file-system';
 import { strFromU8, strToU8 } from 'fflate';
 
 import type { FileChange } from '../../../modules/git-sync/src';
-import { decodeConfigurations, decodeEquipment, limit, manifest } from '@/models/portable';
+import { BOOK, decodeConfigurations, decodeEquipment, limit, manifest } from '@/models/book-format';
 import { checkBook } from '../zip-file';
+import { discard, makeParent } from '../files';
 
 /** Writes the file at `path` in `commit` to `destination`; false when there is none. */
 export type Extract = (commit: string, path: string, destination: File) => Promise<boolean>;
 
-const dives = 'logbook.ssrf';
 const JSON_LIMIT = 8 * 1024 * 1024;
+const RESERVED: string[] = [BOOK.manifest, BOOK.equipment, BOOK.configurations, 'attachments'];
 const prefix = (path: string) => path.slice(0, path.lastIndexOf('/') + 1);
 
 // Only the explicitly configured legacy filename may replace logbook.ssrf.
@@ -25,13 +26,13 @@ export function gitManifest(bytes: Uint8Array, path: string, reading = false) {
     !filename ||
     filename.includes('\\') ||
     filename.includes('\0') ||
-    /^(manifest\.json|equipment\.json|configurations\.json|attachments)$/i.test(filename)
+    RESERVED.includes(filename.toLowerCase())
   )
     throw new Error('Reserved logbook path');
-  if (filename === dives) return bytes;
+  if (filename === BOOK.dives) return bytes;
   const value = JSON.parse(strFromU8(bytes));
-  if (value.files.dives !== (reading ? filename : dives)) throw new Error('Different logbook path');
-  value.files.dives = reading ? dives : filename;
+  if (value.files.dives !== (reading ? filename : BOOK.dives)) throw new Error('Different logbook path');
+  value.files.dives = reading ? BOOK.dives : filename;
   return strToU8(JSON.stringify(value, null, 2) + '\n');
 }
 
@@ -39,7 +40,7 @@ export async function sameFile(a: File, b: File) {
   return a.size === b.size && (await a.digest('SHA-256')) === (await b.digest('SHA-256'));
 }
 
-const manifestOf = (book: Directory) => manifest(new File(book, 'manifest.json').bytesSync());
+const manifestOf = (book: Directory) => manifest(new File(book, BOOK.manifest).bytesSync());
 
 /** Whether `remote` is the same book. To merge its dives, all but the dives must match. */
 export async function compatible(local: Directory, remote: Directory, merge: boolean) {
@@ -49,7 +50,7 @@ export async function compatible(local: Directory, remote: Directory, merge: boo
   const paths = new Set(theirs.paths);
   if (ours.paths.length !== paths.size) return false;
   for (const path of ours.paths) {
-    if (path === dives) continue;
+    if (path === BOOK.dives) continue;
     if (!paths.has(path) || !(await sameFile(new File(local, path), new File(remote, path))))
       return false;
   }
@@ -61,9 +62,9 @@ export function onlyDives(book: Directory) {
   const { paths } = manifestOf(book);
   if (paths.length !== 4) return false;
   const { configurations, packing } = decodeConfigurations(
-    new File(book, 'configurations.json').bytesSync(),
+    new File(book, BOOK.configurations).bytesSync(),
   );
-  const equipment = decodeEquipment(new File(book, 'equipment.json').bytesSync(), paths);
+  const equipment = decodeEquipment(new File(book, BOOK.equipment).bytesSync(), paths);
   return !configurations.length && !packing.length && !equipment.length;
 }
 
@@ -75,7 +76,7 @@ export function reader(extract: Extract, scratch: File) {
       if (scratch.size > JSON_LIMIT) throw new Error('Incomplete or oversized logbook');
       return scratch.bytesSync();
     } finally {
-      if (scratch.exists) scratch.delete();
+      discard(scratch);
     }
   };
 }
@@ -83,7 +84,7 @@ type Read = ReturnType<typeof reader>;
 
 /** A commit without a manifest must have none of the files that belong with one. */
 export async function refuseUnmanaged(read: Read, commit: string, path: string) {
-  for (const name of ['equipment.json', 'configurations.json']) {
+  for (const name of [BOOK.equipment, BOOK.configurations]) {
     if (await read(commit, prefix(path) + name))
       throw new Error('Unmanaged file: ' + prefix(path) + name);
   }
@@ -102,22 +103,22 @@ export async function remoteBook(
   book: Directory,
 ) {
   const root = prefix(path);
-  const committed = await read(commit, root + 'manifest.json');
+  const committed = await read(commit, root + BOOK.manifest);
   if (!committed) {
     await refuseUnmanaged(read, commit, path);
     return false;
   }
   if (!logbook) throw new Error('Missing logbook');
   const bytes = gitManifest(committed, path, true);
-  if (book.exists) book.delete();
+  discard(book);
   book.create();
-  new File(book, 'manifest.json').writeSync(bytes);
-  logbook.copySync(new File(book, dives));
+  new File(book, BOOK.manifest).writeSync(bytes);
+  logbook.copySync(new File(book, BOOK.dives));
   let size = bytes.length + logbook.size;
   for (const name of manifest(bytes).paths) {
-    if (name === 'manifest.json' || name === dives) continue;
+    if (name === BOOK.manifest || name === BOOK.dives) continue;
     const file = new File(book, name);
-    if (!file.parentDirectory.exists) file.parentDirectory.create({ intermediates: true });
+    makeParent(file);
     if (!(await extract(commit, root + name, file)) || (size += file.size) > limit)
       throw new Error('Incomplete or oversized logbook');
   }
@@ -135,12 +136,12 @@ export async function additionalFiles(
 ): Promise<FileChange[]> {
   const root = prefix(path);
   const local = prefix(source);
-  const prior = parent ? await read(parent, root + 'manifest.json') : null;
+  const prior = parent ? await read(parent, root + BOOK.manifest) : null;
   const previous = prior ? manifest(gitManifest(prior, path, true)) : null;
   if (previous && previous.id !== book.id) throw new Error('Different logbook');
   const changes: FileChange[] = [];
   for (const name of book.paths) {
-    if (name === dives) continue;
+    if (name === BOOK.dives) continue;
     if (root + name === path || path.startsWith(root + name + '/'))
       throw new Error('Reserved logbook path');
     if (parent && !previous?.paths.includes(name) && (await read(parent, root + name)))

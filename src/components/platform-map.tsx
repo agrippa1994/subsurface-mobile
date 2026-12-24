@@ -16,17 +16,11 @@ import {
 } from '@maplibre/maplibre-react-native';
 import type { CameraMoveEvent, CameraPosition } from 'expo-maps';
 import { type Ref, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
-import { Platform, type StyleProp, type ViewStyle } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 
-import type { SFSymbol } from '@/components/symbol';
+import type { SFSymbol } from '@/constants/symbols';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
-
-/**
- * Whether this platform has a map at all. The one place that decides it: every
- * screen that would show a map asks this rather than checking the platform.
- */
-export const MAPS_AVAILABLE = Platform.OS === 'android';
 
 const STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty';
 const STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark';

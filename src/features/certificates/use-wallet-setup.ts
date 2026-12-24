@@ -15,6 +15,7 @@ import {
   useRemoveWalletIdentity,
   useWalletIdentity,
 } from '@/queries/certificates';
+import { discard } from '@/lib/files';
 
 export function useWalletSetup() {
   const identity = useWalletIdentity();
@@ -44,9 +45,7 @@ export function useWalletSetup() {
           return;
         } finally {
           // The cache copy holds a private key; it goes as soon as it is read.
-          if (copy.exists) {
-            copy.delete();
-          }
+          discard(copy);
         }
 
         Alert.prompt(

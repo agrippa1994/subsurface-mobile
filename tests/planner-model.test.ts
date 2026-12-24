@@ -75,17 +75,15 @@ describe('the default plan', () => {
     expect(input.cylinders[0].description).toBe('12L 200 bar');
   });
 
-  it('starts an hour from now on the local clock, on the next five minutes', () => {
-    // 12:01 UTC in a zone two hours ahead (Date's offset is -120) is 14:01 local.
-    const now = Date.UTC(2026, 10, 6, 12, 1, 0);
-    const when = defaultPlanWhen(now, -120);
+  it('starts an hour from now, on the next five minutes', () => {
+    const when = defaultPlanWhen(Date.UTC(2026, 10, 6, 14, 1, 0) / 1000);
     expect(new Date(when * 1000).toISOString()).toBe('2026-11-06T15:05:00.000Z');
   });
 
   it('starts an hour after a dive that ends later than that', () => {
-    const now = Date.UTC(2026, 10, 6, 12, 0, 0);
+    const now = Date.UTC(2026, 10, 6, 12, 0, 0) / 1000;
     const later = Date.UTC(2026, 10, 7, 10, 0, 0) / 1000;
-    const when = defaultPlanWhen(now, 0, [{ when: later, durationSec: 3600 }]);
+    const when = defaultPlanWhen(now, [{ when: later, durationSec: 3600 }]);
     expect(new Date(when * 1000).toISOString()).toBe('2026-11-07T12:00:00.000Z');
   });
 });

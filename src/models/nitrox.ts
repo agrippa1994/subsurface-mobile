@@ -6,17 +6,12 @@
 // no-decompression limits from the Buehlmann model in deco.cpp. This file only
 // holds the inputs, turns them into the call's arguments, and labels the reply.
 
+import { gasName, mixOf } from './gas';
 import type { GradientFactors, NitroxPlan, NitroxPlanInput } from './index';
+import { WATER_SALINITY, type Water } from './planner';
 import { unitStepper } from './unit-stepper';
 import { formatDepthLimit, type Units } from './units';
-import { labelled, t } from '@/i18n';
-
-export type Water = 'salt' | 'fresh';
-
-export const WATER_OPTIONS: readonly { value: Water; readonly label: string }[] = [
-  labelled({ value: 'salt' as Water }, () => t('planner.water.salt')),
-  labelled({ value: 'fresh' as Water }, () => t('planner.water.fresh')),
-];
+import { t } from '@/i18n';
 
 /** What the screen lets the diver set. Depth is kept in mm so a unit switch loses nothing. */
 export type NitroxInput = {
@@ -48,15 +43,12 @@ export const NITROX_DEPTH = unitStepper('depth', {
   ft: { min: 10, max: 320, step: 5 },
 });
 
-/** Salinity in the core's unit, g/10l (SEAWATER_SALINITY / FRESHWATER_SALINITY in core/units.h). */
-const SALINITY: Record<Water, number> = { salt: 10300, fresh: 10000 };
-
 export function planInput(input: NitroxInput, gf: GradientFactors): NitroxPlanInput {
   return {
     depthMm: input.depthMm,
     o2Permille: input.o2Percent * 10,
     maxPo2Mbar: input.maxPo2Mbar,
-    salinity: SALINITY[input.water],
+    salinity: WATER_SALINITY[input.water],
     gfLow: gf.gfLow,
     gfHigh: gf.gfHigh,
   };
@@ -68,13 +60,6 @@ export function formatPo2(mbar: number): string {
 
 export function formatNdl(minutes: number | null): string {
   return minutes === null ? t('nitrox.ndlOver') : t('common.minutesShort', { minutes });
-}
-
-export function mixName(o2Percent: number): string {
-  if (o2Percent === 21) {
-    return t('units.gas.air');
-  }
-  return o2Percent === 100 ? t('units.gas.oxygen') : `EAN${o2Percent}`;
 }
 
 /** How the mix's NDL compares with air's, as one line. */
@@ -120,14 +105,14 @@ export function nitroxFigures(input: NitroxInput, plan: NitroxPlan, units: Units
       { label: t('toolsScreen.po2At', { depth }), value: formatPo2(plan.po2Mbar) },
       {
         label: t('toolsScreen.bestMixFor', { depth }),
-        value: mixName(Math.min(100, Math.floor(plan.bestMixPermille / 10))),
+        value: gasName(mixOf(Math.min(100, Math.floor(plan.bestMixPermille / 10)))),
       },
     ] satisfies NitroxFigure[],
     limitsNote: units.depth === 'ft' ? t('toolsScreen.roundedFoot') : t('toolsScreen.roundedMetre'),
     ndlTitle: t('toolsScreen.ndlAt', { depth }),
     ndls: [
-      { label: mixName(input.o2Percent), value: formatNdl(plan.ndlMin) },
-      { label: t('units.gas.air'), value: formatNdl(plan.airNdlMin) },
+      { label: gasName(mixOf(input.o2Percent)), value: formatNdl(plan.ndlMin) },
+      { label: gasName(mixOf(21)), value: formatNdl(plan.airNdlMin) },
     ] satisfies NitroxFigure[],
     comparison: ndlComparison(plan),
     warning: nitroxWarning(input, plan),

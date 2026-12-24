@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// What the plan screen shows and does; both variants render this.
+// What the plan screen shows and does, minus the rendering.
 import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { useWindowDimensions } from 'react-native';
@@ -75,11 +75,7 @@ export function usePlannerScreen() {
     view,
     /** Plan on one side, results on the other, as the dive screen does in landscape. */
     twoPanes,
-    /**
-     * A view hosted in a SwiftUI row takes no width from it, so it has to be told:
-     * the pane less the Form's margins (16 each side) and the row's insets (20 each).
-     */
-    chartWidth: (twoPanes ? width / 2 : width) - 72,
+    paneWidth: twoPanes ? width / 2 : width,
     depthRange: PLAN_DEPTH.range(units),
     depthUnit: units.depth,
     depthOf: (segment: PlanSegmentDraft) => PLAN_DEPTH.value(segment.depthMm, units),

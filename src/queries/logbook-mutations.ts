@@ -60,17 +60,17 @@ import type {
 import { File } from 'expo-file-system';
 import { uuid } from 'expo';
 import { fromNativePath } from '@/lib/native-path';
-import { snapshot } from '@/models/portable';
+import { snapshot } from '@/models/book-format';
 import { t } from '@/i18n';
 import {
   ensureLogbook,
-  equipmentBook,
   isBackup,
   exportBackup,
   InvalidBackupError,
   storageQueue,
   restore,
 } from '@/lib/logbook-file';
+import { equipmentBook } from '@/lib/equipment-book';
 import { commitBulk } from '@/lib/bulk-write';
 import { linkPhotos } from '@/lib/photo-linking';
 import type { PhotoGroup } from '@/models/photo-matches';

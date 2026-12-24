@@ -27,6 +27,9 @@ import {
   psiToMbar,
   type Units,
 } from './units';
+import { gasName, mixOf } from './gas';
+import { patchMix, type MixInput } from './mix-input';
+import { formatHoursClock, formatMinutes } from './duration';
 import { labelled, t } from '@/i18n';
 
 // --- The draft ---------------------------------------------------------------
@@ -48,14 +51,12 @@ export const DIVE_MODE_OPTIONS: readonly { value: PlanDiveMode; readonly label: 
   { value: PlanDiveMode.Pscr, label: 'pSCR' },
 ];
 
-export type PlanCylinderDraft = {
+export type PlanCylinderDraft = MixInput & {
   key: string;
   /** The name in the core's table; also what the dive records if the plan is saved. */
   tank: string;
   sizeMl: number;
   fillMbar: number;
-  o2Percent: number;
-  hePercent: number;
   use: CylinderUse;
 };
 
@@ -125,14 +126,13 @@ export function newCylinderDraft(units: Units, template: PlanTankTemplate | null
 
 /**
  * setupStartTime() in the Qt model: an hour from now, or an hour after a dive that
- * ends later than that. `tzOffsetMin` is Date's own: minutes behind UTC.
+ * ends later than that.
  */
 export function defaultPlanWhen(
-  nowMs: number,
-  tzOffsetMin: number,
+  now: number,
   dives: readonly Pick<DiveSummary, 'when' | 'durationSec'>[] = [],
 ): number {
-  const hourFromNow = Math.floor(nowMs / 1000) - tzOffsetMin * 60 + 3600;
+  const hourFromNow = now + 3600;
   const lastEnd = dives.reduce((latest, dive) => Math.max(latest, dive.when + dive.durationSec), 0);
   const start = lastEnd + 3600 > hourFromNow ? lastEnd + 3600 : hourFromNow;
   // To the next five minutes: nobody plans a dive for 14:37.
@@ -165,16 +165,6 @@ export function defaultPlanDraft(
       },
     ],
   };
-}
-
-/** A `when` as the Date a picker shows, which reads it on the local clock. */
-export function whenToDate(when: number): Date {
-  const utc = new Date(when * 1000);
-  return new Date(when * 1000 + utc.getTimezoneOffset() * 60000);
-}
-
-export function whenFromDate(date: Date): number {
-  return Math.floor(date.getTime() / 1000) - date.getTimezoneOffset() * 60;
 }
 
 // --- Editing -----------------------------------------------------------------
@@ -237,21 +227,9 @@ export function patchCylinder(
 ): PlanDraft {
   return {
     ...draft,
-    cylinders: draft.cylinders.map((cylinder) => {
-      if (cylinder.key !== key) {
-        return cylinder;
-      }
-      const next = { ...cylinder, ...patch };
-      // Whichever was just changed stays what was asked for; the other gives way.
-      if (next.o2Percent + next.hePercent > 100) {
-        if (patch.hePercent !== undefined) {
-          next.o2Percent = 100 - next.hePercent;
-        } else {
-          next.hePercent = 100 - next.o2Percent;
-        }
-      }
-      return next;
-    }),
+    cylinders: draft.cylinders.map((cylinder) =>
+      cylinder.key === key ? patchMix(cylinder, patch) : cylinder,
+    ),
   };
 }
 
@@ -297,26 +275,6 @@ export function setDiveMode(draft: PlanDraft, diveMode: PlanDiveMode): PlanDraft
       return cylinder;
     }),
   };
-}
-
-export const GAS_PRESETS: readonly { readonly label: string; o2: number; he: number }[] = [
-  labelled({ o2: 21, he: 0 }, () => t('units.gas.air')),
-  { label: 'EAN32', o2: 32, he: 0 },
-  { label: 'EAN36', o2: 36, he: 0 },
-  { label: 'EAN50', o2: 50, he: 0 },
-  labelled({ o2: 100, he: 0 }, () => t('units.gas.oxygen')),
-  { label: 'Trimix 21/35', o2: 21, he: 35 },
-  { label: 'Trimix 18/45', o2: 18, he: 45 },
-];
-
-export function gasName(o2Percent: number, hePercent: number): string {
-  if (hePercent > 0) {
-    return t('units.gas.trimix', { o2: o2Percent, he: hePercent });
-  }
-  if (o2Percent === 21) {
-    return t('units.gas.air');
-  }
-  return o2Percent === 100 ? t('units.gas.oxygen') : `EAN${o2Percent}`;
 }
 
 /** A tank's name often carries a pressure of its own, hence "filled to". */
@@ -403,7 +361,7 @@ export type PlanStop = {
 };
 
 function gasOf(result: PlanResult, waypoint: PlanWaypoint): string {
-  return result.cylinders[waypoint.cylinder]?.name ?? t('units.gas.air');
+  return gasName(result.cylinders[waypoint.cylinder] ?? mixOf(21));
 }
 
 /**
@@ -434,10 +392,6 @@ export function planStops(result: PlanResult): PlanStop[] {
     previous = waypoint;
   }
   return stops;
-}
-
-export function formatMinutes(seconds: number): string {
-  return t('planner.minutes', { minutes: Math.round(seconds / 60) });
 }
 
 export type PlanGasRow = {
@@ -483,7 +437,7 @@ function gasRow(
   }
   return {
     key: index,
-    name: cylinder.name,
+    name: gasName(cylinder),
     description: cylinder.description,
     usedText:
       carried > 0
@@ -574,7 +528,7 @@ export function planWarnings(
       out.push({
         level: 'caution',
         text: t('planner.warning.belowMinimum', {
-          name: cylinder.name,
+          name: gasName(cylinder),
           pressure: formatPressure(cylinder.ascentStartMbar, units),
           minimum: formatPressure(cylinder.minimumGasMbar, units),
         }),
@@ -623,9 +577,7 @@ export function surfaceIntervalText(result: PlanResult): string | null {
   if (seconds <= 0 || seconds >= 48 * 3600) {
     return null;
   }
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.round((seconds % 3600) / 60);
-  return t('planner.repetitive', { interval: `${hours}:${String(minutes).padStart(2, '0')}` });
+  return t('planner.repetitive', { interval: formatHoursClock(seconds) });
 }
 
 /** The deepest a plan goes as entered: what a best mix is for. */

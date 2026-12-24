@@ -4,6 +4,8 @@ export default {
   noPlan: 'No plan',
   cylinder: 'Cylinder',
   cylinderGone: 'This cylinder is no longer in the plan',
+  cylinderInUse: 'A level breathes from this cylinder, so it cannot be removed.',
+  onlyCylinder: 'A plan needs at least one cylinder.',
   use: 'Use',
   noPlanToShow: 'No plan to show',
   addLevel: 'Add level',

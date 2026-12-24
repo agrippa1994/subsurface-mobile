@@ -275,7 +275,6 @@ function Review({ screen }: { screen: DiveComputerScreen }) {
                 name={checked ? 'checkmark.circle.fill' : 'circle'}
                 size={24}
                 tintColor={checked ? theme.accent : theme.textSecondary}
-                fallback={<Text style={{ color: theme.accent }}>{checked ? '[x]' : '[ ]'}</Text>}
               />
               <View style={styles.diveText}>
                 <Text style={{ color: theme.text, fontSize: 17 }}>{row.dateText}</Text>

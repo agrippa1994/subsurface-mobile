@@ -2,10 +2,9 @@
 // Dive sites: a map with a list of them in a sheet over it, the way into one site,
 // and the way to a new site.
 //
-// With a map (Apple Maps on iOS, MapLibre on Android) the list and the map are one
-// screen, as in Maps, and the sheet's search narrows both. Without one it only ever
-// shows the list. This screen only picks the body and owns the header; the map, the
-// sheet and the list are their own components.
+// The list and the map (Apple Maps on iOS, MapLibre on Android) are one screen, as in
+// Maps, and the sheet's search narrows both. This screen only picks the body and owns the
+// header; the map, the sheet and its rows are their own components.
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { Alert, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
@@ -13,17 +12,17 @@ import { Alert, Keyboard, Platform, StyleSheet, Text, View } from 'react-native'
 import { HeaderIconButton } from '@/components/header-icon-button';
 import { MapSheet, type MapSheetHandle } from '@/components/map-sheet';
 import { SearchField } from '@/components/search-field';
-import { MAPS_AVAILABLE } from '@/components/site-map';
 import { SitesMap } from '@/components/sites-map';
 import { useHistoryMenu } from '@/hooks/use-history-actions';
 import { SsiSiteBrowser } from '@/features/ssi/ssi-site-browser';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
-import { SiteRowView, SitesList } from './sites-list';
+import { SiteRowView } from './site-row';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { createMapViewport } from '@/models/map-viewport';
-import { NEARBY_ZOOM, searchSites, sortSitesByName, toSiteRow } from '@/models/site-edit';
+import { NEARBY_ZOOM } from '@/models/map-camera';
+import { searchSites, sortSitesByName, toSiteRow } from '@/models/site-list';
 import { useLogbook, useSites } from '@/queries/logbook';
 import { t } from '@/i18n';
 
@@ -63,8 +62,8 @@ export function SitesScreen() {
       <Stack.Screen
         options={{
           title: t('nav.sites'),
-          headerTransparent: MAPS_AVAILABLE,
-          headerLargeTitle: !MAPS_AVAILABLE,
+          headerTransparent: true,
+          headerLargeTitle: false,
           headerSearchBarOptions: undefined,
           unstable_headerLeftItems: undefined,
         }}
@@ -93,7 +92,7 @@ export function SitesScreen() {
           ) : null}
         </Stack.Toolbar.Menu>
         <Stack.Toolbar.Button
-          hidden={!MAPS_AVAILABLE || sites.length === 0}
+          hidden={sites.length === 0}
           icon={locating ? 'location.fill' : 'location'}
           accessibilityLabel={t('sitesScreen.myLocation')}
           onPress={() => void goToMyLocation()}
@@ -108,7 +107,7 @@ export function SitesScreen() {
       options={{
         headerRight: () => (
           <View style={{ flexDirection: 'row' }}>
-            {MAPS_AVAILABLE && sites.length > 0 ? (
+            {sites.length > 0 ? (
               <HeaderIconButton
                 label={t('sitesScreen.myLocation')}
                 icon={locating ? 'location.fill' : 'location'}
@@ -160,7 +159,7 @@ export function SitesScreen() {
       actionLabel={t('nav.newSite')}
       onAction={openNew}
     />
-  ) : MAPS_AVAILABLE ? (
+  ) : (
     <View style={styles.mapArea}>
       <SitesMap
         sites={matches}
@@ -191,8 +190,6 @@ export function SitesScreen() {
         }
       />
     </View>
-  ) : (
-    <SitesList sites={sites} onSelectSite={openSite} />
   );
 
   if (source === 'ssi')

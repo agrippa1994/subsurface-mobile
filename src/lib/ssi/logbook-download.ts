@@ -6,6 +6,7 @@
 
 import { File, Paths } from 'expo-file-system';
 
+import { writeText } from '@/lib/files';
 import { toNativePath } from '@/lib/native-path';
 import type { SsiSiteLookups } from '@/models/ssi/site-lookups';
 import {
@@ -101,13 +102,7 @@ export function writeSsiSsrfFile(
   name: string,
 ): { uri: string; nativePath: string; remove: () => void } {
   const file = new File(Paths.cache, name);
-  if (file.exists) {
-    file.delete();
-  }
-  file.create();
-  // Sync: the caller hands this path straight to the core, and `write` in SDK 58 is
-  // async, so the core would read the still-empty file `create` left behind.
-  file.writeSync(xml);
+  writeText(file, xml);
   return {
     uri: file.uri,
     nativePath: toNativePath(file.uri),

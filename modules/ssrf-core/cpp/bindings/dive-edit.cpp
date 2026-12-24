@@ -35,32 +35,25 @@ constexpr int MAX_MANUAL_DEPTH_MM = 500000;
 constexpr int MAX_MANUAL_DURATION_SEC = 24 * 3600;
 constexpr int64_t MIN_DIVE_WHEN = 1;
 constexpr int64_t MAX_DIVE_WHEN = 1893456000; // 2030-01-01 UTC, past which the core's date parser gives 0
-constexpr int64_t MIN_TEMPERATURE_MKELVIN = 173150; // -100 C
-constexpr int64_t MAX_TEMPERATURE_MKELVIN = 373150; // 100 C
+constexpr int MIN_TEMPERATURE_MKELVIN = 173150; // -100 C
+constexpr int MAX_TEMPERATURE_MKELVIN = 373150; // 100 C
 
 // Overwrites exactly the fields the entry mentions, leaving the rest of the
 // cylinder as it was - the same partial-update rule the dive patch follows.
 void apply_cylinder_patch(cylinder_t &cyl, const json &entry)
 {
-	if (entry.contains("description"))
-		cyl.type.description = get_string(entry, "description");
-	if (entry.contains("sizeMl"))
-		cyl.type.size.mliter = static_cast<int>(get_int(entry, "sizeMl", 0));
-	if (entry.contains("workingPressureMbar"))
-		cyl.type.workingpressure.mbar = static_cast<int>(get_int(entry, "workingPressureMbar", 0));
+	overwrite(entry, "description", cyl.type.description);
+	overwrite(entry, "sizeMl", cyl.type.size.mliter);
+	overwrite(entry, "workingPressureMbar", cyl.type.workingpressure.mbar);
 	// Raw permille, sentinel and all: 0/0 is how the core spells air, and
 	// resolving it here would turn "air" into a literal 20.9% nitrox in the
 	// saved file.
-	if (entry.contains("o2Permille"))
-		cyl.gasmix.o2.permille = static_cast<int>(get_int(entry, "o2Permille", 0));
-	if (entry.contains("hePermille"))
-		cyl.gasmix.he.permille = static_cast<int>(get_int(entry, "hePermille", 0));
-	if (entry.contains("startMbar"))
-		cyl.start.mbar = static_cast<int>(get_int(entry, "startMbar", 0));
-	if (entry.contains("endMbar"))
-		cyl.end.mbar = static_cast<int>(get_int(entry, "endMbar", 0));
+	overwrite(entry, "o2Permille", cyl.gasmix.o2.permille);
+	overwrite(entry, "hePermille", cyl.gasmix.he.permille);
+	overwrite(entry, "startMbar", cyl.start.mbar);
+	overwrite(entry, "endMbar", cyl.end.mbar);
 	if (entry.contains("use")) {
-		int64_t use = get_int(entry, "use", OC_GAS);
+		const int use = get_int(entry, "use", OC_GAS);
 		if (use < 0 || use >= NUM_GAS_USE)
 			fail("cylinder 'use' out of range");
 		cyl.cylinder_use = static_cast<enum cylinderuse>(use);
@@ -93,7 +86,7 @@ std::vector<bool> kept_entries(const json &list, size_t count, const std::string
 		}
 		if (seen_new)
 			fail("new " + noun + "s must come after the existing ones");
-		int idx = static_cast<int>(get_int(entry, "sourceIndex", -1));
+		int idx = get_int(entry, "sourceIndex", -1);
 		if (idx < 0 || idx >= static_cast<int>(count))
 			fail(noun + " sourceIndex " + std::to_string(idx) + " out of range");
 		if (idx <= previous)
@@ -156,10 +149,9 @@ void apply_cylinders(struct dive &d, const json &list)
 // Overwrites exactly the fields the entry mentions, like apply_cylinder_patch.
 void apply_weightsystem_patch(weightsystem_t &ws, const json &entry)
 {
-	if (entry.contains("description"))
-		ws.description = get_string(entry, "description");
+	overwrite(entry, "description", ws.description);
 	if (entry.contains("weightGrams")) {
-		ws.weight.grams = static_cast<int>(get_int(entry, "weightGrams", 0));
+		ws.weight.grams = get_int(entry, "weightGrams", 0);
 		// auto_filled means "we derived this weight from the type, so a later
 		// change to the type may overwrite it". A weight the diver has now
 		// typed is no longer that. An entry that only carries a sourceIndex
@@ -216,7 +208,7 @@ void apply_dive_basics(struct dive &d, const json &patch)
 	bool changed = false;
 
 	if (patch.contains("when")) {
-		int64_t when = get_int(patch, "when", 0);
+		const timestamp_t when = get_when(patch, "when");
 		if (when < MIN_DIVE_WHEN || when >= MAX_DIVE_WHEN)
 			fail("'when' must be a date from 1970 to the end of 2029");
 		d.when = d.dcs[0].when = when;
@@ -226,7 +218,7 @@ void apply_dive_basics(struct dive &d, const json &patch)
 	auto temperature = [&](const char *key, temperature_t &value) {
 		if (!patch.contains(key))
 			return;
-		int64_t mkelvin = get_int(patch, key, 0);
+		const int mkelvin = get_int(patch, key, 0);
 		if (mkelvin != 0 && (mkelvin < MIN_TEMPERATURE_MKELVIN || mkelvin > MAX_TEMPERATURE_MKELVIN))
 			fail(std::string("'") + key + "' is out of range");
 		value.mkelvin = static_cast<uint32_t>(mkelvin);
@@ -242,10 +234,8 @@ void apply_dive_basics(struct dive &d, const json &patch)
 			fail("depth and duration can only be changed on a manually added dive: on this one they come from its samples");
 
 		int depth = dc.maxdepth.mm, seconds = dc.duration.seconds;
-		if (new_depth)
-			depth = static_cast<int>(get_int(patch, "maxDepthMm", 0));
-		if (new_duration)
-			seconds = static_cast<int>(get_int(patch, "durationSec", 0));
+		overwrite(patch, "maxDepthMm", depth);
+		overwrite(patch, "durationSec", seconds);
 		if (depth < MIN_MANUAL_DEPTH_MM || depth > MAX_MANUAL_DEPTH_MM)
 			fail("'maxDepthMm' must be from 1 m to 500 m");
 		if (seconds < 1 || seconds > MAX_MANUAL_DURATION_SEC)
@@ -254,8 +244,7 @@ void apply_dive_basics(struct dive &d, const json &patch)
 		// What the core does when depth or duration change: the old average belongs
 		// to the old profile. An average given with them is what the new one aims for.
 		int mean = new_depth || new_duration ? 0 : dc.meandepth.mm;
-		if (patch.contains("meanDepthMm"))
-			mean = static_cast<int>(get_int(patch, "meanDepthMm", 0));
+		overwrite(patch, "meanDepthMm", mean);
 		if (mean < 0 || mean >= depth)
 			fail("'meanDepthMm' must be less than the maximum depth");
 
@@ -294,26 +283,21 @@ void apply_dive_patch(struct dive &d, const json &patch)
 {
 	if (patch.contains("media"))
 		d.pictures = patched_pictures(d, patch.at("media"));
-	if (patch.contains("notes"))
-		d.notes = get_string(patch, "notes");
-	if (patch.contains("buddy"))
-		d.buddy = get_string(patch, "buddy");
-	if (patch.contains("diveguide"))
-		d.diveguide = get_string(patch, "diveguide");
-	if (patch.contains("suit"))
-		d.suit = get_string(patch, "suit");
+	overwrite(patch, "notes", d.notes);
+	overwrite(patch, "buddy", d.buddy);
+	overwrite(patch, "diveguide", d.diveguide);
+	overwrite(patch, "suit", d.suit);
 	auto whole = [&patch](const char *key, int &value, int max) {
-		int64_t given = get_int(patch, key, value);
+		const int given = get_int(patch, key, value);
 		// What is there already may be anything, and may be sent back.
 		if (given != value && (given < 0 || given > max))
 			fail(std::string("'") + key + "' must be from 0 to " + std::to_string(max));
-		value = static_cast<int>(given);
+		value = given;
 	};
 	whole("rating", d.rating, 5);
 	whole("visibility", d.visibility, 5);
 	whole("number", d.number, INT_MAX);
-	if (patch.contains("invalid"))
-		d.invalid = patch["invalid"].get<bool>();
+	d.invalid = get_bool(patch, "invalid", d.invalid);
 
 	if (patch.contains("tags")) {
 		if (!patch["tags"].is_array())
@@ -345,7 +329,7 @@ void apply_dive_patch(struct dive &d, const json &patch)
 	d.invalidate_cache();
 }
 
-// Reads the patch argument shared by updateDive, previewDive and the shared dives.
+// Reads the patch argument shared by updateDives, previewDive and the shared dives.
 const json &require_patch(const json &args)
 {
 	auto it = args.find("patch");
@@ -357,17 +341,18 @@ const json &require_patch(const json &args)
 namespace {
 
 // What Command::EditDive does to one dive. True when its date changed: the tables
-// then need sorting (sort_tables), once however many dives moved.
-bool edit_dive(struct dive &d, const json &patch)
+// then need sorting, once however many dives moved.
+bool edit_dive(edit_step &step, struct dive &d, const json &patch)
 {
+	step.changes(d);
 	timestamp_t was = d.when;
 	apply_dive_patch(d, patch);
 
 	if (patch.contains("siteUuid")) {
-		uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0));
+		struct dive_site *site = get_site(patch, "siteUuid");
 		unregister_dive_from_dive_site(&d);
-		if (uuid)
-			require_site(uuid).add_dive(&d);
+		if (site)
+			site->add_dive(&d);
 	}
 
 	// A new date moves the dive within the tables and nothing more. It stays in its
@@ -378,24 +363,6 @@ bool edit_dive(struct dive &d, const json &patch)
 		d.divetrip->sort_dives();
 	return true;
 }
-
-void sort_tables()
-{
-	divelog.dives.sort();
-	divelog.trips.sort();
-}
-
-} // namespace
-
-json update_dive(const json &args)
-{
-	struct dive &d = require_dive(static_cast<int>(require_int(args, "id")));
-	if (edit_dive(d, require_patch(args)))
-		sort_tables();
-	return dive_to_json(d);
-}
-
-namespace {
 
 struct row_edit {
 	struct dive *target;
@@ -416,7 +383,7 @@ void require_exclusive(const std::vector<row_edit> &edits)
 	for (const auto &[target, patch] : edits) {
 		if (patch->contains("number")) {
 			renumbered.insert(target);
-			int number = static_cast<int>(get_int(*patch, "number", 0));
+			const int number = get_int(*patch, "number", 0);
 			if (number && !numbers.insert(number).second)
 				fail("number " + std::to_string(number) + " is given twice");
 		}
@@ -440,20 +407,17 @@ void require_exclusive(const std::vector<row_edit> &edits)
 //
 // A row may say what its dive was when the edit was made up (`before`, a listDives row),
 // and is refused if that has changed since. `exclusive`: see require_exclusive().
-json update_dives(const json &args)
+json update_dives(const json &args, edit_step &step)
 {
-	auto rows = args.find("rows");
-	if (rows == args.end() || !rows->is_array() || rows->empty())
-		fail("missing required argument 'rows'");
-
+	const json &rows = require_array(args, "rows");
 	std::unordered_map<int, struct dive *> by_id;
 	for (const auto &d : divelog.dives)
 		by_id.emplace(d->id, d.get());
 
 	std::vector<row_edit> edits;
 	std::unordered_set<struct dive *> seen;
-	for (const json &row : *rows) {
-		const int id = static_cast<int>(require_int(row, "id"));
+	for (const json &row : rows) {
+		const int id = require_int(row, "id");
 		auto it = by_id.find(id);
 		if (it == by_id.end())
 			fail("no dive with id " + std::to_string(id));
@@ -465,18 +429,25 @@ json update_dives(const json &args)
 		const json &patch = require_patch(row);
 		struct dive copy = d;
 		apply_dive_patch(copy, patch);
-		if (uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0)))
-			require_site(uuid);
+		get_site(patch, "siteUuid"); // Refuses one there is not, too.
 		edits.push_back({ &d, &patch });
 	}
-	if (args.value("exclusive", false))
+	if (get_bool(args, "exclusive", false))
 		require_exclusive(edits);
+
+	// Told as what it is to the diver: an edit of that dive, or of several.
+	step.facts["kind"] = edits.size() == 1 ? "updateDive" : "bulkEdit";
+	step.facts["diveCount"] = edits.size();
+	if (edits.size() == 1)
+		step.is_about(*edits.front().target);
 
 	bool moved = false;
 	for (auto &[d, patch] : edits)
-		moved |= edit_dive(*d, *patch);
-	if (moved)
-		sort_tables();
+		moved |= edit_dive(step, *d, *patch);
+	if (moved) {
+		divelog.dives.sort();
+		divelog.trips.sort();
+	}
 
 	json out = json::array();
 	for (auto &[d, patch] : edits)
@@ -502,11 +473,11 @@ std::unique_ptr<struct dive> new_manual_dive(const json &args)
 
 } // namespace
 
-json add_dive(const json &args)
+json add_dive(const json &args, edit_step &step)
 {
+	step.changes_no_dive();
 	// Looked up first, so that a site no longer there adds nothing.
-	uint32_t uuid = static_cast<uint32_t>(get_int(args, "siteUuid", 0));
-	struct dive_site *site = uuid ? &require_site(uuid) : nullptr;
+	struct dive_site *site = get_site(args, "siteUuid");
 
 	std::unique_ptr<struct dive> d = new_manual_dive(args);
 	// The core's rule: the next number at the end of the log, none in the middle.
@@ -544,10 +515,9 @@ json preview_new_dive(const json &args)
  */
 json preview_dive(const json &args)
 {
-	const struct dive &original = require_dive(static_cast<int>(require_int(args, "id")));
-	struct dive copy = original;
+	struct dive copy = require_dive(args);
 	apply_dive_patch(copy, require_patch(args));
-	// Unconditionally, unlike update_dive: a preview of a pressure change is
+	// Unconditionally, unlike an edit: a preview of a pressure change is
 	// the one thing this method exists for, and the copy is thrown away.
 	divelog.dives.update_cylinder_related_info(copy);
 	return dive_to_json(copy);

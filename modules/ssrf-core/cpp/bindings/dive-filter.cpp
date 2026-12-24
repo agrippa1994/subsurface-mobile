@@ -54,7 +54,7 @@ timestamp_t months_before(int months, timestamp_t now)
 timestamp_t recent_period_start(const json &filter)
 {
 	const int months = get_int(filter, "recentMonths", 0, 0, 1200);
-	return months ? months_before(months, get_int(filter, "nowWhen", 0)) : 0;
+	return months ? months_before(months, get_when(filter, "nowWhen")) : 0;
 }
 
 } // namespace
@@ -62,11 +62,11 @@ timestamp_t recent_period_start(const json &filter)
 dive_filter::dive_filter(const json &args)
 {
 	const json &filter = filter_argument(args);
-	from = get_int(filter, "fromWhen", 0);
-	to = get_int(filter, "toWhen", 0);
+	from = get_when(filter, "fromWhen");
+	to = get_when(filter, "toWhen");
 	recent_start = recent_period_start(filter);
-	site = static_cast<uint32_t>(get_int(filter, "siteUuid", 0));
-	trip = static_cast<int>(get_int(filter, "tripId", 0));
+	site = get_uuid(filter, "siteUuid");
+	trip = get_int(filter, "tripId", 0);
 	min_depth = get_int(filter, "minDepthMm", 0);
 	max_depth = get_int(filter, "maxDepthMm", 0);
 	tag = get_string(filter, "tag");

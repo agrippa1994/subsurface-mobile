@@ -10,6 +10,15 @@ import HealthKit
 //
 // Free of Expo on purpose, so it type-checks against the plain iOS SDK.
 
+/// The parts of a workout beside the workout itself, one bit each: `HealthPart` in
+/// src/types.ts.
+enum HealthPart {
+  static let depth = 1
+  static let waterTemperature = 2
+  static let heartRate = 4
+  static let route = 8
+}
+
 struct HealthPointPayload: Decodable {
   let sec: Double
   let value: Double
@@ -125,8 +134,10 @@ final class HealthDiveStore {
   private static let componentKey = "SubsurfaceComponents"
 
   var components: Int {
-    (mayShare(depthType) ? 1 : 0) | (mayShare(temperatureType) ? 2 : 0) |
-    (mayShare(heartRateType) ? 4 : 0) | (mayShare(routeType) ? 8 : 0)
+    (mayShare(depthType) ? HealthPart.depth : 0)
+      | (mayShare(temperatureType) ? HealthPart.waterTemperature : 0)
+      | (mayShare(heartRateType) ? HealthPart.heartRate : 0)
+      | (mayShare(routeType) ? HealthPart.route : 0)
   }
 
   private let store = HKHealthStore()
@@ -316,8 +327,8 @@ final class HealthDiveStore {
     }
 
     var samples: [HKSample] = []
-    func series(_ points: [HealthPointPayload], _ name: String, _ bit: Int, _ type: HKQuantityType, _ unit: HKUnit, _ base: [String: Any]) {
-      guard dive.components & bit != 0 else { return }
+    func series(_ points: [HealthPointPayload], _ name: String, _ part: Int, _ type: HKQuantityType, _ unit: HKUnit, _ base: [String: Any]) {
+      guard dive.components & part != 0 else { return }
       for (index, point) in points.enumerated() {
         let time = at(point.sec)
         var metadata = base
@@ -334,9 +345,9 @@ final class HealthDiveStore {
           ))
       }
     }
-    series(dive.depth, "depth", 1, depthType, .meter(), waterMetadata)
-    series(dive.waterTemperature, "temperature", 2, temperatureType, .degreeCelsius(), waterMetadata)
-    series(dive.heartRate, "heartRate", 4, heartRateType, HKUnit.count().unitDivided(by: .minute()), [:])
+    series(dive.depth, "depth", HealthPart.depth, depthType, .meter(), waterMetadata)
+    series(dive.waterTemperature, "temperature", HealthPart.waterTemperature, temperatureType, .degreeCelsius(), waterMetadata)
+    series(dive.heartRate, "heartRate", HealthPart.heartRate, heartRateType, HKUnit.count().unitDivided(by: .minute()), [:])
     if !samples.isEmpty {
       try await builder.addSamples(samples)
     }
@@ -380,7 +391,7 @@ final class HealthDiveStore {
     // The dive site as the workout's route: Fitness and Health then show the dive
     // on a map. A dive site is one place, so the route is that place at the
     // start and at the end.
-    if let location = dive.location, dive.components & 8 != 0 {
+    if let location = dive.location, dive.components & HealthPart.route != 0 {
       let coordinate = CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude)
       guard CLLocationCoordinate2DIsValid(coordinate) else { throw HealthDiveError.noWorkout }
       let route = HKWorkoutRouteBuilder(healthStore: store, device: device)

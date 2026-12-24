@@ -15,9 +15,9 @@
 
 #include "stats-chart.h"
 
+#include "args.h"
 #include "core/dive.h"
 #include "core/pref.h"
-#include "marshal.h"
 #include "restored.h"
 #include "stats-config.h"
 #include "stats-plot.h"
@@ -43,7 +43,7 @@ json stats_chart(const json &args, const std::vector<struct dive *> &dives)
 		{ "options", stats_options_json(ui) },
 		{ "dives", static_cast<int>(dives.size()) },
 	};
-	if (args.value("plot", true))
+	if (get_bool(args, "plot", true))
 		out["chart"] = plot_stats_chart(state, dives);
 	return out;
 }

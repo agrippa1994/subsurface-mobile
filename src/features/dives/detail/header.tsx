@@ -6,7 +6,8 @@ import { StyleSheet, Text, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { Dive } from '@/models';
-import { formatDepth, formatDuration, formatTemperature } from '@/models';
+import { formatDepth, formatTemperature } from '@/models';
+import { formatDuration } from '@/models/duration';
 import { useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
 

@@ -72,8 +72,9 @@ json local_photo_links()
 	return links;
 }
 
-json promote_photo_links(const json &args)
+json promote_photo_links(const json &args, edit_step &step)
 {
+	step.changes_no_dive();
 	const auto &links = args.at("links");
 	if (!links.is_object())
 		throw api_error("Expected Photos mappings");
@@ -99,8 +100,10 @@ json promote_photo_links(const json &args)
 			reorder = true;
 			++changed;
 		}
-		if (reorder)
+		if (reorder) {
+			step.changes(*d);
 			std::sort(d->pictures.begin(), d->pictures.end());
+		}
 	}
 	return changed;
 }

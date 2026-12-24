@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { useBarometer } from './use-barometer';
-import type { DiveSummary } from '@/models';
+import { latestDive } from '@/models/dive-list';
 import { resolveAmbient, type Ambient, type BarometerState } from '@/models/surface-gf-pressure';
 import {
   surfaceGfCard,
@@ -17,6 +17,7 @@ import {
   type SurfaceGfCard,
   type SurfaceGfTimeline,
 } from '@/models/surface-gf';
+import { instantOf } from '@/models/wall-clock';
 import { useDives } from '@/queries/logbook';
 import { useGradientFactors } from '@/queries/settings';
 import { useSurfaceGfSeries, useSurfaceGfSettings } from '@/queries/surface-gf';
@@ -43,20 +44,6 @@ export function useNow(): number {
   return now;
 }
 
-/** The latest valid dive by end time, the one the core picks without an id. */
-export function latestDive(dives: readonly DiveSummary[]): DiveSummary | null {
-  let latest: DiveSummary | null = null;
-  for (const dive of dives) {
-    if (dive.invalid) {
-      continue;
-    }
-    if (!latest || dive.when + dive.durationSec > latest.when + latest.durationSec) {
-      latest = dive;
-    }
-  }
-  return latest;
-}
-
 export type SurfaceGfState = {
   ambient: Ambient;
   barometer: BarometerState;
@@ -79,7 +66,7 @@ export function useSurfaceGf({
   diveId?: number | null;
   /** Show everything as of this instant instead of now. */
   asOfMs?: number | null;
-  /** Do not ask the core when the latest dive ended longer ago than any series reaches. */
+  /** For the latest dive as of now: not asked for if it ended longer ago than any series reaches. */
   skipStale?: boolean;
 } = {}): SurfaceGfState {
   const settings = useSurfaceGfSettings();
@@ -89,35 +76,32 @@ export function useSurfaceGf({
 
   const dives = useDives().data;
   const latest = useMemo(() => (dives ? latestDive(dives) : null), [dives]);
-  const offsetMinutes = new Date(asOf).getTimezoneOffset();
   const stale =
     skipStale &&
-    diveId === null &&
-    asOfMs === null &&
     latest !== null &&
-    asOf - ((latest.when + latest.durationSec) * 1000 + offsetMinutes * 60_000) > SERIES_MAX_MS;
-  const hasDives = latest !== null;
+    now - instantOf(latest.when + latest.durationSec) > SERIES_MAX_MS;
+  const reference = stale ? null : (diveId ?? latest?.id ?? null);
 
   // Only listened to when there is a series to compute: on iOS the first read
   // asks for Motion & Fitness access, which must not pop up over a dive list
   // whose last dive is weeks old.
-  const barometer = useBarometer(settings.pressureSource === 'barometer' && hasDives && !stale);
+  const barometer = useBarometer(settings.pressureSource === 'barometer' && reference !== null);
   const ambient = useMemo(
     () => resolveAmbient(settings.pressureSource, settings.altitudeMm, barometer),
     [settings.pressureSource, settings.altitudeMm, barometer],
   );
 
-  const query = useSurfaceGfSeries(diveId, gf, ambient.mbar, hasDives && !stale);
+  const query = useSurfaceGfSeries(reference, gf, ambient.mbar);
   const timeline = useMemo(
-    () => (query.data && !stale ? toTimeline(query.data, offsetMinutes) : null),
-    [query.data, stale, offsetMinutes],
+    () => (query.data && reference !== null ? toTimeline(query.data) : null),
+    [query.data, reference],
   );
 
   return {
     ambient,
     barometer,
     timeline,
-    isPending: hasDives && !stale && query.isPending,
+    isPending: reference !== null && query.isPending,
     error: query.error,
     now,
     asOf,

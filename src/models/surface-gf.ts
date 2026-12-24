@@ -12,6 +12,8 @@
 
 import { formatInstantDayMonth, formatInstantTime } from './date-format';
 import type { SurfaceGfSeries } from './index';
+import { instantOf } from './wall-clock';
+import { formatWait } from './duration';
 import { t } from '@/i18n';
 
 // --- The series on the phone's clock ----------------------------------------
@@ -37,14 +39,9 @@ export type SurfaceGfTimeline = {
   residual: boolean;
 };
 
-/**
- * Puts the core's series on the phone's clock. The core keeps the wall clock of
- * the dive as if it were UTC and no time zone, so this assumes the dive was in
- * the phone's current zone (as the surface interval widget does) - true for the
- * dive that matters, the one just done.
- */
-export function toTimeline(series: SurfaceGfSeries, timezoneOffsetMinutes: number): SurfaceGfTimeline {
-  const startMs = series.startWhen * 1000 + timezoneOffsetMinutes * 60_000;
+/** Puts the core's series, which is on the wall clock of the dive, on the phone's. */
+export function toTimeline(series: SurfaceGfSeries): SurfaceGfTimeline {
+  const startMs = instantOf(series.startWhen);
   const stepMs = series.stepSec * 1000;
   const at = (sec: number | null) => (sec === null ? null : startMs + sec * 1000);
   return {
@@ -227,7 +224,7 @@ export function plannedEntry(
   const clock = formatClock(atMs, nowMs);
   const whenText = past
     ? t('surfaceGf.planned.was', { clock })
-    : t('surfaceGf.planned.in', { duration: formatDuration(atMs - nowMs), clock });
+    : t('surfaceGf.planned.in', { duration: waitText(atMs - nowMs), clock });
   const gfText = gf === null ? t('surfaceGf.planned.beforeEnd') : t('surfaceGf.gf', { gf: formatGf(gf) });
   return {
     atMs,
@@ -241,22 +238,14 @@ export function plannedEntry(
 
 // --- Texts ------------------------------------------------------------------
 
-/** A surface GF in percent, as the readouts show it: whole percent. */
-export function formatGf(gf: number): string {
-  return `${Math.max(0, Math.round(gf))} %`;
+/** A surface GF as the readouts show it, in whole percent. There is none during the dive. */
+export function formatGf(gf: number | null): string {
+  return gf === null ? '-' : `${Math.max(0, Math.round(gf))} %`;
 }
 
-/** "45 min", "2 h 05 min", "1 d 3 h". Never negative. */
-export function formatDuration(ms: number): string {
-  const minutes = Math.max(0, Math.round(ms / 60_000));
-  if (minutes < 60) {
-    return t('surfaceGf.duration.minutes', { minutes });
-  }
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) {
-    return t('surfaceGf.duration.hours', { hours, minutes: String(minutes % 60).padStart(2, '0') });
-  }
-  return t('surfaceGf.duration.days', { days: Math.floor(hours / 24), hours: hours % 24 });
+/** formatWait() for a span of the timeline, which is in milliseconds. */
+export function waitText(ms: number): string {
+  return formatWait(ms / 1000);
 }
 
 function sameDay(a: Date, b: Date): boolean {
@@ -333,11 +322,11 @@ export function surfaceGfCard(
     return null;
   }
   const gf = gfAt(timeline, nowMs) ?? 0;
-  const sinceText = t('surfaceGf.card.since', { duration: formatDuration(nowMs - timeline.startMs) });
+  const sinceText = t('surfaceGf.card.since', { duration: waitText(nowMs - timeline.startMs) });
   const cleanText =
     timeline.cleanMs !== null
       ? t('surfaceGf.card.cleanAt', {
-          duration: formatDuration(timeline.cleanMs - nowMs),
+          duration: waitText(timeline.cleanMs - nowMs),
           clock: formatClock(timeline.cleanMs, nowMs),
         })
       : null;
@@ -345,12 +334,12 @@ export function surfaceGfCard(
   if (phase === 'supersaturated') {
     untilText =
       timeline.gfZeroMs !== null
-        ? t('surfaceGf.card.zeroIn', { duration: formatDuration(timeline.gfZeroMs - nowMs) })
+        ? t('surfaceGf.card.zeroIn', { duration: waitText(timeline.gfZeroMs - nowMs) })
         : t('surfaceGf.card.aboveZero');
   } else {
     untilText =
       timeline.cleanMs !== null
-        ? t('surfaceGf.card.residualClean', { duration: formatDuration(timeline.cleanMs - nowMs) })
+        ? t('surfaceGf.card.residualClean', { duration: waitText(timeline.cleanMs - nowMs) })
         : t('surfaceGf.phase.residual');
   }
   const planned =
@@ -391,5 +380,5 @@ export function belowText(timeline: SurfaceGfTimeline, threshold: number, nowMs:
   if (at <= nowMs) {
     return t('surfaceGf.below.already', { threshold });
   }
-  return t('surfaceGf.below.in', { duration: formatDuration(at - nowMs), clock: formatClock(at, nowMs) });
+  return t('surfaceGf.below.in', { duration: waitText(at - nowMs), clock: formatClock(at, nowMs) });
 }

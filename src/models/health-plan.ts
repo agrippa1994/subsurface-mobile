@@ -1,17 +1,13 @@
 // AI-generated (Claude)
-import type { HealthDive } from './health-sync';
+import type {
+  Checkpoint,
+  ForeignWorkout,
+  HealthDive,
+  History,
+  SyncedWorkout,
+} from '../../modules/dive-health/src/types';
 
-export type SyncedWorkout = {
-  uuid: string;
-  key: string;
-  hash: string;
-  version: number;
-  components: number;
-};
 type Span = Pick<HealthDive, 'startMs' | 'endMs'>;
-export type ForeignWorkout = Span & { source: string };
-export type Checkpoint = { local: string; remote: SyncedWorkout | null; alias: string };
-export type History = Record<string, Checkpoint>;
 export type Candidate = Span & {
   key: string;
   hash: string;
@@ -24,30 +20,6 @@ type Action =
   | { kind: 'delete'; workout: SyncedWorkout }
   | { kind: 'remember'; checkpoint: Checkpoint }
   | { kind: 'conflict' | 'elsewhere' | 'removedElsewhere' | 'unchanged' };
-
-export function parseHistory(json: string): History {
-  const history = JSON.parse(json);
-  if (!history || typeof history !== 'object' || Array.isArray(history))
-    throw Error('Invalid Health history');
-  for (const [key, entry] of Object.entries(history as History)) {
-    const remote = entry?.remote;
-    if (
-      !key.startsWith('subsurface:') ||
-      typeof entry?.local !== 'string' ||
-      typeof entry.alias !== 'string' ||
-      (remote !== null &&
-        (!remote ||
-          remote.key !== entry.alias ||
-          typeof remote.hash !== 'string' ||
-          typeof remote.uuid !== 'string' ||
-          !Number.isSafeInteger(remote.version) ||
-          !Number.isInteger(remote.components)))
-    ) {
-      throw Error('Invalid Health checkpoint');
-    }
-  }
-  return history;
-}
 
 function match(a: Span, b: Span) {
   const overlap = Math.min(a.endMs, b.endMs) - Math.max(a.startMs, b.startMs);

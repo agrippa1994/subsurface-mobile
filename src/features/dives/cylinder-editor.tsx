@@ -13,17 +13,18 @@
 import { SymbolView } from '@/components/symbol';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { FormField, FormSection, OptionField } from '@/components/form';
+import { FormField, FormFieldRow, FormSection, OptionField } from '@/components/form';
 import { SuggestField } from '@/components/suggest-field';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { CylinderUse, formatGasMix, type Cylinder, type Units } from '@/models';
+import { CylinderUse, type Cylinder, type Units } from '@/models';
 import {
   newCylinderDraft,
   parseFractionInput,
   type CylinderDraft,
   type CylinderErrors,
 } from '@/models/cylinder-edit';
+import { gasName } from '@/models/gas';
 import { labelled, t } from '@/i18n';
 
 const USE_OPTIONS: readonly { value: CylinderUse; readonly label: string }[] = [
@@ -69,14 +70,13 @@ export function CylinderEditor({
             onChange={(description) => patchRow(draft.key, { description })}
           />
 
-          <View style={styles.pair}>
+          <FormFieldRow>
             <FormField
               label={t('diveForm.size', { unit: units.volume })}
               value={draft.sizeText}
               onChangeText={(sizeText) => patchRow(draft.key, { sizeText })}
               keyboardType="decimal-pad"
               placeholder="12"
-              style={styles.half}
             />
             <FormField
               label={t('diveForm.working', { unit: units.pressure })}
@@ -86,18 +86,16 @@ export function CylinderEditor({
               }
               keyboardType="decimal-pad"
               placeholder="232"
-              style={styles.half}
             />
-          </View>
+          </FormFieldRow>
 
-          <View style={styles.pair}>
+          <FormFieldRow>
             <FormField
               label={t('diveForm.oxygenPercent')}
               value={draft.o2Text}
               onChangeText={(o2Text) => patchRow(draft.key, { o2Text })}
               keyboardType="decimal-pad"
               placeholder="21"
-              style={styles.half}
             />
             <FormField
               label={t('diveForm.heliumPercent')}
@@ -105,21 +103,19 @@ export function CylinderEditor({
               onChangeText={(heText) => patchRow(draft.key, { heText })}
               keyboardType="decimal-pad"
               placeholder="0"
-              style={styles.half}
             />
-          </View>
+          </FormFieldRow>
           <Text style={[styles.gasName, { color: theme.textSecondary }]}>
             {gasLabel(draft)}
           </Text>
 
-          <View style={styles.pair}>
+          <FormFieldRow>
             <FormField
               label={t('diveForm.start', { unit: units.pressure })}
               value={draft.startText}
               onChangeText={(startText) => patchRow(draft.key, { startText })}
               keyboardType="decimal-pad"
               placeholder="200"
-              style={styles.half}
             />
             <FormField
               label={t('diveForm.end', { unit: units.pressure })}
@@ -127,9 +123,8 @@ export function CylinderEditor({
               onChangeText={(endText) => patchRow(draft.key, { endText })}
               keyboardType="decimal-pad"
               placeholder="50"
-              style={styles.half}
             />
-          </View>
+          </FormFieldRow>
 
           <OptionField
             options={USE_OPTIONS}
@@ -169,7 +164,6 @@ export function CylinderEditor({
           name="plus"
           size={16}
           tintColor={theme.accent}
-          fallback={<Text style={{ color: theme.accent }}>+</Text>}
         />
         <Text style={[styles.addText, { color: theme.accent }]}>{t('common.addCylinder')}</Text>
       </Pressable>
@@ -187,19 +181,12 @@ function gasLabel(draft: CylinderDraft): string {
   if (o2 === null || he === null) {
     return '';
   }
-  return formatGasMix(o2 ?? 0, he ?? 0);
+  return gasName({ o2Permille: o2 ?? 0, hePermille: he ?? 0 });
 }
 
 const styles = StyleSheet.create({
   container: {
     gap: Spacing.four,
-  },
-  pair: {
-    flexDirection: 'row',
-    gap: Spacing.three,
-  },
-  half: {
-    flex: 1,
   },
   gasName: {
     fontSize: 13,

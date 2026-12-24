@@ -31,7 +31,6 @@ export function NameField({
     <View style={styles.container}>
       <FormField
         label={label}
-        accessibilityLabel={label}
         value={value}
         onChangeText={onChange}
         placeholder={placeholder}
