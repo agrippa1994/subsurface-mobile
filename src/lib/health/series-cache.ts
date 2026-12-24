@@ -14,6 +14,7 @@ import { File, Paths } from 'expo-file-system';
 
 import type { SeriesFingerprint } from '@/models/health-sync';
 import { HEALTH_FORMAT_VERSION } from '@/models/health-sync';
+import { readText, writeText } from '../files';
 
 type Entries = Record<string, SeriesFingerprint>;
 
@@ -30,10 +31,10 @@ let entries: Entries | null = null;
 export function knownSeries(): Readonly<Entries> {
   if (entries === null) {
     try {
-      const stored = JSON.parse(file().textSync()) as { build?: string; entries?: Entries };
+      const stored = JSON.parse(readText(file()) ?? '{}') as { build?: string; entries?: Entries };
       entries = (stored.build === build() && stored.entries) || {};
     } catch {
-      entries = {}; // None yet, or not readable: it is worked out again.
+      entries = {}; // Not readable: it is worked out again.
     }
   }
   return entries;
@@ -43,9 +44,7 @@ export function knownSeries(): Readonly<Entries> {
 export function rememberSeries(next: Entries): void {
   entries = next;
   try {
-    const target = file();
-    if (!target.exists) target.create();
-    target.write(JSON.stringify({ build: build(), entries: next }));
+    writeText(file(), JSON.stringify({ build: build(), entries: next }));
   } catch {
     // Still good for this launch.
   }

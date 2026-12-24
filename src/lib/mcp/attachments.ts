@@ -7,7 +7,8 @@ import type { AttachmentUpload, UploadResult } from '@/models/mcp/tool';
 import { Image } from 'react-native';
 import { imageBounds, withEquipmentImage } from '../equipment-image';
 import { recordProblem } from '../diagnostics';
-import { equipmentBook, saveEquipment } from '../logbook-file';
+import { equipmentBook, saveEquipment } from '../equipment-book';
+import { discard } from '../files';
 
 const chunkSize = 512 * 1024;
 const maxSize = 32 * 1024 * 1024;
@@ -102,7 +103,7 @@ async function validatedFile(file: File, ext: string) {
 
 function removeCacheFile(file?: File) {
   try {
-    if (file?.exists) file.delete();
+    if (file) discard(file);
   } catch (error) {
     recordProblem('mcp-server', error instanceof Error ? error : Error(String(error)));
   }
@@ -131,7 +132,7 @@ export class UploadSession {
 
   constructor() {
     // Only the active listener owns this directory. Clear interrupted transfers.
-    if (this.directory.exists) this.directory.delete();
+    discard(this.directory);
     this.directory.create({ intermediates: true });
   }
 

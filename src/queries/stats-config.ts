@@ -9,7 +9,6 @@ import { statsChart } from '../../modules/ssrf-core/src';
 import type { StatsChartChange, StatsChartConfigInput } from '@/models';
 import { DEFAULT_STATS_CONFIG } from '@/models/stats-chart-config';
 import { phoneFriendlyChart } from '@/models/stats-chart-words';
-import { coreUnits } from '@/models/units';
 import { useSettings, useUpdateSettings } from '@/queries/settings';
 
 /** Sets and changes the configuration. Synchronous, as every call into the core is. */
@@ -17,7 +16,7 @@ export function useChartConfig() {
   const settings = useSettings();
   const { mutate } = useUpdateSettings();
   const config: StatsChartConfigInput = settings.statsChart ?? DEFAULT_STATS_CONFIG;
-  const units = coreUnits(settings.units);
+  const units = settings.units;
 
   const setConfig = useCallback(
     (input: StatsChartConfigInput) => {

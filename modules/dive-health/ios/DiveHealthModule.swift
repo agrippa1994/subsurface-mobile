@@ -3,8 +3,8 @@ import ExpoModulesCore
 import Foundation
 
 // The Expo face of HealthDiveStore. Dives cross as JSON, like everything that
-// crosses to modules/ssrf-core: the shape is declared once, in
-// src/models/health-sync.ts, and decoded here.
+// crosses to modules/ssrf-core: the shape is declared once, in ../src/types.ts, and
+// decoded here.
 public class DiveHealthModule: Module {
   private let dives = HealthDiveStore()
 

@@ -13,7 +13,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { DIVE_ROW_SEPARATOR_INSET, DiveRowView } from '@/components/dive-row';
 import { FormButtonRow, FormSection } from '@/components/form';
 import { HeaderAction } from '@/components/header-action';
-import { MAPS_AVAILABLE, SiteMap } from '@/components/site-map';
+import { SiteMap } from '@/components/site-map';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
 import { useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
@@ -21,7 +21,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { mapsAppName } from '@/models/maps-link';
 import { MAPS_PLATFORM, useOpenInMaps } from './use-open-in-maps';
 import { sortDivesNewestFirst, toSiteDiveRow } from '@/models/dive-list';
-import { toSiteRow } from '@/models/site-edit';
+import { toSiteRow } from '@/models/site-list';
 import { useDives, useSites } from '@/queries/logbook';
 import { useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
@@ -78,14 +78,12 @@ export function SiteDetail({
       ) : null}
 
       <FormSection title={t('siteEditor.position')}>
-        {MAPS_AVAILABLE ? (
-          <SiteMap
-            latUdeg={site.hasGps ? site.latUdeg : null}
-            lonUdeg={site.hasGps ? site.lonUdeg : null}
-            title={row.title}
-            height={260}
-          />
-        ) : null}
+        <SiteMap
+          latUdeg={site.hasGps ? site.latUdeg : null}
+          lonUdeg={site.hasGps ? site.lonUdeg : null}
+          title={row.title}
+          height={260}
+        />
         <Text style={[styles.coordinates, { color: theme.textSecondary }]}>{row.subtitle}</Text>
         {site.hasGps ? (
           <FormButtonRow

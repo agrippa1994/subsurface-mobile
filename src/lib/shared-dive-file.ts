@@ -5,6 +5,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 
 import { fromNativePath, toNativePath } from '@/lib/native-path';
+import { makeParent } from './files';
 
 const NAME = /^[0-9a-f]{32}$/;
 
@@ -15,8 +16,8 @@ export function keepSharedDive(path: string): string {
   const source = new File(fromNativePath(path));
   const name = source.md5;
   if (!name) throw new Error(`Cannot read ${path}`);
-  if (!folder().exists) folder().create({ intermediates: true });
   const copy = new File(folder(), name);
+  makeParent(copy);
   if (!copy.exists) source.copySync(copy);
   return name;
 }

@@ -4,9 +4,7 @@
 // The licence text is a requirement, not a courtesy: the app links the
 // Subsurface core, which is GPL-2.0, so the binary is a derivative work and has
 // to name the licence, say which core it was built against and point at the
-// source. Keeping it here rather than in the screen means both Settings
-// variants say the same thing and the wording is covered by a test.
-
+// source. Here rather than in the screen, the wording is covered by a test.
 
 import { t } from '@/i18n';
 

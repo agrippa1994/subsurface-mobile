@@ -1,19 +1,14 @@
 // AI-generated (Claude)
 // SSI sign-in, and the keychain the credentials and session token live in.
 //
-// This is the only place in the app that stores a secret. It uses
-// expo-secure-store rather than the settings file next to the logbook, because
-// that file is exported and shared - a password must not leave the device with
-// it.
-//
 // Why the password is kept at all: SSI issues a token with no refresh
 // mechanism and no expiry it tells us about, and the only signal that one has
 // gone stale is a request coming back refused. Keeping the credentials lets
 // `withToken` sign in again and retry once, so a dive sync does not fail with
 // "sign in again" in the middle of a boat trip. Signing out erases both.
 
+import { keychain } from '../keychain';
 import { serialQueue } from '../serial';
-import * as SecureStore from 'expo-secure-store';
 
 import { normalizeCredentials, validateCredentials, type SsiCredentials } from '@/models/ssi/credentials';
 import { createSsiClient, ssiData, SsiApiError } from './api';
@@ -21,15 +16,6 @@ import { t } from '@/i18n';
 
 const CREDENTIALS_KEY = 'ssi-credentials';
 const TOKEN_KEY = 'ssi-token';
-
-/**
- * The keychain item stays readable only while the device is unlocked, and is
- * not written to iCloud or a device backup: a stolen backup should not carry a
- * dive logbook account with it.
- */
-const KEYCHAIN_OPTIONS: SecureStore.SecureStoreOptions = {
-  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-};
 
 export type SsiAccount = {
   email: string;
@@ -44,11 +30,11 @@ let accountRequest = 0;
 let refreshing: { generation: number; promise: Promise<string> } | undefined;
 
 async function store(session: Session) {
-  await SecureStore.setItemAsync(CREDENTIALS_KEY, JSON.stringify(session), KEYCHAIN_OPTIONS);
+  await keychain.write(CREDENTIALS_KEY, JSON.stringify(session));
 }
 
 async function readSession(): Promise<Session | null> {
-  const raw = await SecureStore.getItemAsync(CREDENTIALS_KEY, KEYCHAIN_OPTIONS);
+  const raw = await keychain.read(CREDENTIALS_KEY);
   if (!raw) return null;
   let data: unknown;
   try {
@@ -69,10 +55,10 @@ async function readSession(): Promise<Session | null> {
     return { email, password, version: 1, token: token || null };
   }
   if ('token' in data) return null;
-  const token = await SecureStore.getItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
+  const token = await keychain.read(TOKEN_KEY);
   const session: Session = { email, password, version: 1, token };
   await store(session);
-  await SecureStore.deleteItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
+  await keychain.remove(TOKEN_KEY);
   return session;
 }
 
@@ -109,7 +95,7 @@ export async function signIn(credentials: SsiCredentials): Promise<SsiAccount> {
     if (request !== accountRequest) throw new NotSignedInError();
     await store({ ...normalized, version: 1, token });
     generation++;
-    await SecureStore.deleteItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS).catch(() => undefined);
+    await keychain.remove(TOKEN_KEY).catch(() => undefined);
     return { email: normalized.email, hasToken: true };
   });
 }
@@ -118,8 +104,8 @@ export async function signOut(): Promise<void> {
   accountRequest++;
   return serialized(async () => {
     generation++;
-    await SecureStore.deleteItemAsync(TOKEN_KEY, KEYCHAIN_OPTIONS);
-    await SecureStore.deleteItemAsync(CREDENTIALS_KEY, KEYCHAIN_OPTIONS);
+    await keychain.remove(TOKEN_KEY);
+    await keychain.remove(CREDENTIALS_KEY);
   });
 }
 

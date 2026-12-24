@@ -27,7 +27,6 @@ export type SsiBrowserHeaderProps = {
   onBack?: () => void;
   onClose?: () => void;
   onMySites?: () => void;
-  mapsAvailable: boolean;
 };
 
 // Native bar items use the same UIKit rendering as Stack.Toolbar elsewhere.
@@ -78,20 +77,20 @@ export function SsiBrowserHeader(props: SsiBrowserHeaderProps) {
         ]
       : []),
   ];
-  const right: NativeStackHeaderItem[] = [];
-  if (props.mapsAvailable)
-    right.push({
+  const right: NativeStackHeaderItem[] = [
+    {
       type: 'button',
       label: props.view === 'map' ? t('ssiBrowser.showList') : t('ssiBrowser.showMap'),
       icon: { type: 'sfSymbol', name: props.view === 'map' ? 'list.bullet' : 'map' },
       onPress: () => props.onViewChange(props.view === 'map' ? 'list' : 'map'),
-    });
-  right.push({
-    type: 'button',
-    label: props.view === 'map' ? t('sitesScreen.myLocation') : t('ssiBrowser.sortNearest'),
-    icon: { type: 'sfSymbol', name: props.locating ? 'location.fill' : 'location' },
-    onPress: props.onLocate,
-  });
+    },
+    {
+      type: 'button',
+      label: props.view === 'map' ? t('sitesScreen.myLocation') : t('ssiBrowser.sortNearest'),
+      icon: { type: 'sfSymbol', name: props.locating ? 'location.fill' : 'location' },
+      onPress: props.onLocate,
+    },
+  ];
   if (items.length)
     right.push({
       type: 'menu',
@@ -147,20 +146,18 @@ export function SsiBrowserHeader(props: SsiBrowserHeaderProps) {
           ),
           headerRight: () => (
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              {props.mapsAvailable && props.view === 'map' ? (
+              {props.view === 'map' ? (
                 <HeaderIconButton
                   label={t('sitesScreen.myLocation')}
                   icon={props.locating ? 'location.fill' : 'location'}
                   onPress={props.onLocate}
                 />
               ) : null}
-              {props.mapsAvailable ? (
-                <HeaderIconButton
-                  label={props.view === 'map' ? t('ssiBrowser.showList') : t('ssiBrowser.showMap')}
-                  icon={props.view === 'map' ? 'list.bullet' : 'map'}
-                  onPress={() => props.onViewChange(props.view === 'map' ? 'list' : 'map')}
-                />
-              ) : null}
+              <HeaderIconButton
+                label={props.view === 'map' ? t('ssiBrowser.showList') : t('ssiBrowser.showMap')}
+                icon={props.view === 'map' ? 'list.bullet' : 'map'}
+                onPress={() => props.onViewChange(props.view === 'map' ? 'list' : 'map')}
+              />
               {fallbackButton(t('common.options'), () =>
                 Alert.alert(t('sitesScreen.options'), undefined, [
                   {

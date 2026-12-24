@@ -4,7 +4,7 @@ import { Host } from '@/components/material/host';
 import { IconButton } from '@expo/ui/jetpack-compose';
 
 import { M3Icon } from '@/components/material/icon';
-import type { SFSymbol } from '@/components/symbol';
+import type { SFSymbol } from '@/constants/symbols';
 
 export function HeaderIconButton({
   label,

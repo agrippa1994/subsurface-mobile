@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 import type { DiveLog, SiteDetail } from 'divessi-client';
-import { distanceMeters, type MapCamera } from '../site-edit';
+import { distanceMeters } from '../coordinates';
+import type { MapCamera } from '../map-camera';
 import type { SsiSite } from './sites';
 
 export type SitePosition = { lat: number; lon: number };

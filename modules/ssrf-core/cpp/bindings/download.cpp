@@ -1,9 +1,10 @@
 // AI-generated (Claude)
 #include "download.h"
 
-#include "api-errors.h"
-#include "ble-stream.h"
+#include "args.h"
 #include "dc-detect.h"
+#include "gatt-driver.h"
+#include "gatt-services.h"
 
 #include "core/device.h"
 #include "core/dive.h"
@@ -23,8 +24,6 @@
 #include <mutex>
 #include <set>
 #include <thread>
-
-using json = nlohmann::json;
 
 namespace ssrf {
 
@@ -250,14 +249,6 @@ json scan_status_locked()
 	};
 }
 
-std::string required_string(const json &args, const char *key)
-{
-	const auto it = args.find(key);
-	if (it == args.end() || !it->is_string() || it->get<std::string>().empty())
-		throw api_error(std::string("missing required argument '") + key + "'");
-	return it->get<std::string>();
-}
-
 } // namespace
 
 void set_event_sink(event_sink sink)
@@ -307,42 +298,34 @@ json dc_list_computers()
 	return out;
 }
 
-json dc_detect(const json &args)
-{
-	const auto identity = detect_dive_computer(required_string(args, "name"));
-	if (!identity)
-		return nullptr;
-	return json{ { "vendor", identity->vendor }, { "product", identity->product } };
-}
-
 json dc_download_start(const json &args)
 {
 	{
 		std::lock_guard<std::mutex> lock(g_session->mutex);
 		if (g_session->state == State::Running)
-			throw api_error("a download is already running");
+			fail("a download is already running");
 	}
-	const std::string vendor = required_string(args, "vendor");
-	const std::string product = required_string(args, "product");
-	const std::string address = required_string(args, "address");
+	const std::string vendor = require_string(args, "vendor");
+	const std::string product = require_string(args, "product");
+	const std::string address = require_string(args, "address");
 	const dc_descriptor_t *descriptor = find_descriptor(vendor, product);
 	if (!descriptor)
-		throw api_error("unknown dive computer: " + vendor + " " + product);
+		fail("unknown dive computer: " + vendor + " " + product);
 	if (!(dc_descriptor_get_transports(descriptor) & DC_TRANSPORT_BLE))
-		throw api_error(vendor + " " + product + " cannot be reached over Bluetooth LE");
+		fail(vendor + " " + product + " cannot be reached over Bluetooth LE");
 	if (!ble::gatt_driver())
-		throw api_error("Bluetooth is not available on this device");
+		fail("Bluetooth is not available on this device");
 
 	auto session = std::make_shared<Session>();
 	session->state = State::Running;
 	session->vendor = vendor;
 	session->product = product;
 	session->address = address;
-	session->force = args.value("force", false);
+	session->force = get_bool(args, "force", false);
 	if (!g_directory.empty())
 		session->log_path = g_directory + "/libdivecomputer.log";
-	const bool sync_time = args.value("syncTime", false);
-	const std::string bt_name = args.value("btName", std::string());
+	const bool sync_time = get_bool(args, "syncTime", false);
+	const std::string bt_name = get_string(args, "btName");
 
 	g_session = session;
 	import_thread_cancelled = 0;
@@ -399,18 +382,18 @@ json dc_download_accept(const json &args, const download_merge &merge)
 	std::lock_guard<std::mutex> lock(g_session->mutex);
 	Session &s = *g_session;
 	if (s.state == State::Running)
-		throw api_error("the download is still running");
+		fail("the download is still running");
 	const auto selection = args.find("indices");
 	if (selection == args.end() || !selection->is_array())
-		throw api_error("missing required argument 'indices'");
+		fail("missing required argument 'indices'");
 
 	std::set<int> keep;
 	for (const json &entry : *selection) {
 		if (!entry.is_number_integer())
-			throw api_error("'indices' must hold dive indices");
+			fail("'indices' must hold dive indices");
 		const int index = entry.get<int>();
 		if (index < 0 || static_cast<size_t>(index) >= s.log.dives.size())
-			throw api_error("no downloaded dive with index " + std::to_string(index));
+			fail("no downloaded dive with index " + std::to_string(index));
 		keep.insert(index);
 	}
 
@@ -431,7 +414,7 @@ json dc_download_discard()
 {
 	std::lock_guard<std::mutex> lock(g_session->mutex);
 	if (g_session->state == State::Running)
-		throw api_error("the download is still running");
+		fail("the download is still running");
 	g_session->log.clear();
 	g_session->state = State::Idle;
 	return json::object();
@@ -441,7 +424,7 @@ json ble_scan_start(const json &args)
 {
 	ble::GattDriver *driver = ble::gatt_driver();
 	if (!driver)
-		throw api_error("Bluetooth is not available on this device");
+		fail("Bluetooth is not available on this device");
 	std::vector<std::string> known;
 	if (const auto it = args.find("knownAddresses"); it != args.end() && it->is_array())
 		known = it->get<std::vector<std::string>>();

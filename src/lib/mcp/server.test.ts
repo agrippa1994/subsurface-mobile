@@ -7,7 +7,8 @@ import { File } from 'expo-file-system';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import type { McpHandler } from '@/models/mcp/protocol';
-import { ensureLogbook, equipmentBook, storageQueue } from '../logbook-file';
+import { ensureLogbook, storageQueue } from '../logbook-file';
+import { equipmentBook } from '../equipment-book';
 import { startMcpServer, stopMcpServer, setMcpEdits } from './server';
 
 const root = vi.hoisted(() => ({ path: '', handler: undefined as McpHandler | undefined }));

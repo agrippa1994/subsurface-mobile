@@ -8,7 +8,7 @@ import { ActionButton } from '@/components/action-button';
 import { FormSection, FormButtonRow as Row } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
-import type { Equipment } from '@/models/portable';
+import type { Equipment } from '@/models/inventory';
 import { isInactive } from '@/models/equipment';
 import {
   applyConfiguration,

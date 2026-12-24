@@ -11,7 +11,7 @@
 
 #import <CoreBluetooth/CoreBluetooth.h>
 
-#include "bindings/ble-stream.h"
+#include "bindings/gatt-driver.h"
 
 #include <string>
 #include <vector>

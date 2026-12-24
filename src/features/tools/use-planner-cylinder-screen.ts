@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// The sheet that edits one cylinder of the plan; both variants render this.
+// The sheet that edits one cylinder of the plan, minus the rendering.
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 
@@ -7,14 +7,14 @@ import { askGasInfo, coreTanks } from '@/lib/calculators';
 import { CylinderUse, formatDepth, PlanDiveMode } from '@/models';
 import {
   cylinderInUse,
-  GAS_PRESETS,
-  gasName,
   patchCylinder,
   PLAN_FILL,
   plannedMaxDepthMm,
   removeCylinder,
   tankPatch,
 } from '@/models/planner';
+import { gasName } from '@/models/gas';
+import type { MixInput } from '@/models/mix-input';
 
 import { usePlanner } from './use-planner';
 import { labelled, t } from '@/i18n';
@@ -46,31 +46,26 @@ export function usePlannerCylinderScreen() {
     [maxDepthMm, planner],
   );
 
-  const tankList = useMemo(() => {
-    const list = coreTanks();
-    return list.some((tank) => tank.name === cylinder?.tank)
-      ? list
-      : [{ name: cylinder?.tank ?? '', sizeMl: 0, workingPressureMbar: 0 }, ...list];
-  }, [cylinder?.tank]);
-
   const patch = (changes: Parameters<typeof patchCylinder>[2]) =>
     setDraft((d) => patchCylinder(d, key, changes));
 
   return {
     cylinder,
-    units,
-    tanks: tankList,
-    presets: GAS_PRESETS,
+    tankOptions: coreTanks().map(({ name }) => ({ value: name, label: name })),
     fillRange: PLAN_FILL.range(units),
     fill: cylinder ? PLAN_FILL.value(cylinder.fillMbar, units) : 0,
     fillUnit: units.pressure,
     showUse: draft.diveMode === PlanDiveMode.Ccr,
-    canRemove: draft.cylinders.length > 1 && !cylinderInUse(draft, key),
-    inUse: cylinderInUse(draft, key),
+    /** Why the cylinder cannot go, or null if it can. */
+    whyNeeded: cylinderInUse(draft, key)
+      ? t('plannerScreen.cylinderInUse')
+      : draft.cylinders.length === 1
+        ? t('plannerScreen.onlyCylinder')
+        : null,
     bestLabel: best
       ? t('plannerScreen.bestMix', {
           depth: formatDepth(maxDepthMm, units),
-          gas: gasName(Math.round(best.o2Permille / 10), Math.round(best.hePermille / 10)),
+          gas: gasName(best),
         })
       : null,
     applyBest: () => {
@@ -87,14 +82,7 @@ export function usePlannerCylinderScreen() {
         patch(tankPatch(tank));
       }
     },
-    setPreset: (label: string) => {
-      const preset = GAS_PRESETS.find((candidate) => candidate.label === label);
-      if (preset) {
-        patch({ o2Percent: preset.o2, hePercent: preset.he });
-      }
-    },
-    setO2: (o2Percent: number) => patch({ o2Percent }),
-    setHe: (hePercent: number) => patch({ hePercent }),
+    setMix: (change: Partial<MixInput>) => patch(change),
     setFill: (value: number) => patch({ fillMbar: PLAN_FILL.raw(value, units) }),
     setUse: (use: CylinderUse) => patch({ use }),
     remove: () => {

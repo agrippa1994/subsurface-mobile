@@ -11,12 +11,14 @@ import {
 import { clickable, padding } from '@expo/ui/jetpack-compose/modifiers';
 import { Fragment } from 'react';
 
+import type { SFSymbol } from '@/constants/symbols';
+
 import { M3Icon } from './icon';
 
 export type M3SheetAction = {
   label: string;
   /** An SF Symbol, drawn as its Material Symbol. */
-  icon?: string;
+  icon?: SFSymbol;
   destructive?: boolean;
   /** Draws a divider above, to set a group of actions apart. */
   group?: boolean;

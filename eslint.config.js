@@ -50,12 +50,31 @@ module.exports = defineConfig([
     ignores: ['dist/*'],
   },
   {
-    files: ['src/**/*.{ts,tsx}'],
+    files: ['src/**/*.{ts,tsx}', 'modules/*/src/**/*.ts'],
     rules: {
       'import/no-restricted-paths': [
         'error',
-        { zones: [...zones, ...NATIVE, { target: './src/app/**', from: './src/app/**' }] },
+        {
+          zones: [
+            ...zones,
+            ...NATIVE,
+            { target: './src/app/**', from: './src/app/**' },
+            {
+              target: './modules/**',
+              from: './src/**',
+              message: 'A native module says what it exchanges; the app takes it from there.',
+            },
+          ],
+        },
       ],
     },
+  },
+  {
+    // What is started and not waited for says so, with `void`: a write that is not done when
+    // the next line runs, or a failure nobody hears of, is easy to miss otherwise.
+    files: ['src/**/*.{ts,tsx}', 'modules/*/src/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { '@typescript-eslint/no-floating-promises': 'error' },
   },
 ]);

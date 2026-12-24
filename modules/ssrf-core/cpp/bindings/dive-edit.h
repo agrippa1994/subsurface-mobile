@@ -2,13 +2,13 @@
 // Adding a dive by hand, and changing or previewing a change to one.
 #pragma once
 
+#include "edit-step.h"
 #include "marshal.h"
 
 namespace ssrf {
 
-json update_dive(const json &args);
-json update_dives(const json &args);
-json add_dive(const json &args);
+json update_dives(const json &args, edit_step &step);
+json add_dive(const json &args, edit_step &step);
 json preview_new_dive(const json &args);
 json preview_dive(const json &args);
 

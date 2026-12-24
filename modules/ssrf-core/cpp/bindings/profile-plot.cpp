@@ -73,8 +73,8 @@ int surface_interval_before(const struct dive &d)
 
 json get_profile(const json &args)
 {
-	const struct dive &d = require_dive(static_cast<int>(require_int(args, "id")));
-	int dcIndex = static_cast<int>(get_int(args, "dcIndex", 0));
+	const struct dive &d = require_dive(args);
+	int dcIndex = get_int(args, "dcIndex", 0);
 	// dive::get_dc() clamps and wraps its argument modulo the number of
 	// divecomputers, so it never reports an out-of-range index - it would
 	// silently plot a different divecomputer. Reject it here instead.

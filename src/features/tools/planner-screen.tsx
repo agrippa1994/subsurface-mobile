@@ -7,9 +7,10 @@ import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
 import { HeaderActions } from '@/components/header-action';
+import { NativeForm } from '@/components/native-rows';
 import { PlanSummaryBar } from '@/components/plan-summary-bar';
 import { t } from '@/i18n';
-import { PlanEnding, PlanInputs, PlanResults, PlanSections, PlanWarnings } from './planner-sections';
+import { PlanEnding, PlanInputs, PlanResults, PlanWarnings } from './planner-sections';
 import { usePlannerScreen } from './use-planner-screen';
 
 export function PlannerScreen() {
@@ -37,16 +38,16 @@ export function PlannerScreen() {
       />
       <View style={{ flex: 1, flexDirection: 'row' }}>
         {screen.twoPanes ? (
-          <PlanSections key="inputs">
+          <NativeForm key="inputs">
             <PlanInputs screen={screen} />
-          </PlanSections>
+          </NativeForm>
         ) : null}
         <View style={{ flex: 1 }}>
           <PlanSummaryBar {...screen.summaryBar} />
-          <PlanSections>
+          <NativeForm>
             {screen.twoPanes ? null : <PlanInputs screen={screen} />}
             {outcome}
-          </PlanSections>
+          </NativeForm>
         </View>
       </View>
     </>

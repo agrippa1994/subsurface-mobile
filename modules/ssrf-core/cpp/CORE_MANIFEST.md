@@ -79,7 +79,8 @@ The transports it reaches are the custom streams. Today that is BLE.
 | Piece | Origin | Role |
 | --- | --- | --- |
 | `core/libdivecomputer.cpp` | upstream, patch 0008 | Dive parsing, fingerprints, stopping at the first known dive. |
-| `bindings/ble-stream.cpp` | new, a port of `core/qt-ble.cpp` | The libdivecomputer iostream: service selection, Heinrichs Weikamp credits, the packet queue, timeouts, cancel. Defines `ble_packet_open`. |
+| `bindings/ble-stream.cpp` | new, a port of `core/qt-ble.cpp` | The libdivecomputer iostream: Heinrichs Weikamp credits, the packet queue, timeouts, cancel. Defines `ble_packet_open`. |
+| `bindings/gatt-services.cpp` | new; tables from `core/qt-ble.cpp` | Which GATT service of a dive computer carries its data, and which characteristics. |
 | `bindings/gatt-driver.h` | new | The seam a platform implements: connect, discover, subscribe, write, read. |
 | `ios/SsrfGattDriver.mm` | new | CoreBluetooth. |
 | `android/.../SsrfGattDriver.kt` | new | BluetoothGatt, through `ssrfcore-jni.cpp`. |
@@ -240,7 +241,7 @@ The module API, all new code — no upstream file is involved.
 | --- | --- |
 | `pictures.h` / `pictures.cpp` | Picture tables, URI validation, linking and promotion |
 | `api.h` / `api.cpp` | The single JSI entry point `ssrf::call(method, argsJson)`, the method table, and the reply's envelope |
-| `methods.h` | What a row of that table says of a method: name, effect on the log, function, and what the undo history needs |
+| `methods.h` | What a row of that table says of a method: name, effect on the log, and function |
 | `args.h` / `args.cpp` | Reads the arguments of a call: the one place a type or a range is checked, and an id is turned into its dive |
 | `restored.h` | Puts a global of the core back when a call ends |
 | `logbook-io.h` / `logbook-io.cpp` | Loading, saving and replacing the logbook |
@@ -257,15 +258,16 @@ The module API, all new code — no upstream file is involved.
 | `csv-export.h` / `csv-export.cpp` | One dive as CSV, by the core's own writers |
 | `share.h` / `share.cpp` | One dive in a file of its own, for another diver to import |
 | `configuration.h` / `configuration.cpp` | `configure`: directories, month names, the default cylinder |
-| `edit-notes.h` / `edit-notes.cpp` | For each edit, the dives it touches and the facts its undo is named by |
+| `edit-step.h` / `edit-step.cpp` | What an edit tells the undo history while it runs: the dives it changes and the facts its undo is named by |
 | `stats-chart.h` / `stats-chart.cpp` | Configurable statistics, the method itself |
 | `stats-config.h` / `stats-config.cpp` | Rebuilds a `StatsState` from the app's configuration, and what it allows next |
 | `stats-plot.h` / `stats-plot.cpp` | The data half of `StatsView::plot*` |
-| `history.h` / `history.cpp` | Undo and redo: wraps the methods that change the log, keeps states of the log as shared chunks of its XML, and puts dive and trip ids back after a restore |
+| `history.h` / `history.cpp` | Undo and redo: wraps the methods that change the log, and keeps the states before and after each |
+| `log-state.h` / `log-state.cpp` | A state of the log, as shared chunks of its XML and the ids of its dives and trips: taking one, and putting one back |
 | `marshal.h` / `marshal.cpp` | Core structs → JSON, in raw core units |
 | `base64.h` / `base64.cpp` | Base64 decoding: the JSI boundary passes buffers this way, and so does a Suunto DM4 XML export |
 | `zip-reader.h` / `zip-reader.cpp` | Read-only ZIP decoding (stored + deflate, over zlib) for `.sde`/`.dld`. Upstream uses libzip in `core/file.cpp`, which ships with neither SDK; the container is all that is needed, and the dive data still goes through the core's parser |
-| `download.h`, `ble-stream.h`, `gatt-driver.h`, `dc-detect.h`, and their `.cpp` | See "The download path" above |
+| `download.h`, `gatt-services.h`, `gatt-driver.h`, `dc-detect.h`, their `.cpp`, and `ble-stream.cpp` | See "The download path" above |
 | `suunto-xml.h` / `suunto-xml.cpp` | Decodes the `ProfileBlob` / `TemperatureBlob` / `PressureBlob` of a Suunto DM4 XML export into samples. `xslt/SuuntoDM4.xslt` emits those blobs and no core parser reads them - upstream only unpacks them from the *sqlite* DM4 database |
 
 Documented in `cpp/API.md`. Adding a method takes a row of the table in

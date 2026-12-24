@@ -3,6 +3,7 @@
 
 #include "args.h"
 
+#include "core/dive.h"
 #include "core/divelog.h"
 #include "core/divesite.h"
 #include "core/divesitetable.h"
@@ -20,42 +21,44 @@ json list_dive_sites()
 	return out;
 }
 
-json upsert_dive_site(const json &args)
+json upsert_dive_site(const json &args, edit_step &step)
 {
-	uint32_t uuid = static_cast<uint32_t>(get_int(args, "uuid", 0));
+	step.changes_no_dive();
 	location_t loc = {
-		degrees_t{ .udeg = static_cast<int>(get_int(args, "latUdeg", 0)) },
-		degrees_t{ .udeg = static_cast<int>(get_int(args, "lonUdeg", 0)) },
+		degrees_t{ .udeg = get_int(args, "latUdeg", 0) },
+		degrees_t{ .udeg = get_int(args, "lonUdeg", 0) },
 	};
 
-	struct dive_site *ds = uuid ? divelog.sites.get_by_uuid(uuid) : nullptr;
-	if (uuid && !ds)
-		fail("no dive site with uuid " + std::to_string(uuid));
+	struct dive_site *ds = get_site(args, "uuid");
+	step.facts["isNew"] = !ds;
 	if (!ds)
 		ds = divelog.sites.create(get_string(args, "name"), loc);
 
 	// Only overwrite the fields the caller actually sent, so a partial upsert
 	// does not blank out description/notes.
-	if (args.contains("name"))
-		ds->name = get_string(args, "name");
-	if (args.contains("description"))
-		ds->description = get_string(args, "description");
-	if (args.contains("notes"))
-		ds->notes = get_string(args, "notes");
+	overwrite(args, "name", ds->name);
+	overwrite(args, "description", ds->description);
+	overwrite(args, "notes", ds->notes);
+	step.facts["siteName"] = ds->name;
 	if (args.contains("latUdeg") || args.contains("lonUdeg"))
 		ds->location = loc;
 
 	return json{ { "uuid", ds->uuid } };
 }
 
-json delete_dive_site(const json &args)
+json delete_dive_site(const json &args, edit_step &step)
 {
-	struct dive_site &ds = require_site(static_cast<uint32_t>(require_int(args, "uuid")));
+	step.changes_no_dive();
+	struct dive_site &ds = require_site(args, "uuid");
+	step.facts["siteName"] = ds.name;
+	step.facts["siteDives"] = ds.dives.size();
 
 	// Detach the dives first: the table owns the site and destroying it while
 	// dives still point at it would leave dangling dive->dive_site pointers.
-	while (!ds.dives.empty())
+	while (!ds.dives.empty()) {
+		step.changes(*ds.dives.back());
 		unregister_dive_from_dive_site(ds.dives.back());
+	}
 	divelog.sites.pull(&ds);
 
 	return json{ { "sites", static_cast<int>(divelog.sites.size()) } };

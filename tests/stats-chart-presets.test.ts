@@ -17,7 +17,7 @@ import { chartSummary, selectionReadout } from '../src/models/stats-chart-readou
 import { foldSeries } from '../src/models/stats-chart-series';
 import { STATS_PRESETS } from '../src/models/stats-chart-config';
 import { buildScene, hitTest } from '../src/models/stats-chart-layout';
-import { coreUnits, IMPERIAL_UNITS, METRIC_UNITS } from '../src/models/units';
+import { IMPERIAL_UNITS, METRIC_UNITS } from '../src/models/units';
 import { fixture } from './harness/fixtures';
 import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { SsrfHost } from './harness/ssrf-host';
@@ -54,7 +54,7 @@ describe('every preset', () => {
         const preset = STATS_PRESETS.find((p) => p.key === key)!;
         const { options, config } = await host.statsChart({
           config: preset.config,
-          units: coreUnits(units),
+          units,
         });
         return options.binners1[config.binner1];
       };

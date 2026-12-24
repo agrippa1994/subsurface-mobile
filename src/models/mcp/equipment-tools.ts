@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 import forge from 'node-forge';
-import { dateOk, money, statuses, type Equipment } from '@/models/portable';
+import { dateOk, money, statuses, type Equipment } from '@/models/inventory';
 import { usage } from '../equipment';
 import { indexGear, planAssignment } from '../gear';
 import { ToolArgumentError, type Args } from './args';

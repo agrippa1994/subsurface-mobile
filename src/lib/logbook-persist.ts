@@ -14,6 +14,7 @@
 
 import { saveToXML } from '../../modules/ssrf-core/src';
 import { t } from '@/i18n';
+import { createSignal, type Signal } from '@/lib/store';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 
 /**
@@ -35,8 +36,8 @@ type PersistState = {
   /** Bumped by every load or close: which logbook is open. */
   session: number;
   removedIds: Set<number>;
-  sessionListeners: Set<() => void>;
-  failureListeners: Set<(error: unknown) => void>;
+  sessionChanged: Signal;
+  saveFailed: Signal<unknown>;
 };
 
 const holder = globalThis as typeof globalThis & { __ssrfPersist?: PersistState };
@@ -47,8 +48,8 @@ const state: PersistState = (holder.__ssrfPersist ??= {
   revision: 0,
   session: 0,
   removedIds: new Set(),
-  sessionListeners: new Set(),
-  failureListeners: new Set(),
+  sessionChanged: createSignal(),
+  saveFailed: createSignal<unknown>(),
 });
 
 /**
@@ -80,20 +81,10 @@ export function removedDives(): ReadonlySet<number> {
 }
 
 /** Told whenever another logbook is opened, or the open one closed. */
-export function subscribeSession(listener: () => void): () => void {
-  state.sessionListeners.add(listener);
-  return () => {
-    state.sessionListeners.delete(listener);
-  };
-}
+export const subscribeSession = state.sessionChanged.subscribe;
 
 /** Told whenever the logbook could not be written. The change is still in the log. */
-export function subscribeSaveFailures(listener: (error: unknown) => void): () => void {
-  state.failureListeners.add(listener);
-  return () => {
-    state.failureListeners.delete(listener);
-  };
-}
+export const subscribeSaveFailures = state.saveFailed.subscribe;
 
 export function recordRemovedDives(ids: readonly number[]) {
   for (const id of ids) state.removedIds.add(id);
@@ -108,7 +99,7 @@ export function setPersistTarget(path: string | null): void {
   state.revision++;
   state.removedIds.clear();
   state.target = path;
-  for (const listener of state.sessionListeners) listener();
+  state.sessionChanged.emit();
 }
 
 export function persistTarget(): string | null {
@@ -149,6 +140,6 @@ function persist(): void {
     state.lastSaveError = null;
   } catch (error) {
     state.lastSaveError = error;
-    for (const listener of state.failureListeners) listener(error);
+    state.saveFailed.emit(error);
   }
 }

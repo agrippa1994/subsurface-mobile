@@ -201,7 +201,7 @@ int parse_zip_into(const std::string &contents, const std::string &name, struct 
 } // namespace
 
 // One entry point for every format the app accepts.
-json import_file(const json &args)
+json import_file(const json &args, edit_step &)
 {
 	auto [contents, name] = read_source(args);
 	if (contents.empty())
@@ -231,7 +231,7 @@ json import_file(const json &args)
 	return merge_import_log(log, imported, failed, import_flags::merge_all_trips);
 }
 
-json accept_download(const json &args)
+json accept_download(const json &args, edit_step &)
 {
 	return dc_download_accept(args, [](struct divelog &log, int imported) {
 		// What the legacy app passes (DiveImportedModel::recordDives): the dive

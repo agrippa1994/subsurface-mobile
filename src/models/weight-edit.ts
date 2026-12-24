@@ -54,7 +54,7 @@ export function weightDraftFrom(
   };
 }
 
-export function weightDraftsFrom(dive: Dive, units: Units): WeightDraft[] {
+export function weightDraftsFrom(dive: Pick<Dive, 'weightsystems'>, units: Units): WeightDraft[] {
   return dive.weightsystems.map((weight, index) => weightDraftFrom(weight, index, units));
 }
 

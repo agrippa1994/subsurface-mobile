@@ -1,11 +1,11 @@
 // AI-generated (Claude)
-// A dive's start as two rows, each opening Material's own dialog: the date picker and
+// A date and a time as two rows, each opening Material's own dialog: the date picker and
 // the time picker. iOS has one native DatePicker row for both.
 //
-// A `when` is the core's: seconds whose UTC fields read as the local wall clock (see
-// whenToDate in models/planner.ts). The date dialog works in UTC days, so it takes and
-// gives those fields directly. The time dialog works in the device's zone, so it gets
-// the matching real instant, and only its hour and minute are read back.
+// A `when` is the core's: seconds whose UTC fields read as the local wall clock
+// (models/wall-clock.ts). The date dialog's day is a UTC one, so it takes and gives those
+// fields directly. The days it may offer and the time dialog go by the device's zone, so those
+// get the matching real instant, and of the time only its hour and minute are read back.
 import {
   DatePickerDialog,
   ListItem,
@@ -16,20 +16,17 @@ import {
 import { clickable } from '@expo/ui/jetpack-compose/modifiers';
 import { useState } from 'react';
 
-import { M3Icon } from './icon';
-
 import { formatDiveDateMedium, formatDiveTime, uses24HourClock } from '@/models/date-format';
-import { whenToDate } from '@/models/planner';
-import { t } from '@/i18n';
+import { instantOf } from '@/models/wall-clock';
+
+import type { WhenRowProps } from '../native-rows.types';
+import { M3Icon } from './icon';
 
 const SECONDS_PER_DAY = 86400;
 
-const formatDay = formatDiveDateMedium;
-const formatTime = formatDiveTime;
-
 const secondsIntoDay = (when: number) => ((when % SECONDS_PER_DAY) + SECONDS_PER_DAY) % SECONDS_PER_DAY;
 
-const uses24Hours = uses24HourClock;
+const instant = (when: number) => new Date(instantOf(when));
 
 function Row({
   label,
@@ -58,47 +55,41 @@ function Row({
   );
 }
 
-export function M3WhenRows({
-  value,
-  onChange,
-  dateLabel = t('common.date'),
-  timeLabel = t('charts.time'),
-}: {
-  value: number;
-  onChange: (when: number) => void;
-  dateLabel?: string;
-  timeLabel?: string;
-}) {
+export function WhenRow({ dateLabel, timeLabel, value, onChange, range }: WhenRowProps) {
   const [open, setOpen] = useState<'date' | 'time' | null>(null);
+  const choose = (when: number) => {
+    setOpen(null);
+    // The dialogs keep to whole days at most, so the ends of the range are kept to here.
+    onChange(range ? Math.min(range.max, Math.max(range.min, when)) : when);
+  };
   return (
     <>
-      <Row label={dateLabel} value={formatDay(value)} icon="calendar_month" onPress={() => setOpen('date')} />
-      <Row label={timeLabel} value={formatTime(value)} icon="schedule" onPress={() => setOpen('time')} />
+      <Row label={dateLabel} value={formatDiveDateMedium(value)} icon="calendar_month" onPress={() => setOpen('date')} />
+      <Row label={timeLabel} value={formatDiveTime(value)} icon="schedule" onPress={() => setOpen('time')} />
       {open === 'date' ? (
         <DatePickerDialog
           initialDate={new Date(value * 1000).toISOString()}
+          selectableDates={range ? { start: instant(range.min), end: instant(range.max) } : undefined}
           onDismissRequest={() => setOpen(null)}
-          onDateSelected={(date) => {
-            setOpen(null);
-            onChange(Math.floor(date.getTime() / 1000) + secondsIntoDay(value));
-          }}
+          onDateSelected={(date) =>
+            choose(Math.floor(date.getTime() / 1000) + secondsIntoDay(value))
+          }
         />
       ) : null}
       {open === 'time' ? (
         <TimePickerDialog
-          initialDate={whenToDate(value).toISOString()}
-          is24Hour={uses24Hours()}
+          initialDate={instant(value).toISOString()}
+          is24Hour={uses24HourClock()}
           onDismissRequest={() => setOpen(null)}
-          onDateSelected={(date) => {
-            setOpen(null);
-            onChange(
+          onDateSelected={(date) =>
+            choose(
               value -
                 secondsIntoDay(value) +
                 date.getHours() * 3600 +
                 date.getMinutes() * 60 +
                 (value % 60),
-            );
-          }}
+            )
+          }
         />
       ) : null}
     </>

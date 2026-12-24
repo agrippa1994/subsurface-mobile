@@ -12,7 +12,6 @@ import { formatDiveDate, formatMonthYear, shortMonthName } from './date-format';
 import type { StatsFilter, StatsSummary } from './index';
 import {
   formatDepth,
-  formatDuration,
   formatSac,
   formatTemperature,
   inUnit,
@@ -20,6 +19,7 @@ import {
   unitLabel,
   type Units,
 } from './units';
+import { formatDuration, formatHoursMinutes } from './duration';
 import { t } from '@/i18n';
 
 /** Depth bucket width in `StatsSummary.byDepth`. `STATS_DEPTH_BUCKET` in core/statistics.h. */
@@ -66,7 +66,7 @@ export function summaryTiles(summary: StatsSummary, units: Units): StatTile[] {
     {
       key: 'time',
       label: t('statistics.tile.totalTime'),
-      value: formatTotalTime(total.totalTimeSec),
+      value: formatHoursMinutes(total.totalTimeSec),
       detail:
         dives > 0 ? t('statistics.average', { value: formatDuration(Math.round(total.totalTimeSec / dives)) }) : '',
     },
@@ -124,14 +124,6 @@ function sacRange(minMlPerMin: number, maxMlPerMin: number, units: Units): strin
     return '';
   }
   return t('statistics.range', { from: formatSac(minMlPerMin, units), to: formatSac(maxMlPerMin, units) });
-}
-
-/** Bottom time is hours-and-minutes, not the `h:mm:ss` a single dive gets. */
-export function formatTotalTime(seconds: number): string {
-  const total = Math.max(0, Math.round(seconds));
-  const hours = Math.floor(total / 3600);
-  const minutes = Math.round((total % 3600) / 60);
-  return hours > 0 ? t('statistics.hoursMinutes', { hours, minutes }) : t('common.minutesShort', { minutes });
 }
 
 function temperatureRange(summary: StatsSummary, units: Units): string {
@@ -268,7 +260,7 @@ function sacBar(
     key: `sac-${key}`,
     label,
     value: inUnit('volume', mlPerMin, units),
-    caption: `${period}: ${formatSac(mlPerMin, units)} average`,
+    caption: t('statistics.averageSac', { period, sac: formatSac(mlPerMin, units) }),
   };
 }
 

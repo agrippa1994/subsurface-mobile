@@ -1,14 +1,12 @@
 // AI-generated (Claude)
-// What a method of the core API is, said once: its name, what it does to the logbook, the
-// function that runs it, and what the undo history has to know about it. The table itself
-// is in api.cpp. A new method is one row there, and nothing else in C++.
+// What a method of the core API is, said once: its name, what it does to the logbook, and
+// the function that runs it. The table itself is in api.cpp. A new method is one row
+// there, and nothing else in C++.
 #pragma once
 
+#include "edit-step.h"
 #include "marshal.h"
 
-#include <optional>
-#include <string>
-#include <unordered_set>
 #include <vector>
 
 namespace ssrf {
@@ -26,24 +24,21 @@ enum class effect {
 	steps,
 };
 
-using dive_set = std::unordered_set<int>;
-
 struct method {
 	const char *name;
 	effect acts;
-	json (*run)(const json &args);
+	json (*run)(const json &args) = nullptr;
+	// An edit has this in place of `run`, for it to say what it changes (edit-step.h).
+	json (*edit)(const json &args, edit_step &step) = nullptr;
 
-	// For an edit, both asked before it is made, and both optional.
-	//
-	// The ids of the dives there are whose text in the file it can change. Dives it adds
-	// or deletes are not among them, nor is what else it may change in the file. Without
-	// this no dive is taken to be as it was, which costs a serialization of the log. An
-	// answer that leaves a dive out loses that dive's change from the history; the host
-	// build compares (verify() in history.cpp).
-	dive_set (*touches)(const json &args) = nullptr;
-	// The plain facts of the change, for its undo to be named by. Without this it is
-	// recorded all the same, and gets a general label.
-	void (*tell)(json &description, const json &args) = nullptr;
+	method(const char *name, effect acts, json (*run)(const json &)) :
+		name(name), acts(acts), run(run)
+	{
+	}
+	method(const char *name, json (*edit)(const json &, edit_step &)) :
+		name(name), acts(effect::edits), edit(edit)
+	{
+	}
 };
 
 // In the order the API documentation has them (cpp/API.md).

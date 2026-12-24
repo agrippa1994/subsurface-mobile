@@ -10,7 +10,6 @@ import { describe, expect, it } from 'vitest';
 import {
   IMPERIAL_UNITS,
   METRIC_UNITS,
-  coreUnits,
   formatSac,
   parseUnits,
   unitPreset,
@@ -20,8 +19,6 @@ import {
   degreesToUdeg,
   feetToMm,
   formatDepth,
-  formatDuration,
-  formatGasMix,
   formatPressure,
   formatTemperature,
   formatVolume,
@@ -140,22 +137,6 @@ describe('formatting', () => {
     expect(formatWeight(4500, METRIC_UNITS)).toBe('4.5 kg');
     expect(formatWeight(4536, IMPERIAL_UNITS)).toBe('10 lbs');
   });
-
-  it('formats durations', () => {
-    expect(formatDuration(1800)).toBe('30:00');
-    expect(formatDuration(59)).toBe('0:59');
-    expect(formatDuration(3661)).toBe('1:01:01');
-    expect(formatDuration(-5)).toBe('0:00');
-  });
-
-  it('names gas mixes the way the core does', () => {
-    // An o2 fraction of 0 is the core's "air" sentinel.
-    expect(formatGasMix(0, 0)).toBe('Air');
-    expect(formatGasMix(209, 0)).toBe('Air');
-    expect(formatGasMix(320, 0)).toBe('EAN32');
-    expect(formatGasMix(1000, 0)).toBe('Oxygen');
-    expect(formatGasMix(150, 500)).toBe('Trimix 15/50');
-  });
 });
 
 describe('units chosen one by one', () => {
@@ -217,33 +198,6 @@ describe('by quantity', () => {
     expect(formatDepthLimit(33001, METRIC_UNITS, 'up')).toBe('34 m');
     expect(formatDepthLimit(33273, IMPERIAL_UNITS, 'down')).toBe('109 ft');
   });
-});
-
-describe('a unit system alone is refused', () => {
-  // The old call shape: formatDepth(mm, 'imperial'). It type-checks no longer,
-  // but a cast or an untyped caller would otherwise render metric in silence.
-  const formatters: [string, (units: never) => unknown][] = [
-    ['formatDepth', (u) => formatDepth(1000, u)],
-    ['formatPressure', (u) => formatPressure(1000, u)],
-    ['formatTemperature', (u) => formatTemperature(293150, u)],
-    ['formatVolume', (u) => formatVolume(1000, u)],
-    ['formatWeight', (u) => formatWeight(1000, u)],
-    ['formatSac', (u) => formatSac(1000, u)],
-    ['formatDepthLimit', (u) => formatDepthLimit(1000, u, 'down')],
-    ['inUnit', (u) => inUnit('pressure', 1000, u)],
-    ['fromUnit', (u) => fromUnit('volume', 10, u)],
-    ['unitLabel', (u) => unitLabel('weight', u)],
-    ['coreUnits', (u) => coreUnits(u)],
-    ['unitsSummary', (u) => unitsSummary(u)],
-  ];
-
-  for (const [name, call] of formatters) {
-    it(`${name} throws for 'metric' and 'imperial'`, () => {
-      expect(() => call('imperial' as never)).toThrow(/unit system alone/);
-      expect(() => call('metric' as never)).toThrow(/unit system alone/);
-      expect(() => call(undefined as never)).toThrow(TypeError);
-    });
-  }
 });
 
 describe('no screen reads a bare unit system', () => {

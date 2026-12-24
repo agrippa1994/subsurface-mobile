@@ -32,7 +32,6 @@ const charts: typeof en = {
     showing: 'Zeigt {{from}} bis {{to}} - Doppeltippen zum Zurücksetzen',
     timeAxis: 'Zeit (Minuten), gesamt {{total}}',
   },
-  mapUnavailable: 'Die Karte ist hier nicht verfügbar.',
   legend: 'Legende: {{names}}',
   showsDives: 'Zeigt diese Tauchgänge',
   now: 'Jetzt',

@@ -10,7 +10,8 @@ import de from './locales/de';
 import en from './locales/en';
 import { chartHeadline } from '@/models/stats-chart-words';
 import { changeDone } from '@/models/logbook-history';
-import { formatGasMix, METRIC_UNITS, unitsSummary } from '@/models/units';
+import { gasName } from '@/models/gas';
+import { METRIC_UNITS, unitsSummary } from '@/models/units';
 import type { HistoryEntry, StatsChartConfig } from '@/models';
 
 type Tree = { [key: string]: string | Tree };
@@ -77,8 +78,7 @@ describe('translating', () => {
 
   it('reaches the presentation models', () => {
     setLanguage('de');
-    expect(formatGasMix(209, 0)).toBe('Luft');
-    expect(formatGasMix(210, 350)).toBe('Trimix 21/35');
+    expect(gasName({ o2Permille: 209, hePermille: 0 })).toBe('Luft');
     expect(unitsSummary(METRIC_UNITS)).toBe('Meter, bar, Liter, Celsius, Kilogramm.');
 
     const config = { var1: 'Dive site', var2: null, chart: { type: 'DiscreteCount' } } as unknown as StatsChartConfig;
@@ -91,6 +91,6 @@ describe('translating', () => {
   it('switches back without a trace', () => {
     setLanguage('de');
     setLanguage('en');
-    expect(formatGasMix(209, 0)).toBe('Air');
+    expect(gasName({ o2Permille: 209, hePermille: 0 })).toBe('Air');
   });
 });

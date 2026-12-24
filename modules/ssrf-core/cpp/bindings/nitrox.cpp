@@ -72,10 +72,7 @@ json nitrox_plan(const json &args)
 	int depth_mm = require_int(args, "depthMm", NITROX_MIN_DEPTH_MM, NITROX_MAX_DEPTH_MM);
 	int o2 = require_int(args, "o2Permille", 210, 1000);
 	int po2_max = get_int(args, "maxPo2Mbar", 1400, NITROX_MIN_PO2_MBAR, NITROX_MAX_PO2_MBAR);
-	int salinity = static_cast<int>(get_int(args, "salinity", SEAWATER_SALINITY));
-	if (salinity != SEAWATER_SALINITY && salinity != FRESHWATER_SALINITY)
-		fail("argument 'salinity' must be " + std::to_string(SEAWATER_SALINITY) + " (sea) or " +
-		     std::to_string(FRESHWATER_SALINITY) + " (fresh)");
+	int salinity = get_int(args, "salinity", SEAWATER_SALINITY, FRESHWATER_SALINITY, SEAWATER_SALINITY);
 
 	apply_gradient_factors(args);
 

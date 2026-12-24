@@ -11,6 +11,7 @@ import { operationFailed, operationSucceeded } from '@/lib/haptics';
 import { errorText } from '@/models/errors';
 import { validateRemoteUrl } from '@/models/git/remote-url';
 import {
+  changesHistory,
   validateRepositorySettings,
   type GitSyncConfig,
   type RepositorySettings,
@@ -52,10 +53,7 @@ export function useRepositoryForm(config: GitSyncConfig) {
   });
 
   const save = () => {
-    const { url, branch } = form.state.values;
-    const movesHistory =
-      config.url !== '' && (url.trim() !== config.url || branch.trim() !== config.branch);
-    if (!movesHistory) {
+    if (config.url === '' || !changesHistory(config, form.state.values)) {
       void form.handleSubmit();
       return;
     }

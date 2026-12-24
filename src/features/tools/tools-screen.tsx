@@ -1,69 +1,35 @@
 // AI-generated (Claude)
-// The Tools tab, iOS variant: a native Form with one row per tool in
-// src/features/tools/tools.ts.
-import {
-  Button,
-  Form,
-  Host,
-  HStack,
-  Image,
-  Spacer,
-  Section,
-  Text,
-  VStack,
-} from '@expo/ui/swift-ui';
-import { font, foregroundStyle } from '@expo/ui/swift-ui/modifiers';
+// The Tools tab: one row per tool in tools.ts.
 import { useRouter } from 'expo-router';
 
-import { toolGroups } from './tools';
-import { toolsDisclaimer } from '@/models/disclaimer';
-import { useTheme } from '@/hooks/use-theme';
+import { ActionRow, NativeForm, Section } from '@/components/native-rows';
 import { t } from '@/i18n';
+import { toolsDisclaimer } from '@/models/disclaimer';
+
+import { toolGroups } from './tools';
 
 export function ToolsScreen() {
   const router = useRouter();
-  const theme = useTheme();
-
   return (
-    <Host style={{ flex: 1 }} useViewportSizeMeasurement>
-      <Form>
-        {toolGroups.map(({ title, tools }) => (
-          <Section
-            key={title}
-            title={t(title)}
-            footer={title === 'toolsScreen.planning' ? <Text>{toolsDisclaimer()}</Text> : undefined}
-          >
-            {tools.map((tool) => (
-              <Button key={tool.key} onPress={() => router.push(tool.href)}>
-                <HStack spacing={14}>
-                  <Image systemName={tool.systemImage} size={24} />
-                  <VStack alignment="leading" spacing={4}>
-                    <Text
-                      modifiers={[font({ textStyle: 'headline' }), foregroundStyle(theme.text)]}
-                    >
-                      {tool.title}
-                    </Text>
-                    <Text
-                      modifiers={[
-                        font({ textStyle: 'subheadline' }),
-                        foregroundStyle(theme.textSecondary),
-                      ]}
-                    >
-                      {tool.summary}
-                    </Text>
-                  </VStack>
-                  <Spacer />
-                  <Image
-                    systemName="chevron.right"
-                    size={14}
-                    modifiers={[foregroundStyle(theme.textSecondary)]}
-                  />
-                </HStack>
-              </Button>
-            ))}
-          </Section>
-        ))}
-      </Form>
-    </Host>
+    <NativeForm>
+      {toolGroups.map(({ title, tools }) => (
+        <Section
+          key={title}
+          title={t(title)}
+          footer={title === 'toolsScreen.planning' ? toolsDisclaimer() : undefined}>
+          {tools.map((tool) => (
+            <ActionRow
+              key={tool.key}
+              icon={tool.systemImage}
+              label={tool.title}
+              detail={tool.summary}
+              prominent
+              opens
+              onPress={() => router.push(tool.href)}
+            />
+          ))}
+        </Section>
+      ))}
+    </NativeForm>
   );
 }

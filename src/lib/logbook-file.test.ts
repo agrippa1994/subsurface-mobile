@@ -14,17 +14,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { File } from 'expo-file-system';
-import {
-  exportBackup,
-  equipmentBook,
-  saveEquipment,
-  savePacking,
-  isBackup,
-  ensureLogbook,
-  restore,
-  stage,
-} from './logbook-file';
-import { limit, snapshot, validate } from '@/models/portable';
+import { exportBackup, isBackup, ensureLogbook, restore, stage } from './logbook-file';
+import { equipmentBook, saveEquipment, savePacking } from './equipment-book';
+import { limit, snapshot, validate } from '@/models/book-format';
 import { archive, unarchive } from '../../tests/harness/backup';
 import { checkBook } from './zip-file';
 import { readBook } from '../../tests/harness/filesystem';

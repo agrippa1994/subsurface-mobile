@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Where a map is looking, kept outside the map view: the Sites tab replaces one
 // map with another (or with a list) and the next one opens where the last left off.
-import type { MapCamera } from './site-edit';
+import type { MapCamera } from './map-camera';
 
 type MapHandle = {
   setCameraPosition: (position: {

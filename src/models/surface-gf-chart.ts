@@ -4,7 +4,7 @@
 
 import {
   formatClock,
-  formatDuration,
+  waitText,
   formatGf,
   gfAt,
   phaseAt,
@@ -14,11 +14,11 @@ import { t } from '@/i18n';
 
 /** The spans the timeline offers, hours after the dive; 'all' is the whole series. */
 export const TIMELINE_SPANS = [
-  { key: '6h', label: '6 h', hours: 6 },
-  { key: '12h', label: '12 h', hours: 12 },
-  { key: '24h', label: '24 h', hours: 24 },
+  { value: '6h', label: '6 h', hours: 6 },
+  { value: '12h', label: '12 h', hours: 12 },
+  { value: '24h', label: '24 h', hours: 24 },
   {
-    key: 'all',
+    value: 'all',
     get label() {
       return t('surfaceGf.span.all');
     },
@@ -26,7 +26,7 @@ export const TIMELINE_SPANS = [
   },
 ] as const;
 
-export type TimelineSpanKey = (typeof TIMELINE_SPANS)[number]['key'];
+export type TimelineSpan = (typeof TIMELINE_SPANS)[number]['value'];
 
 /**
  * The window the timeline draws: from the end of the dive for the span, but
@@ -35,10 +35,10 @@ export type TimelineSpanKey = (typeof TIMELINE_SPANS)[number]['key'];
  */
 export function timelineWindow(
   timeline: SurfaceGfTimeline,
-  span: TimelineSpanKey,
+  span: TimelineSpan,
   includeMs: readonly (number | null)[],
 ): { fromMs: number; toMs: number } {
-  const hours = TIMELINE_SPANS.find((entry) => entry.key === span)?.hours ?? null;
+  const hours = TIMELINE_SPANS.find((entry) => entry.value === span)?.hours ?? null;
   let toMs = hours === null ? timeline.endMs : Math.min(timeline.endMs, timeline.startMs + hours * 3600_000);
   for (const ms of includeMs) {
     if (ms !== null && ms > toMs) {
@@ -84,7 +84,7 @@ export function cursorReadout(
   timeline: SurfaceGfTimeline,
   cursorMs: number,
   nowMs: number,
-): { gfText: string; whenText: string; phaseText: string; accessibilityLabel: string } {
+): { gf: number | null; gfText: string; whenText: string; phaseText: string; accessibilityLabel: string } {
   const gf = gfAt(timeline, cursorMs);
   const clock = formatClock(cursorMs, nowMs);
   const delta = cursorMs - nowMs;
@@ -92,8 +92,8 @@ export function cursorReadout(
     Math.abs(delta) < 60_000
       ? t('surfaceGf.cursor.now', { clock })
       : delta > 0
-        ? t('surfaceGf.cursor.ahead', { clock, duration: formatDuration(delta) })
-        : t('surfaceGf.cursor.ago', { clock, duration: formatDuration(-delta) });
+        ? t('surfaceGf.cursor.ahead', { clock, duration: waitText(delta) })
+        : t('surfaceGf.cursor.ago', { clock, duration: waitText(-delta) });
   const phase = phaseAt(timeline, cursorMs);
   const phaseText =
     phase === 'diving'
@@ -103,8 +103,9 @@ export function cursorReadout(
         : phase === 'residual'
           ? t('surfaceGf.phase.residual')
           : t('surfaceGf.phase.clean');
-  const gfText = gf === null ? '-' : formatGf(gf);
+  const gfText = formatGf(gf);
   return {
+    gf,
     gfText,
     whenText,
     phaseText,

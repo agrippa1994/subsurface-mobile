@@ -11,7 +11,7 @@ import { fetchSsiLogbook } from './divelog';
 import { createSsiClient, ssiData } from './api';
 import { buildSsiSsrf, writeSsiSsrfFile } from './logbook-download';
 import { fetchSsiSiteLookups } from './site-detail';
-import { downloadSiteIndex, ensureSiteIndex, refreshSiteIndex, siteIndexInfo } from './site-cache';
+import { downloadSiteIndex, ensureSiteIndex, siteIndexInfo } from './site-cache';
 
 const { secrets, files } = vi.hoisted(() => ({
   secrets: new Map<string, string>(),
@@ -32,6 +32,7 @@ vi.mock('expo-file-system', () => ({
     constructor(root: string, name: string) { this.path = `${root}/${name}`; }
     get exists() { return files.has(this.path); }
     get uri() { return `file://${this.path}`; }
+    get parentDirectory() { return { create() {} }; }
     create() { files.set(this.path, ''); }
     // Deferred, as in SDK 58: only writeSync has landed when the call returns.
     write(text: string) { return Promise.resolve().then(() => { files.set(this.path, text); }); }
@@ -234,13 +235,13 @@ describe('SSI site catalogue', () => {
 
     fetchMock.mockReset();
     fetchMock.mockResolvedValueOnce(zip()).mockResolvedValueOnce(new Response('{}', { status: 500 }));
-    await expect(refreshSiteIndex()).rejects.toThrow('HTTP 500');
+    await expect(downloadSiteIndex()).rejects.toThrow('HTTP 500');
     expect(await ensureSiteIndex()).toEqual(before);
     expect(siteIndexInfo()).toMatchObject({ count: 2, complete: true });
 
     fetchMock.mockReset();
     fetchMock.mockRejectedValueOnce(new Error('offline'));
-    await expect(refreshSiteIndex()).rejects.toThrow('offline');
+    await expect(downloadSiteIndex()).rejects.toThrow('offline');
     expect(await ensureSiteIndex()).toEqual(before);
   });
 

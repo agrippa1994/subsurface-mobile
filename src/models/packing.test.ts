@@ -2,11 +2,7 @@
 import { expect, it } from 'vitest';
 import { strToU8 } from 'fflate';
 import { compose, merge, paste } from '@/models/packing';
-import {
-  encodeConfigurations,
-  decodeConfigurations,
-  snapshot,
-} from '@/models/portable';
+import { encodeConfigurations, decodeConfigurations, snapshot } from '@/models/book-format';
 import { archive, unarchive } from '../../tests/harness/backup';
 
 const id = '12345678-1234-4123-a123-123456789abc';

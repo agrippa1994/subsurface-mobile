@@ -1,7 +1,6 @@
 // AI-generated (Claude)
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { History, SyncedWorkout } from '@/models/health-plan';
-import type { HealthDive } from '@/models/health-sync';
+import type { HealthDive, History, SyncedWorkout } from '../../../modules/dive-health/src/types';
 import { enableHealth, removeAllFromHealth, syncHealth } from './health-sync';
 
 const state = vi.hoisted(() => ({

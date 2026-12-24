@@ -1,5 +1,7 @@
 // AI-generated (Claude)
+import { wasDived } from './dive-list';
 import type { Dive, DivePicture, DiveSummary } from './index';
+import { zoneOf } from './wall-clock';
 import { captureStart, parsePhotoURI, photoURI, type PhotoAsset } from './dive-photos';
 
 type Window = { dive: DiveSummary; start: number; end: number };
@@ -40,8 +42,8 @@ export async function matchLogbook(
       const ref = parsePhotoURI(pic.filename);
       if (ref) (ref.cloud ? clouds : linked).add(ref.id);
     }
-    if (dive.planned || dive.invalid || dive.durationSec <= 0) continue;
-    const start = captureStart(dive.when, detail.dcs[0]?.timezoneOffset, correction);
+    if (!wasDived(dive) || dive.durationSec <= 0) continue;
+    const start = captureStart(dive.when, zoneOf(detail.dcs[0]), correction);
     windows.push({ dive, start, end: start + dive.durationSec });
   }
   windows.sort((a, b) => a.start - b.start);

@@ -1,15 +1,9 @@
 // AI-generated (Codex)
 import { Directory, File, FileMode } from 'expo-file-system';
 import { zipSync } from 'fflate';
-import {
-  crcUpdate,
-  limit,
-  manifest,
-  validate,
-  zipIndex,
-  type Snapshot,
-  type RangeReader,
-} from '@/models/portable';
+import { crcUpdate, zipIndex, type RangeReader } from '@/models/book-zip';
+import { BOOK, limit, manifest, type Snapshot, validate } from '@/models/book-format';
+import { discard } from './files';
 
 function requireValid(value: unknown): asserts value {
   if (!value) throw new Error('Invalid or oversized logbook ZIP');
@@ -35,14 +29,14 @@ async function copy(size: number, read: RangeReader, write: (data: Uint8Array) =
  */
 export function checkBook(dir: Directory) {
   const files: Snapshot = {};
-  const m = new File(dir, 'manifest.json');
+  const m = new File(dir, BOOK.manifest);
   requireValid(m.size <= 65536);
   const paths = manifest(m.bytesSync()).paths;
   let total = 0;
   for (const path of paths) {
     const f = new File(dir, path);
     requireValid(f.exists && (total += f.size) <= limit);
-    if (path.startsWith('attachments/') || path === 'logbook.ssrf') {
+    if (path.startsWith('attachments/') || path === BOOK.dives) {
       files[path] = new Uint8Array(f.size ? 1 : 0);
     } else {
       requireValid(f.size <= 8 * 1024 * 1024);
@@ -114,11 +108,11 @@ export async function extractZip(source: File, dir: Directory) {
       return input.readBytesSync(n);
     };
     const entries = zipIndex(source.size, read);
-    const m = entries.get('manifest.json');
+    const m = entries.get(BOOK.manifest);
     requireValid(m && m.size <= 65536);
     const paths = manifest(read(m.start, m.size)).paths;
     requireValid(paths.length === entries.size && paths.every((p) => entries.has(p)));
-    if (dir.exists) dir.delete();
+    discard(dir);
     dir.create();
     for (const path of paths) {
       const { start, size, crc } = entries.get(path)!;

@@ -19,9 +19,10 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { selectionChanged } from '@/lib/haptics';
-import { formatGasMix, formatWeight, type Dive, type Units } from '@/models';
+import { formatWeight, type Dive, type Units } from '@/models';
 import { formatNameList, parseNameList } from '@/models/dive-edit';
 import { toDiveRow } from '@/models/dive-list';
+import { gasName } from '@/models/gas';
 import { t } from '@/i18n';
 
 type CopyKind = 'site' | 'buddies' | 'diveguide' | 'suit' | 'cylinders' | 'weights';
@@ -95,7 +96,7 @@ export function PreviousDiveCard({
           .map(
             (cylinder) =>
               cylinder.description.trim() ||
-              formatGasMix(cylinder.gasmix.o2Permille, cylinder.gasmix.hePermille),
+              gasName(cylinder.gasmix),
           )
           .join(', '),
         symbol: 'cylinder.fill',
@@ -137,7 +138,6 @@ export function PreviousDiveCard({
           name="clock.arrow.circlepath"
           size={22}
           tintColor={theme.accent}
-          fallback={null}
         />
         <View style={styles.headerText}>
           <Text style={[styles.title, { color: theme.text }]}>{t('diveForm.sameAsPrevious')}</Text>
@@ -186,7 +186,6 @@ export function PreviousDiveCard({
                       name={done ? 'checkmark.circle.fill' : action.symbol}
                       size={15}
                       tintColor={theme.accent}
-                      fallback={null}
                     />
                     <Text style={[styles.tileLabel, { color: theme.accent }]} numberOfLines={1}>
                       {action.label}

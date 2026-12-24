@@ -22,12 +22,8 @@ import {
   newCylinderDraft,
 } from '../src/models/cylinder-edit';
 import { buildDivePatch, diveDraftFrom, parseNameList } from '../src/models/dive-edit';
-import {
-  buildSiteInput,
-  parseCoordinates,
-  siteDraftFrom,
-  validateSiteDraft,
-} from '../src/models/site-edit';
+import { buildSiteInput, siteDraftFrom, validateSiteDraft } from '../src/models/site-edit';
+import { parseCoordinates } from '../src/models/coordinates';
 import {
   buildWeightPatches,
   newWeightDraft,
@@ -584,6 +580,29 @@ describe('dive site management', () => {
     await expect(opened.host.deleteDive(999_999)).rejects.toThrow(/no dive with id/);
     // Still alive and still answering.
     expect((await opened.host.listDives()).length).toBeGreaterThan(0);
+    await opened.host.close();
+  });
+
+  it('changes nothing if it refuses one field of an edit', async () => {
+    const opened = await freshLogbook('half-an-edit.ssrf');
+    const [{ id }] = await opened.host.listDives();
+    const before = await opened.host.getDive(id);
+    await expect(opened.host.updateDive(id, { notes: 'half', rating: 99 })).rejects.toThrow(
+      /'rating' must be from 0 to 5/
+    );
+    expect(await opened.host.getDive(id)).toEqual(before);
+    expect((await opened.host.getHistoryState()).canUndo).toBe(false);
+    await opened.host.close();
+  });
+
+  it('refuses a number too large for the core rather than cutting it to size', async () => {
+    const opened = await freshLogbook('large-numbers.ssrf');
+    const [{ id }] = await opened.host.listDives();
+    await expect(opened.host.getDive(2 ** 32 + id)).rejects.toThrow(/'id' must be between/);
+    await expect(opened.host.createTrip([2 ** 32 + id])).rejects.toThrow(/no dive with id/);
+    await expect(opened.host.updateDive(id, { siteUuid: 2 ** 32 })).rejects.toThrow(
+      /'siteUuid' must be between/
+    );
     await opened.host.close();
   });
 

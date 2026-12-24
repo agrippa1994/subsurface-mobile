@@ -78,7 +78,7 @@ export const DEFAULT_SETTINGS: Settings = defaultsOf(SETTINGS_FIELDS);
  * bindings clamp to (modules/ssrf-core/cpp/bindings/gradient-factors.cpp); keeping the UI
  * inside it means the value shown is the value the profile was plotted with.
  */
-export const GF_RANGE = { min: 10, max: 150 } as const;
+export const GF_RANGE = { min: 10, max: 150, step: 1 } as const;
 
 function clampGf(value: number, fallback: number): number {
   if (!Number.isFinite(value)) {
@@ -153,7 +153,7 @@ export function serializeSettings(settings: Settings): string {
   });
 }
 
-/** Footers of the Settings sections the three platforms share, so they say the same. */
+/** What stands under the sections of Settings. */
 export const SETTINGS_FOOTERS = {
   get newDives() {
     return t('settings.footer.newDives');

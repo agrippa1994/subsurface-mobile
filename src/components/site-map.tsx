@@ -1,20 +1,16 @@
 // AI-generated (Claude)
 // The dive-site map: shows a site's position and, when editable, picks one.
 //
-// Where there is no map (see components/platform-map.tsx) it degrades to the
-// coordinate readout rather than an empty grey box. Coordinates cross the module boundary as microdegrees and
-// are converted here (see models/site-edit.ts).
+// Coordinates cross the module boundary as microdegrees and are converted here.
 
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { MAPS_AVAILABLE, PlatformMap } from '@/components/platform-map';
+import { PlatformMap } from '@/components/platform-map';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { degreesToUdeg, udegToDegrees } from '@/models';
-import { formatCoordinates, SITE_ZOOM, WORLD_ZOOM } from '@/models/site-edit';
+import { SITE_ZOOM, WORLD_ZOOM } from '@/models/map-camera';
 import { t } from '@/i18n';
-
-export { MAPS_AVAILABLE };
 
 export type SiteMapProps = {
   latUdeg: number | null;
@@ -42,23 +38,6 @@ export function SiteMap({
   const coordinates = hasPosition
     ? { latitude: udegToDegrees(latUdeg), longitude: udegToDegrees(lonUdeg) }
     : { latitude: 0, longitude: 0 };
-
-  if (!MAPS_AVAILABLE) {
-    return (
-      <View
-        style={[
-          styles.fallback,
-          { height, backgroundColor: theme.backgroundElement, borderColor: theme.separator },
-        ]}>
-        <Text style={{ color: theme.textSecondary }}>
-          {hasPosition ? formatCoordinates(latUdeg, lonUdeg) : t('sites.noPosition')}
-        </Text>
-        <Text style={[styles.fallbackHint, { color: theme.textSecondary }]}>
-          {t('charts.mapUnavailable')}
-        </Text>
-      </View>
-    );
-  }
 
   return (
     <View
@@ -98,15 +77,5 @@ const styles = StyleSheet.create({
   flush: {
     borderRadius: 0,
     borderWidth: 0,
-  },
-  fallback: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.one,
-    borderRadius: Spacing.three,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  fallbackHint: {
-    fontSize: 13,
   },
 });

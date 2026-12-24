@@ -183,12 +183,21 @@ json preview_merge(const json &args)
 // source dives leave, so a trip they all belonged to is never empty on the way.
 // A site left without dives stays: desktop Subsurface keeps it too, and it is in
 // the file. The sources' other trips go away with their last dive.
-json merge_dives(const json &args)
+json merge_dives(const json &args, edit_step &step)
 {
+	step.changes_no_dive();
 	std::vector<struct dive *> dives = require_mergeable(args);
+	std::vector<int> numbers;
+	for (const struct dive *d : dives) {
+		if (d->number > 0)
+			numbers.push_back(d->number);
+	}
+	std::sort(numbers.begin(), numbers.end());
+	step.facts["diveNumbers"] = numbers;
 	prepared_merge merge = prepare_merge(dives);
 
 	for (auto &[renumbered, number] : merge.renumber) {
+		step.changes(*renumbered);
 		renumbered->number = number;
 		renumbered->invalidate_cache();
 	}
@@ -231,10 +240,12 @@ json merge_dives(const json &args)
 // would confuse its lookups. Once the old dive is gone the copy takes its id
 // back, so to the screens and cached queries it is the same dive, as it is to
 // the file (ids are not saved). register_dive() invalidates the copy's caches.
-json make_first_dive_computer(const json &args)
+json make_first_dive_computer(const json &args, edit_step &step)
 {
-	struct dive &d = require_dive(static_cast<int>(require_int(args, "id")));
-	int index = static_cast<int>(require_int(args, "dcIndex"));
+	struct dive &d = require_dive(args);
+	step.changes(d);
+	step.is_about(d);
+	int index = require_int(args, "dcIndex");
 	int count = d.number_of_computers();
 	if (index < 0 || index >= count)
 		fail("dive computer " + std::to_string(index) + " out of range, the dive has " +
@@ -242,6 +253,7 @@ json make_first_dive_computer(const json &args)
 	if (index == 0)
 		return dive_to_json(d);
 
+	step.facts["computerModel"] = d.get_dc(index)->model;
 	int id = d.id;
 	std::unique_ptr<struct dive> copy = clone_make_first_dc(d, index);
 	copy->selected = false;

@@ -141,12 +141,8 @@ bool overlap(const struct dive &a, const struct dive &b)
 
 json export_shared_dive(const json &args)
 {
-	const struct dive &original = require_dive(static_cast<int>(require_int(args, "id")));
-	std::string path = get_string(args, "path");
-	if (path.empty())
-		fail("missing required argument 'path'");
-
-	struct dive copy = original;
+	struct dive copy = require_dive(args);
+	const std::string path = require_string(args, "path");
 	strip(copy);
 	// Nor does a logbook keep a site that says nothing.
 	if (copy.dive_site && copy.dive_site->is_empty())
@@ -199,10 +195,8 @@ namespace {
 // moved into the logbook if it is new here.
 struct dive_site *settle_site(shared_dive &shared, struct dive_site *own, const json &patch)
 {
-	if (patch.contains("siteUuid")) {
-		const uint32_t uuid = static_cast<uint32_t>(get_int(patch, "siteUuid", 0));
-		return uuid ? &require_site(uuid) : nullptr;
-	}
+	if (patch.contains("siteUuid"))
+		return get_site(patch, "siteUuid");
 	if (shared.known_site)
 		return shared.known_site;
 	if (!own || own->is_empty())
@@ -215,8 +209,9 @@ struct dive_site *settle_site(shared_dive &shared, struct dive_site *own, const 
 } // namespace
 
 // Never merged into a dive that is there, unlike an import: the diver was asked.
-json add_shared_dive(const json &args)
+json add_shared_dive(const json &args, edit_step &step)
 {
+	step.changes_no_dive();
 	auto [contents, name] = read_source(args);
 	const json &patch = require_patch(args);
 	shared_dive shared = parse_shared_dive(contents, name);

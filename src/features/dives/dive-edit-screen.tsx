@@ -26,10 +26,11 @@ import { operationSucceeded } from '@/lib/haptics';
 import { rememberScreenOfLastChange } from '@/lib/logbook-history';
 import { diveScreenOfEditor } from '@/models/logbook-history';
 import type { Dive, Units } from '@/models';
-import { localNowWhen, rulesForDive } from '@/models/dive-basics';
+import { rulesForDive } from '@/models/dive-basics';
 import { isEmptyPatch } from '@/models/dive-edit';
 import { diveFormPatch, diveFormValues } from '@/models/dive-form';
 import { errorText } from '@/models/errors';
+import { nowWhen } from '@/models/wall-clock';
 import { useDive } from '@/queries/logbook';
 import { useDeleteDive, useUpdateDive } from '@/queries/logbook-mutations';
 import { useUnits } from '@/queries/settings';
@@ -76,7 +77,7 @@ function DiveEditForm({ dive, units }: { dive: Dive; units: Units }) {
   const deleteDive = useDeleteDive();
 
   const [rules] = useState(() =>
-    rulesForDive(dive, units, localNowWhen(Date.now(), new Date().getTimezoneOffset())),
+    rulesForDive(dive, units, nowWhen()),
   );
 
   const initial = useMemo(() => diveFormValues(dive, units), [dive, units]);

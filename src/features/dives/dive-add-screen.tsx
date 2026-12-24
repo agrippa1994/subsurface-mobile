@@ -9,8 +9,9 @@ import { useState } from 'react';
 
 import { NewDiveSheet } from '@/features/dives/new-dive-sheet';
 import { newDiveSac } from '@/lib/dive-preview';
-import { localNowWhen, type DiveBasicsRules } from '@/models/dive-basics';
+import type { DiveBasicsRules } from '@/models/dive-basics';
 import { newDiveFormValues, newDiveInput } from '@/models/dive-form';
+import { nowWhen } from '@/models/wall-clock';
 import { useAddDive } from '@/queries/logbook-mutations';
 import { useDefaultCylinder, useUnits } from '@/queries/settings';
 
@@ -18,7 +19,7 @@ export function AddDiveScreen() {
   const units = useUnits();
   const template = useDefaultCylinder();
   const addDive = useAddDive();
-  const [now] = useState(() => localNowWhen(Date.now(), new Date().getTimezoneOffset()));
+  const [now] = useState(nowWhen);
   const rules: DiveBasicsRules = { profileEditable: true, allowFuture: false, now };
 
   return (

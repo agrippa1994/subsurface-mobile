@@ -7,7 +7,7 @@
 // ./args. The data source is the `McpLogbook` interface rather than the module
 // itself, so the vitest suite drives the same tools through the host binary.
 
-import { coreUnits, IMPERIAL_UNITS, METRIC_UNITS } from '../units';
+import { IMPERIAL_UNITS, METRIC_UNITS } from '../units';
 import type { CsvFormat, DivePatch, StatsFilter } from '../index';
 import { ToolArgumentError, type Args, type Params } from './args';
 import { BREAKDOWNS, diveOut, diveRow, siteOut, statsOut, type Breakdown } from './format';
@@ -267,7 +267,7 @@ const exportDiveCsv = defineTool({
     const defaults = logbook.gradientFactors();
     return logbook.exportDiveCsv(await resolveDiveId(args, logbook), {
       format: args.format ?? 'profile',
-      units: coreUnits(args.imperial ? IMPERIAL_UNITS : METRIC_UNITS),
+      units: args.imperial ? IMPERIAL_UNITS : METRIC_UNITS,
       gf: { gfLow: args.gfLow ?? defaults.gfLow, gfHigh: args.gfHigh ?? defaults.gfHigh },
     });
   },

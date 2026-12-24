@@ -22,7 +22,7 @@ import type {
   StatsChartConfigInput,
   StatsChartResult,
 } from '../src/models';
-import { coreUnits, IMPERIAL_UNITS } from '../src/models/units';
+import { IMPERIAL_UNITS } from '../src/models/units';
 import { fixture } from './harness/fixtures';
 import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { writeLargeLog } from './harness/large-log';
@@ -598,7 +598,7 @@ describe('units', () => {
     const metric = await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 } });
     const imperial = await host.statsChart({
       config: { var1: 'Max. Depth', binner1: 2 },
-      units: coreUnits(IMPERIAL_UNITS),
+      units: IMPERIAL_UNITS,
     });
     expect(metric.options.binners1[2]).toBe('in 10 m steps');
     expect(imperial.options.binners1[2]).toBe('in 30 ft steps');
@@ -614,7 +614,7 @@ describe('units', () => {
     const before = await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 } });
     await host.statsChart({
       config: { var1: 'Max. Depth', binner1: 2 },
-      units: coreUnits(IMPERIAL_UNITS),
+      units: IMPERIAL_UNITS,
     });
     const after = await host.statsChart({ config: { var1: 'Max. Depth', binner1: 2 } });
     expect(after).toEqual(before);

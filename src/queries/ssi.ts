@@ -46,7 +46,7 @@ import {
 } from '@/lib/ssi/logbook-download';
 import {
   ensureSiteIndex,
-  refreshSiteIndex,
+  downloadSiteIndex,
   siteIndexInfo,
   type SsiSiteIndexInfo,
 } from '@/lib/ssi/site-cache';
@@ -127,7 +127,7 @@ export function useSsiSiteIndex(enabled = true): UseQueryResult<SsiSite[]> {
     queryFn: () =>
       ensureSiteIndex((sites) => {
         client.setQueryData(queryKeys.ssiSiteIndex(), sites);
-        client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
+        void client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
       }),
     enabled,
     staleTime: Infinity,
@@ -150,10 +150,10 @@ export function useSsiSiteIndexInfo(): UseQueryResult<SsiSiteIndexInfo> {
 export function useRefreshSsiSites(): UseMutationResult<SsiSite[], Error, void> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: () => refreshSiteIndex(),
+    mutationFn: () => downloadSiteIndex(),
     onSuccess: (sites) => {
       client.setQueryData(queryKeys.ssiSiteIndex(), sites);
-      client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
+      void client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
     },
   });
 }

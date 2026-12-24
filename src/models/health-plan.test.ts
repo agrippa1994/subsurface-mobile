@@ -1,13 +1,8 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
-import {
-  decide,
-  groupWorkouts,
-  parseHistory,
-  planHealthSync,
-  resolveAlias,
-  type SyncedWorkout,
-} from './health-plan';
+import { decide, groupWorkouts, planHealthSync, resolveAlias } from './health-plan';
+import { parseHistory } from '../../modules/dive-health/src/history';
+import type { SyncedWorkout } from '../../modules/dive-health/src/types';
 
 const key = 'subsurface:dc:1:2';
 const a = { key, hash: 'a', startMs: 0, endMs: 1800000, components: 3, legacy: 'subsurface:1' };

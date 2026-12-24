@@ -7,12 +7,10 @@ import { DiveMode, TaxonomyCategory } from './index';
 import {
   diveIdentity,
   withSamples,
-  gasName,
   healthDevice,
   healthDiveInfo,
   healthSamples,
   shouldSync,
-  startInstantMs,
 } from './health-sync';
 
 const WHEN = 1_700_000_000; // 2023-11-14 22:13:20 wall clock
@@ -167,26 +165,6 @@ describe('dive identity', () => {
         heartRate: [{ sec: 60, value }],
       }).hash;
     expect(hash(100)).not.toBe(hash(101));
-  });
-});
-
-describe('start instant', () => {
-  it('uses the zone the computer reported', () => {
-    expect(startInstantMs(WHEN, 7200)).toBe((WHEN - 7200) * 1000);
-  });
-
-  it('reads the wall clock in the phone zone otherwise (UTC under test)', () => {
-    expect(startInstantMs(WHEN, null)).toBe(WHEN * 1000);
-  });
-});
-
-describe('gas names', () => {
-  it('names the usual gases', () => {
-    expect(gasName(0, 0)).toBe('Air');
-    expect(gasName(209, 0)).toBe('Air');
-    expect(gasName(320, 0)).toBe('EAN32');
-    expect(gasName(1000, 0)).toBe('Oxygen');
-    expect(gasName(180, 450)).toBe('Trimix 18/45');
   });
 });
 

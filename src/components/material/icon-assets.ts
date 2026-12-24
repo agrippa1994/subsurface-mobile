@@ -4,6 +4,7 @@ import type { ImageSourcePropType } from 'react-native';
 
 export const ICON_ASSETS = {
   add: require('@/assets/material-symbols/add.xml'),
+  add_circle: require('@/assets/material-symbols/add_circle.xml'),
   air: require('@/assets/material-symbols/air.xml'),
   arrow_downward: require('@/assets/material-symbols/arrow_downward.xml'),
   arrow_drop_down: require('@/assets/material-symbols/arrow_drop_down.xml'),
@@ -20,6 +21,7 @@ export const ICON_ASSETS = {
   check_box: require('@/assets/material-symbols/check_box.xml'),
   check_box_outline_blank: require('@/assets/material-symbols/check_box_outline_blank.xml'),
   check_circle: require('@/assets/material-symbols/check_circle.xml'),
+  checklist: require('@/assets/material-symbols/checklist.xml'),
   checkroom: require('@/assets/material-symbols/checkroom.xml'),
   chevron_left: require('@/assets/material-symbols/chevron_left.xml'),
   chevron_right: require('@/assets/material-symbols/chevron_right.xml'),
@@ -31,6 +33,7 @@ export const ICON_ASSETS = {
   delete: require('@/assets/material-symbols/delete.xml'),
   description: require('@/assets/material-symbols/description.xml'),
   download: require('@/assets/material-symbols/download.xml'),
+  edit: require('@/assets/material-symbols/edit.xml'),
   edit_square: require('@/assets/material-symbols/edit_square.xml'),
   filter_list: require('@/assets/material-symbols/filter_list.xml'),
   fitness_center: require('@/assets/material-symbols/fitness_center.xml'),
@@ -63,6 +66,7 @@ export const ICON_ASSETS = {
   remove_circle_outline: require('@/assets/material-symbols/remove_circle_outline.xml'),
   save: require('@/assets/material-symbols/save.xml'),
   schedule: require('@/assets/material-symbols/schedule.xml'),
+  search: require('@/assets/material-symbols/search.xml'),
   settings: require('@/assets/material-symbols/settings.xml'),
   share: require('@/assets/material-symbols/share.xml'),
   show_chart: require('@/assets/material-symbols/show_chart.xml'),

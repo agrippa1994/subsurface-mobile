@@ -11,7 +11,7 @@ import { SsrfHost } from './harness/ssrf-host';
 import { runSync } from '@/lib/git/sync';
 import { syncDeps } from '@/queries/git-sync-deps';
 import { ensureLogbook } from '@/lib/logbook-file';
-import { snapshot, validate } from '@/models/portable';
+import { snapshot, validate } from '@/models/book-format';
 import { DEFAULT_GIT_SYNC_CONFIG } from '@/models/git/sync-config';
 
 const root = vi.hoisted(() => ({ path: '', binary: '' }));

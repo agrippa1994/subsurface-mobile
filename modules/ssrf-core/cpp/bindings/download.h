@@ -27,7 +27,6 @@ void set_event_sink(event_sink sink);
 using download_merge = std::function<nlohmann::json(struct divelog &log, int imported)>;
 
 nlohmann::json dc_list_computers();
-nlohmann::json dc_detect(const nlohmann::json &args);
 nlohmann::json dc_download_start(const nlohmann::json &args);
 nlohmann::json dc_download_status();
 nlohmann::json dc_download_cancel();

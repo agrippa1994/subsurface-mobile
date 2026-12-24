@@ -1,38 +1,25 @@
 // AI-generated (Claude)
-// The surface GF timeline, iOS variant: a native Form with the Skia chart in its
-// first section. State: use-surface-gf-screen.ts; numbers and texts:
-// src/models/surface-gf.ts; the series: `surfaceGf` in the core bindings.
+// The surface GF timeline: a form with the Skia chart in its first section. State:
+// use-surface-gf-screen.ts; numbers and texts: src/models/surface-gf.ts; the series:
+// `surfaceGf` in the core bindings.
 import {
-  Button,
-  DatePicker,
-  Form,
-  Host,
-  HStack,
-  LabeledContent,
-  Picker,
-  RNHostView,
+  ActionRow,
+  ButtonsRow,
+  HostedRow,
+  MenuRow,
+  NativeForm,
+  NoteRow,
+  ReadoutRow,
   Section,
-  Stepper,
-  Text,
-  Toggle,
-  VStack,
-} from '@expo/ui/swift-ui';
-import {
-  accessibilityLabel,
-  buttonStyle,
-  controlSize,
-  font,
-  foregroundStyle,
-  monospacedDigit,
-  pickerStyle,
-  tag,
-} from '@expo/ui/swift-ui/modifiers';
-import { View } from 'react-native';
-
-import { useSurfaceGfScreen, PRESSURE_SOURCE_OPTIONS } from './use-surface-gf-screen';
+  SegmentedRow,
+  StepperRow,
+  SwitchRow,
+  ValueRow,
+  WhenRow,
+} from '@/components/native-rows';
 import { StatusView } from '@/components/status-view';
 import { SurfaceGfChart } from '@/components/surface-gf-chart';
-import { useTheme } from '@/hooks/use-theme';
+import { t } from '@/i18n';
 import { errorText } from '@/models/errors';
 import {
   BELOW_THRESHOLDS,
@@ -42,16 +29,14 @@ import {
   surfaceGfDisclaimer,
   surfaceGfExplainer,
 } from '@/models/surface-gf';
-import { TIMELINE_SPANS, type TimelineSpanKey } from '@/models/surface-gf-chart';
-import type { PressureSource } from '@/models/surface-gf-pressure';
-import { t } from '@/i18n';
+import { TIMELINE_SPANS } from '@/models/surface-gf-chart';
+import { instantOf, wallClockOf } from '@/models/wall-clock';
 
-const SECONDARY = { type: 'hierarchical', style: 'secondary' } as const;
+import { PRESSURE_SOURCE_OPTIONS, useSurfaceGfScreen } from './use-surface-gf-screen';
 
 export function SurfaceGfScreen() {
   const screen = useSurfaceGfScreen();
-  const theme = useTheme();
-  const { timeline, surface, readout, window, planned } = screen;
+  const { timeline, surface, readout, window, planned, settings } = screen;
 
   if (surface.error) {
     return (
@@ -76,196 +61,158 @@ export function SurfaceGfScreen() {
     );
   }
 
+  /** Above the diver's own limit, which the model would have kept them down for. */
+  const toneOf = (gf: number | null) => (gf !== null && gf > surface.gfHigh ? 'caution' : undefined);
+
   return (
-    <Host style={{ flex: 1 }} useViewportSizeMeasurement>
-      <Form>
-        <Section
-          footer={
-            <Text>{`${t('surfaceGfScreen.diveNumber', { number: timeline.diveNumber })} ${surface.ambient.label}.${timeline.residual ? ` ${t('surfaceGfScreen.residual')}` : ''}`}</Text>
-          }>
-          <VStack alignment="leading" spacing={2} modifiers={[accessibilityLabel(readout.accessibilityLabel)]}>
-            <Text
-              modifiers={[
-                font({ size: 56, weight: 'bold', design: 'rounded' }),
-                monospacedDigit(),
-                ...(readout.gfText !== '-' && Number.parseInt(readout.gfText, 10) > surface.gfHigh
-                  ? [foregroundStyle(theme.warning)]
-                  : []),
-              ]}>
-              {readout.gfText}
-            </Text>
-            <Text modifiers={[font({ textStyle: 'headline' }), monospacedDigit()]}>{readout.whenText}</Text>
-            <Text modifiers={[font({ textStyle: 'subheadline' }), foregroundStyle(SECONDARY)]}>
-              {readout.phaseText}
-            </Text>
-          </VStack>
-          <RNHostView matchContents>
-            <View style={{ width: screen.chartWidth }}>
-              <SurfaceGfChart
-                timeline={timeline}
-                fromMs={window.fromMs}
-                toMs={window.toMs}
-                yMax={screen.yMax}
-                nowMs={screen.asOf}
-                cursorMs={screen.cursorMs}
-                onCursorChange={screen.setCursor}
-                plannedMs={screen.settings.plannedEntryMs}
-                gfHigh={surface.gfHigh}
-                accessibilityLabel={`${t('surfaceGfScreen.overTime')} ${readout.accessibilityLabel}`}
-              />
-            </View>
-          </RNHostView>
-          <Picker
-            label={t('surfaceGfScreen.span')}
-            selection={screen.span}
-            onSelectionChange={(value: string) => screen.setSpan(value as TimelineSpanKey)}
-            modifiers={[pickerStyle('segmented')]}>
-            {TIMELINE_SPANS.map((span) => (
-              <Text key={span.key} modifiers={[tag(span.key)]}>
-                {span.label}
-              </Text>
-            ))}
-          </Picker>
-          <DatePicker
-            title={t('surfaceGfScreen.showTime')}
-            selection={new Date(screen.cursorMs)}
-            displayedComponents={['date', 'hourAndMinute']}
-            range={{ start: new Date(timeline.startMs), end: new Date(timeline.endMs) }}
-            onDateChange={(date) => screen.setCursor(date.getTime())}
+    <NativeForm>
+      <Section
+        footer={`${t('surfaceGfScreen.diveNumber', { number: timeline.diveNumber })} ${surface.ambient.label}.${timeline.residual ? ` ${t('surfaceGfScreen.residual')}` : ''}`}>
+        <ReadoutRow
+          value={readout.gfText}
+          title={readout.whenText}
+          detail={readout.phaseText}
+          tone={toneOf(readout.gf)}
+          spoken={readout.accessibilityLabel}
+        />
+        <HostedRow paneWidth={screen.paneWidth}>
+          <SurfaceGfChart
+            timeline={timeline}
+            fromMs={window.fromMs}
+            toMs={window.toMs}
+            yMax={screen.yMax}
+            nowMs={screen.asOf}
+            cursorMs={screen.cursorMs}
+            onCursorChange={screen.setCursor}
+            plannedMs={settings.plannedEntryMs}
+            gfHigh={surface.gfHigh}
+            accessibilityLabel={`${t('surfaceGfScreen.overTime')} ${readout.accessibilityLabel}`}
           />
-          {screen.cursorFollowsNow ? null : (
-            <Button label={t('surfaceGfScreen.backToNow')} systemImage="arrow.uturn.backward" onPress={screen.resetCursor} />
-          )}
-        </Section>
+        </HostedRow>
+        <SegmentedRow
+          label={t('surfaceGfScreen.span')}
+          labelHidden
+          options={TIMELINE_SPANS}
+          value={screen.span}
+          onChange={screen.setSpan}
+        />
+        <WhenRow
+          label={t('surfaceGfScreen.showTime')}
+          dateLabel={t('surfaceGfScreen.showDay')}
+          timeLabel={t('surfaceGfScreen.showTime')}
+          value={wallClockOf(screen.cursorMs)}
+          range={{ min: wallClockOf(timeline.startMs), max: wallClockOf(timeline.endMs) }}
+          onChange={(when) => screen.setCursor(instantOf(when))}
+        />
+        {screen.cursorFollowsNow ? null : (
+          <ActionRow
+            label={t('surfaceGfScreen.backToNow')}
+            icon="arrow.uturn.backward"
+            onPress={screen.resetCursor}
+          />
+        )}
+      </Section>
 
-        {screen.pastSeries ? (
-          <Section footer={<Text>{t('surfaceGfScreen.cleanDetail')}</Text>}>
-            <Button
-              label={t('surfaceGfScreen.after30Min')}
-              systemImage="clock.arrow.circlepath"
-              onPress={() => screen.setAsOfOverride(screen.asOfDefault)}
-            />
-          </Section>
+      {screen.pastSeries ? (
+        <Section footer={t('surfaceGfScreen.cleanDetail')}>
+          <ActionRow
+            label={t('surfaceGfScreen.after30Min')}
+            icon="clock.arrow.circlepath"
+            onPress={() => screen.setAsOfOverride(screen.asOfDefault)}
+          />
+        </Section>
+      ) : null}
+
+      <Section title={t('surfaceGfScreen.nextEntryTitle')} footer={t('surfaceGfScreen.ambientFooter')}>
+        {planned ? (
+          <ValueRow
+            prominent
+            label={planned.whenText}
+            value={formatGf(planned.gf)}
+            tone={toneOf(planned.gf)}
+          />
         ) : null}
-
-        <Section title={t('surfaceGfScreen.nextEntryTitle')} footer={<Text>{t('surfaceGfScreen.ambientFooter')}</Text>}>
-          {planned ? (
-            <LabeledContent label={planned.whenText}>
-              <Text
-                modifiers={[
-                  font({ textStyle: 'title2', weight: 'bold', design: 'rounded' }),
-                  monospacedDigit(),
-                  ...(planned.gf !== null && planned.gf > surface.gfHigh ? [foregroundStyle(theme.warning)] : []),
-                ]}>
-                {planned.gf === null ? '-' : formatGf(planned.gf)}
-              </Text>
-            </LabeledContent>
-          ) : null}
-          <DatePicker
-            title={t('surfaceGfScreen.plannedEntry')}
-            selection={new Date(screen.settings.plannedEntryMs ?? screen.asOf)}
-            displayedComponents={['date', 'hourAndMinute']}
-            onDateChange={(date) => screen.setPlannedEntry(date.getTime())}
+        <WhenRow
+          label={t('surfaceGfScreen.plannedEntry')}
+          dateLabel={t('surfaceGfScreen.plannedDay')}
+          timeLabel={t('surfaceGfScreen.plannedTime')}
+          value={wallClockOf(settings.plannedEntryMs ?? screen.asOf)}
+          onChange={(when) => screen.setPlannedEntry(instantOf(when))}
+        />
+        <ButtonsRow
+          buttons={PLANNED_ENTRY_PRESETS.map(({ minutes, label }) => ({
+            key: minutes,
+            label,
+            onPress: () => screen.applyPreset(minutes),
+          }))}
+        />
+        {planned ? (
+          <ActionRow
+            label={t('surfaceGfScreen.clearPlannedEntry')}
+            destructive
+            onPress={() => screen.setPlannedEntry(null)}
           />
-          <HStack spacing={8}>
-            {PLANNED_ENTRY_PRESETS.map((preset) => (
-              <Button
-                key={preset.minutes}
-                label={preset.label}
-                onPress={() => screen.applyPreset(preset.minutes)}
-                modifiers={[buttonStyle('bordered'), controlSize('small')]}
-              />
-            ))}
-          </HStack>
-          {planned ? (
-            <Button label={t('surfaceGfScreen.clearPlannedEntry')} role="destructive" onPress={() => screen.setPlannedEntry(null)} />
-          ) : null}
-        </Section>
+        ) : null}
+      </Section>
 
-        <Section title={t('surfaceGfScreen.whenBelow')}>
-          <Picker
-            label={t('surfaceGfScreen.atOrBelow')}
-            selection={screen.threshold}
-            onSelectionChange={(value: number) => screen.setThreshold(value)}
-            modifiers={[pickerStyle('menu')]}>
-            {BELOW_THRESHOLDS.map((value) => (
-              <Text key={value} modifiers={[tag(value)]}>
-                {`${value} %`}
-              </Text>
-            ))}
-          </Picker>
-          <Text modifiers={[monospacedDigit()]}>{screen.belowText ?? ''}</Text>
-        </Section>
+      <Section title={t('surfaceGfScreen.whenBelow')}>
+        <MenuRow
+          label={t('surfaceGfScreen.atOrBelow')}
+          value={screen.threshold}
+          options={BELOW_THRESHOLDS.map((value) => ({ value, label: `${value} %` }))}
+          onChange={screen.setThreshold}
+        />
+        <NoteRow text={screen.belowText ?? ''} />
+      </Section>
 
-        <Section title={t('surfaceGfScreen.ambientPressure')} footer={<Text>{singlePressureNote()}</Text>}>
-          <Picker
-            label={t('surfaceGfScreen.source')}
-            selection={screen.settings.pressureSource}
-            onSelectionChange={(value: string) => screen.setPressureSource(value as PressureSource)}
-            modifiers={[pickerStyle('segmented')]}>
-            {PRESSURE_SOURCE_OPTIONS.map((option) => (
-              <Text key={option.value} modifiers={[tag(option.value)]}>
-                {option.label}
-              </Text>
-            ))}
-          </Picker>
-          {screen.settings.pressureSource === 'altitude' || surface.ambient.source !== 'barometer' ? (
-            <Stepper
-              label={`${t('common.altitude')}  ${screen.altitudeText}`}
-              value={screen.settings.altitudeMm}
-              min={screen.altitudeRangeMm.min}
-              max={screen.altitudeRangeMm.max}
-              step={screen.altitudeStepMm}
-              onValueChange={screen.setAltitudeMm}
-            />
-          ) : null}
-          <LabeledContent label={t('surfaceGfScreen.inUse')}>
-            <Text modifiers={[monospacedDigit()]}>{surface.ambient.label}</Text>
-          </LabeledContent>
-          {surface.ambient.fallbackNote ? (
-            <Text modifiers={[font({ textStyle: 'footnote' }), foregroundStyle(theme.warning)]}>
-              {surface.ambient.fallbackNote}
-            </Text>
-          ) : null}
-        </Section>
-
-        <Section
-          title={t('surfaceGfScreen.testing')}
-          footer={
-            <Text>
-              {t('surfaceGfScreen.testingFooter')}
-            </Text>
-          }>
-          <Picker
-            label={t('common.dive')}
-            selection={screen.referenceValue}
-            onSelectionChange={(value: number) => screen.setReference(value)}
-            modifiers={[pickerStyle('menu')]}>
-            {screen.referenceOptions.map((option) => (
-              <Text key={option.value} modifiers={[tag(option.value)]}>
-                {option.label}
-              </Text>
-            ))}
-          </Picker>
-          <Toggle
-            label={t('surfaceGfScreen.otherTime')}
-            isOn={screen.asOfOverride !== null}
-            onIsOnChange={(on: boolean) => screen.setAsOfOverride(on ? screen.asOfDefault : null)}
+      <Section title={t('surfaceGfScreen.ambientPressure')} footer={singlePressureNote()}>
+        <SegmentedRow
+          label={t('surfaceGfScreen.source')}
+          labelHidden
+          options={PRESSURE_SOURCE_OPTIONS}
+          value={settings.pressureSource}
+          onChange={screen.setPressureSource}
+        />
+        {settings.pressureSource === 'altitude' || surface.ambient.source !== 'barometer' ? (
+          <StepperRow
+            label={`${t('common.altitude')}  ${screen.altitudeText}`}
+            value={settings.altitudeMm}
+            {...screen.altitudeRange}
+            onChange={screen.setAltitudeMm}
           />
-          {screen.asOfOverride !== null ? (
-            <DatePicker
-              title={t('surfaceGfScreen.asOf')}
-              selection={new Date(screen.asOfOverride)}
-              displayedComponents={['date', 'hourAndMinute']}
-              onDateChange={(date) => screen.setAsOfOverride(date.getTime())}
-            />
-          ) : null}
-        </Section>
+        ) : null}
+        <ValueRow inline label={t('surfaceGfScreen.inUse')} value={surface.ambient.label} />
+        {surface.ambient.fallbackNote ? (
+          <NoteRow small tone="caution" text={surface.ambient.fallbackNote} />
+        ) : null}
+      </Section>
 
-        <Section footer={<Text>{surfaceGfDisclaimer()}</Text>}>
-          <Text modifiers={[font({ textStyle: 'footnote' }), foregroundStyle(SECONDARY)]}>{surfaceGfExplainer()}</Text>
-        </Section>
-      </Form>
-    </Host>
+      <Section title={t('surfaceGfScreen.testing')} footer={t('surfaceGfScreen.testingFooter')}>
+        <MenuRow
+          label={t('common.dive')}
+          value={screen.referenceValue}
+          options={screen.referenceOptions}
+          onChange={screen.setReference}
+        />
+        <SwitchRow
+          label={t('surfaceGfScreen.otherTime')}
+          value={screen.asOfOverride !== null}
+          onChange={(on) => screen.setAsOfOverride(on ? screen.asOfDefault : null)}
+        />
+        {screen.asOfOverride !== null ? (
+          <WhenRow
+            label={t('surfaceGfScreen.asOf')}
+            dateLabel={t('surfaceGfScreen.asOfDay')}
+            timeLabel={t('surfaceGfScreen.asOfTime')}
+            value={wallClockOf(screen.asOfOverride)}
+            onChange={(when) => screen.setAsOfOverride(instantOf(when))}
+          />
+        ) : null}
+      </Section>
+
+      <Section footer={surfaceGfDisclaimer()}>
+        <NoteRow small tone="secondary" text={surfaceGfExplainer()} />
+      </Section>
+    </NativeForm>
   );
 }

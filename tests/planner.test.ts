@@ -346,7 +346,6 @@ describe('planDive around the core', () => {
     const [air, exact] = [await at(0), await at(210)];
     expect(air.cylinders[0].o2Permille).toBe(209);
     expect(exact.cylinders[0].o2Permille).toBe(210);
-    expect(air.cylinders[0].name).toBe('Air');
   });
 
   it('reports the gas used against the gas carried', async () => {
@@ -541,7 +540,6 @@ describe('savePlan', () => {
 describe('gasInfo', () => {
   it('gives the MOD of air and an END equal to the depth with oxygen narcotic', async () => {
     const info = await host.gasInfo({ o2Permille: 210 });
-    expect(info.name).toBe('Air');
     const row14 = info.rows.find((r) => r.po2Mbar === 1400);
     // 1.4 / 0.21 = 6.67 bar ambient: about 56 m of sea water.
     expect(row14?.modMm).toBeGreaterThan(55500);

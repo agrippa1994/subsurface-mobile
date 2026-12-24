@@ -53,7 +53,7 @@ public:
 
 	// `known_ids` are addresses seen before: many dive computers stop advertising
 	// once bonded, so a scan alone may never list them. `service_uuids` are the
-	// serial services of ble-stream.cpp, which iOS needs to ask for peripherals
+	// serial services of gatt-services.cpp, which iOS needs to ask for peripherals
 	// connected through another app.
 	virtual void start_scan(const std::vector<std::string> &known_ids, const std::vector<std::string> &service_uuids) = 0;
 	virtual void stop_scan() = 0;

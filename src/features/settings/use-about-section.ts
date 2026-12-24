@@ -8,6 +8,7 @@ import { Alert, Linking } from 'react-native';
 
 import { t } from '@/i18n';
 import { clearDiagnostics, readDiagnostics } from '@/lib/diagnostics';
+import { writeText } from '@/lib/files';
 import { fromNativePath } from '@/lib/native-path';
 import { shareFile } from '@/lib/share-file';
 import type { AboutInfo } from '@/models/about';
@@ -56,11 +57,7 @@ export function useAboutSection(): AboutSection {
       }
       await shareFile(
         'subsurface-problems.txt',
-        (path) => {
-          const target = new File(fromNativePath(path));
-          target.create();
-          target.write(log);
-        },
+        (path) => writeText(new File(fromNativePath(path)), log),
         {
           UTI: 'public.plain-text',
           mimeType: 'text/plain',

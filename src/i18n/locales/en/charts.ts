@@ -30,7 +30,6 @@ export default {
     showing: 'Showing {{from}} to {{to}} - double tap to reset',
     timeAxis: 'Time (minutes), total {{total}}',
   },
-  mapUnavailable: 'The map is not available here.',
   legend: 'Legend: {{names}}',
   showsDives: 'Shows these dives',
   now: 'Now',

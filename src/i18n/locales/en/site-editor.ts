@@ -4,7 +4,6 @@ export default {
   mapsFailedMessage: 'No maps app on this device took the site.',
   noDives: 'No dives at this site yet.',
   positionMap: 'Tap the map to move the marker, or type coordinates - decimal degrees, or degrees and minutes with a hemisphere.',
-  positionType: 'Type coordinates - decimal degrees, or degrees and minutes with a hemisphere.',
   positionInvalid: 'Not a position this can read.',
   duplicates_one: 'Another site already has this name.',
   duplicates_other: '{{count}} other sites already have this name.',

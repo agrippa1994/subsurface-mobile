@@ -11,7 +11,6 @@ const units: typeof en = {
   gas: {
     air: 'Luft',
     oxygen: 'Sauerstoff',
-    trimix: 'Trimix {{o2}}/{{he}}',
   },
   preset: {
     metric: 'Metrisch',

@@ -13,7 +13,8 @@ import {
   formatDiveMonthLong,
   formatDiveTime,
 } from './date-format';
-import { formatDepth, formatDuration, type Units } from './units';
+import { formatDepth, type Units } from './units';
+import { formatDuration, spokenDuration } from './duration';
 import { t } from '@/i18n';
 
 /** Section label used for dives that belong to no trip. */
@@ -47,6 +48,22 @@ export type DiveTripSection = {
 /** Newest dive first, ties broken by dive number so the order is total. */
 export function sortDivesNewestFirst(dives: readonly DiveSummary[]): DiveSummary[] {
   return [...dives].sort((a, b) => b.when - a.when || b.number - a.number || b.id - a.id);
+}
+
+/**
+ * False for a plan, which nobody dived, and for a dive marked invalid, which the diver chose
+ * to leave out. Whatever counts, sums up or follows dives goes by this.
+ */
+export function wasDived(dive: Pick<DiveSummary, 'planned' | 'invalid'>): boolean {
+  return !dive.planned && !dive.invalid;
+}
+
+/** The dive that ended last: the one the diver is on the surface after. */
+export function latestDive(dives: readonly DiveSummary[]): DiveSummary | null {
+  const end = (dive: DiveSummary) => dive.when + dive.durationSec;
+  return dives
+    .filter(wasDived)
+    .reduce<DiveSummary | null>((last, dive) => (last && end(last) >= end(dive) ? last : dive), null);
 }
 
 /**
@@ -218,19 +235,6 @@ export function toSiteDiveRow(
   units: Units): DiveRow {
   const row = toDiveRow(dive, units);
   return { ...row, title: row.subtitle, subtitle: dive.tripLocation.trim() };
-}
-
-/** "42 minutes" rather than "42:15", which VoiceOver reads as a time of day. */
-function spokenDuration(seconds: number): string {
-  const minutes = Math.round(seconds / 60);
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  const minuteText = t('common.minutes', { count: rest });
-  if (hours === 0) {
-    return minuteText;
-  }
-  const hourText = t('common.hours', { count: hours });
-  return rest === 0 ? hourText : `${hourText} ${minuteText}`;
 }
 
 /** "3 dives - 12 Mar 2024" or, for a range, "... - 12-15 Mar 2024". */

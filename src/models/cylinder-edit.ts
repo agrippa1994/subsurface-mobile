@@ -83,7 +83,7 @@ export function cylinderDraftFrom(
   };
 }
 
-export function cylinderDraftsFrom(dive: Dive, units: Units): CylinderDraft[] {
+export function cylinderDraftsFrom(dive: Pick<Dive, 'cylinders'>, units: Units): CylinderDraft[] {
   return dive.cylinders.map((cylinder, index) => cylinderDraftFrom(cylinder, index, units));
 }
 

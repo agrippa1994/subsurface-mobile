@@ -92,7 +92,6 @@ export function PlanSummaryBar({
               name="exclamationmark.triangle"
               size={16}
               tintColor={alertColor}
-              fallback={<Text style={{ color: alertColor }}>!</Text>}
             />
             <Text numberOfLines={2} style={[styles.alertText, { color: alertColor }]}>
               {alert}

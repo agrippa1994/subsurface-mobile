@@ -12,12 +12,14 @@ import {
   View,
 } from 'react-native';
 
-import { SymbolView, type SFSymbol } from '@/components/symbol';
+import { SymbolView } from '@/components/symbol';
+import type { SFSymbol } from '@/constants/symbols';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { type Dive } from '@/models';
 import { captureStart, photoURI } from '@/models/dive-photos';
+import { zoneOf } from '@/models/wall-clock';
 import { useUpdateDive } from '@/queries/logbook-mutations';
 
 import { photos } from '@/lib/dive-photos';
@@ -76,7 +78,7 @@ export function DivePhotos({
     const status = await photos.access(true);
     reload();
     if (status === 'denied' || status === 'unknown') return;
-    const start = captureStart(dive.when, dive.dcs[0]?.timezoneOffset, correction);
+    const start = captureStart(dive.when, zoneOf(dive.dcs[0]), correction);
     const assets = auto
       ? await photos.matches(start, start + dive.durationSec)
       : await photos.pick(!!replace);

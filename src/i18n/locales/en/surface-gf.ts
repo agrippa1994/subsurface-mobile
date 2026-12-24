@@ -21,11 +21,6 @@ export default {
     beforeEnd: 'Before this dive ended',
     accessibility: 'Planned entry {{when}}. {{gf}}.',
   },
-  duration: {
-    minutes: '{{minutes}} min',
-    hours: '{{hours}} h {{minutes}} min',
-    days: '{{days}} d {{hours}} h',
-  },
   clock: {
     tomorrow: 'tomorrow {{time}}',
     yesterday: 'yesterday {{time}}',

@@ -78,6 +78,6 @@ export function formatErrorLine(info: ErrorInfo, limit = 3): string {
   }
   const shown = details.slice(0, limit);
   const more = details.length - shown.length;
-  const suffix = more > 0 ? ` (+${more} more)` : '';
+  const suffix = more > 0 ? ` ${t('errors.more', { number: more })}` : '';
   return `${message}: ${shown.join('; ')}${suffix}`;
 }

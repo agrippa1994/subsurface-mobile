@@ -68,8 +68,11 @@ export function filesystem(root: { path: string }) {
     copySync(dest: Entry) {
       copyFileSync(this.uri, dest.uri);
     }
-    writeSync(data: Uint8Array) {
+    writeSync(data: Uint8Array | string) {
       writeFileSync(this.uri, data);
+    }
+    textSync() {
+      return readFileSync(this.uri, 'utf8');
     }
     async digest() {
       return createHash('sha256').update(readFileSync(this.uri)).digest('hex');

@@ -30,7 +30,7 @@ import { useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
 import { IS_TABLET } from '@/hooks/use-adaptive-layout';
 import { useTheme } from '@/hooks/use-theme';
 import { useCurrentDiveId } from '@/lib/merged-dives';
-import { formatDepth, formatTemperature, formatVolume, formatWeight } from '@/models';
+import { formatDepth, formatSac, formatTemperature, formatWeight } from '@/models';
 import {
   computerFigures,
   computerLabels,
@@ -272,7 +272,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
           <Row label={t('dive.field.airTemperature')} value={formatTemperature(dive.airTempMkelvin, units)} />
         ) : null}
         {dive.sac > 0 ? (
-          <Row label={t('dive.field.sac')} value={`${formatVolume(dive.sac, units)}/min`} />
+          <Row label={t('dive.field.sac')} value={formatSac(dive.sac, units)} />
         ) : null}
         {dive.otu > 0 ? <Row label={t('common.otu')} value={String(Math.round(dive.otu))} /> : null}
         {dive.maxcns > 0 ? <Row label={t('common.cns')} value={`${Math.round(dive.maxcns)} %`} /> : null}

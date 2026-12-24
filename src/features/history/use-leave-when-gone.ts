@@ -6,10 +6,10 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, useSyncExternalStore } from 'react';
 
-import { lastRestoreRevision, subscribeLogbookHistory } from '@/lib/logbook-history';
+import { lastRestoreRevision, logbookHistory } from '@/lib/logbook-history';
 
 export function useLastRestore(): number {
-  return useSyncExternalStore(subscribeLogbookHistory, lastRestoreRevision);
+  return useSyncExternalStore(logbookHistory.subscribe, lastRestoreRevision);
 }
 
 export function useLeaveWhenGone(gone: boolean): void {

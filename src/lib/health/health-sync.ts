@@ -1,6 +1,5 @@
 // AI-generated (Claude)
 import { File, Paths } from 'expo-file-system';
-import { useSyncExternalStore } from 'react';
 
 import {
   checkpoint,
@@ -11,6 +10,7 @@ import {
   recoverHealth,
   saveHealthDive,
 } from '../../../modules/dive-health/src';
+import type { HealthDive, History } from '../../../modules/dive-health/src/types';
 import {
   dcListComputers,
   getDive,
@@ -20,6 +20,7 @@ import {
   listSampleHashes,
 } from '../../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
+import { discard, readText } from '@/lib/files';
 import {
   flush,
   logbookStamp,
@@ -28,6 +29,7 @@ import {
   sameLogbook,
   unchangedSince,
 } from '@/lib/logbook-persist';
+import { createStore, useStore } from '@/lib/store';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 import type { Dive, GradientFactors } from '@/models';
 import {
@@ -38,16 +40,10 @@ import {
   requiredComponents,
   seriesFingerprint,
   shouldSync,
-  type HealthDive,
   type SeriesFingerprint,
   withSamples,
 } from '@/models/health-sync';
-import {
-  planHealthSync,
-  type Candidate,
-  type HealthStep,
-  type History,
-} from '@/models/health-plan';
+import { planHealthSync, type Candidate, type HealthStep } from '@/models/health-plan';
 import { HealthOperations } from './operations';
 import { knownSeries, rememberSeries } from './series-cache';
 
@@ -83,32 +79,19 @@ export type HealthSyncStatus = {
   progress: { done: number; total: number } | null;
 };
 
-let status: HealthSyncStatus = {
+const status = createStore<HealthSyncStatus>({
   running: false,
   lastSyncAt: null,
   last: null,
   error: null,
   progress: null,
-};
-const listeners = new Set<() => void>();
+});
 
 function set(patch: Partial<HealthSyncStatus>): void {
-  status = { ...status, ...patch };
-  for (const listener of listeners) {
-    listener();
-  }
+  status.set({ ...status.get(), ...patch });
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => {
-    listeners.delete(listener);
-  };
-}
-
-export function useHealthSyncStatus(): HealthSyncStatus {
-  return useSyncExternalStore(subscribe, () => status);
-}
+export const useHealthSyncStatus = () => useStore(status);
 
 /** The longest the scan holds the JS thread before it lets the UI have it. */
 const BUSY_MS = 8;
@@ -129,10 +112,10 @@ function scopeName() {
 const known = new Map<number, string>();
 let knownIn: LogbookStamp | null = null;
 
+const legacyFile = () => new File(Paths.document, 'health-sync.json');
+
 function legacyHistory(): Record<string, string> {
-  const file = new File(Paths.document, 'health-sync.json');
-  if (!file.exists) return {};
-  const data = JSON.parse(file.textSync());
+  const data = JSON.parse(readText(legacyFile()) ?? '{}');
   if (
     !data ||
     typeof data !== 'object' ||
@@ -369,8 +352,7 @@ export function removeAllFromHealth(disable: () => Promise<unknown>) {
       if (!failed.has(entry.alias)) checkpoint(scope, key, null);
     }
     if (failed.size) throw Error(`Could not remove ${failed.size} dives`);
-    const file = new File(Paths.document, 'health-sync.json');
-    if (file.exists) file.delete();
+    discard(legacyFile());
     set({ last: null, lastSyncAt: null, error: null });
     return removed;
   });

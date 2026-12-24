@@ -8,8 +8,9 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { photos } from '@/lib/dive-photos';
-import { formatDuration, type Dive } from '@/models';
+import { type Dive } from '@/models';
 import { parsePhotoURI, type PhotoAsset } from '@/models/dive-photos';
+import { formatDuration } from '@/models/duration';
 
 export type Picture = NonNullable<Dive['pictures']>[number];
 export type Candidate = Picture & { asset: PhotoAsset; selected: boolean };

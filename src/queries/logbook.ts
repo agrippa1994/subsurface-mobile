@@ -49,7 +49,6 @@ import type {
   Units,
 } from '@/models';
 import { toStatsFilter, type StatsFilterInput } from '@/models/statistics';
-import { coreUnits } from '@/models/units';
 import { logbookQuery, type Logbook } from '@/lib/logbook-load';
 import { queryKeys } from '@/lib/query-keys';
 import { t } from '@/i18n';
@@ -174,7 +173,7 @@ export function useStatsChart(
   const filter = toStatsFilter(input);
   return useQuery({
     queryKey: queryKeys.statsChart(config, filter, units),
-    queryFn: () => statsChart({ config, filter, units: coreUnits(units) }),
+    queryFn: () => statsChart({ config, filter, units }),
     enabled: useLogLoaded(),
     staleTime: statsStaleTime(filter),
     placeholderData: keepPreviousData,

@@ -3,15 +3,16 @@
 // in logbook-io.cpp): a trip is one a file or the user made.
 #pragma once
 
+#include "edit-step.h"
 #include "marshal.h"
 
 namespace ssrf {
 
 json list_trips();
-json create_trip(const json &args);
-json add_dives_to_trip(const json &args);
-json remove_dives_from_trip(const json &args);
-json update_trip(const json &args);
-json ungroup_dives();
+json create_trip(const json &args, edit_step &step);
+json add_dives_to_trip(const json &args, edit_step &step);
+json remove_dives_from_trip(const json &args, edit_step &step);
+json update_trip(const json &args, edit_step &step);
+json ungroup_dives(const json &args, edit_step &step);
 
 } // namespace ssrf

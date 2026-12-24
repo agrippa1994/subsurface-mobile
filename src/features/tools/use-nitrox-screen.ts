@@ -1,6 +1,5 @@
 // AI-generated (Claude)
-// Everything the nitrox calculator screen does, minus the rendering. Both
-// variants (the native Form and nitrox.android.tsx) share it.
+// Everything the nitrox calculator screen does, minus the rendering.
 //
 // A plan is a few hundred Buehlmann steps in C++, well under a frame, so there is
 // nothing to cache or debounce.
@@ -9,14 +8,14 @@ import { useMemo, useState } from 'react';
 
 import { askNitroxPlan } from '@/lib/calculators';
 import {
-  mixName,
   nitroxFigures,
   NITROX_DEFAULTS,
   NITROX_DEPTH,
   planInput,
   type NitroxInput,
-  type Water,
 } from '@/models/nitrox';
+import { gasName, mixOf } from '@/models/gas';
+import { type Water } from '@/models/planner';
 import { useGradientFactors, useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
 
@@ -34,7 +33,7 @@ export function useNitroxScreen() {
     depth,
     depthRange: NITROX_DEPTH.range(units),
     depthTitle: `${t('units.quantity.depth')}  ${NITROX_DEPTH.format(depth, units)}`,
-    mixTitle: `${t('toolsScreen.oxygen')}  ${input.o2Percent}%  (${mixName(input.o2Percent)})`,
+    mixTitle: `${t('toolsScreen.oxygen')}  ${input.o2Percent}%  (${gasName(mixOf(input.o2Percent))})`,
     /** Null when the core refused the input; `error` then says why. */
     figures: plan && nitroxFigures(input, plan, units),
     error: error ?? t('toolsScreen.unavailable'),

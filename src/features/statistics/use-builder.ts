@@ -1,17 +1,17 @@
 // AI-generated (Claude)
-// The builder's fields, shared by the SwiftUI form and the Compose one.
+// The builder's fields, as the menus and switches of its form.
 //
 // Every option offered here comes out of StatsState::getUIState(), through `options`,
 // so a combination the desktop would refuse cannot be asked for: there is no error for
 // a form to show. A choice that takes others with it (an operation ending a binning)
 // is decided there too.
 
-import type { StatsChartOptions, StatsFeature } from '@/models';
+import type { MenuRowProps } from '@/components/native-rows.types';
+import type { StatsFeature, StatsVariableOption } from '@/models';
 import { drawnAsRows } from '@/models/stats-chart-rows';
 import {
   binnerLabel,
   chartDescription,
-  chartOptionKey,
   chartOptionLabel,
   featureLabel,
   groupVariables,
@@ -19,35 +19,33 @@ import {
   secondBinnerLabel,
   sortLabel,
   variableLabel,
-  type VariableGroup,
 } from '@/models/stats-chart-words';
 
 import { useChartScreen, type ChartScreen } from './use-chart-screen';
 import { t } from '@/i18n';
 
-export type BuilderChoice = { key: string; label: string };
+type ChoiceField = MenuRowProps<number> & { key: string };
 
-export type BuilderField = {
-  key: string;
-  label: string;
-  selected: string;
-  choices: BuilderChoice[];
-  onChoose: (key: string) => void;
-};
+/** A menu that has the choices by their place, so that they can be more than a name. */
+function choiceOf<T>(
+  field: Pick<ChoiceField, 'key' | 'label'>,
+  options: readonly { value: T; label: string }[],
+  isChosen: (value: T) => boolean,
+  choose: (value: T) => void,
+): ChoiceField {
+  return {
+    ...field,
+    value: options.findIndex((option) => isChosen(option.value)),
+    options: options.map(({ label }, value) => ({ value, label })),
+    onChange: (index) => choose(options[index].value),
+  };
+}
 
-export type VariableField = {
-  key: 'var1' | 'var2';
-  label: string;
-  selected: string;
-  /** What leaving the second variable empty means. */
-  noneLabel: string | null;
-  groups: VariableGroup[];
-  onChoose: (name: string | null) => void;
-};
-
-/** The second variable's "none": the chart counts dives. */
-export function numberOfDives(): string {
-  return t('builder.numberOfDives');
+function variableMenu(variables: readonly StatsVariableOption[]) {
+  return groupVariables(variables).map((group) => ({
+    title: group.title,
+    options: group.variables.map(({ name }) => ({ value: name, label: variableLabel(name) })),
+  }));
 }
 
 export function useBuilder() {
@@ -61,69 +59,77 @@ function builderFields(screen: ChartScreen) {
     return { first: null, second: null, fields: [], measures: [], display: [], features: [], setFeature: () => {} };
   }
 
-  const first: VariableField = {
-    key: 'var1',
+  const first: MenuRowProps<string> = {
     // Unbinned, nothing is grouped: each dive sits somewhere along this variable.
     label: options.binners1[config.binner1] === 'none' ? t('builder.across') : t('builder.groupBy'),
-    selected: config.var1,
-    noneLabel: null,
-    groups: groupVariables(options.var1),
-    onChoose: (name) => {
-      if (name) {
-        change({ kind: 'var1', value: name });
-      }
-    },
+    value: config.var1,
+    groups: variableMenu(options.var1),
+    onChange: (value) => change({ kind: 'var1', value }),
   };
-  const second: VariableField = {
-    key: 'var2',
+  const second: MenuRowProps<string | null> = {
     label: t('builder.measure'),
-    selected: config.var2 ?? numberOfDives(),
-    noneLabel: numberOfDives(),
-    groups: groupVariables(options.var2),
-    onChoose: (name) => change({ kind: 'var2', value: name }),
+    value: config.var2,
+    groups: [
+      // Without a second variable the chart counts dives.
+      { options: [{ value: null, label: t('builder.numberOfDives') }] },
+      ...variableMenu(options.var2),
+    ],
+    onChange: (value) => change({ kind: 'var2', value }),
   };
 
-  const fields: BuilderField[] = [];
+  const fields: ChoiceField[] = [];
   if (options.binners1.length > 0) {
-    fields.push({
-      key: 'binner1',
-      label: t('builder.steps'),
-      selected: String(config.binner1),
-      choices: options.binners1.map((name, index) => ({ key: String(index), label: binnerLabel(name) })),
-      onChoose: (key) => change({ kind: 'binner1', value: Number(key) }),
-    });
+    fields.push(
+      choiceOf(
+        { key: 'binner1', label: t('builder.steps') },
+        options.binners1.map((name, value) => ({ value, label: binnerLabel(name) })),
+        (value) => value === config.binner1,
+        (value) => change({ kind: 'binner1', value }),
+      ),
+    );
   }
 
-  const measures: BuilderField[] = [];
+  const measures: ChoiceField[] = [];
   if (options.binners2.length > 0) {
-    measures.push({
-      key: 'binner2',
-      label: t('builder.varSteps', { variable: variableLabel(config.var2 ?? '') }),
-      selected: String(config.binner2),
-      choices: options.binners2.map((name, index) => ({ key: String(index), label: secondBinnerLabel(name) })),
-      onChoose: (key) => change({ kind: 'binner2', value: Number(key) }),
-    });
+    measures.push(
+      choiceOf(
+        { key: 'binner2', label: t('builder.varSteps', { variable: variableLabel(config.var2 ?? '') }) },
+        options.binners2.map((name, value) => ({ value, label: secondBinnerLabel(name) })),
+        (value) => value === config.binner2,
+        (value) => change({ kind: 'binner2', value }),
+      ),
+    );
   }
   if (options.operations.length > 0) {
-    measures.push({
-      key: 'operation',
-      label: t('builder.calculate'),
-      selected: config.operation,
-      choices: options.operations.map((operation) => ({ key: operation.key, label: operationLabel(operation.key) })),
-      onChoose: (key) => change({ kind: 'operation', value: key as never }),
-    });
+    measures.push(
+      choiceOf(
+        { key: 'operation', label: t('builder.calculate') },
+        options.operations.map(({ key }) => ({ value: key, label: operationLabel(key) })),
+        (value) => value === config.operation,
+        (value) => change({ kind: 'operation', value }),
+      ),
+    );
   }
 
-  const display: BuilderField[] = [];
-  display.push(chartField(options, config.chart, change));
+  // The kinds the desktop warns about go last.
+  const charts = [...options.charts].sort((a, b) => Number(a.warning) - Number(b.warning));
+  const display: ChoiceField[] = [
+    choiceOf(
+      { key: 'chart', label: t('builder.chart') },
+      charts.map((chart) => ({ value: chart, label: chartOptionLabel(chart) })),
+      ({ type, subtype }) => type === config.chart.type && subtype === config.chart.subtype,
+      ({ type, subtype }) => change({ kind: 'chart', value: { type, subtype } }),
+    ),
+  ];
   if (options.sorts.length > 0) {
-    display.push({
-      key: 'sort',
-      label: t('builder.order'),
-      selected: config.sort,
-      choices: options.sorts.map((sort) => ({ key: sort.key, label: sortLabel(sort.key) })),
-      onChoose: (key) => change({ kind: 'sort', value: key as never }),
-    });
+    display.push(
+      choiceOf(
+        { key: 'sort', label: t('builder.order') },
+        options.sorts.map(({ key }) => ({ value: key, label: sortLabel(key) })),
+        (value) => value === config.sort,
+        (value) => change({ kind: 'sort', value }),
+      ),
+    );
   }
 
   return {
@@ -141,24 +147,5 @@ function builderFields(screen: ChartScreen) {
         on: feature.on,
       })),
     setFeature: (key: StatsFeature, on: boolean) => change({ kind: 'feature', value: { key, on } }),
-  };
-}
-
-function chartField(
-  options: StatsChartOptions,
-  chart: { type: string; subtype: string },
-  change: ChartScreen['change'],
-): BuilderField {
-  const recommended = options.charts.filter((c) => !c.warning);
-  const others = options.charts.filter((c) => c.warning);
-  return {
-    key: 'chart',
-    label: t('builder.chart'),
-    selected: `${chart.type}/${chart.subtype}`,
-    choices: [...recommended, ...others].map((c) => ({ key: chartOptionKey(c), label: chartOptionLabel(c) })),
-    onChoose: (key) => {
-      const [type, subtype] = key.split('/');
-      change({ kind: 'chart', value: { type: type as never, subtype: subtype as never } });
-    },
   };
 }

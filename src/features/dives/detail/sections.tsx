@@ -8,7 +8,7 @@ import { money } from '@/features/equipment/money';
 import { diveEquipmentCosts } from '@/models/equipment';
 import { Link, useRouter } from 'expo-router';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { MAPS_AVAILABLE, SiteMap } from '@/components/site-map';
+import { SiteMap } from '@/components/site-map';
 import { Spacing } from '@/constants/theme';
 import { useDiveCsvExport } from '@/features/dives/use-dive-csv-export';
 import { useShareDive } from '@/features/dives/use-share-dive';
@@ -17,11 +17,11 @@ import { useRunTripAction } from '@/features/dives/use-trip-actions';
 import { MAPS_PLATFORM, useOpenInMaps } from '@/features/sites/use-open-in-maps';
 import { useTheme } from '@/hooks/use-theme';
 import type { Cylinder, Dive, WeightSystem } from '@/models';
-import { formatGasMix, formatPressure, formatVolume, formatWeight } from '@/models';
+import { formatPressure, formatVolume, formatWeight } from '@/models';
 import { computerLabels } from '@/models/dive-computers';
 import { isManualDive } from '@/models/dive-basics';
 import { mapsAppName } from '@/models/maps-link';
-import { toSiteRow } from '@/models/site-edit';
+import { toSiteRow } from '@/models/site-list';
 import { CSV_FORMATS } from '@/models/transfer';
 import {
   adjacentTripsByDive,
@@ -29,6 +29,7 @@ import {
   tripSubtitle,
   tripTitle,
 } from '@/models/trips';
+import { gasName } from '@/models/gas';
 import { useDives, useSites, useTrips } from '@/queries/logbook';
 import { useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
@@ -53,27 +54,25 @@ export function SiteSection({ dive, stackPath }: { dive: Dive; stackPath: DiveSt
   const openSite = () => router.push(`${SITE_PATH[stackPath]}/${site.uuid}`);
   return (
     <Section title={t('dive.field.diveSite')}>
-      {MAPS_AVAILABLE ? (
-        <Pressable
-          key="map"
-          onPress={openSite}
-          accessibilityRole="button"
-          accessibilityLabel={t('dive.site.map', { title: row.title })}
-          accessibilityHint={t('dive.site.mapHint')}
-          style={({ pressed }) => [styles.siteMap, pressed ? { opacity: 0.8 } : null]}
-        >
-          {/* A picture of the place, not a map to pan: the tap is the row's. */}
-          <View pointerEvents="none" style={{ flex: 1 }}>
-            <SiteMap
-              latUdeg={site.latUdeg}
-              lonUdeg={site.lonUdeg}
-              title={row.title}
-              height={150}
-              flush
-            />
-          </View>
-        </Pressable>
-      ) : null}
+      <Pressable
+        key="map"
+        onPress={openSite}
+        accessibilityRole="button"
+        accessibilityLabel={t('dive.site.map', { title: row.title })}
+        accessibilityHint={t('dive.site.mapHint')}
+        style={({ pressed }) => [styles.siteMap, pressed ? { opacity: 0.8 } : null]}
+      >
+        {/* A picture of the place, not a map to pan: the tap is the row's. */}
+        <View pointerEvents="none" style={{ flex: 1 }}>
+          <SiteMap
+            latUdeg={site.latUdeg}
+            lonUdeg={site.lonUdeg}
+            title={row.title}
+            height={150}
+            flush
+          />
+        </View>
+      </Pressable>
       <ActionRow
         key="site"
         symbol="mappin.and.ellipse"
@@ -258,10 +257,7 @@ export function EquipmentSection({ ids }: { ids: string[] }) {
 export function CylinderRow({ cylinder, index }: { cylinder: Cylinder; index: number }) {
   const theme = useTheme();
   const units = useUnits();
-  const gas = formatGasMix(
-    cylinder.gasmix.o2EffectivePermille,
-    cylinder.gasmix.heEffectivePermille,
-  );
+  const gas = gasName(cylinder.gasmix);
   const start = cylinder.startMbar || cylinder.sampleStartMbar;
   const end = cylinder.endMbar || cylinder.sampleEndMbar;
   const pressure =

@@ -2,8 +2,7 @@
 // The overview map of the Sites tab: every site with a position as a pin.
 //
 // Read-only on purpose - the pins cannot be dragged or moved here. Tapping one
-// opens that site; its position is changed in the site editor. Rendered only
-// where MAPS_AVAILABLE (components/platform-map.tsx).
+// opens that site; its position is changed in the site editor.
 
 import { useMemo, useState } from 'react';
 import { StyleSheet } from 'react-native';
@@ -11,7 +10,7 @@ import { StyleSheet } from 'react-native';
 import { PlatformMap } from '@/components/platform-map';
 import { udegToDegrees, type DiveSite } from '@/models';
 import type { MapViewport } from '@/models/map-viewport';
-import { fitSitesCamera, mapCameraFromMove, mappableSites } from '@/models/site-edit';
+import { fitSitesCamera, mapCameraFromMove, mappableSites } from '@/models/map-camera';
 import { t } from '@/i18n';
 
 export function SitesMap({

@@ -9,7 +9,6 @@ export default {
   gas: {
     air: 'Air',
     oxygen: 'Oxygen',
-    trimix: 'Trimix {{o2}}/{{he}}',
   },
   preset: {
     metric: 'Metric',

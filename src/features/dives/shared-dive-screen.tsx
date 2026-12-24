@@ -12,9 +12,10 @@ import { NewDiveSheet } from '@/features/dives/new-dive-sheet';
 import { sharedDiveSac } from '@/lib/dive-preview';
 import { sharedDivePath } from '@/lib/shared-dive-file';
 import type { Dive } from '@/models';
-import { localNowWhen, rulesForDive } from '@/models/dive-basics';
+import { rulesForDive } from '@/models/dive-basics';
 import { diveFormPatch, diveFormValues } from '@/models/dive-form';
 import { errorText } from '@/models/errors';
+import { nowWhen } from '@/models/wall-clock';
 import { useSharedDive } from '@/queries/logbook';
 import { useAddSharedDive } from '@/queries/logbook-mutations';
 import { useUnits } from '@/queries/settings';
@@ -51,7 +52,7 @@ function SharedDiveForm({ path, shared }: { path: string; shared: Dive }) {
   const units = useUnits();
   const addDive = useAddSharedDive();
   const [rules] = useState(() =>
-    rulesForDive(dive, units, localNowWhen(Date.now(), new Date().getTimezoneOffset())),
+    rulesForDive(dive, units, nowWhen()),
   );
   const [initial] = useState(() => diveFormValues(dive, units));
 

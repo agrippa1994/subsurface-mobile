@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { PlatformMap } from '@/components/platform-map';
 import { useTheme } from '@/hooks/use-theme';
 import type { MapViewport } from '@/models/map-viewport';
-import { mapCameraFromMove, NEARBY_ZOOM, WORLD_ZOOM } from '@/models/site-edit';
+import { mapCameraFromMove, NEARBY_ZOOM, WORLD_ZOOM } from '@/models/map-camera';
 import { groupSsiSites, type SitePosition } from '@/models/ssi/site-browse';
 import type { SsiSite } from '@/models/ssi/sites';
 import { t } from '@/i18n';

@@ -9,7 +9,6 @@ export default {
   openCircuit: 'Open circuit',
   cylinderSummary: '{{tank}}, filled to {{pressure}}',
   firstLevelTooShort: 'The first level is shorter than the {{minutes}} min descent to {{depth}}. Give it more time, or a shallower depth.',
-  minutes: '{{minutes}} min',
   gas: {
     usedOf: '{{used}} of {{carried}}',
     endsAt: 'Ends at {{end}} of {{start}}',

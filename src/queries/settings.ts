@@ -25,6 +25,7 @@ import {
   serializeSettings,
   type Settings,
 } from '@/models/settings';
+import { readText, writeText } from '@/lib/files';
 import { queryKeys } from '@/lib/query-keys';
 import { configurePreferences, defaultCylinder } from '../../modules/ssrf-core/src';
 
@@ -36,19 +37,15 @@ function settingsFile(): File {
 
 function readSettings(): Settings {
   try {
-    const file = settingsFile();
-    return file.exists ? parseSettings(file.textSync()) : DEFAULT_SETTINGS;
+    const stored = readText(settingsFile());
+    return stored === null ? DEFAULT_SETTINGS : parseSettings(stored);
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
 function writeSettings(settings: Settings): void {
-  const file = settingsFile();
-  if (!file.exists) {
-    file.create({ intermediates: true });
-  }
-  file.writeSync(serializeSettings(settings));
+  writeText(settingsFile(), serializeSettings(settings));
 }
 
 export function useSettings(): Settings {

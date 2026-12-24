@@ -9,14 +9,22 @@
 //
 // Reconciliation lives in health-plan.ts. Only the mapping runs here.
 
+import {
+  HealthPart,
+  type HealthDevice,
+  type HealthDive,
+  type HealthEvent,
+  type HealthPoint,
+  type HealthQuantity,
+} from '../../modules/dive-health/src/types';
+import { wasDived } from './dive-list';
 import { fnv1a32, hex32 } from './fnv1a';
+import { englishGasName } from './gas';
 import type { Dive, DiveSite, DiveSummary, PlotEntry } from './index';
+import { instantOf, zoneOf } from './wall-clock';
 
 /** Bumped whenever the mapping below changes, so every dive is written again. */
 export const HEALTH_FORMAT_VERSION = 1;
-
-/** `TIMEZONE_OFFSET_INVALID` in core/divecomputer.h: the computer reported none. */
-const TIMEZONE_OFFSET_INVALID = 2147483647;
 
 /** At most one depth (or heart rate) sample per this many seconds. */
 const SAMPLE_SPACING_SEC = 5;
@@ -27,61 +35,14 @@ const MAX_EVENTS = 100;
 /** Notes are cut to this many characters; metadata is not meant for essays. */
 const MAX_NOTES = 2000;
 
-/** One value at an offset from the start of the dive. */
-export type HealthPoint = { sec: number; value: number };
-
-/** A quantity in metadata: native turns it into an HKQuantity in `unit`. */
-export type HealthQuantity = {
-  key: string;
-  value: number;
-  unit: 'm' | 'degC' | 'L/min' | 'kPa' | 'kg';
-};
-
-/** The dive computer, as HealthKit's HKDevice describes a device. */
-export type HealthDevice = {
-  name: string;
-  manufacturer: string | null;
-  model: string;
-  firmware: string | null;
-  serial: string | null;
-};
-
-/** A marker on the workout's timeline: a gas switch, a bookmark, an alarm. */
-export type HealthEvent = { sec: number; name: string };
-
-/** Everything modules/dive-health needs to write one dive. */
-export type HealthDive = {
-  /** Logical identity shared across loads and launches. */
-  key: string;
-  /** Changes whenever anything written below would change. */
-  hash: string;
-  /** Real instants, milliseconds since the epoch. */
-  startMs: number;
-  endMs: number;
-  /** Seconds east of UTC when the computer said, for HKMetadataKeyTimeZone. */
-  timezoneOffsetSec: number | null;
-  salinity: 'fresh' | 'salt' | null;
-  /** Air temperature at the surface, degrees C: HKMetadataKeyWeatherTemperature. */
-  airTempC: number | null;
-  location: { latitude: number; longitude: number } | null;
-  device: HealthDevice | null;
-  depth: HealthPoint[];
-  waterTemperature: HealthPoint[];
-  heartRate: HealthPoint[];
-  events: HealthEvent[];
-  /** Plain values under the app's own metadata keys. */
-  metadata: Record<string, string | number>;
-  quantities: HealthQuantity[];
-};
-
 /** The facts about a dive the sync compares on: a HealthDive without its samples. */
 export type HealthDiveInfo = Omit<HealthDive, 'depth' | 'waterTemperature' | 'heartRate'>;
 
-/** Whether a dive belongs in Health at all: it was dived, and is not marked invalid. */
+/** Whether a dive belongs in Health at all. */
 export function shouldSync(
   dive: Pick<DiveSummary, 'planned' | 'invalid' | 'durationSec'>,
 ): boolean {
-  return !dive.planned && !dive.invalid && dive.durationSec > 0;
+  return wasDived(dive) && dive.durationSec > 0;
 }
 
 /** Prefer computer-assigned identifiers. Never use a process-local dive id. */
@@ -90,30 +51,6 @@ export function diveIdentity(dive: Pick<Dive, 'when' | 'dcs'>): string {
     dc.deviceId && dc.diveId ? [`subsurface:dc:${dc.deviceId}:${dc.diveId}`] : [],
   );
   return identities.sort()[0] ?? `subsurface:${dive.when}`;
-}
-
-/**
- * When the dive started, as a real instant.
- *
- * The core stores the wall clock where the dive was done, written as if it were
- * UTC (see date-format.ts). A computer that reported its zone settles it. For
- * the rest, which is most of them, the dive is taken to be in the phone's zone
- * as it was on that date - right for the diver's home waters, and the best
- * there is without a zone in the log.
- */
-export function startInstantMs(when: number, timezoneOffsetSec: number | null): number {
-  if (timezoneOffsetSec !== null) {
-    return (when - timezoneOffsetSec) * 1000;
-  }
-  const wall = new Date(when * 1000);
-  return new Date(
-    wall.getUTCFullYear(),
-    wall.getUTCMonth(),
-    wall.getUTCDate(),
-    wall.getUTCHours(),
-    wall.getUTCMinutes(),
-    wall.getUTCSeconds(),
-  ).getTime();
 }
 
 function celsius(mkelvin: number): number | null {
@@ -131,22 +68,6 @@ function salinityOf(dive: Dive): 'fresh' | 'salt' | null {
     return null;
   }
   return value <= 10050 ? 'fresh' : 'salt';
-}
-
-/** "Air", "EAN32", "Oxygen", "Trimix 18/45": the names divers use, in English. */
-export function gasName(o2Permille: number, hePermille: number): string {
-  const o2 = Math.round((o2Permille || 209) / 10);
-  const he = Math.round(hePermille / 10);
-  if (he > 0) {
-    return `Trimix ${o2}/${he}`;
-  }
-  if (o2 === 21) {
-    return 'Air';
-  }
-  if (o2 === 100) {
-    return 'Oxygen';
-  }
-  return `EAN${o2}`;
 }
 
 const DIVE_MODES = ['Open circuit', 'CCR', 'pSCR', 'Freedive'];
@@ -203,9 +124,8 @@ export function healthDiveInfo(
   vendors: readonly string[],
 ): HealthDiveInfo {
   const dc = dive.dcs[0];
-  const timezoneOffsetSec =
-    dc && dc.timezoneOffset !== TIMEZONE_OFFSET_INVALID ? dc.timezoneOffset : null;
-  const startMs = startInstantMs(dive.when, timezoneOffsetSec);
+  const timezoneOffsetSec = zoneOf(dc);
+  const startMs = instantOf(dive.when, timezoneOffsetSec);
 
   const metadata: Record<string, string | number> = {};
   const text = (name: string, value: string) => {
@@ -233,7 +153,7 @@ export function healthDiveInfo(
   const gases = dive.cylinders
     .filter((cylinder) => cylinder.used || cylinder.manuallyAdded)
     .map((cylinder) => {
-      const parts = [gasName(cylinder.gasmix.o2Permille, cylinder.gasmix.hePermille)];
+      const parts = [englishGasName(cylinder.gasmix)];
       if (cylinder.description.trim() !== '') {
         parts.push(cylinder.description.trim());
       }
@@ -289,7 +209,7 @@ export function healthDiveInfo(
       sec: event.timeSec,
       name:
         event.gasmix !== undefined
-          ? `${event.name || 'gaschange'}: ${gasName(event.gasmix.o2Permille, event.gasmix.hePermille)}`
+          ? `${event.name || 'gaschange'}: ${englishGasName(event.gasmix)}`
           : event.name,
     }))
     .filter((event) => event.name.trim() !== '');
@@ -385,7 +305,7 @@ export function healthSamples(
 /** What the sync compares of a dive's series, without holding on to the series. */
 export type SeriesFingerprint = {
   hash: string;
-  /** Which series there are, in the bits of `requiredComponents`. */
+  /** Which series there are, in the bits of `HealthPart`. */
   components: number;
 };
 
@@ -394,9 +314,9 @@ export function seriesFingerprint(samples: ReturnType<typeof healthSamples>): Se
   return {
     hash: fingerprint(JSON.stringify(samples)),
     components:
-      (samples.depth.length ? 1 : 0) |
-      (samples.waterTemperature.length ? 2 : 0) |
-      (samples.heartRate.length ? 4 : 0),
+      (samples.depth.length ? HealthPart.depth : 0) |
+      (samples.waterTemperature.length ? HealthPart.waterTemperature : 0) |
+      (samples.heartRate.length ? HealthPart.heartRate : 0),
   };
 }
 
@@ -405,7 +325,7 @@ export function fullHash(info: HealthDiveInfo, series: SeriesFingerprint): strin
 }
 
 export function requiredComponents(info: HealthDiveInfo, series: SeriesFingerprint): number {
-  return series.components | (info.location ? 8 : 0);
+  return series.components | (info.location ? HealthPart.route : 0);
 }
 
 export function withSamples(

@@ -9,8 +9,9 @@
 // that are not gear references, and references to items this logbook does not
 // know (an item from another phone, a deleted item), are always preserved.
 
+import { wasDived } from './dive-list';
 import type { DiveSummary } from './index';
-import type { Equipment } from '@/models/portable';
+import type { Equipment } from '@/models/inventory';
 
 const GEAR_TAG = /^gear:([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/i;
 
@@ -121,7 +122,7 @@ export type GearIndex = ReadonlyMap<string, readonly DiveSummary[]>;
 export function indexGear(dives: readonly DiveSummary[]): GearIndex {
   const index = new Map<string, DiveSummary[]>();
   for (const dive of dives) {
-    if (dive.planned || dive.invalid) continue;
+    if (!wasDived(dive)) continue;
     for (const id of gearIds(dive.tags)) {
       const list = index.get(id);
       if (list) list.push(dive);

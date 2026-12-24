@@ -7,13 +7,8 @@
 // file only carries it across.
 import { requireOptionalNativeModule } from 'expo';
 
-import type { HealthDive } from '../../../src/models/health-sync';
-import {
-  parseHistory,
-  type Checkpoint,
-  type ForeignWorkout,
-  type SyncedWorkout,
-} from '../../../src/models/health-plan';
+import { parseHistory } from './history';
+import type { Checkpoint, ForeignWorkout, HealthDive, SyncedWorkout } from './types';
 
 type DiveHealthModule = {
   components(): number;
@@ -78,6 +73,7 @@ export function recoverHealth() {
   return required().recover();
 }
 
+/** The parts of a workout the app may write, in the bits of `HealthPart`. */
 export function healthComponents() {
   return required().components();
 }

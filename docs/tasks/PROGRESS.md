@@ -190,3 +190,41 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
     (`src/lib/shared-dive-file.ts`), what a file is gets decided in one place
     (`inspect-file.ts`), and the site is written by the core's own function (patch 0013).
   - Fixed on the way: a file opened while a dive was on screen put a second dive list over it.
+
+- 2026-12-23 - **A second review of the whole code base, carried out.** What was written down
+  several times, and had come to disagree, is written down once:
+  - A form is written once, for both platforms (`src/components/native-rows`): SwiftUI on iOS,
+    Compose on Android, with the same props. A test holds the two together. The planner, the
+    calculators, Settings, the surface GF, the statistics builder and the trip picker lost
+    their second file, about 1,200 lines in all.
+  - Time: `wall-clock.ts` is the one way from a dive's `when` to a real moment and back, by the
+    zone of that moment. Durations are written by `duration.ts`, gases named by `gas.ts`.
+  - "The latest dive" is `latestDive()`, and a planned dive is none. The core's `surfaceGf` takes
+    the dive it is asked about.
+  - Core: an edit says itself which dives it changed (`edit-step.h`), so nothing has to guess it
+    from the arguments (`edit-notes.cpp` is gone). `updateDive` is `updateDives` with one row.
+    An argument out of range is refused, not cut to 32 bits (`args.h`). `history.cpp` and
+    `ble-stream.cpp` are split.
+  - Files are read and written through `src/lib/files.ts`, the keychain through
+    `src/lib/keychain.ts`, and the stores are made by `src/lib/store.ts`. ESLint finds a promise
+    nobody waits for, and keeps the native modules from importing the app.
+  - A symbol that Android has no drawing for does not compile (`src/constants/symbols.ts`).
+
+  Fixed by it:
+  - Planning a dive for later today made the live surface GF card disappear.
+  - Around a clock change, widgets, photo matches and the planner were an hour off.
+  - Five files were written without waiting for them, among them the settings of the git sync,
+    which it reads again right after a changed host key is trusted.
+  - A refused edit of one dive could leave a part of it in the logbook.
+  - Two hours less half a minute read "1 h 60 min". A gas of 21.0 % read "EAN21" on the dive
+    screen and "Air" elsewhere.
+  - iOS: the pO2 limits, the setpoint and the SAC factor of the planner could not be changed. The
+    native stepper takes whole numbers only and rounded their step to 0.
+  - Android: an SSH key with a passphrase could not be imported, passwords were not filled in, and
+    three icons were missing.
+  - German: "average", "(+2 more)", "Altitude" and two sentences of the planner were in English.
+
+  Checked: the type check, lint, all tests, the AddressSanitizer sweep and the whole suite on
+  that build, and the end-to-end flows in the simulator (17) and the Android emulator (16). The
+  eleven screens were looked at on both, and a key with a passphrase was imported on Android.
+  **Not verified:** a physical device, VoiceOver and TalkBack by ear, and a sync over SSH.

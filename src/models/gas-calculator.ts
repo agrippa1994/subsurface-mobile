@@ -3,13 +3,12 @@
 // the core through `gasInfo` (cpp/bindings/planner.cpp).
 
 import type { GasInfoInput, GasInfoRow } from './index';
+import type { MixInput } from './mix-input';
 import { WATER_SALINITY, type Water } from './planner';
 import { formatDepthLimit, type Units } from './units';
 import { t } from '@/i18n';
 
-export type GasCalculatorInput = {
-  o2Percent: number;
-  hePercent: number;
+export type GasCalculatorInput = MixInput & {
   water: Water;
   /** The depth the best mix is for. */
   bestMixDepthMm: number;
@@ -21,18 +20,6 @@ export const GAS_CALCULATOR_DEFAULTS: GasCalculatorInput = {
   water: 'salt',
   bestMixDepthMm: 40000,
 };
-
-export const O2_RANGE = { min: 5, max: 100, step: 1 } as const;
-export const HE_RANGE = { min: 0, max: 95, step: 1 } as const;
-
-/** The legacy calculator clamps helium to what the oxygen leaves; so do these. */
-export function withO2(input: GasCalculatorInput, o2Percent: number): GasCalculatorInput {
-  return { ...input, o2Percent, hePercent: Math.min(input.hePercent, 100 - o2Percent) };
-}
-
-export function withHe(input: GasCalculatorInput, hePercent: number): GasCalculatorInput {
-  return { ...input, hePercent, o2Percent: Math.min(input.o2Percent, 100 - hePercent) };
-}
 
 export function gasInfoInput(
   input: GasCalculatorInput,

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View, Text, Modal, Platform, FlatList } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ActionButton } from '@/components/action-button';
-import type { EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/equipment-book';
 import { compose, propose, type Line } from '@/models/packing';
 import { useTheme } from '@/hooks/use-theme';
 import { Field, Label, Row, styles, TextLink, tr } from './ui';

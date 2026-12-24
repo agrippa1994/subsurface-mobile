@@ -4,7 +4,8 @@
 
 import { zipSync } from 'fflate';
 
-import { crcUpdate, validate, zipIndex, type Snapshot } from '../../src/models/portable';
+import { crcUpdate, zipIndex } from '../../src/models/book-zip';
+import { validate, type Snapshot } from '../../src/models/book-format';
 
 export function archive(files: Snapshot): Uint8Array {
   validate(files);

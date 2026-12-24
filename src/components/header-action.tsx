@@ -6,7 +6,7 @@ import { Stack } from 'expo-router';
 
 import { useHistoryMenu } from '@/hooks/use-history-actions';
 import { t } from '@/i18n';
-import type { SFSymbol } from '@/components/symbol';
+import type { SFSymbol } from '@/constants/symbols';
 
 export type HeaderActionProps = {
   /** What the action does; the visible text, or the accessibility label of an icon. */

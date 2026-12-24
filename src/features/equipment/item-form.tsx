@@ -17,13 +17,13 @@ import {
   FormButtonRow as Row,
 } from '@/components/form';
 import { t } from '@/i18n';
-import { alertFailure } from '@/lib/alerts';
+import { alertFailure, choose } from '@/lib/alerts';
 import { pickAttachment, type Source } from '@/lib/equipment-photo';
-import type { EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/equipment-book';
 import { useSaveEquipment } from '@/queries/equipment';
-import { statuses, type Attribute, type Equipment, type Service } from '@/models/portable';
+import { statuses, type Attribute, type Equipment, type Service } from '@/models/inventory';
 import { localDay } from '@/models/equipment';
-import { Photos, choose, receiptPaths, statusLabel } from './ui';
+import { Photos, receiptPaths, statusLabel } from './ui';
 import { StatusField } from './status-field';
 import { EquipmentDate } from './equipment-date';
 

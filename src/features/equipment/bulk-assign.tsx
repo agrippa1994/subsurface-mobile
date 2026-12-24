@@ -16,9 +16,10 @@ import {
 import { ActionButton } from '@/components/action-button';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDiveDate } from '@/models/date-format';
+import { wasDived } from '@/models/dive-list';
 import { t } from '@/i18n';
 import { alertFailure } from '@/lib/alerts';
-import type { EquipmentBook } from '@/lib/logbook-file';
+import type { EquipmentBook } from '@/lib/equipment-book';
 import { logbookStamp, sameLogbook } from '@/lib/logbook-persist';
 import type { DiveSummary } from '@/models';
 import { reviewDives, type GearReview } from '@/lib/dive-changes';
@@ -52,7 +53,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
   const candidates = useMemo(
     () =>
       dives
-        .filter((d) => !d.invalid && !d.planned)
+        .filter(wasDived)
         .sort((a, b) => b.when - a.when)
         .map((d) => ({
           dive: d,

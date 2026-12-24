@@ -19,7 +19,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { HeaderAction } from '@/components/header-action';
 import { fieldError, FormButtonRow, FormField, FormSection } from '@/components/form';
-import { MAPS_AVAILABLE, SiteMap } from '@/components/site-map';
+import { SiteMap } from '@/components/site-map';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
 import { operationSucceeded } from '@/lib/haptics';
@@ -32,13 +32,12 @@ import {
   EMPTY_SITE_DRAFT,
   findDuplicateSites,
   findNearbySites,
-  formatCoordinateInput,
   isEmptySiteInput,
-  parseCoordinates,
   siteDraftFrom,
   validateSiteDraft,
   type SiteDraft,
 } from '@/models/site-edit';
+import { formatCoordinateInput, parseCoordinates } from '@/models/coordinates';
 import { useSites } from '@/queries/logbook';
 import { useDeleteSite, useSaveSite } from '@/queries/logbook-mutations';
 import { t } from '@/i18n';
@@ -208,13 +207,7 @@ export function SiteEditor({ uuid }: { uuid: number }) {
         </form.Field>
       </FormSection>
 
-      <FormSection
-        title={t('siteEditor.position')}
-        footer={
-          MAPS_AVAILABLE
-            ? t('siteEditor.positionMap')
-            : t('siteEditor.positionType')
-        }>
+      <FormSection title={t('siteEditor.position')} footer={t('siteEditor.positionMap')}>
         <form.Field
           name="coordinateText"
           validators={{

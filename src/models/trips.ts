@@ -10,7 +10,8 @@
 import { formatDate, sortDivesNewestFirst, tripTitle } from './dive-list';
 import type { DiveSummary, StatsSummary, Trip, TripPatch } from './index';
 import { formatDepth, formatTemperature, type Units } from './units';
-import { formatTotalTime } from './statistics';
+import { formatHoursMinutes } from './duration';
+import { changedFields } from './changed-fields';
 import { t } from '@/i18n';
 
 export { tripTitle };
@@ -185,7 +186,7 @@ export function tripSummaryRows(
     return rows;
   }
   if (total.totalTimeSec > 0) {
-    rows.push({ label: t('trips.summary.totalTime'), value: formatTotalTime(total.totalTimeSec) });
+    rows.push({ label: t('trips.summary.totalTime'), value: formatHoursMinutes(total.totalTimeSec) });
   }
   if (total.maxDepthMm > 0) {
     rows.push({ label: t('trips.summary.deepest'), value: formatDepth(total.maxDepthMm, units) });
@@ -218,16 +219,11 @@ export function tripDraftFrom(trip: Trip): TripDraft {
 
 /** The smallest patch, so an untouched field is not written back. */
 export function buildTripPatch(trip: Trip, draft: TripDraft): TripPatch {
-  const patch: TripPatch = {};
-  const location = draft.location.trim();
-  const notes = draft.notes.trim();
-  if (location !== trip.location.trim()) {
-    patch.location = location;
-  }
-  if (notes !== trip.notes.trim()) {
-    patch.notes = notes;
-  }
-  return patch;
+  const saved = ({ location, notes }: TripDraft) => ({
+    location: location.trim(),
+    notes: notes.trim(),
+  });
+  return changedFields(saved(trip), saved(draft));
 }
 
 // --- Route parameter -------------------------------------------------------

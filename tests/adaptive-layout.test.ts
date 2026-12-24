@@ -9,7 +9,7 @@ import {
   splitsAt,
 } from '@/models/adaptive-layout';
 import type { DiveSite } from '@/models';
-import { searchSites } from '@/models/site-edit';
+import { searchSites } from '@/models/site-list';
 import { detentAfterDrag, nextDetent, sheetPositions } from '@/models/sheet-detents';
 
 describe('tablet and split decisions', () => {

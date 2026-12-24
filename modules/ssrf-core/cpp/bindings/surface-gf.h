@@ -10,9 +10,8 @@ namespace ssrf {
 
 using json = nlohmann::json;
 
-// Surface GF over the surface interval after one dive (by default the latest),
-// with the tissues loaded by the dives before it, stepped forward on air at a
-// given ambient pressure.
+// Surface GF over the surface interval after one dive, with the tissues loaded by the
+// dives before it, stepped forward on air at a given ambient pressure.
 json surface_gf(const json &args);
 
 } // namespace ssrf

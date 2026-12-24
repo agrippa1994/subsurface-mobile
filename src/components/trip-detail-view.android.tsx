@@ -8,7 +8,7 @@ import { useState } from 'react';
 
 import { M3ActionSheet } from '@/components/material/action-sheet';
 import { M3DiveRow } from '@/components/material/dive-row';
-import { M3ActionRow, M3Note, M3Section, M3ValueRow } from '@/components/material/list';
+import { ActionRow, NoteRow, Section, ValueRow } from '@/components/native-rows';
 import type { DiveSummary } from '@/models';
 import { diveRowTitle, toDiveRow } from '@/models/dive-list';
 
@@ -36,16 +36,16 @@ export function TripDetailView({
     <Host style={{ flex: 1, backgroundColor: palette.surface }}>
       <Box modifiers={[fillMaxSize()]}>
         <LazyColumn modifiers={[fillMaxSize()]} contentPadding={{ bottom: 24 }}>
-          <M3Section title={t('tripScreen.summary')} footer={summaryFooter}>
-            {location.trim() === '' ? <M3ActionRow label={t('tripScreen.addLocation')} onPress={onEdit} /> : null}
+          <Section title={t('tripScreen.summary')} footer={summaryFooter}>
+            {location.trim() === '' ? <ActionRow label={t('tripScreen.addLocation')} onPress={onEdit} /> : null}
             {summary.map((row) => (
-              <M3ValueRow key={row.label} label={row.label} value={row.value} />
+              <ValueRow key={row.label} label={row.label} value={row.value} />
             ))}
-          </M3Section>
-          <M3Section title={t('common.notes')}>
-            {text !== '' ? <M3Note>{text}</M3Note> : <M3ActionRow label={t('tripScreen.addNotes')} onPress={onEdit} />}
-          </M3Section>
-          <M3Section title={t('common.dives')}>
+          </Section>
+          <Section title={t('common.notes')}>
+            {text !== '' ? <NoteRow text={text} /> : <ActionRow label={t('tripScreen.addNotes')} onPress={onEdit} />}
+          </Section>
+          <Section title={t('common.dives')}>
             {dives.map((dive) => (
               <M3DiveRow
                 key={dive.id}
@@ -54,10 +54,10 @@ export function TripDetailView({
                 onLongPress={() => setPressed(dive)}
               />
             ))}
-          </M3Section>
-          <M3Section footer={t('tripScreen.ungroupFooter')}>
-            <M3ActionRow label={t('tripScreen.ungroup')} destructive onPress={onUngroup} />
-          </M3Section>
+          </Section>
+          <Section footer={t('tripScreen.ungroupFooter')}>
+            <ActionRow label={t('tripScreen.ungroup')} destructive onPress={onUngroup} />
+          </Section>
         </LazyColumn>
         {pressed ? (
           <M3ActionSheet

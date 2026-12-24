@@ -11,28 +11,28 @@
 // after a load. The worst it can do is lead to a dive that has gone since, which
 // the screen reports as for any other stale id.
 
-import { useSyncExternalStore } from 'react';
+import { createStore, useStore } from './store';
 
 type Merge = { sources: readonly number[]; merged: number; undone: boolean };
 
 const merges: Merge[] = [];
-const mergedInto = new Map<number, number>();
-const listeners = new Set<() => void>();
+/** The dive each one that went is now, one merge on. */
+const mergedInto = createStore<ReadonlyMap<number, number>>(new Map());
 
 function rebuild(): void {
-  mergedInto.clear();
+  const next = new Map<number, number>();
   for (const { sources, merged, undone } of merges) {
     if (undone) {
       // The merged dive is what went, and a screen on it goes back to the first
       // of the dives it was made of.
-      mergedInto.set(merged, sources[0]);
+      next.set(merged, sources[0]);
     } else {
       for (const id of sources) {
-        mergedInto.set(id, merged);
+        next.set(id, merged);
       }
     }
   }
-  listeners.forEach((listener) => listener());
+  mergedInto.set(next);
 }
 
 export function recordMerge(sourceIds: readonly number[], mergedId: number): void {
@@ -55,16 +55,11 @@ export function reconcileMerges(liveIds: ReadonlySet<number>): void {
   rebuild();
 }
 
-function subscribe(listener: () => void): () => void {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-/** The id this dive goes by now, following merges of merges. */
-export function currentDiveId(id: number): number {
+/** Follows merges of merges. */
+function follow(id: number, links: ReadonlyMap<number, number>): number {
   let current = id;
   const seen = new Set([id]);
-  for (let next = mergedInto.get(current); next !== undefined; next = mergedInto.get(current)) {
+  for (let next = links.get(current); next !== undefined; next = links.get(current)) {
     if (seen.has(next)) {
       break;
     }
@@ -74,11 +69,12 @@ export function currentDiveId(id: number): number {
   return current;
 }
 
-/**
- * The same for a screen. A store rather than a plain call: the React Compiler
- * takes a call to be pure, so it would keep the first answer for as long as the
- * screen has the same id.
- */
+/** The id this dive goes by now. */
+export function currentDiveId(id: number): number {
+  return follow(id, mergedInto.get());
+}
+
+/** The same for a screen, which renders again when that changes. */
 export function useCurrentDiveId(id: number): number {
-  return useSyncExternalStore(subscribe, () => currentDiveId(id));
+  return follow(id, useStore(mergedInto));
 }

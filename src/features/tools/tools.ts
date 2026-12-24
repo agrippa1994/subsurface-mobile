@@ -3,7 +3,7 @@
 // src/app/(tabs)/tools/, its screen here, plus one entry here; the list renders from this table.
 
 import type { Href } from 'expo-router';
-import type { SFSymbol } from 'sf-symbols-typescript';
+import type { SFSymbol } from '@/constants/symbols';
 import { t } from '@/i18n';
 
 export type Tool = {

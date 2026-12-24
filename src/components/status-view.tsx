@@ -6,7 +6,7 @@
 // and its behaviour under Dynamic Type.
 import { Button, ContentUnavailableView, Host, ProgressView, VStack } from '@expo/ui/swift-ui';
 import { buttonStyle, padding } from '@expo/ui/swift-ui/modifiers';
-import type { SFSymbol } from 'sf-symbols-typescript';
+import type { SFSymbol } from '@/constants/symbols';
 
 export type StatusViewProps = {
   kind: 'loading' | 'empty' | 'error';
@@ -43,7 +43,7 @@ export function StatusView({
           <ContentUnavailableView
             title={title}
             description={description}
-            systemImage={(systemImage as SFSymbol) ?? fallbackSymbol}
+            systemImage={systemImage ?? fallbackSymbol}
           />
         )}
         {actionLabel && onAction ? (

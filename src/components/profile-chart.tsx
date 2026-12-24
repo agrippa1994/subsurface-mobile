@@ -35,7 +35,7 @@ import { ChartColors } from '@/constants/chart-theme';
 import { Spacing } from '@/constants/theme';
 import { useProfileViewport } from '@/hooks/use-profile-viewport';
 import type { PlotInfo, Units } from '@/models';
-import { formatDuration, inUnit } from '@/models';
+import { inUnit } from '@/models';
 import {
   DEFAULT_PROFILE_SERIES,
   profileSummary,
@@ -49,6 +49,7 @@ import {
   readoutLayout,
   type ProfileReadout,
 } from '@/models/profile-readout';
+import { formatDuration } from '@/models/duration';
 import { t } from '@/i18n';
 
 const PAD = { left: 34, top: 10, bottom: 20 };

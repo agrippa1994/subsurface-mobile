@@ -3,16 +3,14 @@ import { describe, expect, it } from 'vitest';
 
 import type { Dive, DiveSummary, Trip } from './index';
 import {
+  BLANK_BASICS,
   buildDiveBasicsPatch,
-  buildNewDiveBasics,
   dateNotes,
   diveBasicsDraftFrom,
   formatDurationInput,
   isManualDive,
-  localNowWhen,
   MANUAL_DC_MODEL,
   MAX_WHEN,
-  newDiveBasicsDraft,
   overlappingDives,
   parseDurationInput,
   validateDiveBasics,
@@ -41,8 +39,11 @@ function dive(overrides: Partial<Dive> = {}): Dive {
   } as Dive;
 }
 
+/** The form of a new dive, with nothing in it but the date. */
+const EMPTY = { ...diveBasicsDraftFrom(BLANK_BASICS, METRIC_UNITS), when: NOW };
+
 function draft(overrides: Partial<DiveBasicsDraft> = {}): DiveBasicsDraft {
-  return { ...newDiveBasicsDraft(NOW), durationText: '45', maxDepthText: '24', ...overrides };
+  return { ...EMPTY, durationText: '45', maxDepthText: '24', ...overrides };
 }
 
 const NEW = { profileEditable: true, allowFuture: false, now: NOW };
@@ -52,14 +53,6 @@ describe('isManualDive', () => {
     expect(isManualDive({ dcModel: MANUAL_DC_MODEL })).toBe(true);
     expect(isManualDive({ dcModel: 'Suunto D5' })).toBe(false);
     expect(isManualDive({ dcModel: '' })).toBe(false);
-  });
-});
-
-describe('localNowWhen', () => {
-  it('writes wall-clock time as if it were UTC, to the minute', () => {
-    // 10:00:30 UTC, in UTC+2: getTimezoneOffset() says -120.
-    expect(localNowWhen((NOW + 30) * 1000, -120)).toBe(NOW + 7200);
-    expect(localNowWhen((NOW + 30) * 1000, 300)).toBe(NOW - 18000);
   });
 });
 
@@ -131,7 +124,7 @@ describe('validateDiveBasics', () => {
   });
 
   it('wants a duration and a depth, and says which', () => {
-    const errors = validateDiveBasics(newDiveBasicsDraft(NOW), METRIC_UNITS, NEW);
+    const errors = validateDiveBasics(EMPTY, METRIC_UNITS, NEW);
     expect(errors.durationText).toMatch(/how long/);
     expect(errors.maxDepthText).toMatch(/how deep/);
   });
@@ -182,7 +175,7 @@ describe('validateDiveBasics', () => {
   });
 
   it('asks nothing of a downloaded dive\'s depth and duration', () => {
-    const errors = validateDiveBasics(newDiveBasicsDraft(NOW), METRIC_UNITS, {
+    const errors = validateDiveBasics(EMPTY, METRIC_UNITS, {
       ...NEW,
       profileEditable: false,
     });
@@ -190,11 +183,17 @@ describe('validateDiveBasics', () => {
   });
 
   it('holds nothing against a dive for what it already had', () => {
-    const old = dive({ when: NOW + 90000, airTempMkelvin: celsiusToMkelvin(95) });
+    const old = dive({
+      when: NOW + 90000,
+      airTempMkelvin: celsiusToMkelvin(95),
+      durationSec: 0,
+      maxDepthMm: 600_000,
+    });
     const seed = diveBasicsDraftFrom(old, METRIC_UNITS);
+    expect(validateDiveBasics(seed, METRIC_UNITS, { ...NEW, seed })).toEqual({});
     expect(
-      validateDiveBasics(seed, METRIC_UNITS, { ...NEW, profileEditable: false, seed }),
-    ).toEqual({});
+      validateDiveBasics({ ...seed, maxDepthText: '700' }, METRIC_UNITS, { ...NEW, seed }),
+    ).toMatchObject({ maxDepthText: expect.stringMatching(/1 to 500 m/) });
   });
 });
 
@@ -252,36 +251,31 @@ describe('buildDiveBasicsPatch', () => {
     ).toEqual({ maxDepthMm: 30000 });
   });
 
+  it('sends of a new dive what was filled in', () => {
+    const patch = (over: Partial<DiveBasicsDraft>, units = METRIC_UNITS) =>
+      buildDiveBasicsPatch(BLANK_BASICS, draft(over), units);
+    expect(patch({})).toEqual({ when: NOW, durationSec: 2700, maxDepthMm: 24000 });
+    expect(patch({ waterTempText: '0' }).waterTempMkelvin).toBe(273150);
+    expect(
+      patch(
+        { maxDepthText: '100', meanDepthText: '50', airTempText: '77', waterTempText: '59' },
+        IMPERIAL_UNITS,
+      ),
+    ).toEqual({
+      when: NOW,
+      durationSec: 2700,
+      maxDepthMm: 30480,
+      meanDepthMm: 15240,
+      airTempMkelvin: 298150,
+      waterTempMkelvin: 288150,
+    });
+  });
+
   it('clears a number', () => {
     const it = dive();
     expect(
       buildDiveBasicsPatch(it, { ...diveBasicsDraftFrom(it, METRIC_UNITS), numberText: '' }, METRIC_UNITS),
     ).toEqual({ number: 0 });
-  });
-});
-
-describe('buildNewDiveBasics', () => {
-  it('sends only what was filled in', () => {
-    expect(buildNewDiveBasics(draft(), METRIC_UNITS)).toEqual({
-      when: NOW,
-      durationSec: 2700,
-      maxDepthMm: 24000,
-    });
-  });
-
-  it('converts from the diver\'s units', () => {
-    const input = buildNewDiveBasics(
-      draft({ maxDepthText: '100', meanDepthText: '50', airTempText: '77', waterTempText: '59' }),
-      IMPERIAL_UNITS,
-    );
-    expect(input.maxDepthMm).toBe(30480);
-    expect(input.meanDepthMm).toBe(15240);
-    expect(input.airTempMkelvin).toBe(298150);
-    expect(input.waterTempMkelvin).toBe(288150);
-  });
-
-  it('takes a temperature of zero', () => {
-    expect(buildNewDiveBasics(draft({ waterTempText: '0' }), METRIC_UNITS).waterTempMkelvin).toBe(273150);
   });
 });
 

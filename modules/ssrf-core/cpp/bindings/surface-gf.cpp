@@ -74,29 +74,6 @@ constexpr double CLEAN_EXCESS_FRACTION = 0.02;
 // Same step the profile takes between two plotted points (profile.cpp).
 constexpr int PROFILE_STEP_SEC = 20;
 
-// The dive with `id`, or without one the most recent dive that counts: valid
-// and not in the future of every other. "Most recent" by end time, which is
-// what starts the surface interval.
-const struct dive &reference_dive(const json &args)
-{
-	auto it = args.find("id");
-	if (it != args.end() && !it->is_null()) {
-		if (!it->is_number_integer())
-			fail("argument 'id' must be an integer");
-		return require_dive(it->get<int>());
-	}
-	const struct dive *latest = nullptr;
-	for (const auto &d : divelog.dives) {
-		if (d->invalid)
-			continue;
-		if (!latest || d->endtime() > latest->endtime())
-			latest = d.get();
-	}
-	if (!latest)
-		fail("the logbook has no dive");
-	return *latest;
-}
-
 // profile.cpp's surface GF, per compartment and maximized: how far the tissue
 // pressure is above ambient as a share of how far the Buehlmann M-value at
 // that ambient pressure is. tissue_tolerance_calc() refreshes the a/b
@@ -188,7 +165,7 @@ json round2(double value)
 json surface_gf(const json &args)
 {
 	apply_gradient_factors(args);
-	const struct dive &d = reference_dive(args);
+	const struct dive &d = require_dive(args);
 	int dive_surface_mbar = d.get_surface_pressure().mbar;
 	int ambient_mbar = get_int(args, "ambientMbar", dive_surface_mbar, MIN_AMBIENT_MBAR, MAX_AMBIENT_MBAR);
 	int step = get_int(args, "stepSec", DEFAULT_STEP_SEC, MIN_STEP_SEC, MAX_STEP_SEC);

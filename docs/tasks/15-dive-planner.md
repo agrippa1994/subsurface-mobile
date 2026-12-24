@@ -15,10 +15,10 @@ gas consumption: every figure is the core's.
 | `cpp/bindings/planner.cpp` | `planDive`, `savePlan`, `gasInfo`, `plannerOptions`, `plannerSurface`: what `qt-models/diveplannermodel.cpp` does around the core, which is Qt and cannot be vendored. |
 | `src/models/planner.ts` | The plan being edited, and what a screen leads with: stops read off the waypoints, gas rows, warnings. |
 | `src/models/plan-notes.ts` | The core's HTML notes as native blocks, and the warnings out of them. |
-| `src/models/planner-settings.ts` | The setup page as a table both settings screens draw, persisted in `settings.json`. |
+| `src/models/planner-settings.ts` | The setup page as a table the settings screen draws, persisted in `settings.json`. |
 | `src/models/gas-calculator.ts` | The gas calculator's presentation. |
 | `src/features/tools/use-planner*.ts` | The screens' state. The plan is worked out during render. |
-| `src/features/tools/planner*`, `gas*` | SwiftUI forms on iOS, the portable pattern elsewhere. |
+| `src/features/tools/planner*`, `gas*`, `mix-rows.tsx` | The screens, written once against `src/components/native-rows`, which draws them in SwiftUI and in Compose. |
 
 ## Decisions
 
