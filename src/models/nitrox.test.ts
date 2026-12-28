@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import type { NitroxPlan } from './index';
 import {
   formatNdl,
@@ -10,6 +11,7 @@ import {
   ndlComparison,
   nitroxWarning,
   planInput,
+  PO2_OPTIONS,
 } from './nitrox';
 import { formatDepthLimit, IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
@@ -89,5 +91,19 @@ describe('nitrox presentation', () => {
     const imperial = nitroxFigures(NITROX_DEFAULTS, PLAN, IMPERIAL_UNITS);
     expect(imperial.limits[0].value).toBe('109 ft');
     expect(imperial.limitsNote).toContain('whole foot');
+  });
+
+  it('writes every pO2 alike in German', () => {
+    const { limits } = inGerman(() => nitroxFigures(NITROX_DEFAULTS, PLAN, METRIC_UNITS));
+    expect(limits.map(({ label }) => label)).toEqual([
+      'MOD bei 1,40 bar',
+      'MOD bei 1,60 bar',
+      'pO2 auf 18 m',
+      'Bestes Gemisch für 18 m',
+    ]);
+    expect(limits[2].value).toBe('0,91 bar');
+    // Looked up when shown: the options are made before the language is known.
+    expect(inGerman(() => PO2_OPTIONS.map(({ label }) => label))).toContain('1,4');
+    expect(PO2_OPTIONS.map(({ label }) => label)).toContain('1.4');
   });
 });

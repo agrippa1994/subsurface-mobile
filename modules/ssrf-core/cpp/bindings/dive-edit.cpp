@@ -481,8 +481,8 @@ json add_dive(const json &args, edit_step &step)
 
 	std::unique_ptr<struct dive> d = new_manual_dive(args);
 	// The core's rule: the next number at the end of the log, none in the middle.
-	// Autogrouping is off (see disable_autogroup), so the dive joins no trip, not
-	// even one whose dates it falls between.
+	// Autogrouping is off (see parse_xml), so the dive joins no trip, not even one
+	// whose dates it falls between.
 	if (!args.contains("number")) {
 		const size_t index = divelog.dives.get_insertion_index(d.get());
 		if (index > INT_MAX)

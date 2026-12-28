@@ -1,19 +1,8 @@
 // AI-generated (Claude)
 import type { DiveLog, SiteDetail } from 'divessi-client';
-import { distanceMeters } from '../coordinates';
-import type { MapCamera } from '../map-camera';
+import { distanceMeters, isPosition, type Position } from '../coordinates';
+import { decodeEntities } from '../html-entities';
 import type { SsiSite } from './sites';
-
-export type SitePosition = { lat: number; lon: number };
-export function hasSsiPosition(site: SitePosition): boolean {
-  return (
-    Number.isFinite(site.lat) &&
-    Number.isFinite(site.lon) &&
-    Math.abs(site.lat) <= 90 &&
-    Math.abs(site.lon) <= 180 &&
-    (site.lat !== 0 || site.lon !== 0)
-  );
-}
 
 export function recentSsiSiteIds(dives: readonly DiveLog[]): number[] {
   const sorted = [...dives]
@@ -35,7 +24,7 @@ export function recentSsiSiteIds(dives: readonly DiveLog[]): number[] {
 export function browseSsiSites(
   sites: readonly SsiSite[],
   query: string,
-  position: SitePosition | null,
+  position: Position | null,
   recentIds?: readonly number[],
 ): SsiSite[] {
   const needle = query.trim().toLocaleLowerCase();
@@ -53,31 +42,12 @@ export function browseSsiSites(
   return matches
     .map((site) => ({
       site,
-      distance: hasSsiPosition(site)
-        ? distanceMeters(position.lat, position.lon, site.lat, site.lon)
-        : Infinity,
+      distance: isPosition(site) ? distanceMeters(position, site) : Infinity,
     }))
     .sort((a, b) => a.distance - b.distance)
     .map((s) => s.site);
 }
 
-// The camera showing every located site, or null when none has a position.
-export function fitSsiSitesCamera(sites: readonly SsiSite[]): MapCamera | null {
-  const located = sites.filter(hasSsiPosition);
-  if (located.length === 0) return null;
-  const latitudes = located.map((s) => s.lat);
-  const longitudes = located.map((s) => s.lon);
-  const minLat = Math.min(...latitudes);
-  const maxLat = Math.max(...latitudes);
-  const minLon = Math.min(...longitudes);
-  const maxLon = Math.max(...longitudes);
-  const span = Math.max(maxLat - minLat, maxLon - minLon, 0.02);
-  return {
-    latitude: (minLat + maxLat) / 2,
-    longitude: (minLon + maxLon) / 2,
-    zoom: Math.max(2, Math.min(14, Math.log2(360 / span) - 1)),
-  };
-}
 
 // SSI returns a one-element array, or an empty array for an unknown site.
 export function parseSsiSiteDetail(value: unknown, id: number): SiteDetail | null {
@@ -90,17 +60,11 @@ export function parseSsiSiteDetail(value: unknown, id: number): SiteDetail | nul
 }
 
 export function ssiPlainText(value: string): string {
-  return value
+  const text = value
     .replace(/<br\s*\/?\s*>/gi, '\n')
     .replace(/<\/p>/gi, '\n\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#0?39;/g, "'")
-    .trim();
+    .replace(/<[^>]*>/g, '');
+  return decodeEntities(text).trim();
 }
 
 export type SsiMapGroup = { id: string; lat: number; lon: number; sites: SsiSite[] };
@@ -116,7 +80,7 @@ export function groupSsiSites(
   for (const site of sites) {
     const lonDistance = Math.abs(((site.lon - region.lon + 540) % 360) - 180);
     if (
-      !hasSsiPosition(site) ||
+      !isPosition(site) ||
       Math.abs(site.lat - region.lat) > region.latitudeDelta * 0.7 ||
       lonDistance > region.longitudeDelta * 0.7
     )

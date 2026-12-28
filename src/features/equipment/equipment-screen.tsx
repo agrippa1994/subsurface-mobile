@@ -5,6 +5,7 @@
 import { Text } from 'react-native';
 import { Stack, useLocalSearchParams } from 'expo-router';
 
+import { FormPage } from '@/components/form-page';
 import { StatusView } from '@/components/status-view';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
@@ -15,7 +16,7 @@ import { useGear, useGearIndex } from '@/queries/equipment';
 import { Inventory } from '@/features/equipment/inventory';
 import { ItemDetail } from '@/features/equipment/item-detail';
 import { ItemForm } from '@/features/equipment/item-form';
-import { Page } from '@/features/equipment/ui';
+
 import { useDives } from '@/queries/logbook';
 
 function screenTitle(destination: Destination): string {
@@ -88,7 +89,7 @@ export function EquipmentScreen() {
           headerTransparent: false,
         }}
       />
-      {destination.kind === 'bulk' && book && dives ? screen : <Page>{screen}</Page>}
+      {destination.kind === 'bulk' && book && dives ? screen : <FormPage>{screen}</FormPage>}
     </>
   );
 }

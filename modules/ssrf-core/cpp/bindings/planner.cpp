@@ -479,7 +479,7 @@ json save_plan(const json &args, edit_step &step)
 		fail(std::string("this plan cannot be saved: ") + error_name(result.error));
 
 	// Command::AddDive, without the undo stack and with autogrouping off, which is
-	// the app's rule (see disable_autogroup in logbook-io.cpp).
+	// the app's rule (see parse_xml in logbook-io.cpp).
 	std::unique_ptr<struct dive> d = std::move(result.built.d);
 	d->maxdepth = 0_m;
 	d->dcs[0].maxdepth = 0_m;
@@ -573,15 +573,15 @@ json planner_options()
 
 json planner_surface(const json &args)
 {
-	// DivePlannerPointsModel::setMobilePlannerAltitudeDisplay and its pair: clamped
-	// to the range the planner takes, and never below sea level.
+	// DivePlannerPointsModel::setMobilePlannerAltitudeDisplay and its pair, never below
+	// sea level. Not clamped to the range the planner takes, unlike there: surface GF
+	// goes higher, and the planner's own settings keep to it.
 	pressure_t pressure;
 	if (args.contains("altitudeMm")) {
 		pressure = altitude_to_pressure(require_int(args, "altitudeMm", 0, 10000000));
 	} else {
 		pressure = pressure_t{ .mbar = require_int(args, "surfacePressureMbar", 1, 2000) };
 	}
-	pressure.mbar = std::clamp(pressure.mbar, PLAN_MIN_SURFACE_MBAR, PLAN_MAX_SURFACE_MBAR);
 	depth_t altitude = pressure_to_altitude(pressure);
 	return json{ { "surfacePressureMbar", pressure.mbar }, { "altitudeMm", std::max(0, altitude.mm) } };
 }

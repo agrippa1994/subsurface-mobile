@@ -13,9 +13,11 @@ import {
   FormField as Field,
   FormButtonRow as Row,
 } from '@/components/form';
+import { FormPage } from '@/components/form-page';
 import { ActionButton } from '@/components/action-button';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDiveDate } from '@/models/date-format';
+import { computerModel } from '@/models/dive-computers';
 import { wasDived } from '@/models/dive-list';
 import { t } from '@/i18n';
 import { alertFailure } from '@/lib/alerts';
@@ -25,7 +27,7 @@ import type { DiveSummary } from '@/models';
 import { reviewDives, type GearReview } from '@/lib/dive-changes';
 import { useAssignGear } from '@/queries/logbook-mutations';
 import { ItemChoices } from './configuration-form';
-import { Entry, Page } from './ui';
+import { Entry } from './ui';
 
 const title = (d: DiveSummary) => `#${d.number} · ${formatDiveDate(d.when)} ${d.siteName}`.trim();
 
@@ -57,7 +59,12 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
         .sort((a, b) => b.when - a.when)
         .map((d) => ({
           dive: d,
-          detail: [d.suit, ...d.cylinderDescriptions, ...d.weightDescriptions, d.dcModel]
+          detail: [
+            d.suit,
+            ...d.cylinderDescriptions,
+            ...d.weightDescriptions,
+            computerModel(d.dcModel),
+          ]
             .filter(Boolean)
             .join(' · '),
         })),
@@ -97,7 +104,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
   if (review && current) {
     const names = review.ids.map((id) => book.items.find((i) => i.id === id)?.name ?? id);
     return (
-      <Page>
+      <FormPage>
         <Section title={t('gear.assign.items')}>
           <Text style={{ color: theme.text, fontSize: 16 }}>{names.join(', ')}</Text>
         </Section>
@@ -131,7 +138,7 @@ export function BulkAssign({ book, dives }: { book: EquipmentBook; dives: DiveSu
           />
           <ActionButton label={t('gear.assign.change')} onPress={() => setReview(null)} />
         </Section>
-      </Page>
+      </FormPage>
     );
   }
 

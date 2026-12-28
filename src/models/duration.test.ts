@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import {
   formatDuration,
   formatHours,
@@ -73,6 +74,7 @@ describe('one unit', () => {
   it('gives total hours one decimal below ten, none above', () => {
     expect(formatHours(0)).toBe('0 h');
     expect(formatHours(7.5 * HOUR)).toBe('7.5 h');
+    expect(inGerman(() => formatHours(7.5 * HOUR))).toBe('7,5 h');
     expect(formatHours(184.4 * HOUR)).toBe('184 h');
   });
 });

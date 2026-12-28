@@ -11,12 +11,8 @@ import { useWindowDimensions } from 'react-native';
 import { useSurfaceGf } from './use-surface-gf';
 import { formatDiveDate } from '@/models/date-format';
 import { latestDive, sortDivesNewestFirst, wasDived } from '@/models/dive-list';
-import {
-  altitudeStepMm,
-  ALTITUDE_RANGE_MM,
-  formatAltitude,
-  type PressureSource,
-} from '@/models/surface-gf-pressure';
+import { SURFACE_GF_ALTITUDE } from '@/models/altitude';
+import type { PressureSource } from '@/models/surface-gf-pressure';
 import { belowText, plannedEntry, plannedFromPreset } from '@/models/surface-gf';
 import {
   cursorReadout,
@@ -33,8 +29,8 @@ import { labelled, t } from '@/i18n';
 const REFERENCE_DIVES = 40;
 
 export const PRESSURE_SOURCE_OPTIONS: readonly { value: PressureSource; readonly label: string }[] = [
-  labelled({ value: 'barometer' as PressureSource }, () => t('surfaceGfScreen.phoneBarometer')),
-  labelled({ value: 'altitude' as PressureSource }, () => t('surfaceGfScreen.manualAltitude')),
+  labelled({ value: 'barometer' }, () => t('surfaceGfScreen.phoneBarometer')),
+  labelled({ value: 'altitude' }, () => t('surfaceGfScreen.manualAltitude')),
 ];
 
 export function useSurfaceGfScreen() {
@@ -89,6 +85,7 @@ export function useSurfaceGfScreen() {
   );
 
   const { width } = useWindowDimensions();
+  const altitude = SURFACE_GF_ALTITUDE.value(settings.altitudeMm, units);
 
   const setPlannedEntry = useCallback(
     (ms: number | null) => setSettings({ plannedEntryMs: ms }),
@@ -106,7 +103,7 @@ export function useSurfaceGfScreen() {
     readout: timeline ? cursorReadout(timeline, cursorMs, asOf) : null,
     /** The series ended before "now": an old log seen without an "as of". */
     pastSeries: timeline !== null && asOf > timeline.endMs,
-    paneWidth: Math.min(width, 700),
+    paneWidth: width,
     span,
     setSpan,
     cursorMs,
@@ -120,12 +117,10 @@ export function useSurfaceGfScreen() {
     setPlannedEntry,
     applyPreset: (minutes: number) => setPlannedEntry(plannedFromPreset(asOf, minutes)),
     setPressureSource: (pressureSource: PressureSource) => setSettings({ pressureSource }),
-    altitudeText: formatAltitude(settings.altitudeMm, units.depth),
-    altitudeRange: { ...ALTITUDE_RANGE_MM, step: altitudeStepMm(units.depth) },
-    setAltitudeMm: (altitudeMm: number) =>
-      setSettings({
-        altitudeMm: Math.min(ALTITUDE_RANGE_MM.max, Math.max(ALTITUDE_RANGE_MM.min, Math.round(altitudeMm))),
-      }),
+    altitude,
+    altitudeText: SURFACE_GF_ALTITUDE.format(altitude, units),
+    altitudeRange: SURFACE_GF_ALTITUDE.range(units),
+    setAltitude: (value: number) => setSettings({ altitudeMm: SURFACE_GF_ALTITUDE.raw(value, units) }),
     referenceOptions,
     referenceValue: diveId ?? -1,
     setReference: (value: number) => {

@@ -13,7 +13,7 @@
 
 import type { SiteDetail } from 'divessi-client';
 
-import type { StatBar } from '../statistics';
+import type { StatBar } from '../bar-chart';
 import {
   celsiusToMkelvin,
   formatDepth,
@@ -24,7 +24,7 @@ import {
   type Units,
 } from '../units';
 import { longMonthName, shortMonthName } from '../date-format';
-import { t } from '@/i18n';
+import { decimals, t } from '@/i18n';
 
 /** January first; the names follow the device, as every date in the app does. */
 const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1);
@@ -273,7 +273,12 @@ function monthBars(
       caption:
         shown === null
           ? t('ssi.months.noData', { month: name })
-          : t('ssi.months.value', { month: name, value: shown, unit, dives: diveCount(month.dives) }),
+          : t('ssi.months.value', {
+              month: name,
+              value: decimals(shown),
+              unit,
+              dives: diveCount(month.dives),
+            }),
     };
   });
 }

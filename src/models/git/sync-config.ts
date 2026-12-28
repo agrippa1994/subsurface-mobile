@@ -6,63 +6,36 @@
 // not a preference anyone wants exported with the settings.
 
 import { BOOK } from '../book-format';
+import { defaultsOf, field, readJson, text, whole, type ValuesOf } from '../settings-schema';
 import { hostKeyId, parseRemoteUrl } from './remote-url';
 import { t } from '@/i18n';
 
-export type GitSyncConfig = {
+const FIELDS = {
   /** SSH URL of the repository; empty while sync is not set up. */
-  url: string;
-  branch: string;
+  url: text(''),
+  branch: text('main'),
   /** Where in the repository the logbook is kept. */
-  pathInRepo: string;
-  authorName: string;
-  authorEmail: string;
+  pathInRepo: text(BOOK.dives),
+  authorName: text('Subsurface Mobile'),
+  authorEmail: text('subsurface-mobile@localhost'),
   /** Trusted host key fingerprints ("SHA256:..."), by `hostKeyId`. */
-  knownHosts: Record<string, string>;
+  knownHosts: field<Record<string, string>>({}, (raw) =>
+    Object.fromEntries(
+      Object.entries(typeof raw === 'object' && raw !== null ? raw : {}).filter(
+        ([, fingerprint]) => typeof fingerprint === 'string',
+      ),
+    ),
+  ),
   /** When the last sync finished without an error, ms since the epoch. */
-  lastSyncAt: number | null;
+  lastSyncAt: whole<number | null>(null),
 };
 
-export const DEFAULT_GIT_SYNC_CONFIG: GitSyncConfig = {
-  url: '',
-  branch: 'main',
-  pathInRepo: BOOK.dives,
-  authorName: 'Subsurface Mobile',
-  authorEmail: 'subsurface-mobile@localhost',
-  knownHosts: {},
-  lastSyncAt: null,
-};
+export type GitSyncConfig = ValuesOf<typeof FIELDS>;
 
-function stringOr(value: unknown, fallback: string): string {
-  return typeof value === 'string' && value.trim() !== '' ? value : fallback;
-}
+export const DEFAULT_GIT_SYNC_CONFIG: GitSyncConfig = defaultsOf(FIELDS);
 
-export function parseGitSyncConfig(text: string): GitSyncConfig {
-  let raw: Record<string, unknown>;
-  try {
-    const parsed: unknown = JSON.parse(text);
-    raw = typeof parsed === 'object' && parsed !== null ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return DEFAULT_GIT_SYNC_CONFIG;
-  }
-  const knownHosts: Record<string, string> = {};
-  if (typeof raw.knownHosts === 'object' && raw.knownHosts !== null) {
-    for (const [host, fingerprint] of Object.entries(raw.knownHosts)) {
-      if (typeof fingerprint === 'string') {
-        knownHosts[host] = fingerprint;
-      }
-    }
-  }
-  const d = DEFAULT_GIT_SYNC_CONFIG;
-  return {
-    url: typeof raw.url === 'string' ? raw.url : d.url,
-    branch: stringOr(raw.branch, d.branch),
-    pathInRepo: stringOr(raw.pathInRepo, d.pathInRepo),
-    authorName: stringOr(raw.authorName, d.authorName),
-    authorEmail: stringOr(raw.authorEmail, d.authorEmail),
-    knownHosts,
-    lastSyncAt: typeof raw.lastSyncAt === 'number' ? raw.lastSyncAt : null,
-  };
+export function parseGitSyncConfig(json: string): GitSyncConfig {
+  return readJson(FIELDS, json);
 }
 
 export function serializeGitSyncConfig(config: GitSyncConfig): string {

@@ -5,6 +5,8 @@ const diveComputers: typeof en = {
   makeFirst: 'Als ersten Computer festlegen',
   unknown: 'Unbekannter Computer',
   position: '{{label}}, {{index}} von {{count}}',
+  manual: 'Manuell hinzugefügter Tauchgang',
+  planned: 'Geplanter Tauchgang',
   mode: {
     openCircuit: 'Offener Kreislauf',
     freedive: 'Apnoe',

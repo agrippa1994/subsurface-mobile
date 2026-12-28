@@ -12,7 +12,6 @@ import {
   ValueRow,
 } from '@/components/native-rows';
 import { t } from '@/i18n';
-import { calculatorDisclaimer } from '@/models/disclaimer';
 import { WATER_OPTIONS } from '@/models/planner';
 
 import { MixRows } from './mix-rows';
@@ -25,7 +24,7 @@ export function GasCalculatorScreen() {
   const { input } = screen;
   return (
     <NativeForm>
-      <Section title={t('toolsScreen.gas')} footer={calculatorDisclaimer()}>
+      <Section title={t('toolsScreen.gas')} footer={t('disclaimer.calculator')}>
         <MixRows mix={input} onChange={screen.setMix} />
         <SegmentedRow
           label={t('common.water')}

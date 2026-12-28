@@ -14,8 +14,8 @@
 
 import Constants from 'expo-constants';
 import { useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 
+import { useOnForeground } from '@/hooks/use-on-foreground';
 import { recordProblem } from '@/lib/diagnostics';
 import { widgetSnapshot } from '@/lib/widget-snapshot';
 import type { WidgetSnapshot } from '@/models/widgets';
@@ -68,15 +68,7 @@ export function useWidgetSync(): void {
   // Bumped when the app returns to the foreground, so the calendar-relative
   // figures are recomputed even when no dive changed.
   const [wake, setWake] = useState(0);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        setWake((n) => n + 1);
-      }
-    });
-    return () => subscription.remove();
-  }, []);
+  useOnForeground(() => setWake((n) => n + 1));
 
   useEffect(() => {
     if (!dives) {

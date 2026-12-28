@@ -2,9 +2,10 @@
 // The Apple Health section of Settings: the switch, where the sync stands, a
 // "Sync now", and a way to take every dive back out of Health.
 
-import { useCallback, useEffect, useState } from 'react';
-import { Alert, AppState, Linking } from 'react-native';
+import { useCallback, useState } from 'react';
+import { Alert, Linking } from 'react-native';
 
+import { useOnForeground } from '@/hooks/use-on-foreground';
 import { alertFailure, confirm } from '@/lib/alerts';
 import { operationFailed, operationSucceeded } from '@/lib/haptics';
 import {
@@ -43,14 +44,7 @@ export function useHealthSection(): HealthSection {
   const available = isHealthAvailable();
   // Access can be withdrawn in the Health app while this one is in the background.
   const [canWrite, setCanWrite] = useState(() => canWriteHealth());
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        setCanWrite(canWriteHealth());
-      }
-    });
-    return () => subscription.remove();
-  }, []);
+  useOnForeground(() => setCanWrite(canWriteHealth()));
 
   const [removing, setRemoving] = useState(false);
 

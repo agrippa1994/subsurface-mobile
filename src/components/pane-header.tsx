@@ -9,9 +9,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import type { HeaderActionProps } from '@/components/header-action';
 import { HeaderIconButton } from '@/components/header-icon-button';
+import { useHistoryItems } from '@/components/header-menu';
 import { SearchField } from '@/components/search-field';
 import { Spacing } from '@/constants/theme';
-import { useHistoryMenu } from '@/hooks/use-history-actions';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 
@@ -28,7 +28,7 @@ export function PaneHeader({
 }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const menu = useHistoryMenu();
+  const historyItems = useHistoryItems();
 
   return (
     // The inset already clears the tab bar, which iPadOS floats along the top.
@@ -38,24 +38,27 @@ export function PaneHeader({
           {title}
         </Text>
         <View style={styles.actions}>
-          {history && menu?.canUndo ? (
-            <HeaderIconButton label={menu.undoTitle} icon="arrow.uturn.backward" onPress={menu.undo} />
-          ) : null}
-          {history && menu?.canRedo ? (
-            <HeaderIconButton label={menu.redoTitle} icon="arrow.uturn.forward" onPress={menu.redo} />
-          ) : null}
-          {actions.map(({ label, icon, done, disabled, items, onPress }) =>
+          {history
+            ? historyItems.map(({ label, icon, disabled, onPress }) =>
+                icon && !disabled ? (
+                  <HeaderIconButton key={label} label={label} icon={icon} onPress={onPress} />
+                ) : null,
+              )
+            : null}
+          {actions.map(({ label, icon, done, disabled, menu, onPress }) =>
             icon ? (
               <HeaderIconButton
                 key={label}
                 label={label}
                 icon={icon}
                 onPress={() => {
-                  if (items) {
+                  if (menu) {
                     // A native bar menu needs the navigation bar this pane does not have.
                     Alert.alert(label, undefined, [
                       { text: t('common.cancel'), style: 'cancel' },
-                      ...items.map((item) => ({ text: item.label, onPress: item.onPress })),
+                      ...menu.flatMap(({ items }) =>
+                        items.map((item) => ({ text: item.label, onPress: item.onPress })),
+                      ),
                     ]);
                   } else {
                     onPress?.();

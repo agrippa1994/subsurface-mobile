@@ -1,9 +1,8 @@
 // AI-generated (Claude)
 // The pieces the packing screens are made of.
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, TextInput, View, type TextProps } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type TextProps } from 'react-native';
 
-import { SymbolView } from '@/components/symbol';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import type words from '@/i18n/locales/en/tools';
@@ -42,73 +41,12 @@ export function Label({ small = false, style, ...props }: TextProps & { small?: 
   );
 }
 
-export function TextLink({ label, onPress }: { label: string; onPress: () => void }) {
-  const theme = useTheme();
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={styles.link}>
-      <Text style={[styles.linkText, { color: theme.action }]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-/** Leads somewhere, or is a checkbox if it says whether it is `checked`. */
-export function Row({
-  label,
-  detail,
-  checked,
-  strike = false,
-  onPress,
-}: {
-  label: string;
-  detail?: string;
-  checked?: boolean;
-  /** Crosses out a checked row: it is done, not chosen. */
-  strike?: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityLabel={[label, detail].filter(Boolean).join(', ')}
-      accessibilityRole={checked === undefined ? 'button' : 'checkbox'}
-      accessibilityState={{ checked }}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.line,
-        styles.row,
-        { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
-      ]}
-    >
-      {checked !== undefined && (
-        <SymbolView
-          name={checked ? 'checkmark.circle.fill' : 'circle'}
-          size={25}
-          tintColor={checked ? theme.action : theme.textSecondary}
-        />
-      )}
-      <Label
-        style={[
-          styles.fill,
-          checked && { color: theme.textSecondary },
-          checked && strike && styles.struck,
-        ]}
-      >
-        {label}
-      </Label>
-      {!!detail && <Label small>{detail}</Label>}
-      {checked === undefined && (
-        <SymbolView name="chevron.right" size={16} tintColor={theme.textSecondary} />
-      )}
-    </Pressable>
-  );
-}
-
 export function Field({
   name,
   value,
   onChangeText,
 }: {
-  name: 'tripName' | 'templateName' | 'section' | 'paste' | 'search';
+  name: 'tripName' | 'templateName' | 'section' | 'paste';
   value: string;
   onChangeText: (value: string) => void;
 }) {
@@ -122,6 +60,9 @@ export function Field({
       value={value}
       onChangeText={onChangeText}
       multiline={multiline}
+      // The page scrolls and not the text in the field, so that the line being typed stays
+      // above the keyboard.
+      scrollEnabled={false}
       style={[
         styles.field,
         multiline && styles.multiline,
@@ -153,15 +94,12 @@ export const styles = StyleSheet.create({
   small: { fontSize: 15 },
   strong: { fontWeight: '600' },
   struck: { textDecorationLine: 'line-through' },
-  link: { minHeight: 44, justifyContent: 'center' },
-  linkText: { fontWeight: '600', fontSize: 16 },
   row: { paddingHorizontal: 14, paddingVertical: 12, minHeight: 54, borderRadius: 14 },
   field: {
     borderRadius: 12,
     padding: 13,
     fontSize: 17,
     minHeight: 48,
-    maxHeight: 210,
     textAlignVertical: 'top',
   },
   multiline: { minHeight: 105 },

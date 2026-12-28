@@ -5,7 +5,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import i18n, { pickLanguage, setLanguage, t } from './index';
+import i18n, { decimals, pickLanguage, setLanguage, t } from './index';
 import de from './locales/de';
 import en from './locales/en';
 import { chartHeadline } from '@/models/stats-chart-words';
@@ -92,5 +92,27 @@ describe('translating', () => {
     setLanguage('de');
     setLanguage('en');
     expect(gasName({ o2Permille: 209, hePermille: 0 })).toBe('Air');
+  });
+});
+
+describe('decimals', () => {
+  it('leaves English as it is', () => {
+    expect(decimals(10.5)).toBe('10.5');
+    expect(decimals('0.50 cuft')).toBe('0.50 cuft');
+  });
+
+  it('writes a comma in German, in a number and in a text', () => {
+    setLanguage('de');
+    expect(decimals(10.5)).toBe('10,5');
+    expect(decimals(-0.25)).toBe('-0,25');
+    expect(decimals(12)).toBe('12');
+    expect(decimals('0.50–0.60 cuft/min')).toBe('0,50–0,60 cuft/min');
+  });
+
+  it('takes no other point for one', () => {
+    setLanguage('de');
+    expect(decimals('Max. Tiefe 20 m.')).toBe('Max. Tiefe 20 m.');
+    expect(decimals('12. März')).toBe('12. März');
+    expect(decimals('10,5 m')).toBe('10,5 m');
   });
 });

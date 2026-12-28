@@ -2,23 +2,19 @@
 // The primary action of the dive list on Android: a floating action button over the
 // end of the list, offering the ways a dive gets into the log.
 import { Host } from '@/components/material/host';
-import {
-  DropdownMenu,
-  DropdownMenuItem,
-  FloatingActionButton,
-  Text,
-} from '@expo/ui/jetpack-compose';
-import { useState } from 'react';
+import { DropdownMenu, FloatingActionButton } from '@expo/ui/jetpack-compose';
 import { StyleSheet, View } from 'react-native';
 
-import type { HeaderMenuItem } from '@/components/header-action';
+import type { HeaderMenuItem } from '@/components/header-menu';
 import { M3Icon } from '@/components/material/icon';
+import { M3MenuItems } from '@/components/material/menu-items';
+import { useMenuOpen } from '@/components/material/use-menu-open';
 import { t } from '@/i18n';
 
 export const ADD_DIVE_IN_HEADER = false;
 
 export function AddDiveButton({ items }: { items: HeaderMenuItem[] }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenuOpen();
   return (
     <View style={styles.place} pointerEvents="box-none">
       <Host matchContents>
@@ -30,25 +26,7 @@ export function AddDiveButton({ items }: { items: HeaderMenuItem[] }) {
               </FloatingActionButton.Icon>
             </FloatingActionButton>
           </DropdownMenu.Trigger>
-          <DropdownMenu.Items>
-            {items.map((item) => (
-              <DropdownMenuItem
-                key={item.label}
-                onClick={() => {
-                  setOpen(false);
-                  item.onPress();
-                }}>
-                {item.icon ? (
-                  <DropdownMenuItem.LeadingIcon>
-                    <M3Icon symbol={item.icon} />
-                  </DropdownMenuItem.LeadingIcon>
-                ) : null}
-                <DropdownMenuItem.Text>
-                  <Text>{item.label}</Text>
-                </DropdownMenuItem.Text>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenu.Items>
+          <M3MenuItems groups={[{ items }]} onChosen={() => setOpen(false)} />
         </DropdownMenu>
       </Host>
     </View>

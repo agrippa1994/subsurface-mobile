@@ -1,9 +1,11 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import { growth, LINEAR_FOR_TEN } from '../../tests/harness/growth';
 import {
   boxesChart,
+  countAxis,
   countsChart,
   dotsChart,
   EMPTY_CHART,
@@ -72,6 +74,15 @@ describe('labels never collide', () => {
     }
   });
 
+  it('drops no short name for the sake of a long one beside it', () => {
+    const modes = ['Offener Kreislauf', 'CCR', 'Apnoe'];
+    const chart = countsChart(modes.map((label) => ({ count: 1, label })));
+    expect(buildScene(chart, 360, 300).xLabels.map(({ text }) => text)).toEqual(modes);
+    // Three long ones do not fit.
+    const long = countsChart(modes.map(() => ({ count: 1, label: 'Offener Kreislauf' })));
+    expect(buildScene(long, 360, 300).xLabels).toHaveLength(2);
+  });
+
   it('keeps preferred ticks on a histogram, the years of a date axis', () => {
     const chart = countsChart(
       Array.from({ length: 120 }, (_, i) => ({
@@ -83,7 +94,7 @@ describe('labels never collide', () => {
       })),
       {
         histogram: true,
-        catAxis: { kind: 'histogram', title: 'x', lastLabel: '2020', lastBound: 3600 },
+        catAxis: { kind: 'histogram', name: 'x', unit: '', lastLabel: '2020', lastBound: 3600 },
       },
     );
     const scene = buildScene(chart, 360, 300);
@@ -115,7 +126,7 @@ describe('bars', () => {
     const chart = segmentsChart(
       ['a', 'b'],
       [{ count: 3, segments: [{ count: 2, dives: [1, 2] }, { count: 1, dives: [3] }] }],
-      { valAxis: valueAxis({ kind: 'count', max: 3 }) },
+      { valAxis: countAxis(3) },
     );
     const scene = buildScene(chart, 360, 300);
     const [a] = scene.bars[0];
@@ -133,7 +144,7 @@ describe('bars', () => {
     const chart = segmentsChart(
       ['a', 'b'],
       [{ count: 3, segments: [{ count: 2, dives: [1, 2] }, { count: 1, dives: [3] }] }],
-      { stacked: false, valAxis: valueAxis({ kind: 'count', max: 2 }) },
+      { stacked: false, valAxis: countAxis(2) },
     );
     const scene = buildScene(chart, 360, 300);
     const [a] = scene.bars[0];
@@ -155,6 +166,13 @@ describe('bars', () => {
     expect(buildScene(chart, 360, 300).bars[0]).toHaveLength(0);
   });
 
+  it('writes the value axis as the language does', () => {
+    const ticks = () =>
+      buildScene(valuesChart([{ value: 1 }], { max: 1 }), 360, 300).yLabels.map(({ text }) => text);
+    expect(ticks()).toContain('0.50');
+    expect(inGerman(ticks)).toContain('0,50');
+  });
+
   it('puts mean and median markers on a histogram, not outside it', () => {
     const chart = countsChart(
       [
@@ -165,7 +183,7 @@ describe('bars', () => {
         histogram: true,
         mean: 15,
         median: 99,
-        catAxis: { kind: 'histogram', title: '', lastLabel: '20', lastBound: 20 },
+        catAxis: { kind: 'histogram', name: '', unit: '', lastLabel: '20', lastBound: 20 },
       },
     );
     const scene = buildScene(chart, 360, 300);
@@ -223,8 +241,8 @@ describe('box', () => {
 describe('scatter', () => {
   const n = 5000;
   const scatterOf = (n: number) => scatterChart({
-    catAxis: valueAxis({ title: 'x', max: 100 }),
-    valAxis: valueAxis({ title: 'y', max: 50 }),
+    catAxis: valueAxis({ name: 'x', max: 100 }),
+    valAxis: valueAxis({ name: 'y', max: 50 }),
     points: {
       x: Array.from({ length: n }, (_, i) => (i / n) * 100),
       y: Array.from({ length: n }, (_, i) => (i % 50) + 0.5),
@@ -284,7 +302,7 @@ describe('scatter', () => {
     const dated = (from: number, to: number): StatsChart => ({
       ...scatter,
       regression: null,
-      catAxis: { kind: 'date', title: 'Date', min: from, max: to },
+      catAxis: { kind: 'date', name: 'Date', min: from, max: to },
       points: { x: [from, to], y: [1, 2], dives: [1, 2] },
     });
     const years = buildScene(dated(14610, 18000), 360, 300).xLabels.map((l) => l.text);

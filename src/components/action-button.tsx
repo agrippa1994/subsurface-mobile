@@ -10,12 +10,14 @@ export function ActionButton({
   primary = false,
   add = false,
   destructive = false,
+  disabled = false,
 }: {
   label: string;
   onPress: () => void;
   primary?: boolean;
   add?: boolean;
   destructive?: boolean;
+  disabled?: boolean;
 }) {
   const theme = useTheme();
   const tint = destructive ? theme.danger : theme.action;
@@ -24,13 +26,14 @@ export function ActionButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
+      disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
         {
           backgroundColor: primary ? tint : theme.background,
           borderColor: tint,
-          opacity: pressed ? 0.65 : 1,
+          opacity: disabled ? 0.4 : pressed ? 0.65 : 1,
         },
       ]}
     >

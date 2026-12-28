@@ -98,38 +98,67 @@ final class DivePhotos: NSObject, PHPickerViewControllerDelegate {
     }
   }
 
-  // Network access is reserved for an explicit full-screen request.
-  func display(_ local: String, host: UIViewController?, done: @escaping (String?) -> Void) {
+  // A small JPEG, as Base64, from what is on the device: network access is reserved for an
+  // explicit full-screen request. Not `.fastFormat`: without the network it may find nothing,
+  // though a small version is there.
+  func thumbnail(_ local: String, done: @escaping (String?) -> Void) {
     guard let asset = asset(local) else { done(nil); return }
-    if let host, asset.mediaType == .video {
+    requestImage(of: asset, side: 240, delivery: .opportunistic, network: false) { image in
+      done(image?.jpegData(compressionQuality: 0.8)?.base64EncodedString())
+    }
+  }
+
+  // The photo, or the video playing, over the whole screen.
+  func open(_ local: String, over host: UIViewController, done: @escaping (Bool) -> Void) {
+    guard let asset = asset(local) else { done(false); return }
+    if asset.mediaType == .video {
       let options = PHVideoRequestOptions()
       options.isNetworkAccessAllowed = true
       PHImageManager.default().requestPlayerItem(forVideo: asset, options: options) { item, _ in
         DispatchQueue.main.async {
-          guard let item else { done(nil); return }
+          guard let item else { done(false); return }
           let player = AVPlayerViewController()
           player.player = AVPlayer(playerItem: item)
           player.modalPresentationStyle = .fullScreen
           host.present(player, animated: true) { player.player?.play() }
-          done("ok")
+          done(true)
         }
       }
       return
     }
-    let options = PHImageRequestOptions()
-    options.isNetworkAccessAllowed = host != nil
-    options.deliveryMode = host == nil ? .fastFormat : .highQualityFormat
-    let side = host == nil ? 240 : 2560
-    PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: side, height: side),
-      contentMode: .aspectFit, options: options) { image, _ in
-      guard let image else { done(nil); return }
-      guard let host else { done(image.jpegData(compressionQuality: 0.8)?.base64EncodedString()); return }
+    requestImage(of: asset, side: 2560, delivery: .highQualityFormat, network: true) { image in
+      guard let image else { done(false); return }
       DispatchQueue.main.async {
         let viewer = PhotoViewer()
         viewer.modalPresentationStyle = .fullScreen
         viewer.image.image = image
         host.present(viewer, animated: true)
-        done("ok")
+        done(true)
+      }
+    }
+  }
+
+  // Answers once, with the best that came. Photos may hand over a small image first and a better
+  // one, or nothing, later. The first may come at once and on the thread that asked, the others
+  // come on the main thread, so that is where it is asked.
+  private func requestImage(of asset: PHAsset, side: Int, delivery: PHImageRequestOptionsDeliveryMode,
+                            network: Bool, done: @escaping (UIImage?) -> Void) {
+    let options = PHImageRequestOptions()
+    options.deliveryMode = delivery
+    options.isNetworkAccessAllowed = network
+    var best: UIImage?
+    var answered = false
+    DispatchQueue.main.async {
+      PHImageManager.default().requestImage(for: asset, targetSize: CGSize(width: side, height: side),
+        contentMode: .aspectFit, options: options) { image, info in
+        best = image ?? best
+        let isDegraded = info?[PHImageResultIsDegradedKey] as? Bool ?? false
+        let isInCloud = info?[PHImageResultIsInCloudKey] as? Bool ?? false
+        // A better one is on its way, unless it would have to be downloaded.
+        let isWaiting = isDegraded && (network || !isInCloud)
+        if answered || isWaiting { return }
+        answered = true
+        done(best)
       }
     }
   }
@@ -139,6 +168,8 @@ private final class PhotoViewer: UIViewController {
   let image = UIImageView()
   override func viewDidLoad() {
     super.viewDidLoad()
+    // Black in light mode as well, so the close button has to be the one for the dark.
+    overrideUserInterfaceStyle = .dark
     view.backgroundColor = .black
     image.contentMode = .scaleAspectFit
     image.frame = view.bounds

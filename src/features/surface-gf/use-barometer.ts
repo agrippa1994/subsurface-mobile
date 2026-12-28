@@ -5,7 +5,7 @@
 // asked by the system on first use), the pressure sensor on Android, where many
 // phones have none. A phone without one, a refused permission or a sensor that
 // never answers all end as `unavailable`, and the model falls back to the
-// altitude setting (src/models/surface-gf.ts, resolveAmbient).
+// altitude setting (src/models/surface-gf-pressure.ts, resolveAmbient).
 //
 // The reading is smoothed to whole millibars and only passed on when it moves
 // by one, so a pressure that wobbles in its last decimal does not recompute

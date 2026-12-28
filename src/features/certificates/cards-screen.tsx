@@ -13,6 +13,7 @@ import { MaxContentWidth, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { selectionChanged } from '@/lib/haptics';
+import { isoDay } from '@/models/date-format';
 import { errorText } from '@/models/errors';
 import { isExpired } from '@/models/ssi/certificates';
 import { useSsiCards } from '@/queries/certificates';
@@ -22,11 +23,6 @@ import { CARD_ASPECT } from './certificate-card';
 
 /** How much of each card below the first one shows: its bottom strip. */
 const STRIP = 0.5;
-
-export function todayIso(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-}
 
 export function CardsScreen() {
   const theme = useTheme();
@@ -68,7 +64,7 @@ export function CardsScreen() {
     );
   }
 
-  const today = todayIso();
+  const today = isoDay();
   const refresh = () => {
     setRefreshing(true);
     void cards.refetch().finally(() => setRefreshing(false));

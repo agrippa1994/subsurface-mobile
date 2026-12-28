@@ -37,13 +37,13 @@ export function merge(lines: Line[]) {
 }
 
 export function compose(
-  book: { packing?: Packing[]; items: Equipment[]; configurations: Configuration[] },
+  book: { packing: Packing[]; items: Equipment[]; configurations: Configuration[] },
   templates: string[],
   configs: string[],
   gear: string[],
 ) {
   const lines = templates.flatMap((id) => {
-    const t = book.packing?.find((p) => p.template && p.id === id);
+    const t = book.packing.find((p) => p.template && p.id === id);
     if (!t) throw Error('Unknown template');
     return t.lines.map((l) => ({ ...l, packed: false }));
   });

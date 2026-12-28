@@ -2,6 +2,7 @@
 // A quantity set with a stepper, which moves in round steps of whichever unit is shown.
 
 import { fromUnit, inUnit, unitLabel, type Quantity, type Units } from './units';
+import { decimals } from '@/i18n';
 
 export type StepRange = { min: number; max: number; step: number };
 
@@ -41,7 +42,7 @@ export function unitStepper<Q extends Quantity>(
     },
     format: (value, units) => {
       const { step } = range(units);
-      const text = Number.isInteger(step) ? String(value) : value.toFixed(2);
+      const text = decimals(Number.isInteger(step) ? value : value.toFixed(2));
       return `${text} ${unitLabel(quantity, units)}${per}`;
     },
   };

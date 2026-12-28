@@ -19,6 +19,7 @@ import {
 } from './profile-plot';
 import { depthTicks, pressureAxis, temperatureAxis, timeTicks, windowPoints } from './profile-axes';
 import { nearestSampleIndex, readoutAt, readoutLayout } from './profile-readout';
+import { inGerman } from '../../tests/harness/german';
 import { SsrfHost } from '../../tests/harness/ssrf-host';
 import { fixture, REPO_ROOT } from '../../tests/harness/fixtures';
 import { inUnit, IMPERIAL_UNITS, METRIC_UNITS } from './units';
@@ -191,6 +192,8 @@ describe('band axes', () => {
   it('keeps a decimal for a narrow range and labels a flat one once', () => {
     const narrow = { ...plot, temperatureRange: { min: 283150, max: 284150 } };
     expect(temperatureAxis(narrow, METRIC_UNITS).map((l) => l.label)).toEqual(['10.0', '11.0']);
+    const german = inGerman(() => temperatureAxis(narrow, METRIC_UNITS));
+    expect(german.map((l) => l.label)).toEqual(['10,0', '11,0']);
     const flat = { ...plot, temperatureRange: { min: 283150, max: 283150 } };
     expect(temperatureAxis(flat, METRIC_UNITS)).toEqual([{ position: 0, label: '10.0' }]);
   });
@@ -263,6 +266,17 @@ describe('a Suunto-imported dive', () => {
   it('answers the scrubber in imperial too', () => {
     const readout = readoutAt(profile, 60, IMPERIAL_UNITS);
     expect(readout!.depthText).toMatch(/ ft$/);
+  });
+
+  it('writes no decimal point in German, in the readout or to VoiceOver', () => {
+    const point = /\d\.\d/;
+    const plot = buildProfilePlot(profile, dive.dcs[0]?.events ?? []);
+    const texts = () => [
+      profileSummary(plot, METRIC_UNITS),
+      ...readoutLayout(profile, METRIC_UNITS).flatMap(({ widest }) => widest),
+    ];
+    expect(texts().join()).toMatch(point);
+    expect(inGerman(texts).join()).not.toMatch(point);
   });
 });
 

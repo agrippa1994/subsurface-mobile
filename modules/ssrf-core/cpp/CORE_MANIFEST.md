@@ -248,10 +248,11 @@ The module API, all new code — no upstream file is involved.
 | `import.h` / `import.cpp` | Merging a file of any supported format, or a download, into the logbook |
 | `dive-list.h` / `dive-list.cpp` | Listing the dives, reading one, deleting one |
 | `dive-filter.h` / `dive-filter.cpp` | Which dives a `filter` matches, for the list, the statistics and the charts |
-| `text-fold.h` / `text-fold.cpp` | Searching in UTF-8 names whatever their case |
+| `text-fold.h` / `text-fold.cpp` | Searching in UTF-8 names whatever their case, by the `fold_case()` of `ssrf-qstring.h` that also sorts them |
 | `dive-edit.h` / `dive-edit.cpp` | Adding and patching dives |
 | `sites.h` / `sites.cpp`, `trips.h` / `trips.cpp`, `merge.h` / `merge.cpp` | Dive sites, trips, and joining dives |
 | `profile-plot.h` / `profile-plot.cpp` | The plotted profile, and the hashes that say whether one changed |
+| `fnv1a.h` | That hash, which the undo history uses as well |
 | `logbook-stats.h` / `logbook-stats.cpp` | `getStatistics` |
 | `planner.h` / `planner.cpp`, `nitrox.h` / `nitrox.cpp`, `surface-gf.h` / `surface-gf.cpp` | The planner and the calculators |
 | `gradient-factors.h` / `gradient-factors.cpp` | Hands a call's gradient factors to the core |

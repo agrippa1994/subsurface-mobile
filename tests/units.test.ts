@@ -74,7 +74,7 @@ describe('statistics binners', () => {
     const feet = await host.statsChart({ config: { var1: 'Max. Depth' }, units: FEET_AND_BAR });
     expect(metric.options.binners1.join(' ')).toContain(' m ');
     expect(feet.options.binners1.join(' ')).toContain(' ft ');
-    expect(JSON.stringify(feet.chart)).toContain('Max. Depth [ft]');
+    expect(feet.chart).toMatchObject({ catAxis: { name: 'Max. Depth', unit: 'ft' } });
   });
 
   it('labels temperature in the temperature unit alone', async () => {

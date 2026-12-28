@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   boxesChart,
+  countAxis,
   countsChart,
   dotsChart,
   EMPTY_CHART,
@@ -12,16 +13,20 @@ import {
   valueAxis,
   valuesChart,
 } from '../../tests/harness/stats-charts';
+import { inGerman } from '../../tests/harness/german';
+import en from '@/i18n/locales/en';
 import type { StatsChartConfig, StatsChartOptions, StatsSlice } from './index';
 import {
-  binLabel,
+  axisName,
+  axisTitle,
   binnerLabel,
   chartDescription,
   chartEmptyText,
   chartHeadline,
   chartOptionLabel,
-  formatDay,
+  formatStat,
   groupVariables,
+  percent,
   phoneFriendlyChart,
 } from './stats-chart-words';
 import { chartRows } from './stats-chart-rows';
@@ -65,17 +70,10 @@ const options = (charts: StatsChartOptions['charts']): StatsChartOptions => ({
 });
 
 describe('labels', () => {
-  it('turns upstream star bins into words, and names an unnamed bin', () => {
-    expect(binLabel('\u{1F31F}\u{1F31F}\u{1F31F}')).toBe('3 stars');
-    expect(binLabel('\u{1F31F}')).toBe('1 star');
-    expect(binLabel('')).toBe('Not set');
-    expect(binLabel('  ')).toBe('Not set');
-    expect(binLabel('Sund Rock')).toBe('Sund Rock');
-  });
-
   it('says what an unbinned first variable means', () => {
     expect(binnerLabel('none')).toBe('Every dive on its own');
     expect(binnerLabel('in 5 m steps')).toBe('In 5 m steps');
+    expect(binnerLabel('in 2 ℓ/min steps')).toBe('In 2 l/min steps');
     expect(binnerLabel('Yearly')).toBe('Per year');
   });
 
@@ -85,8 +83,28 @@ describe('labels', () => {
     expect(chartOptionLabel({ ...option, warning: true })).toBe('Columns, not ideal for this data');
   });
 
-  it('reads a date axis in days since 1970', () => {
-    expect(formatDay(18628)).toBe('1 Jan 2021');
+  it('words an axis in the language of the app, with its unit', () => {
+    const depth = valueAxis({ name: 'Max. Depth', unit: 'm' });
+    const year = { kind: 'date', name: 'Date', min: 0, max: 1 } as const;
+    expect([depth, countAxis(3), year].map(axisTitle)).toEqual(['Max. Depth [m]', 'No. dives', 'Date']);
+    expect(axisName(depth)).toBe('Max. Depth');
+    // The core's own litre sign is not what the rest of the app writes.
+    expect(axisTitle(valueAxis({ name: 'SAC', unit: 'ℓ/min' }))).toBe('SAC [l/min]');
+    expect(formatStat(15.26, 1, 'ℓ/min')).toBe('15.3 l/min');
+    expect(inGerman(() => [depth, countAxis(3), year].map(axisTitle))).toEqual([
+      'Max. Tiefe [m]',
+      'Anzahl Tauchgänge',
+      'Datum',
+    ]);
+  });
+
+  it('writes figures as German does', () => {
+    inGerman(() => {
+      expect(formatStat(15.26, 1, 'ℓ/min')).toBe('15,3 l/min');
+      expect(percent(1, 3)).toBe('33,3%');
+      expect(binnerLabel('in 0.10 cuft/min steps')).toBe('In 0,10 cuft/min-Stufen');
+      expect(binnerLabel('General')).toBe('Allgemein');
+    });
   });
 });
 
@@ -189,7 +207,7 @@ describe('rows', () => {
   it('reads a value with its unit, and says when there is none', () => {
     const rows = chartRows(
       valuesChart([{ value: 15.25, count: 3, dives: [1, 2, 3] }, { value: null }], {
-        title: 'SAC',
+        name: 'SAC',
         max: 20,
         decimals: 1,
         unit: 'l/min',
@@ -255,8 +273,8 @@ describe('the readout', () => {
 
   it('reads a dot in the units of its axes', () => {
     const chart = scatterChart({
-      catAxis: valueAxis({ title: 'Max. Depth [m]', decimals: 1, unit: 'm' }),
-      valAxis: valueAxis({ title: 'SAC [l/min]', unit: 'l/min' }),
+      catAxis: valueAxis({ name: 'Max. Depth', decimals: 1, unit: 'm' }),
+      valAxis: valueAxis({ name: 'SAC', unit: 'l/min' }),
       points: { x: [20.5], y: [14.4], dives: [7] },
     });
     const readout = selectionReadout(chart, { kind: 'point', point: 0 })!;
@@ -363,7 +381,7 @@ describe('saved configuration', () => {
 });
 
 describe('the presets', () => {
-  it('have unique keys', () => {
-    expect(new Set(STATS_PRESETS.map((p) => p.key)).size).toBe(STATS_PRESETS.length);
+  it('are the questions there are words for, each once', () => {
+    expect(STATS_PRESETS.map((p) => p.key).sort()).toEqual(Object.keys(en.stats.preset).sort());
   });
 });

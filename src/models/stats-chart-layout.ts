@@ -7,12 +7,13 @@
 // one path: a monthly chart over twenty years is 240 rectangles, and a React element
 // for each is what would make it stutter.
 
-import { binLabel, monthYear } from './stats-chart-words';
+import { monthYear } from './stats-chart-words';
 import type { ChartSelection } from './stats-chart-readout';
 import type {
   StatsBin,
   StatsBoxes,
   StatsChart,
+  StatsCountAxis,
   StatsCounts,
   StatsDots,
   StatsPie,
@@ -22,6 +23,7 @@ import type {
   StatsValueAxis,
   StatsValues,
 } from './index';
+import { decimals } from '@/i18n';
 
 export type Plot = { left: number; top: number; width: number; height: number };
 
@@ -78,7 +80,8 @@ export type ChartScene = {
   barWidth: number;
 };
 
-const PAD = { top: 10, right: 12, bottomLabels: 26, bottomTitle: 18 };
+// The top has room for the figure of a column that reaches it.
+const PAD = { top: 18, right: 12, bottomLabels: 26, bottomTitle: 18 };
 /** Roughly one digit at the 11 pt the axis labels are set in. */
 const CHAR_WIDTH = 6.1;
 const MIN_LABEL_GAP = 8;
@@ -131,9 +134,22 @@ export function thinLabels(labels: TickLabel[]): TickLabel[] {
   if (labels.length <= 1) {
     return labels;
   }
-  const widest = labels.reduce((acc, label) => Math.max(acc, estimateWidth(label.text)), 0);
+  const widths = labels.map((label) => estimateWidth(label.text));
   const spacing = Math.abs(labels[labels.length - 1].at - labels[0].at) / (labels.length - 1);
-  const every = spacing > 0 ? Math.max(1, Math.ceil((widest + MIN_LABEL_GAP) / spacing)) : labels.length;
+  // Each is centred on its place. So a long one ("Offener Kreislauf") leaves its short
+  // neighbours standing where the widest alone would not fit twice.
+  const collide = (every: number) => {
+    for (let i = every; i < labels.length; i += every) {
+      if ((widths[i - every] + widths[i]) / 2 + MIN_LABEL_GAP > spacing * every) {
+        return true;
+      }
+    }
+    return false;
+  };
+  let every = 1;
+  while (collide(every)) {
+    every += 1;
+  }
   return labels.filter((_, index) => index % every === 0);
 }
 
@@ -176,10 +192,10 @@ function yearOrMonthLabels(min: number, max: number, at: (value: number) => numb
   return out.length > 0 ? thinLabels(out) : [{ at: at(min), text: monthYear(min).month }];
 }
 
-function plotFor(width: number, height: number, yLabelTexts: string[], hasXTitle: boolean): Plot {
+function plotFor(width: number, height: number, yLabelTexts: string[]): Plot {
   const widest = yLabelTexts.reduce((acc, text) => Math.max(acc, estimateWidth(text)), 0);
   const left = Math.ceil(widest) + 8;
-  const bottom = PAD.bottomLabels + (hasXTitle ? PAD.bottomTitle : 0);
+  const bottom = PAD.bottomLabels + PAD.bottomTitle;
   return {
     left,
     top: PAD.top,
@@ -232,12 +248,12 @@ export function buildScene(chart: StatsChart, width: number, height: number): Ch
 }
 
 /** The scale of an axis of numbers. A count has whole steps, but where it runs sideways. */
-function scaleOf(axis: StatsValueAxis, integer = axis.kind === 'count'): AxisScale {
+function scaleOf(axis: StatsCountAxis | StatsValueAxis, integer = axis.kind === 'count'): AxisScale {
   return niceScale(axis.min ?? 0, axis.max ?? 1, 5, integer);
 }
 
 function formatTick(value: number, scale: AxisScale): string {
-  return value.toFixed(scale.decimals);
+  return decimals(value.toFixed(scale.decimals));
 }
 
 function catDomain(items: readonly StatsBin[]): { min: number; max: number } {
@@ -252,7 +268,7 @@ function binLabels(
   return histogram
     ? thinHistogramLabels(items, at)
     : thinLabels(
-        items.map((item) => ({ at: at((item.from + item.to) / 2), text: binLabel(item.label) })),
+        items.map((item) => ({ at: at((item.from + item.to) / 2), text: item.label })),
       );
 }
 
@@ -264,13 +280,13 @@ type Frame = Pick<ChartScene, 'plot' | 'yLabels' | 'yGrid'> & {
 };
 
 function frameOf(
-  chart: { valAxis: StatsValueAxis; catAxis: { title: string } },
+  chart: { valAxis: StatsCountAxis | StatsValueAxis },
   width: number,
   height: number,
 ): Frame {
   const scale = scaleOf(chart.valAxis);
   const texts = scale.ticks.map((tick) => formatTick(tick, scale));
-  const plot = plotFor(width, height, texts, chart.catAxis.title !== '');
+  const plot = plotFor(width, height, texts);
   const share = (value: number, { min, max }: { min: number; max: number }) =>
     (value - min) / (max - min || 1);
   const toY = (value: number) => plot.top + plot.height - share(value, scale) * plot.height;

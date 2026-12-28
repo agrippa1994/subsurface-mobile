@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import type { Dive, DiveSummary, Trip } from './index';
 import {
   BLANK_BASICS,
@@ -205,6 +206,23 @@ describe('buildDiveBasicsPatch', () => {
         expect(buildDiveBasicsPatch(it, diveBasicsDraftFrom(it, system), system)).toEqual({});
       }
     }
+  });
+
+  it('is empty of a German form too, and reads a comma or a point', () => {
+    const manual = dive({ dcModel: MANUAL_DC_MODEL });
+    inGerman(() => {
+      const opened = diveBasicsDraftFrom(manual, METRIC_UNITS);
+      expect(opened).toMatchObject({
+        maxDepthText: '24,4',
+        meanDepthText: '14,1',
+        waterTempText: '15,5',
+      });
+      const patchOf = (over: Partial<DiveBasicsDraft>) =>
+        buildDiveBasicsPatch(manual, { ...opened, ...over }, METRIC_UNITS);
+      expect(patchOf({})).toEqual({});
+      expect(patchOf({ maxDepthText: '30,2' })).toEqual({ maxDepthMm: 30200 });
+      expect(patchOf({ maxDepthText: '30.2' })).toEqual({ maxDepthMm: 30200 });
+    });
   });
 
   it('sends what any dive may change', () => {

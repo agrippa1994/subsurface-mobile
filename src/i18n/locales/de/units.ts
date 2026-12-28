@@ -15,7 +15,7 @@ const units: typeof en = {
   preset: {
     metric: 'Metrisch',
     imperial: 'Imperial',
-    custom: 'Benutzerdefiniert',
+    custom: 'Eigene',
   },
   quantity: {
     depth: 'Tiefe',

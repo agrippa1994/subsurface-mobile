@@ -32,7 +32,11 @@ const active = () => new Directory(Paths.document, 'logbook');
 const previous = () => new Directory(Paths.document, 'logbook-previous');
 const staging = () => new Directory(Paths.document, 'logbook-staging');
 
-export function stage(files: Snapshot) {
+// What `restore` puts in place of the logbook is laid out beside it first, one way or
+// another, and checked there.
+
+/** The files of a book. */
+export function stage(files: Snapshot): Directory {
   validate(files);
   const dir = staging();
   discard(dir);
@@ -43,6 +47,30 @@ export function stage(files: Snapshot) {
     file.writeSync(data);
   }
   return dir;
+}
+
+/** A backup. Throws an `InvalidBackupError` if it is none, or damaged. */
+export async function stageZip(zip: File): Promise<Directory> {
+  const dir = staging();
+  try {
+    await extractZip(zip, dir);
+  } catch (error) {
+    discard(dir);
+    throw new InvalidBackupError(String(error));
+  }
+  return dir;
+}
+
+/** A folder with a book in it, which is used up. */
+export function stageFolder(book: Directory): Directory {
+  const dir = staging();
+  if (book.uri !== dir.uri) {
+    discard(dir);
+    // Through an object of its own: a move changes where the moved one points.
+    new Directory(book.uri).moveSync(dir);
+  }
+  checkBook(staging());
+  return staging();
 }
 
 function recover() {
@@ -127,45 +155,41 @@ export async function exportBackup(dest: File) {
   }
 }
 
-// A pending previous directory is the rollback journal. Only its final
-// rename commits the transaction. Keep replaced books for manual recovery.
+/** Where the book goes that another one took the place of. */
+const retired = () => new Directory(Paths.document, 'logbook-retired');
+
+/**
+ * Puts a staged book in place of the logbook. Before anything is moved, `install` loads its
+ * dives; `publish` tells what was loaded, in the end. A pending previous directory is the
+ * rollback journal: only its rename commits the transaction, and a deletion, which can be
+ * cut short, comes after that.
+ */
 export async function restore<T>(
-  /** The book's files, a ZIP of them, or a directory holding them, which is used up. */
-  files: Snapshot | File | Directory,
-  install: (source: string, target: string) => T | Promise<T>,
-  publish: (result: T) => Promise<void>,
-  advance?: () => Promise<void>,
-) {
-  const dir = staging();
-  if (files instanceof File) {
-    try {
-      await extractZip(files, dir);
-    } catch (error) {
-      discard(dir);
-      throw new InvalidBackupError(String(error));
-    }
-  } else if (files instanceof Directory) {
-    if (files.uri !== dir.uri) {
-      discard(dir);
-      // Through an object of its own: a move changes where the moved one points.
-      new Directory(files.uri).moveSync(dir);
-    }
-    checkBook(staging());
-  } else stage(files);
-  const candidate = toNativePath(new File(staging(), BOOK.dives).uri);
+  staged: Directory,
+  {
+    install,
+    publish,
+    advance,
+    keepOld = false,
+  }: {
+    install: (source: string, target: string) => T | Promise<T>;
+    publish: (result: T) => Promise<void>;
+    /** Has to succeed as well, such as moving the Git branch along. */
+    advance?: () => Promise<void>;
+    /** Until the next one is replaced. Nobody can open it in the app, so only a sync does. */
+    keepOld?: boolean;
+  },
+): Promise<void> {
+  const candidate = toNativePath(new File(staged, BOOK.dives).uri);
   const target = toNativePath(logbookFile().uri);
   const result = await install(candidate, candidate);
   swapping = true;
   try {
     active().moveSync(previous());
-    staging().moveSync(active());
+    staged.moveSync(active());
     await advance?.();
-    const retired = new Directory(
-      Paths.document,
-      advance ? 'logbook-retired' : 'replaced-' + uuid.v4(),
-    );
-    discard(retired);
-    previous().moveSync(retired);
+    discard(retired());
+    previous().moveSync(retired());
   } catch (error) {
     recover();
     await publish(await install(target, target));
@@ -174,6 +198,23 @@ export async function restore<T>(
     swapping = false;
   }
   await publish(result);
+  if (!keepOld) discard(retired());
+}
+
+/**
+ * Earlier versions kept every book that opening another one replaced, in a folder of its own
+ * that nothing in the app led to. To be called once the logbook has loaded.
+ */
+export function discardReplacedBooks(): void {
+  try {
+    for (const entry of new Directory(Paths.document).list()) {
+      if (entry instanceof Directory && /^replaced-[0-9a-f-]{36}$/.test(entry.name)) {
+        discard(entry);
+      }
+    }
+  } catch {
+    // What is left goes at the next start: no reason not to show the logbook.
+  }
 }
 
 /** The files kept beside the dives, which change without the dives. */

@@ -65,6 +65,7 @@ function dive(overrides: Partial<Dive> = {}): Dive {
     surfacePressureMbar: 0,
     totalWeightGrams: 0,
     notrip: false,
+    pictures: [],
     cylinders: [],
     weightsystems: [],
     dcs: [],

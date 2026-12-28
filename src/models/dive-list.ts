@@ -12,25 +12,15 @@ import {
   formatDiveDateNumeric,
   formatDiveMonthLong,
   formatDiveTime,
+  isoUtcDay,
 } from './date-format';
 import { formatDepth, type Units } from './units';
 import { formatDuration, spokenDuration } from './duration';
 import { t } from '@/i18n';
 
-/** Section label used for dives that belong to no trip. */
-export function noTripLabel(): string {
-  return t('diveList.noTrip');
-}
-
-/** Title of a trip nobody has named: a dive without a site starts one. */
-export function untitledTripLabel(): string {
-  return t('diveList.untitledTrip');
-}
-
-/** A trip's location as a title. */
+/** A trip's location as a title. A trip started by a dive without a site has none. */
 export function tripTitle(location: string): string {
-  const trimmed = location.trim();
-  return trimmed === '' ? untitledTripLabel() : trimmed;
+  return location.trim() || t('diveList.untitledTrip');
 }
 
 export type DiveTripSection = {
@@ -98,7 +88,7 @@ export function groupDivesByTrip(dives: readonly DiveSummary[]): DiveTripSection
     const section: DiveTripSection = {
       key: dive.tripId !== 0 ? `trip-${dive.tripId}` : `dive-${dive.id}`,
       tripId: dive.tripId,
-      title: dive.tripId !== 0 ? tripTitle(dive.tripLocation) : noTripLabel(),
+      title: dive.tripId !== 0 ? tripTitle(dive.tripLocation) : t('diveList.noTrip'),
       newestWhen: dive.when,
       oldestWhen: dive.when,
       dives: [dive],
@@ -152,18 +142,6 @@ export type DiveRow = {
    */
   accessibilityLabel: string;
 };
-
-/**
- * `dive::when` is not a UTC instant: the core stores the wall-clock time the
- * dive was logged at as if it were UTC (`utc_mktime()` on the local fields -
- * parse-xml for SSRF `time='...'`, libdivecomputer and the Suunto JSON importer
- * alike), and desktop Subsurface reads it back with the UTC calendar. Formatting
- * it in the phone's zone would shift every dive by the phone's offset, so it is
- * formatted in UTC: a dive at 15:25 in Egypt reads 15:25 wherever the phone is.
- */
-export function formatDate(when: number): string {
-  return formatDiveDate(when);
-}
 
 export function diveRowTitle(dive: DiveSummary): string {
   const site = dive.siteName.trim();
@@ -264,7 +242,6 @@ export type DiveSearchEntry = {
 export function buildDiveSearchIndex(
   dives: readonly DiveSummary[]): DiveSearchEntry[] {
   return dives.map((dive) => {
-    const date = new Date(dive.when * 1000);
     const fields = [
       dive.siteName,
       dive.tripLocation,
@@ -273,7 +250,7 @@ export function buildDiveSearchIndex(
       dive.number > 0 ? `#${dive.number}` : '',
       formatDiveDate(dive.when),
       formatDiveMonthLong(dive.when),
-      date.toISOString().slice(0, 10),
+      isoUtcDay(dive.when),
       formatDiveDateNumeric(dive.when),
     ];
     return { dive, text: fields.join('\n').toLowerCase() };
@@ -304,11 +281,6 @@ export function searchResultsText(found: number, total: number): string {
   return t('diveList.foundOf', { found, count: total });
 }
 
-/** Five slots, filled according to the dive's 0-5 rating. */
-export function ratingStars(rating: number): string {
-  const filled = Math.max(0, Math.min(5, Math.round(rating)));
-  return '*'.repeat(filled);
-}
 
 /**
  * Stand-in rows for the loading skeleton. The views draw them redacted, so only

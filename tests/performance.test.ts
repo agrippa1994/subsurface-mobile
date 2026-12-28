@@ -15,7 +15,8 @@ import { SsrfHost } from './harness/ssrf-host';
 import { groupDivesByTrip, sortDivesNewestFirst, toDiveRow } from '../src/models/dive-list';
 import { buildProfilePlot } from '../src/models/profile-plot';
 import { windowPoints } from '../src/models/profile-axes';
-import { depthHistogram, divesOverTime, summaryTiles } from '../src/models/statistics';
+import { summaryTiles } from '../src/models/statistics';
+import { barLines, overviewCharts } from '../src/models/stats-overview';
 import type { DiveSummary } from '../src/models';
 import { METRIC_UNITS } from '../src/models/units';
 
@@ -94,12 +95,13 @@ describe('a large logbook', () => {
     expect(windowPoints(plot.depth, 0, plot.maxSec, 600).length).toBeLessThanOrEqual(600);
   });
 
-  it('computes statistics in a time that scales with the log', async () => {
+  it('computes the statistics overview in a time that scales with the log', async () => {
     const compute = (log: typeof large) => async () => {
       const stats = await log.host.getStatistics();
       summaryTiles(stats, METRIC_UNITS);
-      divesOverTime(stats);
-      depthHistogram(stats, METRIC_UNITS);
+      for (const { config } of overviewCharts('year')) {
+        barLines((await log.host.statsChart({ config })).chart!);
+      }
       return stats;
     };
     expect((await compute(large)()).matched).toBe(LARGE);

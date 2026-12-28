@@ -12,9 +12,10 @@ import {
   mkdirSync,
   renameSync,
   copyFileSync,
+  readdirSync,
 } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 /** Every file of the logbook in `directory`, by the paths its manifest lists. */
 export function readBook(directory: string): Record<string, Uint8Array> {
@@ -30,8 +31,14 @@ export function filesystem(root: { path: string }) {
     constructor(base: string | Entry, ...parts: string[]) {
       this.uri = join(typeof base === 'string' ? base.replace('file://', '') : base.uri, ...parts);
     }
+    get name() {
+      return basename(this.uri);
+    }
     get size() {
       return statSync(this.uri).size;
+    }
+    list(): Entry[] {
+      return readdirSync(this.uri).map((name) => new Entry(this, name));
     }
     open() {
       const fd = openSync(this.uri, 'r+');

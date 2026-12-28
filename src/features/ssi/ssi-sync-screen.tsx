@@ -13,8 +13,8 @@
 // one of our sites to one of SSI's is a guess the diver confirms each time.
 
 import { useForm } from '@tanstack/react-form';
-import { useRouter } from 'expo-router';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useRef } from 'react';
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { fieldError, FormButtonRow, FormSection, FormValueRow } from '@/components/form';
@@ -23,7 +23,7 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { alertFailure, confirm } from '@/lib/alerts';
 import { operationSucceeded } from '@/lib/haptics';
-import { formatDepth, udegToDegrees } from '@/models';
+import { formatDepth, formatDistance, udegToDegrees } from '@/models';
 import { toDiveRow } from '@/models/dive-list';
 import { errorText } from '@/models/errors';
 import { formatDuration } from '@/models/duration';
@@ -42,9 +42,10 @@ import {
 import { t } from '@/i18n';
 
 import { SsiBuddyPicker } from './ssi-buddy-picker';
-import { SsiSitePicker } from './ssi-site-picker';
+import { useSsiSitePicker } from './ssi-site-picker';
 
-export function SsiSyncScreen({ diveId }: { diveId: number }) {
+export function SsiSyncScreen() {
+  const diveId = Number(useLocalSearchParams<{ id: string }>().id);
   const theme = useTheme();
   const router = useRouter();
   const { units } = useSettings();
@@ -77,9 +78,8 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
       site?.hasGps ? { lat: udegToDegrees(site.latUdeg), lon: udegToDegrees(site.lonUdeg) } : null,
     [site],
   );
-  const nearest = useSsiNearestSite(catalogue.data, position?.lat ?? null, position?.lon ?? null);
-
-  const [sitePickerOpen, setSitePickerOpen] = useState(false);
+  const nearest = useSsiNearestSite(catalogue.data, position);
+  const pickSite = useSsiSitePicker();
 
   const form = useForm({
     defaultValues: { site: null as SsiSite | null, buddies: [] as SsiBuddy[] },
@@ -214,7 +214,7 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
                 field.state.value !== null &&
                 nearest !== null &&
                 field.state.value.id === nearest.site.id
-                  ? t('ssiSync.nearest', { distance: formatDistance(nearest.distanceMeters) })
+                  ? t('ssiSync.nearest', { distance: formatDistance(nearest.distanceMeters, units) })
                   : position === null
                     ? t('ssiSync.choose')
                     : t('ssiSync.searched')
@@ -223,17 +223,15 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
               <FormButtonRow
                 label={field.state.value?.name ?? t('ssiSync.select')}
                 value={field.state.value ? t('ssiSync.change') : t('download.choose')}
-                onPress={() => setSitePickerOpen(true)}
-              />
-              <SsiSitePicker
-                visible={sitePickerOpen}
-                position={position}
-                onClose={() => setSitePickerOpen(false)}
-                onSelect={(selected) => {
-                  autoFilled.current = true;
-                  field.handleChange(selected);
-                  setSitePickerOpen(false);
-                }}
+                onPress={() =>
+                  pickSite({
+                    position,
+                    onSelect: (selected) => {
+                      autoFilled.current = true;
+                      field.handleChange(selected);
+                    },
+                  })
+                }
               />
 
               {fieldError(field.state.meta.errors) ? (
@@ -288,9 +286,6 @@ export function SsiSyncScreen({ diveId }: { diveId: number }) {
   );
 }
 
-function formatDistance(meters: number): string {
-  return meters < 1000 ? `${Math.round(meters)} m` : `${(meters / 1000).toFixed(1)} km`;
-}
 
 const styles = StyleSheet.create({
   content: {

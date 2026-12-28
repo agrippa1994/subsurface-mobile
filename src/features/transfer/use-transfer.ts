@@ -4,7 +4,6 @@
 // (see modules/ssrf-core/src/index.ts) and everything wording is
 // src/models/transfer.ts; what is left here is the OS plumbing.
 
-import * as DocumentPicker from 'expo-document-picker';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
@@ -13,6 +12,7 @@ import { receiveFile, type IncomingFile } from '@/lib/incoming-file';
 import { toNativePath } from '@/lib/native-path';
 import { recordProblem } from '@/lib/diagnostics';
 import { operationSucceeded, warned } from '@/lib/haptics';
+import { withPickedFile } from '@/lib/pick-file';
 import { shareFile } from '@/lib/share-file';
 import {
   IMPORT_DOCUMENT_TYPES,
@@ -152,24 +152,13 @@ export function useTransfer(): Transfer {
     [importShared, merge, readShared, replace],
   );
 
-  const pick = useCallback(async (): Promise<string | null> => {
-    const picked = await DocumentPicker.getDocumentAsync({
-      type: IMPORT_DOCUMENT_TYPES,
-      // The picked file may live in another app's container or in iCloud, where
-      // it can go away or be unreadable; a local copy is what gets parsed.
-      copyToCacheDirectory: true,
-      multiple: false,
-    });
-    return picked.canceled ? null : toNativePath(picked.assets[0].uri);
-  }, []);
-
   const choose = useCallback(
     (purpose: Purpose) => {
-      void pick()
-        .then((path) => (path === null ? undefined : take(path, purpose)))
-        .catch((error) => alertFailure(t('transferScreen.openFailed'), error));
+      void withPickedFile(IMPORT_DOCUMENT_TYPES, (file) =>
+        take(toNativePath(file.uri), purpose),
+      ).catch((error) => alertFailure(t('transferScreen.openFailed'), error));
     },
-    [pick, take],
+    [take],
   );
   const importFile = useCallback(() => choose('import'), [choose]);
   const openLogbook = useCallback(() => choose('open'), [choose]);

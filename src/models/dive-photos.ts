@@ -33,6 +33,12 @@ export function captureStart(when: number, zoneSec: number | null, correction: n
   return instantOf(when, zoneSec) / 1000 - correction;
 }
 
+/** A correction or an offset as typed: whole seconds that the core's 32 bits hold, or null. */
+export function parseSeconds(text: string): number | null {
+  const seconds = Number(text);
+  return /^[+-]?\d+$/.test(text.trim()) && Math.abs(seconds) <= 2147483647 ? seconds : null;
+}
+
 // Retain the exact source URI, including any noncanonical percent escapes.
 // Only PhotoKit results for requested local IDs may replace links.
 export async function photoPromotions(

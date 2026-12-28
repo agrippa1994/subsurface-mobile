@@ -7,8 +7,6 @@ const tools: typeof en = {
     conflict: 'Bitte benenne diesen Eintrag um oder entferne ihn:',
     saveFailed: 'Packfortschritt konnte nicht gespeichert werden',
     retry: 'Erneut versuchen',
-    discardChanges: 'Ungesicherte Änderungen verwerfen?',
-
     tripName: 'Reisename',
     templateName: 'Vorlagenname',
     start: 'Reise starten',
@@ -24,7 +22,7 @@ const tools: typeof en = {
     emptyClipboard: 'Kopiere zuerst eine Liste und tippe dann auf Einfügen.',
     templateHint: 'Erstelle eine Vorlage und verwende sie für jede Reise wieder.',
     empty: 'Noch keine Einträge',
-    apply: 'Zur Liste hinzufügen',
+    apply: 'Hinzufügen',
     tripsHint: 'Erstelle eine Reise, um beim Packen den Überblick zu behalten.',
 
     title: 'Packlisten',
@@ -44,7 +42,6 @@ const tools: typeof en = {
     configs: 'Konfigurationen',
     copy: 'Kopie',
     discard: 'Diese Liste löschen?',
-    add: 'Hinzufügen',
     trips: 'Reisen',
     search: 'Suchen',
     edit: 'Bearbeiten',

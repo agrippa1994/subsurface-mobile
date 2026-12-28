@@ -1,6 +1,6 @@
 // AI-generated (Claude)
-// An icon button for an Android navigation bar with more than one action, which
-// HeaderAction (one action per screen) cannot express. iOS has native bar items.
+// An icon button for a header that HeaderActions does not draw: the top of a tablet's
+// sidebar, and the way back out of a whole stack.
 import { Pressable, StyleSheet } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';

@@ -34,12 +34,11 @@ import { formatDepth, formatSac, formatTemperature, formatWeight } from '@/model
 import {
   computerFigures,
   computerLabels,
+  computerModel,
   diveModeLabel,
-  makeFirstLabel,
   plotForComputer,
 } from '@/models/dive-computers';
 import { MANUAL_DC_MODEL } from '@/models/dive-basics';
-import { profileCalculationNote } from '@/models/disclaimer';
 import { toDiveRow } from '@/models/dive-list';
 import { buildProfilePlot } from '@/models/profile-plot';
 import { errorText } from '@/models/errors';
@@ -60,9 +59,10 @@ import {
   TripSection,
   WeightRow,
 } from './sections';
-import type { DiveStackPath } from './stack-path';
+import { useDiveStack } from '../dive-stack';
 
-export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
+export function DiveDetailScreen() {
+  const stack = useDiveStack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const diveId = Number(id);
   const currentId = useCurrentDiveId(diveId);
@@ -107,7 +107,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
   // Merged since this screen opened, from here or from anywhere else: the dive
   // goes on under a new id, and only then would the lookup below fail.
   if (currentId !== diveId) {
-    return <Redirect href={`${stackPath}/${currentId}`} />;
+    return <Redirect href={`${stack.dive}/${currentId}`} />;
   }
 
   if (failure) {
@@ -150,7 +150,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
       <Stack.Screen options={{ title: row.title }} />
       {/* A native bar button item rather than a custom headerRight view, so it
           gets the system Edit look (liquid glass on iOS 26). */}
-      <HeaderAction history label={t('common.edit')} onPress={() => router.push(`${stackPath}/edit/${dive.id}`)} />
+      <HeaderAction history label={t('common.edit')} onPress={() => router.push(`${stack.dive}/edit/${dive.id}`)} />
 
       <Header
         dive={dive}
@@ -170,9 +170,9 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
         inset
         footer={
           manualComputer
-            ? `${t('dive.manualProfile')} ${profileCalculationNote()}`
+            ? `${t('dive.manualProfile')} ${t('disclaimer.profileCalculation')}`
             : plot
-              ? profileCalculationNote()
+              ? t('disclaimer.profileCalculation')
               : undefined
         }
         action={
@@ -243,7 +243,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
         />
       ) : null}
 
-      {Platform.OS === 'ios' || dive.pictures?.length ? (
+      {Platform.OS === 'ios' || dive.pictures.length > 0 ? (
         <Section
           title={t('dive.media.title')}
           action={Platform.OS === 'ios' ? (
@@ -280,7 +280,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
         {dive.visibility > 0 ? <StarRow label={t('dive.field.visibility')} value={dive.visibility} /> : null}
       </Section>
 
-      <SiteSection dive={dive} stackPath={stackPath} />
+      <SiteSection dive={dive} />
 
       {hasPeopleOrPlace ? (
         <Section title={t('dive.peopleAndPlace')}>
@@ -292,7 +292,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
         </Section>
       ) : null}
 
-      <TripSection dive={dive} stackPath={stackPath} />
+      <TripSection dive={dive} />
 
       {notes !== '' ? (
         <Section title={dive.planned ? t('dive.plan') : t('dive.notes')}>
@@ -341,7 +341,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
           {manualComputer ? (
             <Row label={t('dive.diveComputer')} value={t('dive.noneManual')} />
           ) : (
-            <Row label={t('dive.field.model')} value={dc.model || t('dive.unknown')} />
+            <Row label={t('dive.field.model')} value={computerModel(dc.model) || t('dive.unknown')} />
           )}
           {dc.serial ? <Row label={t('dive.field.serial')} value={dc.serial} /> : null}
           {dc.fwVersion ? <Row label={t('dive.field.firmware')} value={dc.fwVersion} /> : null}
@@ -356,7 +356,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
           {severalComputers && computer.index > 0 ? (
             <ActionRow
               symbol="arrow.up"
-              label={makeFirstLabel()}
+              label={t('diveComputers.makeFirst')}
               detail={t('dive.makeFirstDetail')}
               onPress={() => computer.makeFirst(computer.index)}
             />
@@ -379,7 +379,7 @@ export function DiveDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
         {ssiAccount.data === null ? (
           <ActionRow symbol="icloud.slash" label={t('dive.ssi.notSignedIn')} disabled />
         ) : (
-          <Link href={`${stackPath}/ssi/${dive.id}`} asChild>
+          <Link href={`${stack.dive}/ssi/${dive.id}`} asChild>
             <ActionRow
               symbol={synced ? 'checkmark.icloud' : 'icloud.and.arrow.up'}
               label={synced ? t('dive.ssi.syncAgain') : t('dive.ssi.sync')}

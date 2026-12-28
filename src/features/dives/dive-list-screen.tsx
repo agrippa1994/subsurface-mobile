@@ -29,6 +29,8 @@ import { DiveListSkeleton, DiveListView } from '@/components/dive-list-view';
 import { DiveSelectionBar } from '@/components/dive-selection-bar';
 import { DiveSelectionRow } from '@/components/dive-selection-row';
 import type { HeaderActionProps } from '@/components/header-action';
+import type { HeaderMenuItem } from '@/components/header-menu';
+import { ActionRow, Section } from '@/components/native-rows';
 import { StatusView } from '@/components/status-view';
 import { BulkActions, BulkEditor } from './bulk-editor';
 import { DiveListChrome } from './dive-list-chrome';
@@ -81,31 +83,32 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
   const selection = useDiveSelection(dives);
   const selecting = selection.mode !== 'off';
 
-  const onTripAction = useRunTripAction('/dives');
+  const onTripAction = useRunTripAction();
 
   const [matching, setMatching] = useState(false);
   const openDownload = useCallback(() => router.push('/dives/download'), [router]);
   const openAdd = useCallback(() => router.push('/dives/add'), [router]);
   // One button for the ways a dive gets into the log from here, so that the header
   // keeps room for Select and undo.
-  const addAction = useMemo<HeaderActionProps>(
-    () => ({
-      label: t('diveList.addDive'),
-      icon: 'plus',
-      items: [
-        { label: t('diveList.addManually'), icon: 'square.and.pencil', onPress: openAdd },
-        { label: t('common.downloadFromComputer'), icon: 'arrow.down.circle', onPress: openDownload },
-        ...(photos && dives.length > 0
-          ? [{
-              label: t('dive.media.bulk'),
-              icon: 'photo.on.rectangle' as const,
-              onPress: () => setMatching(true),
-            }]
-          : []),
-      ],
-    }),
+  const waysToAdd = useMemo<HeaderMenuItem[]>(
+    () => [
+      { label: t('diveList.addManually'), icon: 'square.and.pencil', onPress: openAdd },
+      { label: t('common.downloadFromComputer'), icon: 'arrow.down.circle', onPress: openDownload },
+      ...(photos && dives.length > 0
+        ? [{
+            label: t('dive.media.bulk'),
+            icon: 'photo.on.rectangle' as const,
+            onPress: () => setMatching(true),
+          }]
+        : []),
+    ],
     [openAdd, openDownload, dives.length],
   );
+  const addAction: HeaderActionProps = {
+    label: t('diveList.addDive'),
+    icon: 'plus',
+    menu: [{ items: waysToAdd }],
+  };
 
   const [query, setQuery] = useState('');
   const searchIndex = useMemo(() => buildDiveSearchIndex(dives), [dives]);
@@ -210,10 +213,11 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
     );
   }
 
-  const editInHeader = process.env.EXPO_OS === 'ios' && !pane;
+  // The navigation bar of iOS, which has room for icons, and which the list lies under.
+  const underBar = process.env.EXPO_OS === 'ios' && !pane;
   const headerActions: HeaderActionProps[] = selecting
     ? [
-        ...(editInHeader
+        ...(underBar
           ? [
               {
                 label: t('common.edit'),
@@ -231,6 +235,21 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
         { label: t('common.select'), onPress: () => selection.select() },
       ];
   const SelectionTripActions = pane ? DiveSelectionRow : DiveSelectionBar;
+
+  const found = filteredIds(matches);
+  const selectFound = () => selection.select(found);
+  const hidden = selection.dives.filter((dive) => !found.has(dive.id)).length;
+  // Under the navigation bar "Select all" is the first row of the list and not above it: iOS
+  // draws the bar's large title into the list, and it is cut off with a list that begins
+  // further down.
+  const listHeader =
+    selecting && underBar ? (
+      <Section footer={hidden > 0 ? t('bulk.hidden', { count: hidden }) : undefined}>
+        <ActionRow label={t('bulk.select', { count: found.size })} onPress={selectFound} />
+      </Section>
+    ) : surfaceGf && !searching && !selecting ? (
+      <SurfaceGfCardView card={surfaceGf} onOpen={() => router.push('/dives/surface-gf')} />
+    ) : undefined;
 
   return (
     <DiveListChrome
@@ -250,13 +269,13 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
           done={selection.clear}
         />
       )}
-      {selecting && (
+      {selecting && !underBar && (
         <BulkActions
-          edit={editInHeader ? undefined : selection.edit}
-          pane={pane}
-          selected={selection.dives}
-          matches={matches}
-          select={() => selection.select(filteredIds(matches))}
+          selected={selection.dives.length}
+          hidden={hidden}
+          found={found.size}
+          select={selectFound}
+          edit={selection.edit}
         />
       )}
       <DiveListView
@@ -274,13 +293,9 @@ export function DiveListScreen({ pane = false }: { pane?: boolean }) {
         mergeActions={(dive) => diveMerge.actionsFor(dive.id)}
         onMergeAction={(dive, action) => diveMerge.confirmMerge(dive.id, action)}
         openDiveId={openDiveId}
-        header={
-          surfaceGf && !searching && !selecting ? (
-            <SurfaceGfCardView card={surfaceGf} onOpen={() => router.push('/dives/surface-gf')} />
-          ) : undefined
-        }
+        header={listHeader}
       />
-      {!selecting && !pane && addAction.items ? <AddDiveButton items={addAction.items} /> : null}
+      {!selecting && !pane ? <AddDiveButton items={waysToAdd} /> : null}
       {selecting ? (
         <SelectionTripActions
           dives={selection.dives}

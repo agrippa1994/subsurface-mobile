@@ -4,7 +4,8 @@ import { PlatformMap } from '@/components/platform-map';
 import { useTheme } from '@/hooks/use-theme';
 import type { MapViewport } from '@/models/map-viewport';
 import { mapCameraFromMove, NEARBY_ZOOM, WORLD_ZOOM } from '@/models/map-camera';
-import { groupSsiSites, type SitePosition } from '@/models/ssi/site-browse';
+import type { Position } from '@/models/coordinates';
+import { groupSsiSites } from '@/models/ssi/site-browse';
 import type { SsiSite } from '@/models/ssi/sites';
 import { t } from '@/i18n';
 
@@ -17,7 +18,7 @@ export function SsiSitesMap({
   onCluster,
 }: {
   sites: readonly SsiSite[];
-  position: SitePosition | null;
+  position: Position | null;
   /** Kept by the owner so it outlives this map. */
   viewport: MapViewport;
   showsUserLocation: boolean;
@@ -29,7 +30,7 @@ export function SsiSitesMap({
     const opening = viewport.camera() ?? {
       latitude: position?.lat ?? 20,
       longitude: position?.lon ?? 0,
-      zoom: position ? NEARBY_ZOOM : WORLD_ZOOM + 1,
+      zoom: position ? NEARBY_ZOOM : WORLD_ZOOM,
     };
     return {
       coordinates: { latitude: opening.latitude, longitude: opening.longitude },

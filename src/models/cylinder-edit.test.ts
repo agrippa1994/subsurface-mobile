@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import { CylinderUse, DiveMode } from './index';
 import type { Cylinder, Dive } from './index';
 import {
@@ -82,6 +83,7 @@ function dive(cylinders: Cylinder[]): Dive {
     surfacePressureMbar: 0,
     totalWeightGrams: 0,
     notrip: false,
+    pictures: [],
     cylinders,
     weightsystems: [],
     dcs: [],
@@ -186,6 +188,20 @@ describe('buildCylinderPatches', () => {
 
     const patches = buildCylinderPatches(d, drafts, METRIC_UNITS)!;
     expect(patches).toEqual([{ sourceIndex: 0, endMbar: 60000 }, { sourceIndex: 1 }]);
+  });
+
+  it('does the same in German, where the fields have a comma', () => {
+    const mix = { o2Permille: 325, hePermille: 0, o2EffectivePermille: 325, heEffectivePermille: 0 };
+    const d = dive([cylinder({ gasmix: mix })]);
+    inGerman(() => {
+      const [opened] = cylinderDraftsFrom(d, METRIC_UNITS);
+      expect(opened).toMatchObject({ sizeText: '11,1', o2Text: '32,5' });
+      expect(buildCylinderPatches(d, [opened], METRIC_UNITS)).toBeNull();
+      expect(validateCylinderDrafts([opened], METRIC_UNITS)).toEqual({});
+      expect(buildCylinderPatches(d, [{ ...opened, sizeText: '12,2' }], METRIC_UNITS)).toEqual([
+        { sourceIndex: 0, sizeMl: 12200 },
+      ]);
+    });
   });
 
   it('sends the whole list, so a removed cylinder is one that is simply absent', () => {

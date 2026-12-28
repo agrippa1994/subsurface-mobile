@@ -2,7 +2,7 @@
 // Unit tests for reading SSI's site statistics. The fixture is a real response's
 // shape: numbers as strings inside JSON text, and months missing.
 import type { SiteDetail } from 'divessi-client';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   formatSsiDepth,
@@ -17,6 +17,9 @@ import {
   ssiWaterTemperatureBars,
 } from './site-insights';
 import { IMPERIAL_UNITS, METRIC_UNITS } from '../units';
+import { setLanguage } from '@/i18n';
+
+afterEach(() => setLanguage('en'));
 
 const gosslerBucht = {
   dive_site_id: 742748,
@@ -110,6 +113,14 @@ describe('monthly bars', () => {
       caption: 'August: 13.5 C, from 7 dives',
     });
     expect(bars[0]).toMatchObject({ value: 0, caption: 'January: no data' });
+  });
+
+  it('writes a decimal comma in German', () => {
+    setLanguage('de');
+    expect(ssiWaterTemperatureBars(months, METRIC_UNITS)[7]).toMatchObject({
+      value: 13.5,
+      caption: 'August: 13,5 C, 7 Tauchgänge',
+    });
   });
 
   it('converts to imperial', () => {

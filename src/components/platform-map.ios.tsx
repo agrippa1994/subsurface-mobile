@@ -26,7 +26,18 @@ export function PlatformMap({
       properties={{ mapType: AppleMaps.MapType.STANDARD, isMyLocationEnabled: showsUserLocation }}
       uiSettings={{ myLocationButtonEnabled: false }}
       onMapClick={onMapClick}
-      onCameraMove={onCameraMove}
+      onCameraMove={
+        onCameraMove
+          ? (event) =>
+              onCameraMove({
+                ...event,
+                // expo-maps reports the zoom of the width, but shows a zoom as a square of so
+                // many degrees that fits into the view. In a view wider than high that is the
+                // height: with the width's zoom a map came back zoomed out.
+                zoom: Math.log2(360 / Math.min(event.latitudeDelta, event.longitudeDelta)),
+              })
+          : undefined
+      }
       onMarkerClick={onMarkerClick}
     />
   );

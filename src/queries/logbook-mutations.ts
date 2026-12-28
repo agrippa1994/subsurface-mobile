@@ -1,15 +1,9 @@
 // AI-generated (Claude)
 // Changing the logbook.
 //
-// Every mutation goes through commitLogbook (src/lib/logbook-write.ts), which applies the
-// change, saves it and has everything read again. What is said here is which change it is
-// and whether dive ids survive.
-//
-// Anything that changes the divelog first waits for the working logbook to be
-// loaded (`ensureLogbookLoaded` / `settleLogbook`). The module holds a single
-// divelog, so a change made while the initial load is still in flight is
-// overwritten the moment that load lands - and it is not saved either, because
-// the same load is what points the persist target at the logbook file.
+// Every mutation goes through commitLogbook (src/lib/logbook-write.ts), which waits for the
+// logbook, applies the change, saves it and has everything read again. What is said here is
+// which change it is and whether dive ids survive.
 
 import {
   useMutation,
@@ -69,15 +63,16 @@ import {
   InvalidBackupError,
   storageQueue,
   restore,
+  stage,
+  stageZip,
 } from '@/lib/logbook-file';
 import { equipmentBook } from '@/lib/equipment-book';
 import { commitBulk } from '@/lib/bulk-write';
-import { linkPhotos } from '@/lib/photo-linking';
-import type { PhotoGroup } from '@/models/photo-matches';
+import { linkPhotos, type ReviewedPhotos } from '@/lib/photo-linking';
 import type { BulkReview } from '@/models/bulk-review';
 import { assignReviewed, type GearReview } from '@/lib/dive-changes';
 import { flush, recordRemovedDives, setPersistTarget } from '@/lib/logbook-persist';
-import { commitLogbook, refreshLogbook } from '@/lib/logbook-write';
+import { commitLogbook, refreshLogbook, type CommitOptions } from '@/lib/logbook-write';
 import { recordMerge } from '@/lib/merged-dives';
 import { queryKeys } from '@/lib/query-keys';
 import { ensureLogbookLoaded, primeHistorySoon, settleLogbook, type Logbook } from '@/lib/logbook-load';
@@ -96,44 +91,18 @@ export async function adoptLogbook(client: QueryClient, logbook: Logbook): Promi
 
 /** A change to the loaded log. It is in the file when the mutation is done. */
 function useEdit<Variables, Result>(
-  apply: (variables: Variables) => Result,
-  applied?: (result: Result, variables: Variables, client: QueryClient) => void | Promise<void>,
+  apply: (variables: Variables) => Result | Promise<Result>,
+  options?: (variables: Variables, client: QueryClient) => CommitOptions<Result>,
 ): UseMutationResult<Result, Error, Variables> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (variables: Variables) => {
-      await ensureLogbookLoaded(client);
-      return commitLogbook(client, () => apply(variables), {
-        applied: (result) => applied?.(result, variables, client),
-      });
-    },
+    mutationFn: (variables: Variables) =>
+      commitLogbook(client, () => apply(variables), options?.(variables, client)),
   });
 }
 
-/**
- * Brings dives in from outside the log.
- *
- * It goes into whatever the module holds, so it must not start before the working
- * logbook is in there. A file handed over at launch (share sheet, AirDrop, a tapped
- * attachment) arrives while the initial load may still be in flight, and that load
- * would then land *after* the merge: `loadFromXML` replaces the divelog, so the
- * imported dives would be gone from the list - and gone from disk too, because the
- * persist target is set by the same load and was still null when the import asked
- * for a save.
- *
- * Dives can be renumbered, so this resets what was read rather than re-reading it.
- */
-function useMergeIn<Variables, Result>(
-  apply: (variables: Variables) => Result | Promise<Result>,
-): UseMutationResult<Result, Error, Variables> {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async (variables: Variables) => {
-      await ensureLogbookLoaded(client);
-      return commitLogbook(client, () => apply(variables), { refresh: 'reset' });
-    },
-  });
-}
+/** For what brings dives in from outside the log: others can be renumbered by it. */
+const renumbers = () => ({ refresh: 'reset' }) as const;
 
 export function useUpdateDive(): UseMutationResult<Dive, Error, { id: number; patch: DivePatch }> {
   return useEdit(({ id, patch }) => updateDive(id, patch));
@@ -159,11 +128,13 @@ export function useAddSharedDive(): UseMutationResult<
  * closing screen would only come back as "no dive with id".
  */
 export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, number> {
-  return useEdit(deleteDive, (_result, id, client) => {
-    recordRemovedDives([id]);
-    client.removeQueries({ queryKey: queryKeys.dive(id) });
-    client.removeQueries({ queryKey: queryKeys.diveProfiles(id) });
-  });
+  return useEdit(deleteDive, (id, client) => ({
+    applied: () => {
+      recordRemovedDives([id]);
+      client.removeQueries({ queryKey: queryKeys.dive(id) });
+      client.removeQueries({ queryKey: queryKeys.diveProfiles(id) });
+    },
+  }));
 }
 
 /**
@@ -173,14 +144,16 @@ export function useDeleteDive(): UseMutationResult<DeleteDiveResult, Error, numb
  * tells that screen to move on (see src/lib/merged-dives.ts).
  */
 export function useMergeDives(): UseMutationResult<MergeResult, Error, number[]> {
-  return useEdit(mergeDives, (result, ids, client) => {
-    recordRemovedDives(ids);
-    recordMerge(ids, result.id);
-    for (const id of ids) {
-      client.removeQueries({ queryKey: queryKeys.dive(id), type: 'inactive' });
-      client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
-    }
-  });
+  return useEdit(mergeDives, (ids, client) => ({
+    applied: (merged) => {
+      recordRemovedDives(ids);
+      recordMerge(ids, merged.id);
+      for (const id of ids) {
+        client.removeQueries({ queryKey: queryKeys.dive(id), type: 'inactive' });
+        client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
+      }
+    },
+  }));
 }
 
 /**
@@ -197,12 +170,14 @@ export function useMakeFirstDiveComputer(): UseMutationResult<
 > {
   return useEdit(
     ({ id, dcIndex }) => makeFirstDiveComputer(id, dcIndex),
-    async (dive, { id, onApplied }, client) => {
-      client.setQueryData(queryKeys.dive(id), dive);
-      // Every index now names another computer: none of the cached plots is kept.
-      client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
-      await onApplied?.();
-    },
+    ({ id, onApplied }, client) => ({
+      applied: async (dive) => {
+        client.setQueryData(queryKeys.dive(id), dive);
+        // Every index now names another computer: none of the cached plots is kept.
+        client.removeQueries({ queryKey: queryKeys.diveProfiles(id), type: 'inactive' });
+        await onApplied?.();
+      },
+    }),
   );
 }
 
@@ -248,7 +223,7 @@ export function useUngroupDives(): UseMutationResult<UngroupResult, Error, void>
 
 /** Merges a file of any supported format into the loaded log. */
 export function useImportFile(): UseMutationResult<ImportResult, Error, string> {
-  return useMergeIn((path: string) => background.importFile(path));
+  return useEdit((path: string) => background.importFile(path), renumbers);
 }
 
 /**
@@ -256,12 +231,12 @@ export function useImportFile(): UseMutationResult<ImportResult, Error, string> 
  * arguments, so what is saved cannot be older than what is on screen.
  */
 export function useSavePlan(): UseMutationResult<SavePlanResult, Error, PlanInput> {
-  return useMergeIn(savePlan);
+  return useEdit(savePlan, renumbers);
 }
 
 /** Merges the dives picked from a download into the loaded log. */
 export function useAcceptDownload(): UseMutationResult<ImportResult, Error, number[]> {
-  return useMergeIn(background.dcDownloadAccept);
+  return useEdit(background.dcDownloadAccept, renumbers);
 }
 
 /**
@@ -273,8 +248,8 @@ export function useReplaceLogbook(): UseMutationResult<Logbook, Error, string> {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (path: string): Promise<Logbook> => {
-      // Same launch race as the import above, from the other side: a load still
-      // in flight would resolve after this one and put the previous logbook
+      // The launch race of every change (see logbook-write.ts), from the other side: a
+      // load still in flight would resolve after this one and put the previous logbook
       // back, persist target included.
       return storageQueue(async () => {
         await settleLogbook(client);
@@ -282,15 +257,21 @@ export function useReplaceLogbook(): UseMutationResult<Logbook, Error, string> {
         const target = ensureLogbook();
         const zip = isBackup(path) || /\.zip$/i.test(path);
         const source = new File(fromNativePath(path));
-        const files = zip ? source : snapshot(uuid.v4(), source.bytesSync());
         return withLogbookReplacement(t('errors.syncRunning'), async (install) => {
+          const staged = zip
+            ? await stageZip(source).catch((error) => {
+                throw error instanceof InvalidBackupError
+                  ? new Error(t('errors.invalidBackup'))
+                  : error;
+              })
+            : stage(snapshot(uuid.v4(), source.bytesSync()));
           let book: Logbook;
-          await restore(files, install, async (lastLoad) => {
-            book = { path: target, lastLoad };
-            await adoptLogbook(client, book);
-          }).catch((error) => {
-            if (error instanceof InvalidBackupError) throw new Error(t('errors.invalidBackup'));
-            throw error;
+          await restore(staged, {
+            install,
+            publish: async (lastLoad) => {
+              book = { path: target, lastLoad };
+              await adoptLogbook(client, book);
+            },
           });
           return book!;
         });
@@ -361,10 +342,7 @@ export function useAssignGear(): UseMutationResult<
 > {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ review, ids }) => {
-      await ensureLogbookLoaded(client);
-      return assignReviewed(client, review, ids);
-    },
+    mutationFn: ({ review, ids }) => assignReviewed(client, review, ids),
   });
 }
 
@@ -372,17 +350,13 @@ export function useAssignGear(): UseMutationResult<
 export function useBulkEdit(): UseMutationResult<Dive[], Error, BulkReview> {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (review: BulkReview) => {
-      await ensureLogbookLoaded(client);
-      return commitBulk(client, review, () => equipmentBook().revision);
-    },
+    mutationFn: (review: BulkReview) =>
+      commitBulk(client, review, () => equipmentBook().revision),
   });
 }
 
 /** Links the photos of a reviewed match. */
-export function useLinkPhotos(): UseMutationResult<Dive[], Error, readonly PhotoGroup[]> {
+export function useLinkPhotos(): UseMutationResult<Dive[], Error, ReviewedPhotos> {
   const client = useQueryClient();
-  return useMutation({
-    mutationFn: (groups: readonly PhotoGroup[]) => linkPhotos(client, groups),
-  });
+  return useMutation({ mutationFn: (reviewed: ReviewedPhotos) => linkPhotos(client, reviewed) });
 }

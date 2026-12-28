@@ -2,7 +2,14 @@
 import { describe, expect, it } from 'vitest';
 
 import { site } from '../../tests/harness/dive-site';
-import { fitSitesCamera, mapCameraFromMove, mappableSites, SITE_ZOOM } from './map-camera';
+import {
+  fitCamera,
+  fitSitesCamera,
+  mapCameraFromMove,
+  mappableSites,
+  SITE_ZOOM,
+  WORLD_ZOOM,
+} from './map-camera';
 
 describe('map camera', () => {
   const at = (uuid: number, lat: number, lon: number) =>
@@ -13,7 +20,11 @@ describe('map camera', () => {
   });
 
   it('opens on the whole world when nothing has a position', () => {
-    expect(fitSitesCamera([site({ hasGps: false })])).toEqual({ latitude: 0, longitude: 0, zoom: 1 });
+    expect(fitSitesCamera([site({ hasGps: false })])).toEqual({
+      latitude: 0,
+      longitude: 0,
+      zoom: WORLD_ZOOM,
+    });
   });
 
   it('zooms in on a single site', () => {
@@ -32,6 +43,26 @@ describe('map camera', () => {
     const camera = fitSitesCamera([at(1, -17, 178), at(2, -17, -178)]);
     expect(Math.abs(camera.longitude)).toBeCloseTo(180);
     expect(camera.zoom).toBeGreaterThan(5);
+    // The same for places that are no sites of the logbook, such as SSI's.
+    const places = [
+      { lat: -17, lon: 178 },
+      { lat: -17, lon: -178 },
+    ];
+    expect(fitCamera(places)).toEqual(camera);
+    expect(fitCamera([])).toBeNull();
+  });
+
+  it('goes no wider than the world for places all around it', () => {
+    const places = [
+      { lat: 7, lon: 134 },
+      { lat: 12, lon: -68 },
+    ];
+    expect(fitCamera(places)).toEqual({ latitude: 9.5, longitude: -147, zoom: WORLD_ZOOM });
+  });
+
+  it('frames a catalogue of tens of thousands', () => {
+    const places = Array.from({ length: 200_000 }, (_, i) => ({ lat: i % 60, lon: i % 90 }));
+    expect(fitCamera(places)).toMatchObject({ latitude: 29.5, longitude: 44.5 });
   });
 });
 
@@ -44,9 +75,10 @@ describe('mapCameraFromMove', () => {
 
   it('never restores a zoom wider than the world view', () => {
     expect(mapCameraFromMove({ coordinates: { latitude: 0, longitude: 0 }, zoom: 0 })?.zoom).toBe(
-      1,
+      WORLD_ZOOM,
     );
   });
+
 
   it('rejects a report without a position', () => {
     expect(mapCameraFromMove({ coordinates: {}, zoom: 3 })).toBeNull();

@@ -10,20 +10,14 @@ import {
   phaseAt,
   type SurfaceGfTimeline,
 } from './surface-gf';
-import { t } from '@/i18n';
+import { labelled, t } from '@/i18n';
 
 /** The spans the timeline offers, hours after the dive; 'all' is the whole series. */
 export const TIMELINE_SPANS = [
   { value: '6h', label: '6 h', hours: 6 },
   { value: '12h', label: '12 h', hours: 12 },
   { value: '24h', label: '24 h', hours: 24 },
-  {
-    value: 'all',
-    get label() {
-      return t('surfaceGf.span.all');
-    },
-    hours: null,
-  },
+  labelled({ value: 'all', hours: null }, () => t('surfaceGf.span.all')),
 ] as const;
 
 export type TimelineSpan = (typeof TIMELINE_SPANS)[number]['value'];

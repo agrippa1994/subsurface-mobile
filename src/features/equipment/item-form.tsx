@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Alert, View, type KeyboardTypeOptions } from 'react-native';
 import { useRouter } from 'expo-router';
 import { uuid } from 'expo';
-import { File, FileMode } from 'expo-file-system';
+import type { File } from 'expo-file-system';
 
 import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
@@ -16,19 +16,21 @@ import {
   FormField as Field,
   FormButtonRow as Row,
 } from '@/components/form';
+import { useDiscardQuestion } from '@/hooks/use-discard-question';
 import { t } from '@/i18n';
 import { alertFailure, choose } from '@/lib/alerts';
-import { pickAttachment, type Source } from '@/lib/equipment-photo';
+import { pickAttachment, type AttachmentSource } from '@/lib/pick-attachment';
 import type { EquipmentBook } from '@/lib/equipment-book';
 import { useSaveEquipment } from '@/queries/equipment';
 import { statuses, type Attribute, type Equipment, type Service } from '@/models/inventory';
-import { localDay } from '@/models/equipment';
-import { Photos, receiptPaths, statusLabel } from './ui';
+import { sameItem } from '@/models/inventory-changes';
+import { attachmentsOf } from '@/models/attachments';
+import { isoDay } from '@/models/date-format';
+import { amountText } from './money';
+import { Photos, statusLabel } from './ui';
 import { StatusField } from './status-field';
 import { EquipmentDate } from './equipment-date';
 
-/** Larger picks are refused before anything is read or copied. */
-const MAX_ATTACHMENT_BYTES = 32 * 1024 * 1024;
 
 /** How each stored attribute is edited. Labels come from `gear.field.<key>`. */
 const FIELD: Record<
@@ -85,7 +87,7 @@ function AttributeFields({
         multiline={FIELD[key].multiline}
         keyboardType={FIELD[key].keyboard ?? 'default'}
         autoCapitalize={FIELD[key].capitalize ?? 'sentences'}
-        value={item[key] ?? ''}
+        value={key === 'price' ? amountText(item.price) : (item[key] ?? '')}
         onChangeText={(v) => change({ ...item, [key]: key === 'price' ? decimal(v) : v })}
       />
     );
@@ -116,7 +118,7 @@ function ServiceFields({ item, change }: { item: Equipment; change: (item: Equip
             <Field
               label={t('gear.service.cost')}
               keyboardType="decimal-pad"
-              value={s.cost}
+              value={amountText(s.cost)}
               onChangeText={(cost) => update(index, { cost: decimal(cost) })}
             />
             <Field
@@ -138,33 +140,13 @@ function ServiceFields({ item, change }: { item: Equipment; change: (item: Equip
           onPress={() =>
             change({
               ...item,
-              services: [...services, { date: localDay(), cost: '', notes: '' }],
+              services: [...services, { date: isoDay(), cost: '', notes: '' }],
             })
           }
         />
       </Section>
     </>
   );
-}
-
-/** Picks a file and checks it before it is kept: size first, then JPEG signature. */
-async function pick(source: Source): Promise<{ path: string; file: File } | undefined> {
-  const asset = await pickAttachment(source);
-  if (!asset) return;
-  const file = new File(asset.uri);
-  if ((file.size ?? 0) > MAX_ATTACHMENT_BYTES) throw new Error(t('gear.photo.tooLarge'));
-  if (source !== 'receipt') {
-    const input = file.open(FileMode.ReadOnly);
-    try {
-      const signature = input.readBytesSync(3);
-      if (signature[0] !== 0xff || signature[1] !== 0xd8 || signature[2] !== 0xff)
-        throw new Error(t('gear.photo.invalid'));
-    } finally {
-      input.close();
-    }
-  }
-  const folder = source === 'receipt' ? 'receipts' : 'equipment';
-  return { path: `attachments/${folder}/${uuid.v4()}${asset.extension}`, file };
 }
 
 export function ItemForm({
@@ -180,10 +162,15 @@ export function ItemForm({
   const router = useRouter();
   const saveEquipment = useSaveEquipment();
   const [base] = useState(book);
-  const [item, setItem] = useState<Equipment>(() => initial ?? { id: uuid.v4(), name: '' });
+  const [original] = useState<Equipment>(() => initial ?? { id: uuid.v4(), name: '' });
+  const [item, setItem] = useState(original);
   const [added, setAdded] = useState<Record<string, File>>({});
   const [busy, setBusy] = useState(false);
   const [defaultsOpen, setDefaultsOpen] = useState(!!(item.suit || item.weight || item.cylinder));
+  const letGo = useDiscardQuestion({
+    changed: !sameItem(item, original),
+    saving: saveEquipment.isPending,
+  });
 
   const save = async () => {
     if (busy) return;
@@ -193,6 +180,7 @@ export function ItemForm({
       const items = [...base.items.filter((i) => i.id !== item.id), item];
       const { configurations } = base;
       await saveEquipment.mutateAsync({ base, items, configurations, added });
+      letGo();
       router.back();
     } catch (error) {
       setBusy(false);
@@ -200,11 +188,11 @@ export function ItemForm({
     }
   };
 
-  const attach = async (source: Source) => {
+  const attach = async (source: AttachmentSource) => {
     if (busy) return;
     setBusy(true);
     try {
-      const picked = await pick(source);
+      const picked = await pickAttachment(source);
       if (!picked) return;
       setAdded((prev) => ({ ...prev, [picked.path]: picked.file }));
       setItem((prev) => ({ ...prev, files: [...(prev.files ?? []), picked.path] }));
@@ -283,7 +271,7 @@ export function ItemForm({
       <ServiceFields item={item} change={setItem} />
       <Section title={t('gear.section.purchase')}>
         <AttributeFields keys={['purchase', 'price', 'currency']} item={item} change={setItem} />
-        {receiptPaths(item).map((path, i) => (
+        {attachmentsOf(item, 'receipt').map((path, i) => (
           <Row
             key={path}
             label={t('gear.receipt.label', { number: i + 1 })}

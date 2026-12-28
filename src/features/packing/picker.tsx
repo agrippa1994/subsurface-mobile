@@ -1,12 +1,13 @@
 // AI-generated (Claude)
 import { useState } from 'react';
-import { View, Text, Modal, Platform, FlatList } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { ActionButton } from '@/components/action-button';
+import { FlatList, Text } from 'react-native';
+import { CheckRow } from '@/components/check-row';
+import { SearchField } from '@/components/search-field';
+import { Sheet } from '@/components/sheet';
 import type { EquipmentBook } from '@/lib/equipment-book';
 import { compose, propose, type Line } from '@/models/packing';
 import { useTheme } from '@/hooks/use-theme';
-import { Field, Label, Row, styles, TextLink, tr } from './ui';
+import { Label, tr } from './ui';
 import { t } from '@/i18n';
 export type Source = 'templates' | 'configs' | 'gear';
 export function SourcePicker({
@@ -42,40 +43,44 @@ export function SourcePicker({
     additions.map((l) => ({ ...l, section: section.trim() || l.section })),
   );
   return (
-    <Modal
-      visible
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={() => close()}
+    <Sheet
+      title={tr(picker)}
+      left={{ label: t('common.cancel'), onPress: close }}
+      // Not below the list, where the keyboard of the search covers it.
+      right={{
+        label: tr('apply'),
+        disabled: !selected.length || !!combined.conflict,
+        onPress: () => apply(combined.lines),
+      }}
+      onClose={close}
     >
-      <SafeAreaView
-        edges={Platform.OS === 'ios' ? ['bottom'] : ['top', 'bottom']}
-        style={{ backgroundColor: theme.background, flex: 1, padding: 16, gap: 12 }}
-      >
-        <View style={[styles.line, styles.spread]}>
-          <Label style={[styles.fill, { fontWeight: '700', fontSize: 21 }]}>{tr(picker)}</Label>
-          <TextLink label={t('common.cancel')} onPress={close} />
-        </View>
-        <Field name="search" value={search} onChangeText={setSearch} />
-        <FlatList<{
-          id: string;
-          name: string;
-          serial?: string;
-          lines?: Line[];
-          itemIds?: string[];
-        }>
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          data={choices[picker].filter((i) =>
-            i.name.toLowerCase().includes(search.trim().toLowerCase()),
-          )}
-          keyExtractor={(i) => i.id}
-          contentContainerStyle={{ gap: 8 }}
-          ListEmptyComponent={<Label small>{tr('noResults')}</Label>}
-          renderItem={({ item: i }) => (
-            <Row
-              label={i.name + (i.serial ? ' · ' + i.serial : '')}
-              detail={(i.lines ?? i.itemIds)?.length.toString()}
+      <SearchField value={search} onChangeText={setSearch} placeholder={tr('search')} />
+      {combined.conflict ? (
+        <Text style={{ color: theme.danger }}>
+          {tr('conflict')} {combined.conflict}
+        </Text>
+      ) : null}
+      <FlatList<{
+        id: string;
+        name: string;
+        serial?: string;
+        lines?: Line[];
+        itemIds?: string[];
+      }>
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        data={choices[picker].filter((i) =>
+          i.name.toLowerCase().includes(search.trim().toLowerCase()),
+        )}
+        keyExtractor={(i) => i.id}
+        ListEmptyComponent={<Label small>{tr('noResults')}</Label>}
+        renderItem={({ item: i }) => {
+          const name = i.name + (i.serial ? ' · ' + i.serial : '');
+          const count = (i.lines ?? i.itemIds)?.length.toString();
+          return (
+            <CheckRow
+              title={[name, count].filter(Boolean).join(' · ')}
+              accessibilityLabel={[name, count].filter(Boolean).join(', ')}
               checked={selected.includes(i.id)}
               onPress={() =>
                 setSelected((ids) =>
@@ -83,23 +88,14 @@ export function SourcePicker({
                 )
               }
             />
-          )}
-        />
-        {!!selected.length && (
-          <Label small>
-            {tr('preview')} · {lines.length} → {combined.lines.length}
-          </Label>
-        )}
-        {combined.conflict ? (
-          <Text style={{ color: theme.danger }}>
-            {tr('conflict')} {combined.conflict}
-          </Text>
-        ) : (
-          !!selected.length && (
-            <ActionButton primary label={tr('apply')} onPress={() => apply(combined.lines)} />
-          )
-        )}
-      </SafeAreaView>
-    </Modal>
+          );
+        }}
+      />
+      {!!selected.length && (
+        <Label small>
+          {tr('preview')} · {lines.length} → {combined.lines.length}
+        </Label>
+      )}
+    </Sheet>
   );
 }

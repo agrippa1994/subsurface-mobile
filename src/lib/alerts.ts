@@ -51,6 +51,13 @@ export function confirm({
   ]);
 }
 
+/** The same, for whoever goes on from the answer: whether to go ahead. */
+export function ask(question: Omit<Question, 'onConfirm' | 'onCancel'>): Promise<boolean> {
+  return new Promise((resolve) =>
+    confirm({ ...question, onConfirm: () => resolve(true), onCancel: () => resolve(false) }),
+  );
+}
+
 /** Asks which of a few things to do. Android's alert has room for two of them and Cancel. */
 export function choose(title: string, options: readonly { label: string; run: () => void }[]): void {
   const cancel = t('common.cancel');

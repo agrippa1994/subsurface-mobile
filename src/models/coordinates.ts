@@ -51,13 +51,15 @@ function parseComponent(text: string, positive: string, negative: string): numbe
     return null;
   }
 
-  const letter = new RegExp(`[${positive}${negative}]`, 'i');
-  const found = trimmed.match(letter);
-  const hemisphere = found ? found[0].toUpperCase() : '';
-  if (!found && /[a-z]/i.test(trimmed.replace(/deg|[nsew'"°′″]/gi, ''))) {
+  // The hemisphere is a letter of its own, before or behind the figures. Any other letter
+  // is text that came along: the W of "134.45 Wall" is not west. Some keyboards write the
+  // degree sign as º, which is a letter too.
+  const ends = new RegExp(`^[${positive}${negative}]|[${positive}${negative}]$`, 'gi');
+  const hemisphere = trimmed.match(ends) ?? [];
+  const body = trimmed.replace(ends, ' ');
+  if (hemisphere.length > 1 || /\p{L}/u.test(body.replace(/deg|º/gi, ''))) {
     return null;
   }
-  const body = trimmed.replace(letter, ' ');
 
   const numbers = body.match(new RegExp(NUMBER, 'g'));
   if (!numbers || numbers.length === 0 || numbers.length > 3) {
@@ -73,7 +75,7 @@ function parseComponent(text: string, positive: string, negative: string): numbe
   }
 
   const magnitude = Math.abs(degrees) + minutes / 60 + seconds / 3600;
-  const negativeSign = degrees < 0 || hemisphere === negative.toUpperCase();
+  const negativeSign = degrees < 0 || hemisphere[0]?.toUpperCase() === negative;
   return negativeSign ? -magnitude : magnitude;
 }
 
@@ -147,20 +149,29 @@ function splitOnHemisphereOrSpace(text: string): [string, string] | null {
   return [fields.slice(0, half).join(' '), fields.slice(half).join(' ')];
 }
 
+/** A place, in decimal degrees. The core's own sites are in microdegrees. */
+export type Position = { lat: number; lon: number };
+
+/** Whether these are coordinates. Who does not know a place writes 0/0 for it, as SSI does. */
+export function isPosition({ lat, lon }: Position): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180 &&
+    (lat !== 0 || lon !== 0)
+  );
+}
+
 const EARTH_RADIUS_M = 6371000;
 
 /** Great-circle distance, haversine. Accurate enough at dive-site scale. */
-export function distanceMeters(
-  lat1: number,
-  lon1: number,
-  lat2: number,
-  lon2: number
-): number {
+export function distanceMeters(a: Position, b: Position): number {
   const toRad = Math.PI / 180;
-  const dLat = (lat2 - lat1) * toRad;
-  const dLon = (lon2 - lon1) * toRad;
-  const a =
+  const dLat = (b.lat - a.lat) * toRad;
+  const dLon = (b.lon - a.lon) * toRad;
+  const chord =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) ** 2;
-  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(a)));
+    Math.cos(a.lat * toRad) * Math.cos(b.lat * toRad) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(chord)));
 }

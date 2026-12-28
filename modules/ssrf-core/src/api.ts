@@ -21,6 +21,7 @@ import type {
   DiveSiteInput,
   DownloadOptions,
   GradientFactors,
+  HistoryKind,
   NitroxPlanInput,
   GasInfoInput,
   PlanInput,
@@ -282,7 +283,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      * of the others, all are. `historyKind` files the change under something other than an
      * edit, for one the diver did not make as such.
      */
-    updateDive(id: number, patch: DivePatch, historyKind?: string) {
+    updateDive(id: number, patch: DivePatch, historyKind?: HistoryKind) {
       return write('updateDives', { rows: [{ id, patch }], historyKind }, ([dive]) => dive);
     },
 
@@ -479,7 +480,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      */
     updateDives(
       rows: readonly DiveEdit[],
-      options: { exclusive?: boolean; historyKind?: string } = {},
+      options: { exclusive?: boolean; historyKind?: HistoryKind } = {},
     ) {
       return write('updateDives', { rows, ...options });
     },

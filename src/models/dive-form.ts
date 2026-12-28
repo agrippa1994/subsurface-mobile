@@ -25,6 +25,7 @@ import {
   BLANK_DIVE_DRAFT,
   buildDivePatch,
   diveDraftFrom,
+  parseNameList,
   type DiveDraft,
   type RecordedDive,
 } from './dive-edit';
@@ -38,10 +39,11 @@ import {
 } from './weight-edit';
 
 /**
- * The drafts, plus the raw tag text, so that a trailing comma survives being typed. The
- * cylinder and weight rows carry the identity a row needs to survive a re-render (`key`).
+ * The drafts. The tags are held as their text alone, so that a trailing comma survives
+ * being typed: `parseNameList` tells which they are. The cylinder and weight rows carry the
+ * identity a row needs to survive a re-render (`key`).
  */
-export type DiveFormValues = DiveDraft &
+export type DiveFormValues = Omit<DiveDraft, 'tags'> &
   DiveBasicsDraft & {
     tagText: string;
     cylinders: CylinderDraft[];
@@ -60,11 +62,11 @@ const BLANK_DIVE: DiveOfForm = {
 };
 
 export function diveFormValues(dive: DiveOfForm, units: Units): DiveFormValues {
-  const draft = diveDraftFrom(dive);
+  const { tags, ...draft } = diveDraftFrom(dive);
   return {
     ...draft,
     ...diveBasicsDraftFrom(dive, units),
-    tagText: draft.tags.join(', '),
+    tagText: tags.join(', '),
     cylinders: cylinderDraftsFrom(dive, units),
     weights: weightDraftsFrom(dive, units),
   };
@@ -109,7 +111,7 @@ export function diveFormPatch(dive: DiveOfForm, values: DiveFormValues, units: U
   const cylinders = buildCylinderPatches(dive, values.cylinders, units);
   const weightsystems = buildWeightPatches(dive, values.weights, units);
   return {
-    ...buildDivePatch(dive, values),
+    ...buildDivePatch(dive, { ...values, tags: parseNameList(values.tagText) }),
     ...buildDiveBasicsPatch(dive, values, units),
     ...(cylinders && { cylinders }),
     ...(weightsystems && { weightsystems }),

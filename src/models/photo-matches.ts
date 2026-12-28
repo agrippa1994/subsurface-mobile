@@ -38,7 +38,7 @@ export async function matchLogbook(
     }
     if (!current()) return [];
     const detail = source.read(dive.id);
-    for (const pic of detail.pictures ?? []) {
+    for (const pic of detail.pictures) {
       const ref = parsePhotoURI(pic.filename);
       if (ref) (ref.cloud ? clouds : linked).add(ref.id);
     }

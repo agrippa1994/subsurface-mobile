@@ -8,7 +8,7 @@ import { queryOptions, type QueryClient } from '@tanstack/react-query';
 
 import { background } from '../../modules/ssrf-core/src';
 import type { LoadResult } from '@/models';
-import { ensureLogbook } from '@/lib/logbook-file';
+import { discardReplacedBooks, ensureLogbook } from '@/lib/logbook-file';
 import { flush, persistTarget, setPersistTarget } from '@/lib/logbook-persist';
 import { queryKeys } from '@/lib/query-keys';
 
@@ -56,6 +56,7 @@ export function logbookQuery() {
       if (persistTarget() === path) await flush();
       const lastLoad = await background.loadFromXML(path);
       setPersistTarget(path);
+      discardReplacedBooks();
       primeHistorySoon();
       return { path, lastLoad };
     },

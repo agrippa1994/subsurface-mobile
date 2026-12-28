@@ -23,7 +23,6 @@ import {
 import { uuid } from 'expo';
 import { useMemo } from 'react';
 
-import { ensureLogbookLoaded } from '@/lib/logbook-load';
 import { useReplaceLogbook } from '@/queries/logbook-mutations';
 
 import { background, listDives, listDiveSites } from '../../modules/ssrf-core/src';
@@ -43,14 +42,18 @@ import {
   fetchSsiDownload,
   writeSsiSsrfFile,
   type SsiDownload,
+  type SsiReferences,
 } from '@/lib/ssi/logbook-download';
 import {
-  ensureSiteIndex,
   downloadSiteIndex,
+  showSiteIndex,
   siteIndexInfo,
+  siteIndexQuery,
   type SsiSiteIndexInfo,
 } from '@/lib/ssi/site-cache';
 import type { Dive, DiveSite, PlotInfo } from '@/models';
+import type { Position } from '@/models/coordinates';
+import { isoDay } from '@/models/date-format';
 import { convertDiveToSsi } from '@/models/ssi/converter';
 import { convertSsiLogbookToSsrf, type SsiToSsrfResult } from '@/models/ssi/ssrf-import';
 import type { SsiCredentials } from '@/models/ssi/credentials';
@@ -113,27 +116,15 @@ export function useSsiSignOut(): UseMutationResult<void, Error, void> {
 // --- Dive site catalogue ---------------------------------------------------
 
 /**
- * The catalogue itself. Downloaded on first use, which takes seconds and tens
- * of megabytes of transient memory (see src/lib/ssi/site-cache.ts), so it is
- * pinned in the cache for the life of the app rather than re-parsed per screen.
+ * The catalogue itself. Downloaded on first use, which takes a minute and tens of
+ * megabytes of transient memory (see src/lib/ssi/site-cache.ts).
  *
  * `enabled` is the caller's business: the sync screen wants it, Settings only
  * wants to know whether it is there, which is what `useSsiSiteIndexInfo` is for.
  */
 export function useSsiSiteIndex(enabled = true): UseQueryResult<SsiSite[]> {
   const client = useQueryClient();
-  return useQuery({
-    queryKey: queryKeys.ssiSiteIndex(),
-    queryFn: () =>
-      ensureSiteIndex((sites) => {
-        client.setQueryData(queryKeys.ssiSiteIndex(), sites);
-        void client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
-      }),
-    enabled,
-    staleTime: Infinity,
-    gcTime: Infinity,
-    retry: false,
-  });
+  return useQuery({ ...siteIndexQuery(client), enabled });
 }
 
 /** Count and download date, for the Settings row. Cheap: metadata only. */
@@ -151,10 +142,7 @@ export function useRefreshSsiSites(): UseMutationResult<SsiSite[], Error, void> 
   const client = useQueryClient();
   return useMutation({
     mutationFn: () => downloadSiteIndex(),
-    onSuccess: (sites) => {
-      client.setQueryData(queryKeys.ssiSiteIndex(), sites);
-      void client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
-    },
+    onSuccess: (sites) => showSiteIndex(client, sites),
   });
 }
 
@@ -168,12 +156,11 @@ export function isSearchable(query: string): boolean {
  */
 export function useSsiNearestSite(
   sites: readonly SsiSite[] | undefined,
-  lat: number | null,
-  lon: number | null
+  position: Position | null,
 ): NearestSsiSite | null {
   return useMemo(
-    () => (sites && lat !== null && lon !== null ? nearestSsiSite(sites, lat, lon) : null),
-    [sites, lat, lon]
+    () => (sites && position ? nearestSsiSite(sites, position) : null),
+    [sites, position],
   );
 }
 
@@ -242,14 +229,15 @@ export function useSyncDiveToSsi(): UseMutationResult<SsiUpload, Error, SsiSyncI
 // --- Downloading the logbook ----------------------------------------------
 
 /** The labels are nice to have, so losing them never fails a download. */
-function lookupsFor(client: QueryClient) {
-  return client
+async function referencesFor(client: QueryClient): Promise<SsiReferences> {
+  const lookups = await client
     .fetchQuery({
       queryKey: queryKeys.ssiSiteLookups(),
       queryFn: ({ signal }) => fetchSsiSiteLookups(signal),
       staleTime: LOOKUPS_STALE_MS,
     })
     .catch(() => null);
+  return { lookups, readCatalogue: () => client.fetchQuery(siteIndexQuery(client)) };
 }
 
 /**
@@ -260,7 +248,7 @@ export function useSsiDownload(): UseQueryResult<SsiDownload> {
   const client = useQueryClient();
   return useQuery({
     queryKey: queryKeys.ssiDownload(),
-    queryFn: async () => fetchSsiDownload(await lookupsFor(client)),
+    queryFn: async () => fetchSsiDownload(await referencesFor(client)),
     staleTime: 60 * 1000,
     gcTime: 5 * 60 * 1000,
     retry: 1,
@@ -278,26 +266,28 @@ export function useImportSelectedSsiDives(): UseMutationResult<
 > {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ download, keys }) => {
-      await ensureLogbookLoaded(client);
-      const result = convertSsiLogbookToSsrf({
-        ...download,
-        only: keys,
-        existingDives: listDives(),
-        existingSites: listDiveSites(),
-      });
-      if (result.dives > 0) {
-        const file = writeSsiSsrfFile(result.xml, 'ssi-import.ssrf');
-        try {
-          await commitLogbook(client, () => background.importFile(file.nativePath), {
-            refresh: 'reset',
+    mutationFn: ({ download, keys }) =>
+      commitLogbook(
+        client,
+        async () => {
+          const result = convertSsiLogbookToSsrf({
+            ...download,
+            only: keys,
+            existingDives: listDives(),
+            existingSites: listDiveSites(),
           });
-        } finally {
-          file.remove();
-        }
-      }
-      return result;
-    },
+          if (result.dives > 0) {
+            const file = writeSsiSsrfFile(result.xml, 'ssi-import.ssrf');
+            try {
+              await background.importFile(file.nativePath);
+            } finally {
+              file.remove();
+            }
+          }
+          return result;
+        },
+        { refresh: 'reset', changed: ({ dives }) => dives > 0 },
+      ),
     retry: false,
   });
 }
@@ -339,9 +329,8 @@ export function useDownloadSsiLogbook(): UseMutationResult<string, Error, void> 
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const { xml } = await buildSsiSsrf({ lookups: await lookupsFor(client) });
-      const stamp = new Date().toISOString().slice(0, 10);
-      return writeSsiSsrfFile(xml, `ssi-logbook-${stamp}.ssrf`).uri;
+      const { xml } = await buildSsiSsrf(await referencesFor(client));
+      return writeSsiSsrfFile(xml, `ssi-logbook-${isoDay()}.ssrf`).uri;
     },
     retry: false,
   });

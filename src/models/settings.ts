@@ -5,19 +5,11 @@
 // expo-file-system and can be tested in Node.
 
 import { parseRememberedComputers, type RememberedComputer } from './dive-computer';
-import {
-  DEFAULT_PLANNER_SETTINGS,
-  parsePlannerSettings,
-  type PlannerSettings,
-} from './planner-settings';
+import { PLANNER_FIELDS } from './planner-settings';
 import { DEFAULT_PROFILE_SERIES, type ProfileSeries } from './profile-plot';
-import { defaultsOf, field, flag, readFields, whole, type ValuesOf } from './settings-schema';
+import { defaultsOf, field, flag, group, readFields, whole, type ValuesOf } from './settings-schema';
 import { parseStatsConfig } from './stats-chart-config';
-import {
-  DEFAULT_SURFACE_GF_SETTINGS,
-  parseSurfaceGfSettings,
-  type SurfaceGfSettings,
-} from './surface-gf-pressure';
+import { SURFACE_GF_FIELDS } from './surface-gf-pressure';
 import type { StatsChartConfig } from './index';
 import { METRIC_UNITS, parseUnits, unitPreset, unitsForSystem, type Units } from './units';
 import { labelled, t } from '@/i18n';
@@ -51,7 +43,7 @@ const SETTINGS_FIELDS = {
    */
   syncDiveComputerTime: flag(false),
   /** What the dive planner's settings screen holds. */
-  planner: field<PlannerSettings>(DEFAULT_PLANNER_SETTINGS, parsePlannerSettings),
+  planner: group(PLANNER_FIELDS),
   /** The last chart of the configurable statistics. Null until there has been one. */
   statsChart: field<StatsChartConfig | null>(null, parseStatsConfig),
   /**
@@ -61,7 +53,7 @@ const SETTINGS_FIELDS = {
    */
   defaultCylinder: field('', (raw) => (typeof raw === 'string' ? raw.trim() : '')),
   /** The live surface GF: where the ambient pressure comes from, and the planned next entry. */
-  surfaceGf: field<SurfaceGfSettings>(DEFAULT_SURFACE_GF_SETTINGS, parseSurfaceGfSettings),
+  surfaceGf: group(SURFACE_GF_FIELDS),
   /**
    * Mirror the logbook into Apple Health as diving workouts (iOS). Off: writing to Health
    * asks the diver for access, so they turn it on.
@@ -152,19 +144,6 @@ export function serializeSettings(settings: Settings): string {
     unitSystem: legacyUnitSystem(settings.units),
   });
 }
-
-/** What stands under the sections of Settings. */
-export const SETTINGS_FOOTERS = {
-  get newDives() {
-    return t('settings.footer.newDives');
-  },
-  get decompression() {
-    return t('settings.footer.decompression');
-  },
-  get profile() {
-    return t('settings.footer.profile');
-  },
-};
 
 type ProfileToggleKey = keyof ProfileSeries;
 

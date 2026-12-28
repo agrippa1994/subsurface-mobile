@@ -9,7 +9,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { CylinderUse, SsrfCoreError } from '../src/models';
-import type { PlanInput, PlanResult, PlanSegmentInput } from '../src/models';
+import type { PlanInput, PlanResult, PlanSegmentInput, Units } from '../src/models';
+import { PLANNER_ALTITUDE, SURFACE_GF_ALTITUDE } from '../src/models/altitude';
+import { SURFACE_PRESSURE_RANGE } from '../src/models/planner-settings';
+import type { UnitStepper } from '../src/models/unit-stepper';
 import { IMPERIAL_UNITS, METRIC_UNITS } from '../src/models/units';
 import { SsrfHost } from './harness/ssrf-host';
 
@@ -612,14 +615,25 @@ describe('plannerOptions and plannerSurface', () => {
     expect(atSea.surfacePressureMbar).toBe(1013);
     expect(atSea.altitudeMm).toBeLessThan(10);
     const up = await host.plannerSurface({ altitudeMm: 2000000 });
-    expect(up.surfacePressureMbar).toBeGreaterThan(780);
-    expect(up.surfacePressureMbar).toBeLessThan(810);
+    expect(up.surfacePressureMbar).toBe(784);
     const back = await host.plannerSurface({ surfacePressureMbar: up.surfacePressureMbar });
     expect(Math.abs(back.altitudeMm - 2000000)).toBeLessThan(10000);
   });
 
-  it('never goes below sea level or past the range the planner takes', async () => {
+  it('never goes below sea level, and past the range the planner takes for surface GF', async () => {
     expect((await host.plannerSurface({ surfacePressureMbar: 1100 })).altitudeMm).toBe(0);
-    expect((await host.plannerSurface({ altitudeMm: 9000000 })).surfacePressureMbar).toBe(689);
+    expect((await host.plannerSurface({ altitudeMm: 5000000 })).surfacePressureMbar).toBe(534);
+  });
+
+  it('gives every altitude the settings offer a pressure the planner or surface GF takes', async () => {
+    const lowest = async (stepper: UnitStepper, units: Units) => {
+      const altitudeMm = stepper.raw(stepper.range(units).max, units);
+      return (await host.plannerSurface({ altitudeMm })).surfacePressureMbar;
+    };
+    for (const units of [METRIC_UNITS, IMPERIAL_UNITS]) {
+      expect(await lowest(PLANNER_ALTITUDE, units)).toBeGreaterThanOrEqual(SURFACE_PRESSURE_RANGE.min);
+      expect(await lowest(SURFACE_GF_ALTITUDE, units)).toBeGreaterThanOrEqual(500);
+      expect(SURFACE_GF_ALTITUDE.raw(SURFACE_GF_ALTITUDE.range(units).max, units)).toBeLessThanOrEqual(5_000_000);
+    }
   });
 });

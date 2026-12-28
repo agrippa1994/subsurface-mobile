@@ -34,7 +34,7 @@ import {
 } from '@/lib/git/managed';
 import { BOOK, limit, manifest } from '@/models/book-format';
 import { discard } from '@/lib/files';
-import { bookDirectory, freezeBook, restore } from '@/lib/logbook-file';
+import { bookDirectory, freezeBook, restore, stageFolder } from '@/lib/logbook-file';
 import { toNativePath } from '@/lib/native-path';
 import { flush, logbookStamp, unchangedSince } from '@/lib/logbook-persist';
 import { commitLogbook } from '@/lib/logbook-write';
@@ -167,12 +167,12 @@ export function syncDeps(client: QueryClient): SyncDeps<ServerBook> {
             dives.delete();
             logbook.copySync(dives);
           }
-          await restore(
-            next,
+          await restore(stageFolder(next), {
             install,
-            (lastLoad) => adoptLogbook(client, { path, lastLoad }),
+            publish: (lastLoad) => adoptLogbook(client, { path, lastLoad }),
             advance,
-          );
+            keepOld: true,
+          });
         });
       },
     },

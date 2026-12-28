@@ -33,6 +33,16 @@ export function whole<T extends number | null = number>(
   );
 }
 
+/** A line of text. A blank one is the default. */
+export function text(fallback: string): Field<string> {
+  return field(fallback, (raw) => (typeof raw === 'string' && raw.trim() !== '' ? raw : fallback));
+}
+
+/** Settings that belong together, as one of others. */
+export function group<F extends Fields>(fields: F): Field<ValuesOf<F>> {
+  return field(defaultsOf(fields), (raw) => readFields(fields, raw));
+}
+
 function mapFields<F extends Fields>(
   fields: F,
   value: (field: Field<unknown>, key: string) => unknown,
@@ -49,4 +59,13 @@ export function defaultsOf<F extends Fields>(fields: F): ValuesOf<F> {
 export function readFields<F extends Fields>(fields: F, raw: unknown): ValuesOf<F> {
   const source = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
   return mapFields(fields, (declared, key) => declared.read(source[key]));
+}
+
+/** The settings in a file of their own. One that is not JSON is as good as none. */
+export function readJson<F extends Fields>(fields: F, json: string): ValuesOf<F> {
+  try {
+    return readFields(fields, JSON.parse(json));
+  } catch {
+    return defaultsOf(fields);
+  }
 }

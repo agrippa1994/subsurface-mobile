@@ -11,14 +11,15 @@ import { HeaderAction } from '@/components/header-action';
 import { StatusView } from '@/components/status-view';
 import { TripPickerView } from '@/components/trip-picker-view';
 import { useTripActions } from '@/features/dives/use-trip-actions';
-import type { DiveStackPath } from '@/features/dives/detail/stack-path';
+import { useDiveStack } from '@/features/dives/dive-stack';
 import { useTheme } from '@/hooks/use-theme';
 import { errorText } from '@/models/errors';
 import { nearestTrips, parseDiveIds, searchTrips, tripPickerTitle } from '@/models/trips';
 import { useDives, useTrips } from '@/queries/logbook';
 import { t } from '@/i18n';
 
-export function TripPickScreen({ stackPath }: { stackPath: DiveStackPath }) {
+export function TripPickScreen() {
+  const stack = useDiveStack();
   const params = useLocalSearchParams<{ diveIds: string }>();
   const router = useRouter();
   const theme = useTheme();
@@ -74,7 +75,7 @@ export function TripPickScreen({ stackPath }: { stackPath: DiveStackPath }) {
             // The sheet goes and the new trip comes up in the stack below it, so
             // it can be named right away.
             router.back();
-            router.push(`${stackPath}/trip/${trip.id}`);
+            router.push(`${stack.dive}/trip/${trip.id}`);
           })
         }
         onPickTrip={(trip) => tripActions.addToTrip(dives, trip.id, () => router.back())}

@@ -26,6 +26,8 @@ const common: typeof en = {
   replace: 'Ersetzen',
   search: 'Suchen',
   discard: 'Verwerfen',
+  discardChanges: 'Änderungen verwerfen?',
+  keepEditing: 'Weiter bearbeiten',
   moreOptions: 'Weitere Optionen',
   resizeList: 'Listengröße ändern',
   clearSearch: 'Suche löschen',

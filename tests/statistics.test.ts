@@ -11,13 +11,9 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { DiveSummary, StatsFilter, StatsSummary } from '../src/models';
-import {
-  depthHistogram,
-  divesOverTime,
-  durationHistogram,
-  sacOverTime,
-  summaryTiles,
-} from '../src/models/statistics';
+import { summaryTiles } from '../src/models/statistics';
+import { buildScene } from '../src/models/stats-chart-layout';
+import { hasBars, overviewCharts, periodOf } from '../src/models/stats-overview';
 import { fixture } from './harness/fixtures';
 import { SsrfHost } from './harness/ssrf-host';
 import { METRIC_UNITS } from '../src/models/units';
@@ -138,7 +134,7 @@ describe('the buckets the bindings add', () => {
   });
 
   it('lines the core monthly buckets up with the timeline', () => {
-    // sacOverTime takes the year of monthly[i] from timeline[i].
+    // The MCP server takes the year of monthly[i] from timeline[i].
     expect(summary.monthly).toHaveLength(summary.timeline.length);
     summary.monthly.forEach((month, index) => {
       expect(month.period).toBe(summary.timeline[index].month);
@@ -155,7 +151,6 @@ describe('the buckets the bindings add', () => {
     expect(summary.total.maxSacMlPerMin).toBe(Math.max(...sacs));
     expect(summary.total.avgSacMlPerMin).toBeGreaterThanOrEqual(summary.total.minSacMlPerMin);
     expect(summary.total.avgSacMlPerMin).toBeLessThanOrEqual(summary.total.maxSacMlPerMin);
-    expect(sacOverTime(summary, METRIC_UNITS).length).toBeGreaterThan(0);
   });
 
   it('agrees with the core on the yearly totals', () => {
@@ -197,10 +192,10 @@ describe('filters recompute in the module', () => {
     expect(filtered.total.selectionSize).toBe(0);
     expect(filtered.siteCount).toBe(0);
     expect(filtered.timeline).toEqual([]);
-    expect(divesOverTime(filtered)).toEqual([]);
-    expect(depthHistogram(filtered, METRIC_UNITS)).toEqual([]);
-    expect(durationHistogram(filtered)).toEqual([]);
-    expect(sacOverTime(filtered, METRIC_UNITS)).toEqual([]);
+    for (const { config } of overviewCharts(periodOf(filtered))) {
+      const { chart } = await host.statsChart({ config, filter: { fromWhen: 0, toWhen: 1 } });
+      expect(hasBars(chart!)).toBe(false);
+    }
     expect(summaryTiles(filtered, METRIC_UNITS).map((tile) => tile.value)).toEqual(['0', '0 min', '-', '-', '0', '-']);
   });
 
@@ -255,9 +250,12 @@ describe('a single-dive logbook', () => {
       const one = await single.getStatistics();
       expect(one.matched).toBe(1);
       expect(one.timeline).toHaveLength(1);
-      expect(divesOverTime(one)).toHaveLength(1);
-      expect(depthHistogram(one, METRIC_UNITS).reduce((acc, bar) => acc + bar.value, 0)).toBe(1);
-      expect(durationHistogram(one).reduce((acc, bar) => acc + bar.value, 0)).toBe(1);
+      for (const { config } of overviewCharts(periodOf(one)).slice(0, 3)) {
+        const { chart } = await single.statsChart({ config });
+        if (chart?.family !== 'counts') throw new Error('expected a count chart');
+        expect(chart.items.reduce((acc, item) => acc + item.count, 0)).toBe(1);
+        expect(buildScene(chart, 360, 200).yLabels.length).toBeGreaterThan(1);
+      }
       expect(summaryTiles(one, METRIC_UNITS)[0].value).toBe('1');
     } finally {
       await single.close();

@@ -2,7 +2,6 @@
 export default {
   discardTitle: 'Discard this dive?',
   discardMessage: 'What you entered will be lost.',
-  keepEditing: 'Keep Editing',
   deleteDive: 'Delete dive',
   fixFields: 'Fix the fields marked in red before saving.',
   fixCylinders: 'Fix the cylinder fields marked in red before saving.',

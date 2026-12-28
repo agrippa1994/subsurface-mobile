@@ -3,7 +3,6 @@
 // the whole of it.
 
 import type {
-  StatsAxis,
   StatsChart,
   StatsChartConfig,
   StatsChartOptions,
@@ -11,16 +10,14 @@ import type {
   StatsScatter,
   StatsValueAxis,
 } from './index';
+import { formatDayNumber } from './date-format';
 import { chartRows, segmentValues } from './stats-chart-rows';
 import {
-  binLabel,
+  axisName,
   chartEmptyText,
   chartHeadline,
-  diveCount,
-  formatDay,
   formatStat,
   percent,
-  variableLabel,
 } from './stats-chart-words';
 import { t } from '@/i18n';
 
@@ -61,7 +58,7 @@ function itemReadout(
   if (!bin) {
     return null;
   }
-  const title = binLabel(bin.full);
+  const title = bin.full;
   const dives = { label: t('stats.readout.dives'), value: String(bin.count) };
   switch (chart.family) {
     case 'counts': {
@@ -91,7 +88,7 @@ function itemReadout(
       const chosen = segment === null ? undefined : item.segments[segment];
       if (segment !== null && chosen) {
         return {
-          title: `${title}, ${binLabel(chart.series[segment])}`,
+          title: `${title}, ${chart.series[segment]}`,
           lines: [
             { label: t('stats.readout.dives'), value: String(chosen.count) },
             { label: t('stats.readout.shareOfBar'), value: percent(chosen.count, item.count) },
@@ -111,7 +108,7 @@ function itemReadout(
           { label: t('stats.readout.share'), value: percent(item.count, item.total) },
           ...(item.other ?? [])
             .slice(0, 6)
-            .map(({ name, count }) => ({ label: binLabel(name), value: String(count) })),
+            .map(({ name, count }) => ({ label: name, value: String(count) })),
         ],
         dives: item.dives,
       };
@@ -179,24 +176,20 @@ function pointReadout(chart: StatsScatter | StatsDots, index: number): Selection
 
 function xText(chart: StatsScatter | StatsDots, x: number): string {
   if (chart.family === 'dots') {
-    return binLabel(chart.items[Math.round(x)].full);
+    return chart.items[Math.round(x)].full;
   }
   const { catAxis } = chart;
   return catAxis.kind === 'date'
-    ? formatDay(x)
+    ? formatDayNumber(x)
     : formatStat(x, catAxis.decimals, catAxis.unit);
 }
 
 /** The readout's title for a dot, once its dive is known. */
 export function dotTitle(siteName: string, when: number): string {
-  const date = formatDay(when / 86400);
+  const date = formatDayNumber(when / 86400);
   return siteName.trim() === '' ? date : `${siteName}, ${date}`;
 }
 
-/** An axis title without its unit, which the value carries. */
-function axisName(axis: StatsAxis): string {
-  return variableLabel(axis.title.replace(/ \[[^\]]*\]$/, ''));
-}
 
 // --- What VoiceOver says --------------------------------------------------------------
 
@@ -227,7 +220,7 @@ export function chartSummary(
   const peak = largest(chart);
   const groups = t('stats.summary.groups', {
     count: chartRows(chart).length,
-    dives: diveCount(dives),
+    dives: t('common.diveCount', { count: dives }),
   });
   return `${head}. ${groups}${peak ? ` ${t('stats.summary.largest', { peak })}` : ''}`;
 }
@@ -249,11 +242,12 @@ function largest(chart: Exclude<StatsChart, StatsScatter | { family: 'empty' }>)
       chart.items.forEach((item) => offer(item.full, item.box?.q2, text));
     }
   } else {
-    chart.items.forEach((item) => offer(item.full, item.count, diveCount));
+    const text = (count: number) => t('common.diveCount', { count });
+    chart.items.forEach((item) => offer(item.full, item.count, text));
   }
   return best === null ? null : labelled(best);
 }
 
 function labelled({ name, text }: { name: string; text: string }): string {
-  return `${binLabel(name)}, ${text}`;
+  return `${name}, ${text}`;
 }

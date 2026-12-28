@@ -89,8 +89,8 @@ export type DiveListViewProps = {
    */
   openDiveId?: number | null;
   /**
-   * Shown above the first section: the surface GF card. Built by the screen with
-   * the same platform's components as this list (a SwiftUI Section on iOS, a
+   * Shown above the first section: the surface GF card, or "Select all". Built by the
+   * screen with the same platform's components as this list (a SwiftUI Section on iOS, a
    * Compose item on Android), so the list only places it.
    */
   header?: ReactNode;
@@ -289,7 +289,7 @@ export function DiveListView({
   return (
     <Host style={{ flex: 1 }}>
       <List modifiers={[listStyle('insetGrouped')]}>
-        {resultsText ? null : header}
+        {header}
         {resultsText ? (
           <Section
             header={

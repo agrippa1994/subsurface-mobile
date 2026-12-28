@@ -5,10 +5,8 @@ import type { HistoryEntry, HistoryState } from './index';
 import {
   changeDone,
   changeTitle,
-  diveScreenOfEditor,
+
   historyToast,
-  redoTitle,
-  SSI_TAG_KIND,
   undoTitle,
 } from './logbook-history';
 
@@ -93,13 +91,6 @@ describe('labels', () => {
     expect(changeTitle(entry(fields))).toBe(title);
     expect(changeDone(entry(fields))).toBe(done);
   });
-
-  it('has words for a mutation nobody has written words for', () => {
-    const later = entry({ kind: 'deleteComputer' });
-    expect(undoTitle(later)).toBe('Undo Change to the Logbook');
-    expect(redoTitle(later)).toBe('Redo Change to the Logbook');
-    expect(changeDone(later)).toBe('Logbook changed');
-  });
 });
 
 describe('historyToast', () => {
@@ -131,15 +122,8 @@ describe('historyToast', () => {
   it('shows nothing when the history was cleared, or for a change with its own screen', () => {
     expect(historyToast(state({ lastAction: 'clear' }))).toBeNull();
     expect(historyToast(state({ lastAction: 'none' }))).toBeNull();
-    const tagged = entry({ kind: SSI_TAG_KIND, diveNumber: 42 });
+    const tagged = entry({ kind: 'ssiSyncTag', diveNumber: 42 });
     expect(historyToast(state({ lastAction: 'change', undo: tagged }))).toBeNull();
     expect(undoTitle(tagged)).toBe('Undo Mark Dive 42 as Synced to SSI');
-  });
-});
-
-describe('diveScreenOfEditor', () => {
-  it('stays in the stack the editor is in', () => {
-    expect(diveScreenOfEditor('/dives/edit/12')).toBe('/dives/12');
-    expect(diveScreenOfEditor('/sites/dive/edit/12')).toBe('/sites/dive/12');
   });
 });

@@ -2,7 +2,8 @@
 // The trip picker's list: a new trip, out of the one the dives are in, or any there is.
 import { t } from '@/i18n';
 import type { Trip } from '@/models';
-import { emptyPickerText, tripSubtitle, tripTitle } from '@/models/trips';
+import { tripTitle } from '@/models/dive-list';
+import { emptyPickerText, tripSubtitle } from '@/models/trips';
 
 import { ActionRow, NativeForm, NoteRow, Section } from './native-rows';
 

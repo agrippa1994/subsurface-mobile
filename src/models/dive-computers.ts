@@ -6,6 +6,7 @@
 // mean depth). The detail screen shows the dive's at the top and the selected
 // computer's next to its name, so this file decides what belongs to a computer.
 
+import { MANUAL_DC_MODEL, PLANNED_DC_MODEL } from './dive-basics';
 import { DiveMode, type DiveComputer } from './index';
 import { formatDepth, formatTemperature, type Units } from './units';
 import { formatDuration } from './duration';
@@ -22,6 +23,18 @@ export function diveModeLabel(mode: DiveMode): string {
       return t('diveComputers.mode.freedive');
     default:
       return t('diveComputers.mode.openCircuit');
+  }
+}
+
+/** A computer's model, or the app's words for what the core has where there was no computer. */
+export function computerModel(model: string): string {
+  switch (model) {
+    case MANUAL_DC_MODEL:
+      return t('diveComputers.manual');
+    case PLANNED_DC_MODEL:
+      return t('diveComputers.planned');
+    default:
+      return model;
   }
 }
 
@@ -50,7 +63,9 @@ export function selectedComputerIndex(
  * model takes its serial, and failing that its position.
  */
 export function computerLabels(computers: readonly DiveComputer[]): string[] {
-  const named = computers.map((dc) => upperFirst(dc.model.trim()) || t('diveComputers.unknown'));
+  const named = computers.map(
+    (dc) => upperFirst(computerModel(dc.model.trim())) || t('diveComputers.unknown'),
+  );
   const repeated = (list: readonly string[], index: number) =>
     list.filter((name) => name === list[index]).length > 1;
 
@@ -124,9 +139,4 @@ export function plotForComputer<
 
 function upperFirst(text: string): string {
   return text.charAt(0).toLocaleUpperCase() + text.slice(1);
-}
-
-/** The action that moves a dive's selected computer to the front. */
-export function makeFirstLabel(): string {
-  return t('diveComputers.makeFirst');
 }

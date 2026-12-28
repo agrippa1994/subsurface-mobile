@@ -155,9 +155,11 @@ export function PreviousDiveCard({
             onPress={() => copy(actions)}
             style={({ pressed }) => [
               styles.allButton,
-              { backgroundColor: theme.accent, opacity: pressed ? 0.7 : 1 },
+              { backgroundColor: theme.action, opacity: pressed ? 0.7 : 1 },
             ]}>
-            <Text style={styles.allButtonText}>{allCopied ? t('diveForm.copied') : t('diveForm.copyAll')}</Text>
+            <Text style={[styles.allButtonText, { color: theme.onAction }]}>
+              {allCopied ? t('diveForm.copied') : t('diveForm.copyAll')}
+            </Text>
           </Pressable>
         ) : null}
       </View>
@@ -247,7 +249,6 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.two - Spacing.half,
   },
   allButtonText: {
-    color: '#ffffff',
     fontSize: 15,
     fontWeight: '600',
   },

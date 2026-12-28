@@ -2,16 +2,22 @@
 import { uuid } from 'expo';
 import { Directory, File, FileMode, Paths } from 'expo-file-system';
 import { fromByteArray, toByteArray } from 'base64-js';
+import {
+  attachmentPath,
+  MAX_ATTACHMENT_BYTES,
+  type AttachmentKind,
+  type AttachmentType,
+} from '@/models/attachments';
 import { ToolArgumentError } from '@/models/mcp/args';
 import type { AttachmentUpload, UploadResult } from '@/models/mcp/tool';
 import { Image } from 'react-native';
+import { attachmentFile, typeOfFile } from '../attachments';
 import { imageBounds, withEquipmentImage } from '../equipment-image';
 import { recordProblem } from '../diagnostics';
 import { equipmentBook, saveEquipment } from '../equipment-book';
 import { discard } from '../files';
 
 const chunkSize = 512 * 1024;
-const maxSize = 32 * 1024 * 1024;
 
 function equipment(id: string) {
   const book = equipmentBook();
@@ -30,7 +36,7 @@ function attached(id: string, path: string) {
 export function readAttachment(id: string, path: string, offset: number, length: number) {
   // Only accept exact paths from the validated equipment manifest.
   attached(id, path);
-  const file = new File(Paths.document, 'logbook', path);
+  const file = attachmentFile(path);
   const size = file.size;
   if (!file.exists || !size || offset >= size)
     throw new ToolArgumentError('Missing file or invalid offset');
@@ -55,15 +61,7 @@ export async function removeAttachment(id: string, path: string, check: () => vo
   return { equipmentId: id, path, deleted: true };
 }
 
-function extension(bytes: Uint8Array, kind: AttachmentUpload['kind']) {
-  const starts = (...signature: number[]) => signature.every((v, i) => bytes[i] === v);
-  if (starts(255, 216, 255)) return 'jpg';
-  if (starts(137, 80, 78, 71, 13, 10, 26, 10)) return 'png';
-  if (kind === 'receipt' && starts(37, 80, 68, 70, 45)) return 'pdf';
-  throw new ToolArgumentError('Expected JPEG or PNG, or PDF for receipts');
-}
-
-function checkTrailer(file: File, ext: string) {
+function checkTrailer(file: File, ext: AttachmentType) {
   const handle = file.open(FileMode.ReadOnly);
   try {
     const length = Math.min(file.size, 1024);
@@ -88,7 +86,7 @@ function checkTrailer(file: File, ext: string) {
   }
 }
 
-async function validatedFile(file: File, ext: string) {
+async function validatedFile(file: File, ext: AttachmentType) {
   checkTrailer(file, ext);
   if (ext === 'pdf') return file;
   const { width, height } = await Image.getSize(file.uri);
@@ -105,11 +103,11 @@ function removeCacheFile(file?: File) {
   try {
     if (file) discard(file);
   } catch (error) {
-    recordProblem('mcp-server', error instanceof Error ? error : Error(String(error)));
+    recordProblem('mcp-server', error);
   }
 }
 
-type Pending = { id: string; equipmentId: string; kind: AttachmentUpload['kind']; file: File };
+type Pending = { id: string; equipmentId: string; kind: AttachmentKind; file: File };
 
 function decodeChunk(data: string) {
   if (
@@ -142,7 +140,7 @@ export class UploadSession {
     removeCacheFile(previous?.file);
   }
 
-  private start(equipmentId: string, kind: AttachmentUpload['kind']) {
+  private start(equipmentId: string, kind: AttachmentKind) {
     const id = uuid.v4();
     const file = new File(this.directory, id);
     file.create({ intermediates: true });
@@ -171,7 +169,7 @@ export class UploadSession {
     const { file, id } = pending;
     const size = offset + bytes.length;
     try {
-      if (size > maxSize) throw new ToolArgumentError('Attachment exceeds 32 MiB');
+      if (size > MAX_ATTACHMENT_BYTES) throw new ToolArgumentError('Attachment exceeds 32 MiB');
       const handle = file.open(FileMode.ReadWrite);
       try {
         handle.offset = offset;
@@ -196,17 +194,13 @@ export class UploadSession {
   ): Promise<UploadResult> {
     let source = file;
     try {
-      const handle = file.open(FileMode.ReadOnly);
-      let ext: string;
-      try {
-        ext = extension(handle.readBytesSync(Math.min(8, file.size)), kind);
-      } finally {
-        handle.close();
-      }
+      const ext = typeOfFile(file, kind);
+      if (!ext) throw new ToolArgumentError('Expected JPEG or PNG, or PDF for receipts');
       source = await validatedFile(file, ext);
       const savedSize = source.size;
-      if (!savedSize || savedSize > maxSize) throw new ToolArgumentError('Invalid attachment size');
-      const path = `attachments/${kind === 'photo' ? 'equipment' : 'receipts'}/${id}.${ext}`;
+      if (!savedSize || savedSize > MAX_ATTACHMENT_BYTES)
+        throw new ToolArgumentError('Invalid attachment size');
+      const path = attachmentPath(kind, `${id}.${ext}`);
       const files = [...(item.files ?? []), path];
       const items = book.items.map((i) => (i === item ? { ...i, files } : i));
       await saveEquipment(book, { ...book, items }, { [path]: source }, check);

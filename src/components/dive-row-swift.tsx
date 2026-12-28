@@ -14,7 +14,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { PlatformColor } from 'react-native';
 
-import { ratingStars, type DiveRow } from '@/models/dive-list';
+import type { DiveRow } from '@/models/dive-list';
 import { t } from '@/i18n';
 
 const ACCENT = '#007AFF';
@@ -39,7 +39,7 @@ export function DiveRowContent({
   selected?: boolean;
   chevron?: boolean;
 }) {
-  const stars = ratingStars(row.rating).length;
+  const stars = row.rating;
   return (
     <HStack spacing={12} alignment="center" modifiers={[foregroundStyle(LABEL)]}>
       {selected !== undefined ? (
@@ -60,7 +60,13 @@ export function DiveRowContent({
         ]}>
         {row.badgeText}
       </Text>
-      <VStack spacing={3} alignment="leading">
+      {/* An HStack starts with the column that gives way least, and that one gets no more than
+          an equal share of the width. Stars do not give way, so a dive with five had its title
+          cut in a half empty row. Without a least width this column comes last. */}
+      <VStack
+        spacing={3}
+        alignment="leading"
+        modifiers={[frame({ minWidth: 0, alignment: 'leading' })]}>
         <Text modifiers={[font({ textStyle: 'body', weight: 'semibold' }), lineLimit(1)]}>
           {row.title}
         </Text>

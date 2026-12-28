@@ -12,10 +12,10 @@
 // redraws two marks, and the screen's readout is React state anyway.
 import { Canvas, Circle, DashPathEffect, Line, Path, Skia, vec } from '@shopify/react-native-skia';
 import { useCallback, useMemo, useState } from 'react';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
-import { ChartColors } from '@/constants/chart-theme';
+import { useChartColors } from '@/hooks/use-chart-colors';
 import { useTheme } from '@/hooks/use-theme';
 import { formatInstantTime } from '@/models/date-format';
 import { gfAt, samplePoints, type SurfaceGfTimeline } from '@/models/surface-gf';
@@ -55,8 +55,7 @@ export function SurfaceGfChart({
   height = 220,
   accessibilityLabel,
 }: SurfaceGfChartProps) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = ChartColors[scheme];
+  const colors = useChartColors();
   const theme = useTheme();
   const [width, setWidth] = useState(0);
   const plotWidth = Math.max(1, width - PAD.left - PAD.right);
@@ -242,8 +241,7 @@ export function SurfaceGfSparkline({
   width?: number;
   height?: number;
 }) {
-  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
-  const colors = ChartColors[scheme];
+  const colors = useChartColors();
   const yMax = Math.max(25, ...points.map((point) => point.y));
   const path = useMemo(() => {
     const builder = Skia.PathBuilder.Make();

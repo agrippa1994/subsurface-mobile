@@ -4,6 +4,7 @@
 import type {
   StatsBin,
   StatsBoxes,
+  StatsCountAxis,
   StatsCounts,
   StatsDots,
   StatsNothing,
@@ -15,11 +16,15 @@ import type {
 } from '../../src/models';
 
 export function valueAxis(partial: Partial<StatsValueAxis> = {}): StatsValueAxis {
-  return { kind: 'value', title: '', min: 0, max: 1, decimals: 0, unit: '', ...partial };
+  return { kind: 'value', name: '', min: 0, max: 1, decimals: 0, unit: '', ...partial };
+}
+
+export function countAxis(max: number): StatsCountAxis {
+  return { kind: 'count', min: 0, max, decimals: 0, unit: '' };
 }
 
 /** A name axis, and bins around whole numbers on it. */
-const NAMED = { title: 't', histogram: false, catAxis: { kind: 'category', title: 'x' } } as const;
+const NAMED = { histogram: false, catAxis: { kind: 'category', name: 'x', unit: '' } } as const;
 
 function bins<Item>(items: Partial<StatsBin & Item>[], blank: Item): (StatsBin & Item)[] {
   return items.map((item, index) => ({
@@ -42,7 +47,7 @@ export function countsChart(
     family: 'counts',
     ...NAMED,
     horizontal: false,
-    valAxis: valueAxis({ kind: 'count', max }),
+    valAxis: countAxis(max),
     mean: null,
     median: null,
     items: bins(items, { total: 0, dives: [] }),
@@ -73,7 +78,7 @@ export function segmentsChart(
     ...NAMED,
     horizontal: false,
     stacked: true,
-    valAxis: valueAxis({ kind: 'count', max: 10 }),
+    valAxis: countAxis(10),
     series,
     items: bins(items, { segments: [] }),
     ...partial,
@@ -81,7 +86,7 @@ export function segmentsChart(
 }
 
 export function pieChart(items: StatsPie['items']): StatsPie {
-  return { family: 'pie', title: '', items, series: items.map((item) => item.label) };
+  return { family: 'pie', items, series: items.map((item) => item.label) };
 }
 
 export function boxesChart(
@@ -113,7 +118,6 @@ export function dotsChart(
 export function scatterChart(partial: Partial<StatsScatter> = {}): StatsScatter {
   return {
     family: 'scatter',
-    title: '',
     catAxis: valueAxis(),
     valAxis: valueAxis(),
     points: { x: [], y: [], dives: [] },
@@ -122,4 +126,4 @@ export function scatterChart(partial: Partial<StatsScatter> = {}): StatsScatter 
   };
 }
 
-export const EMPTY_CHART: StatsNothing = { family: 'empty', title: '' };
+export const EMPTY_CHART: StatsNothing = { family: 'empty' };

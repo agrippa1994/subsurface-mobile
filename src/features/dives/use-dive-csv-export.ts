@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Exporting one dive as CSV, the way desktop Subsurface's export dialog does:
 // the module writes the file (see exportDiveCSV in modules/ssrf-core), this
-// hands it to the share sheet. File names and labels are src/models/transfer.ts.
+// hands it to the share sheet. File names are src/models/transfer.ts.
 
 import { useCallback } from 'react';
 

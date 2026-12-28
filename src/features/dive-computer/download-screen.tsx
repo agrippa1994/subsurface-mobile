@@ -7,10 +7,13 @@
 
 import { Stack, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
+import { ActionButton } from '@/components/action-button';
+import { CheckRow } from '@/components/check-row';
 import { FormButtonRow, FormSection } from '@/components/form';
-import { SymbolView } from '@/components/symbol';
+import { Sheet } from '@/components/sheet';
+import { TextButton } from '@/components/text-button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { selectionChanged } from '@/lib/haptics';
@@ -22,11 +25,11 @@ import {
 } from '@/models/dive-computer';
 import { useUnits } from '@/queries/settings';
 
-import { ChoicePicker, type Choice } from './choice-picker';
+import { ChoiceList, type Choice } from './choice-list';
 import { useDiveComputer, type DiveComputerScreen } from './use-dive-computer';
 import { t } from '@/i18n';
 
-type PickerKind = 'vendor' | 'product' | 'connection' | null;
+type PickerKind = 'vendor' | 'product' | 'connection';
 
 export function DownloadScreen() {
   const router = useRouter();
@@ -49,8 +52,14 @@ export function DownloadScreen() {
 
 function Setup({ screen }: { screen: DiveComputerScreen }) {
   const theme = useTheme();
-  const [picker, setPicker] = useState<PickerKind>(null);
-  const close = useCallback(() => setPicker(null), []);
+  const [picking, setPicking] = useState(false);
+  // Kept once chosen, so that the list does not change while its sheet slides away.
+  const [picker, setPicker] = useState<PickerKind>('vendor');
+  const pick = (kind: PickerKind) => {
+    setPicker(kind);
+    setPicking(true);
+  };
+  const close = () => setPicking(false);
 
   const vendorChoices = useMemo<Choice<string>[]>(
     () => screen.vendors.map(({ vendor }) => ({ key: vendor, label: vendor, value: vendor })),
@@ -81,7 +90,9 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
     <ScrollView
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic">
+      contentInsetAdjustmentBehavior="automatic"
+      // Taps in the sheets below go through here, also while their keyboard is open.
+      keyboardShouldPersistTaps="handled">
       {notice ? (
         <Text style={[styles.notice, { color: theme.danger }]}>{notice}</Text>
       ) : null}
@@ -92,17 +103,17 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
         <FormButtonRow
           label={t('download.vendor')}
           value={screen.vendor || t('download.choose')}
-          onPress={() => setPicker('vendor')}
+          onPress={() => pick('vendor')}
         />
         <FormButtonRow
           label={t('download.model')}
           value={screen.product || t('download.choose')}
-          onPress={() => (screen.vendor === '' ? setPicker('vendor') : setPicker('product'))}
+          onPress={() => pick(screen.vendor === '' ? 'vendor' : 'product')}
         />
         <FormButtonRow
           label={t('download.connection')}
           value={screen.connection ? connectionLabel(screen.connection) : t('download.choose')}
-          onPress={() => setPicker('connection')}
+          onPress={() => pick('connection')}
         />
       </FormSection>
 
@@ -165,64 +176,83 @@ function Setup({ screen }: { screen: DiveComputerScreen }) {
       ) : null}
 
       {running ? (
-        <PrimaryButton label={t('common.cancel')} onPress={screen.cancel} />
+        <ActionButton label={t('common.cancel')} onPress={screen.cancel} />
       ) : (
-        <PrimaryButton
+        <ActionButton
+          primary
           label={screen.downloadLabel}
-          prominent
           disabled={!screen.canDownload}
           onPress={screen.download}
         />
       )}
 
       {screen.shareLog && outcome.kind === 'failed' ? (
-        <PrimaryButton label={t('download.shareLog')} onPress={screen.shareLog} />
+        <ActionButton label={t('download.shareLog')} onPress={screen.shareLog} />
       ) : null}
 
-      <ChoicePicker
-        visible={picker === 'vendor'}
-        title={t('download.vendor')}
-        choices={vendorChoices}
-        selectedKey={screen.vendor}
-        onSelect={(vendor) => {
-          screen.setVendor(vendor);
-          // Straight on to the model; nobody picks a vendor and stops.
-          setPicker('product');
-        }}
-        onClose={close}
-      />
-      <ChoicePicker
-        visible={picker === 'product'}
-        title={screen.vendor}
-        choices={productChoices}
-        selectedKey={screen.product}
-        onSelect={screen.setProduct}
-        onClose={close}
-      />
-      <ChoicePicker
-        visible={picker === 'connection'}
-        title={t('download.connection')}
-        searchable={false}
-        choices={connectionChoices}
-        selectedKey={screen.connection?.address}
-        emptyText={
-          screen.scan.adapter === 'on' || screen.scan.adapter === 'unknown'
-            ? t('download.looking')
-            : (adapter ?? undefined)
+      {/* One sheet, whose list changes: iOS drops a sheet that opens as another one closes.
+          The keys give each list a search of its own. */}
+      <Sheet
+        visible={picking}
+        title={
+          {
+            vendor: t('download.vendor'),
+            product: screen.vendor,
+            connection: t('download.connection'),
+          }[picker]
         }
-        footer={
-          <View style={styles.pickerFooter}>
-            <OptionRow
-              label={t('download.showAllDevices')}
-              value={screen.showAllDevices}
-              onChange={screen.setShowAllDevices}
-            />
-            <PrimaryButton label={t('download.rescan')} onPress={screen.rescan} />
-          </View>
-        }
-        onSelect={screen.setConnection}
+        right={{ label: t('common.done'), onPress: close }}
         onClose={close}
-      />
+      >
+        {picker === 'vendor' ? (
+          <ChoiceList
+            key="vendor"
+            choices={vendorChoices}
+            selectedKey={screen.vendor}
+            onSelect={(vendor) => {
+              screen.setVendor(vendor);
+              // Straight on to the model; nobody picks a vendor and stops.
+              setPicker('product');
+            }}
+          />
+        ) : picker === 'product' ? (
+          <ChoiceList
+            key="product"
+            choices={productChoices}
+            selectedKey={screen.product}
+            onSelect={(product) => {
+              screen.setProduct(product);
+              close();
+            }}
+          />
+        ) : (
+          <ChoiceList
+            key="connection"
+            searchable={false}
+            choices={connectionChoices}
+            selectedKey={screen.connection?.address}
+            emptyText={
+              screen.scan.adapter === 'on' || screen.scan.adapter === 'unknown'
+                ? t('download.looking')
+                : (adapter ?? undefined)
+            }
+            footer={
+              <View style={styles.pickerFooter}>
+                <OptionRow
+                  label={t('download.showAllDevices')}
+                  value={screen.showAllDevices}
+                  onChange={screen.setShowAllDevices}
+                />
+                <ActionButton label={t('download.rescan')} onPress={screen.rescan} />
+              </View>
+            }
+            onSelect={(device) => {
+              screen.setConnection(device);
+              close();
+            }}
+          />
+        )}
+      </Sheet>
     </ScrollView>
   );
 }
@@ -249,53 +279,39 @@ function Review({ screen }: { screen: DiveComputerScreen }) {
       </View>
 
       <View style={styles.selectionRow}>
-        <Pressable accessibilityRole="button" onPress={screen.selectAll} hitSlop={Spacing.two}>
-          <Text style={{ color: theme.accent, fontSize: 17 }}>{t('download.selectAll')}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={screen.selectNone} hitSlop={Spacing.two}>
-          <Text style={{ color: theme.accent, fontSize: 17 }}>{t('download.unselectAll')}</Text>
-        </Pressable>
+        <TextButton label={t('download.selectAll')} onPress={screen.selectAll} />
+        <TextButton label={t('download.unselectAll')} onPress={screen.selectNone} />
       </View>
 
       <FormSection>
-        {rows.map((row) => {
-          const checked = screen.selected.has(row.index);
-          return (
-            <Pressable
+        {/* One child of the section, which would put a gap between the rows. */}
+        <View>
+          {rows.map((row) => (
+            <CheckRow
               key={row.index}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked }}
-              accessibilityLabel={`${row.dateText}, ${row.detailText}`}
+              title={row.dateText}
+              detail={row.detailText}
+              checked={screen.selected.has(row.index)}
               onPress={() => {
                 selectionChanged();
                 screen.toggle(row.index);
               }}
-              style={({ pressed }) => [styles.diveRow, pressed ? { opacity: 0.6 } : null]}>
-              <SymbolView
-                name={checked ? 'checkmark.circle.fill' : 'circle'}
-                size={24}
-                tintColor={checked ? theme.accent : theme.textSecondary}
-              />
-              <View style={styles.diveText}>
-                <Text style={{ color: theme.text, fontSize: 17 }}>{row.dateText}</Text>
-                <Text style={{ color: theme.textSecondary }}>{row.detailText}</Text>
-              </View>
-            </Pressable>
-          );
-        })}
+            />
+          ))}
+        </View>
       </FormSection>
 
       {screen.accepting ? (
         <ActivityIndicator />
       ) : (
-        <PrimaryButton
+        <ActionButton
+          primary
           label={t('download.accept.button', { count })}
-          prominent
           disabled={count === 0}
           onPress={screen.accept}
         />
       )}
-      <PrimaryButton label={t('common.discard')} disabled={screen.accepting} onPress={screen.discard} />
+      <ActionButton label={t('common.discard')} disabled={screen.accepting} onPress={screen.discard} />
     </ScrollView>
   );
 }
@@ -341,34 +357,6 @@ function Progress({ fraction }: { fraction: number }) {
   );
 }
 
-function PrimaryButton({
-  label,
-  prominent = false,
-  disabled = false,
-  onPress,
-}: {
-  label: string;
-  prominent?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: prominent ? theme.accent : theme.backgroundElement },
-        disabled ? { opacity: 0.4 } : null,
-        pressed ? { opacity: 0.7 } : null,
-      ]}>
-      <Text style={[styles.buttonLabel, { color: prominent ? '#FFFFFF' : theme.accent }]}>{label}</Text>
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   content: { padding: Spacing.three, gap: Spacing.three },
@@ -387,17 +375,5 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   optionLabel: { flex: 1, fontSize: 17 },
-  diveRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-  },
-  diveText: { flex: 1, gap: 2 },
-  button: {
-    borderRadius: 12,
-    paddingVertical: Spacing.two + 4,
-    alignItems: 'center',
-  },
-  buttonLabel: { fontSize: 17, fontWeight: '600' },
-  pickerFooter: { gap: Spacing.two },
+  pickerFooter: { gap: Spacing.two, paddingVertical: Spacing.three },
 });

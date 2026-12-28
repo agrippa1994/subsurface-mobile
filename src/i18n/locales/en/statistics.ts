@@ -9,7 +9,6 @@ export default {
     lastDive: 'Last dive',
   },
   average: 'avg {{value}}',
-  averageSac: '{{period}}: {{sac}} average',
   first: 'first {{date}}',
   matched_one: '{{count}} matched',
   matched_other: '{{count}} matched',
@@ -18,9 +17,6 @@ export default {
   deep_one: '{{count}} past {{depth}}',
   deep_other: '{{count}} past {{depth}}',
   range: '{{from}} to {{to}}',
-  caption: '{{range}}: {{dives}}',
-  durationOver: 'over {{minutes}} min',
-  durationRange: '{{from}} to {{to}} min',
   period: {
     lastMonth: 'Last month',
     months_one: '{{count}} month',

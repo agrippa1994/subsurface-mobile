@@ -61,14 +61,14 @@ public class DivePhotosModule: Module {
       self.library.resolve(id, cloud: cloud) { promise.resolve($0) }
     }
     AsyncFunction("thumbnail") { (id: String, promise: Promise) in
-      self.library.display(id, host: nil) { promise.resolve($0) }
+      self.library.thumbnail(id) { promise.resolve($0) }
     }
     AsyncFunction("open") { (id: String, promise: Promise) in
       guard let host = self.appContext?.utilities?.currentViewController() else {
         promise.reject("NO_VIEW", "No presenter")
         return
       }
-      self.library.display(id, host: host) { promise.resolve($0 != nil) }
+      self.library.open(id, over: host) { promise.resolve($0) }
     }.runOnQueue(.main)
   }
 }

@@ -13,15 +13,14 @@ import {
   buildDiveSearchIndex,
   groupDivesByTrip,
   latestDive,
-  noTripLabel,
-  untitledTripLabel,
-  ratingStars,
+
   searchDives,
   searchResultsText,
   sectionSubtitle,
   sortDivesNewestFirst,
   toDiveRow,
   toSiteDiveRow,
+  tripTitle,
 } from './dive-list';
 import { summary } from '../../tests/harness/dive-summary';
 import { SsrfHost } from '../../tests/harness/ssrf-host';
@@ -29,6 +28,13 @@ import { REPO_ROOT } from '../../tests/harness/fixtures';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
 const DAY = 86400;
+
+describe('tripTitle', () => {
+  it('names a trip without a location', () => {
+    expect(tripTitle('  ')).toBe('Untitled trip');
+    expect(tripTitle(' Elba ')).toBe('Elba');
+  });
+});
 
 describe('sortDivesNewestFirst', () => {
   it('orders by timestamp, newest first', () => {
@@ -115,13 +121,13 @@ describe('groupDivesByTrip', () => {
       summary({ id: 2, when: 2 * DAY }),
       summary({ id: 3, when: 3 * DAY, tripId: 7, tripLocation: 'Elba' }),
     ]);
-    expect(sections.map((s) => s.title)).toEqual(['Elba', noTripLabel()]);
+    expect(sections.map((s) => s.title)).toEqual(['Elba', 'Not in a trip']);
     expect(sections[1].dives.map((d) => d.id)).toEqual([2, 1]);
   });
 
   it('shows a trip without a location as a trip, not as no trip', () => {
     const sections = groupDivesByTrip([summary({ id: 1, tripId: 7, tripLocation: '   ' })]);
-    expect(sections[0].title).toBe(untitledTripLabel());
+    expect(sections[0].title).toBe('Untitled trip');
     expect(sections[0].tripId).toBe(7);
   });
 
@@ -132,7 +138,7 @@ describe('groupDivesByTrip', () => {
       summary({ id: 3, when: 3 * DAY, tripId: 8, tripLocation: 'Bonaire' }),
       summary({ id: 4, when: 4 * DAY, tripId: 7, tripLocation: 'Elba' }),
     ]);
-    expect(sections.map((s) => s.title)).toEqual(['Elba', 'Bonaire', noTripLabel()]);
+    expect(sections.map((s) => s.title)).toEqual(['Elba', 'Bonaire', 'Not in a trip']);
     expect(sections[0].dives.map((d) => d.id)).toEqual([4, 1]);
     expect(sections[0].oldestWhen).toBe(1 * DAY);
   });
@@ -329,14 +335,6 @@ describe('sectionSubtitle', () => {
   });
 });
 
-describe('ratingStars', () => {
-  it('clamps to 0..5', () => {
-    expect(ratingStars(0)).toBe('');
-    expect(ratingStars(3)).toBe('***');
-    expect(ratingStars(9)).toBe('*****');
-    expect(ratingStars(-1)).toBe('');
-  });
-});
 
 describe('the bundled sample logbook', () => {
   // The app copies this file into its documents directory on first run, so what

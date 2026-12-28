@@ -98,7 +98,7 @@ export function DiveListView({
 
   const items = useMemo<Item[]>(
     () => [
-      ...(header && !resultsText ? [{ kind: 'header' as const, key: 'header' }] : []),
+      ...(header ? [{ kind: 'header' as const, key: 'header' }] : []),
       ...(resultsText ? [{ kind: 'results' as const, key: 'results', text: resultsText }] : []),
       ...sections.flatMap<Item>((section) => [
         { kind: 'section', key: `section-${section.key}`, section },

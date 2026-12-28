@@ -28,6 +28,7 @@
 
 #include "args.h"
 #include "gradient-factors.h"
+#include "profile-plot.h"
 
 #include "core/deco.h"
 #include "core/dive.h"
@@ -206,7 +207,6 @@ json surface_gf(const json &args)
 		add_segment(&ds, ambient_bar, gasmix_air, step, 0, OC, 0, false);
 	}
 
-	bool loaded = surface_interval >= 0 && surface_interval < 48 * 60 * 60;
 	return json{
 		{ "diveId", d.id },
 		{ "diveNumber", d.number },
@@ -221,7 +221,7 @@ json surface_gf(const json &args)
 		{ "leadingCompartment", std::move(leading) },
 		{ "gfZeroSec", gf_zero },
 		{ "cleanSec", clean },
-		{ "residualFromSec", loaded ? json(surface_interval) : json(nullptr) },
+		{ "residualFromSec", residual_interval(surface_interval) },
 	};
 }
 

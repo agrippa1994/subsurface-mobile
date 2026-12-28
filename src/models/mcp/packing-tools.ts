@@ -9,12 +9,8 @@ import {
   type PackingCommand,
 } from '@/models/packing';
 import { ToolArgumentError } from './args';
-import { defineTool, field, integer, type McpLogbook } from './tool';
+import { defineTool, field, integer } from './tool';
 
-function access(book: McpLogbook) {
-  if (!book.packing) throw new ToolArgumentError('Packing lists unavailable');
-  return book.packing;
-}
 const sources = ['name', 'templates', 'configurations', 'gear', 'text', 'section'];
 const fields = {
   template: sources,
@@ -36,7 +32,7 @@ const listPacking = defineTool({
     'Read templates, trips, item order, progress and current revision. Use list_equipment for configuration and gear IDs.',
   params: {},
   run(_, book) {
-    const { packing, revision } = access(book).read();
+    const { packing, revision } = book.packing.read();
     return {
       revision: packingRevision(revision),
       lists: packing.map((l) => ({
@@ -72,8 +68,7 @@ const editPacking = defineTool({
     confirm: { type: 'boolean', description: 'Required true for reset' },
   },
   required: ['action', 'revision'],
-  async run(a, book) {
-    const api = access(book);
+  async run(a, { packing: api }) {
     const allowed = ['action', 'revision', ...fields[a.action]];
     if (Object.keys(a).some((k) => !allowed.includes(k)))
       throw new ToolArgumentError('Unexpected parameter for operation');

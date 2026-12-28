@@ -19,7 +19,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 
 import { useTheme } from '@/hooks/use-theme';
-import { computerPositionText, makeFirstLabel } from '@/models/dive-computers';
+import { computerPositionText } from '@/models/dive-computers';
 
 import { t } from '@/i18n';
 
@@ -82,7 +82,7 @@ export function ComputerPicker({
       {canMakeFirst ? <Divider /> : null}
       {canMakeFirst ? (
         <Button
-          label={makeFirstLabel()}
+          label={t('diveComputers.makeFirst')}
           systemImage="arrow.up.to.line"
           onPress={() => onMakeFirst(selectedIndex)}
         />

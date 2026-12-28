@@ -9,6 +9,16 @@ import { MATERIAL_SYMBOLS, type SFSymbol } from '@/constants/symbols';
 
 export type SymbolViewProps = Omit<ExpoSymbolViewProps, 'name' | 'fallback'> & { name: SFSymbol };
 
+/**
+ * Always beside a text, or in a button with a label of its own. So a screen reader passes it
+ * over: iOS gives every SF Symbol a name, "remove map pin", which would be read with the row.
+ */
 export function SymbolView({ name, ...props }: SymbolViewProps) {
-  return <ExpoSymbolView name={{ ios: name, android: MATERIAL_SYMBOLS[name] }} {...props} />;
+  return (
+    <ExpoSymbolView
+      name={{ ios: name, android: MATERIAL_SYMBOLS[name] }}
+      aria-hidden
+      {...props}
+    />
+  );
 }

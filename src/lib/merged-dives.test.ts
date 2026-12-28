@@ -1,7 +1,12 @@
 // AI-generated (Claude)
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { currentDiveId, reconcileMerges, recordMerge } from './merged-dives';
+import { reconcileMerges, recordMerge, useCurrentDiveId as currentDiveId } from './merged-dives';
+
+// The hook is asked without a screen: all it needs of React is to read the store.
+vi.mock('react', () => ({
+  useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+}));
 
 describe('merged dives', () => {
   it('leaves a dive that was not merged alone', () => {

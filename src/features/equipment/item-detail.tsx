@@ -3,7 +3,6 @@
 
 import { Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { shareAsync } from 'expo-sharing';
 
 import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
@@ -27,17 +26,18 @@ import {
   Photos,
   dateLabel,
   describe,
-  local,
-  receiptPaths,
 } from './ui';
 import { alertFailure } from '@/lib/alerts';
+import { attachmentFile } from '@/lib/attachments';
+import { shareExisting } from '@/lib/share-file';
+import { attachmentsOf } from '@/models/attachments';
 
 export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex }) {
   const router = useRouter();
   const theme = useTheme();
   const u = usage(item, index);
   const history = [...(item.services ?? [])].sort((a, b) => b.date.localeCompare(a.date));
-  const receipts = receiptPaths(item);
+  const receipts = attachmentsOf(item, 'receipt');
   const hasCost = !!item.price || history.some((s) => s.cost);
   const first = u.linked.at(-1);
   const last = u.linked[0];
@@ -108,7 +108,11 @@ export function ItemDetail({ item, index }: { item: Equipment; index: GearIndex 
               key={path}
               label={t('gear.receipt.label', { number: i + 1 })}
               value={path.split('.').at(-1)?.toUpperCase()}
-              onPress={() => shareAsync(local(path)).catch((error) => alertFailure(t('gear.saveFailed'), error))}
+              onPress={() =>
+                shareExisting(attachmentFile(path).uri, {}).catch((error) =>
+                  alertFailure(t('gear.saveFailed'), error),
+                )
+              }
             />
           ))}
         </Section>

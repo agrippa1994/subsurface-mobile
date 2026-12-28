@@ -24,6 +24,8 @@ export default {
   replace: 'Replace',
   search: 'Search',
   discard: 'Discard',
+  discardChanges: 'Discard your changes?',
+  keepEditing: 'Keep Editing',
   moreOptions: 'More options',
   resizeList: 'Resize the list',
   clearSearch: 'Clear search',

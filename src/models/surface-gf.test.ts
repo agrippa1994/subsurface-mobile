@@ -2,13 +2,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { SurfaceGfSeries } from './index';
-import {
-  altitudeToMbar,
-  DEFAULT_SURFACE_GF_SETTINGS,
-  formatAltitude,
-  parseSurfaceGfSettings,
-  resolveAmbient,
-} from './surface-gf-pressure';
+import { readFields } from './settings-schema';
+import { resolveAmbient, SURFACE_GF_FIELDS } from './surface-gf-pressure';
 import {
   belowText,
   formatClock,
@@ -57,59 +52,52 @@ function timeline(overrides: Partial<SurfaceGfSeries> = {}): SurfaceGfTimeline {
 const START = 1_700_000_000_000;
 
 describe('pressure', () => {
-  it("uses the core's barometric formula", () => {
-    expect(altitudeToMbar(0)).toBe(1013);
-    // core/units.h: 1013 * exp(-h / 7800 m)
-    expect(altitudeToMbar(1_000_000)).toBe(Math.round(1013 * Math.exp(-1000 / 7800)));
-    expect(altitudeToMbar(1_000_000)).toBe(891);
-    expect(altitudeToMbar(2_000_000)).toBe(784);
-  });
-
   it('takes the barometer first when chosen', () => {
-    const ambient = resolveAmbient('barometer', 1_000_000, { kind: 'reading', mbar: 1008.4 });
+    const ambient = resolveAmbient('barometer', 891, { kind: 'reading', mbar: 1008.4 });
     expect(ambient).toMatchObject({ mbar: 1008, source: 'barometer', fallbackNote: null });
     expect(ambient.label).toBe('Phone barometer, 1008 mbar');
   });
 
   it('falls back to the altitude, then sea level, and says why', () => {
-    expect(resolveAmbient('barometer', 1_000_000, { kind: 'unavailable' })).toMatchObject({
+    expect(resolveAmbient('barometer', 891, { kind: 'unavailable' })).toMatchObject({
       mbar: 891,
       source: 'altitude',
       fallbackNote: 'This phone has no barometer.',
     });
-    expect(resolveAmbient('barometer', 0, { kind: 'unavailable' })).toMatchObject({
+    expect(resolveAmbient('barometer', null, { kind: 'unavailable' })).toMatchObject({
       mbar: 1013,
       source: 'default',
     });
-    expect(resolveAmbient('barometer', 0, { kind: 'pending' }).fallbackNote).toBe('Waiting for the barometer.');
-    expect(resolveAmbient('barometer', 0, { kind: 'reading', mbar: 50 }).source).toBe('default');
+    expect(resolveAmbient('barometer', null, { kind: 'pending' }).fallbackNote).toBe('Waiting for the barometer.');
+    expect(resolveAmbient('barometer', null, { kind: 'reading', mbar: 50 }).source).toBe('default');
   });
 
   it('ignores the barometer when the altitude is chosen', () => {
-    expect(resolveAmbient('altitude', 2_000_000, { kind: 'reading', mbar: 1013 })).toMatchObject({
+    expect(resolveAmbient('altitude', 784, { kind: 'reading', mbar: 1013 })).toMatchObject({
       mbar: 784,
       source: 'altitude',
       fallbackNote: null,
     });
-    expect(resolveAmbient('altitude', 0, { kind: 'reading', mbar: 900 })).toMatchObject({
+    expect(resolveAmbient('altitude', null, { kind: 'reading', mbar: 900 })).toMatchObject({
       mbar: 1013,
       source: 'default',
     });
-  });
-
-  it('formats the altitude in the depth unit', () => {
-    expect(formatAltitude(1_234_000, 'm')).toBe('1230 m');
-    expect(formatAltitude(1_000_000, 'ft')).toBe('3280 ft');
   });
 });
 
 describe('settings', () => {
   it('defaults anything missing or malformed', () => {
-    expect(parseSurfaceGfSettings(undefined)).toEqual(DEFAULT_SURFACE_GF_SETTINGS);
-    expect(parseSurfaceGfSettings({ pressureSource: 'gps', altitudeMm: 'high', plannedEntryMs: 'soon' })).toEqual(
-      DEFAULT_SURFACE_GF_SETTINGS,
+    const read = (raw: unknown) => readFields(SURFACE_GF_FIELDS, raw);
+    const defaults = { pressureSource: 'barometer', altitudeMm: 0, plannedEntryMs: null };
+    expect(read(undefined)).toEqual(defaults);
+    expect(read({ pressureSource: 'gps', altitudeMm: 'high', plannedEntryMs: 'soon' })).toEqual(
+      defaults,
     );
-    expect(parseSurfaceGfSettings({ altitudeMm: 99_000_000 }).altitudeMm).toBe(5_000_000);
+    expect(read({ altitudeMm: 99_000_000 }).altitudeMm).toBe(0);
+    expect(read({ pressureSource: 'altitude', altitudeMm: 1_500_000 })).toMatchObject({
+      pressureSource: 'altitude',
+      altitudeMm: 1_500_000,
+    });
   });
 });
 

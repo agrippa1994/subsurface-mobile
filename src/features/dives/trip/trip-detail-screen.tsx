@@ -12,15 +12,16 @@ import { StatusView } from '@/components/status-view';
 import { TripDetailView } from '@/components/trip-detail-view';
 import { useTripActions } from '@/features/dives/use-trip-actions';
 import { useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
-import type { DiveStackPath } from '@/features/dives/detail/stack-path';
+import { useDiveStack } from '@/features/dives/dive-stack';
 import { errorText } from '@/models/errors';
-import { sortDivesNewestFirst } from '@/models/dive-list';
-import { tripSummaryFooter, tripSummaryRows, tripTitle } from '@/models/trips';
+import { sortDivesNewestFirst, tripTitle } from '@/models/dive-list';
+import { tripSummaryFooter, tripSummaryRows } from '@/models/trips';
 import { useDives, useTrips, useTripStatistics } from '@/queries/logbook';
 import { useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
 
-export function TripDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
+export function TripDetailScreen() {
+  const stack = useDiveStack();
   const { id } = useLocalSearchParams<{ id: string }>();
   const tripId = Number(id);
   const router = useRouter();
@@ -68,7 +69,7 @@ export function TripDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
     );
   }
 
-  const openEditor = () => router.push(`${stackPath}/trip/edit/${trip.id}`);
+  const openEditor = () => router.push(`${stack.dive}/trip/edit/${trip.id}`);
   return (
     <>
       <Stack.Screen options={{ title: tripTitle(trip.location) }} />
@@ -81,7 +82,7 @@ export function TripDetailScreen({ stackPath }: { stackPath: DiveStackPath }) {
         dives={dives}
         units={units}
         onEdit={openEditor}
-        onSelectDive={(diveId) => router.push(`${stackPath}/${diveId}`)}
+        onSelectDive={(diveId) => router.push(`${stack.dive}/${diveId}`)}
         onRemoveDive={(dive) =>
           // The last dive takes the trip with it: there is nothing left to show.
           tripActions.removeFromTrip([dive], dives.length === 1 ? () => router.back() : undefined)

@@ -2,14 +2,16 @@
 // The trip editor: location and notes, the two things a trip has of its own.
 //
 // The usual form: the draft is turned into the smallest patch on save.
-import { useForm } from '@tanstack/react-form';
+import { useForm, useStore } from '@tanstack/react-form';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { fieldError, FormField, FormSection } from '@/components/form';
+import { FormPage } from '@/components/form-page';
 import { HeaderAction } from '@/components/header-action';
 import { StatusView } from '@/components/status-view';
-import { Spacing } from '@/constants/theme';
+
+import { useDiscardQuestion } from '@/hooks/use-discard-question';
 import { useTheme } from '@/hooks/use-theme';
 import type { Trip } from '@/models';
 import { errorText } from '@/models/errors';
@@ -62,30 +64,23 @@ function TripEditForm({ trip }: { trip: Trip }) {
       if (Object.keys(patch).length > 0) {
         await updateTrip.mutateAsync({ id: trip.id, patch });
       }
+      letGo();
       router.back();
     },
   });
+  const untouched = useStore(form.store, (state) => state.isDefaultValue);
+  const saving = useStore(form.store, (state) => state.isSubmitting);
+  const letGo = useDiscardQuestion({ changed: !untouched, saving });
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="on-drag"
-      keyboardShouldPersistTaps="handled">
-      <form.Subscribe selector={(state) => state.isSubmitting}>
-        {(isSubmitting) => (
-          <>
-            <Stack.Screen options={{ title: t('nav.editTrip') }} />
-            <HeaderAction
-              label={t('common.save')}
-              done
-              disabled={isSubmitting}
-              onPress={() => void form.handleSubmit()}
-            />
-          </>
-        )}
-      </form.Subscribe>
+    <FormPage>
+      <Stack.Screen options={{ title: t('nav.editTrip') }} />
+      <HeaderAction
+        label={t('common.save')}
+        done
+        disabled={saving}
+        onPress={() => void form.handleSubmit()}
+      />
 
       {updateTrip.error ? (
         <Text selectable style={[styles.error, { color: theme.danger }]}>
@@ -123,16 +118,11 @@ function TripEditForm({ trip }: { trip: Trip }) {
           )}
         </form.Field>
       </FormSection>
-    </ScrollView>
+    </FormPage>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: Spacing.four,
-    padding: Spacing.three,
-    paddingBottom: Spacing.six,
-  },
   error: {
     fontSize: 15,
   },

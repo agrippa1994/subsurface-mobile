@@ -1,6 +1,2 @@
 // AI-generated (Claude)
-import { CardDetailScreen } from '@/features/certificates/card-detail-screen';
-
-export default function CardRoute() {
-  return <CardDetailScreen />;
-}
+export { CardDetailScreen as default } from '@/features/certificates/card-detail-screen';

@@ -47,6 +47,26 @@ function copyFile(from, to) {
 	fs.copyFileSync(from, to);
 }
 
+// Applies files of `patches/` to a copy of upstream's, in order.
+function applyPatches(patches, dir) {
+	for (const patch of patches) {
+		const file = path.join(moduleRoot, 'patches', patch);
+		if (!fs.existsSync(file)) fail(`missing patch: patches/${patch}`);
+		try {
+			execFileSync('patch', ['-p1', '--no-backup-if-mismatch', '-i', file], {
+				cwd: dir,
+				stdio: 'pipe',
+			});
+		} catch (error) {
+			fail(
+				`patch failed: patches/${patch}\n` +
+					`${error.stdout ?? ''}${error.stderr ?? ''}\n` +
+					'The submodule pin probably moved - refresh the patch against the new core.'
+			);
+		}
+	}
+}
+
 // Expands the `dir/*.ext` globs of CORE_HEADER_GLOBS. Deliberately minimal:
 // the manifest only ever needs a single trailing wildcard.
 function expandGlob(glob) {
@@ -256,22 +276,7 @@ for (const name of libdcSources) {
 fs.writeFileSync(path.join(libdcOut, 'src', 'config.h'), LIBDC_CONFIG);
 const coreVersion = generateSsrfVersionHeader(path.join(staging, 'core'));
 
-for (const patch of PATCHES) {
-	const file = path.join(moduleRoot, 'patches', patch);
-	if (!fs.existsSync(file)) fail(`missing patch: patches/${patch}`);
-	try {
-		execFileSync('patch', ['-p1', '--no-backup-if-mismatch', '-i', file], {
-			cwd: staging,
-			stdio: 'pipe',
-		});
-	} catch (error) {
-		fail(
-			`patch failed: patches/${patch}\n` +
-				`${error.stdout ?? ''}${error.stderr ?? ''}\n` +
-				'The submodule pin probably moved - refresh the patch against the new core.'
-		);
-	}
-}
+applyPatches(PATCHES, staging);
 
 // The stylesheets are data, not code, so they go to resources/ rather than into
 // the compiled tree - the podspec ships that directory as a resource bundle.
@@ -285,22 +290,7 @@ const stylesheets = fs
 if (stylesheets.length === 0) fail(`no stylesheets in subsurface/${XSLT_DIR}`);
 for (const name of stylesheets)
 	copyFile(path.join(submodule, XSLT_DIR, name), path.join(xsltStaging, name));
-for (const patch of XSLT_PATCHES) {
-	const file = path.join(moduleRoot, 'patches', patch);
-	if (!fs.existsSync(file)) fail(`missing patch: patches/${patch}`);
-	try {
-		execFileSync('patch', ['-p1', '--no-backup-if-mismatch', '-i', file], {
-			cwd: xsltStaging,
-			stdio: 'pipe',
-		});
-	} catch (error) {
-		fail(
-			`patch failed: patches/${patch}\n` +
-				`${error.stdout ?? ''}${error.stderr ?? ''}\n` +
-				'The submodule pin probably moved - refresh the patch against the new stylesheets.'
-		);
-	}
-}
+applyPatches(XSLT_PATCHES, xsltStaging);
 fs.rmSync(xsltOut, { recursive: true, force: true });
 fs.renameSync(xsltStaging, xsltOut);
 

@@ -3,7 +3,13 @@ import { matchLogbook, selectedGroups } from '../src/models/photo-matches';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { captureStart, parsePhotoURI, photoPromotions, photoURI } from '../src/models/dive-photos';
+import {
+  captureStart,
+  parsePhotoURI,
+  parseSeconds,
+  photoPromotions,
+  photoURI,
+} from '../src/models/dive-photos';
 import { fixture, tempDir } from './harness/fixtures';
 import { SsrfHost } from './harness/ssrf-host';
 
@@ -17,6 +23,13 @@ it('encodes opaque identifiers and ignores unsupported links', () => {
   expect(parsePhotoURI('ssrf-photos://v1/cloud/%XX')).toBeNull();
   expect(parsePhotoURI('ssrf-photos://v2/cloud/id')).toBeNull();
   expect(captureStart(10000, 3600, -30)).toBe(6430);
+});
+
+it('takes only whole seconds that fit the core', () => {
+  expect(['0', ' +90 ', '-3600', '2147483647'].map(parseSeconds)).toEqual([0, 90, -3600, 2147483647]);
+  for (const text of ['', '-', '1.5', '1,5', '1e3', '0x10', 'ten', '2147483648', '-2147483648']) {
+    expect(parseSeconds(text)).toBeNull();
+  }
 });
 
 it('round trips links, rebases a merge, preserves desktop GPS and supports undo', async () => {

@@ -205,7 +205,7 @@ describe('trips come from the file, never from autogrouping', () => {
   // Every fixture here declares <autogroup state='1' />, which is what used to
   // make the module group dives that the file left outside any trip - and,
   // because the flag latched for the whole process, keep grouping them in every
-  // later load and import too. See cpp/bindings/logbook-io.cpp, disable_autogroup().
+  // later load and import too. See parse_xml() in cpp/bindings/logbook-io.cpp.
   it('keeps exactly the trips SampleDivesV2 declares, and no more', async () => {
     // Four <trip> elements over 29 dives; the two the file leaves outside a
     // trip stay outside it, though they are within days of the others.

@@ -17,6 +17,7 @@
 // Pure TypeScript; the native listener (modules/http-server) only moves bytes.
 
 import type { HttpRequest, HttpResponse } from '../../../modules/http-server/src/HttpServer.types';
+import { describeError } from '../errors';
 import { ToolArgumentError } from './args';
 import { MCP_TOOLS, READ_ONLY, type McpLogbook, type McpTool } from './tools';
 
@@ -77,10 +78,6 @@ function text(status: number, message: string, headers: Record<string, string> =
   };
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 /** The host part of a `Host` header or an origin URL, port and brackets kept. */
 function hostOf(value: string): string {
   return value
@@ -120,7 +117,8 @@ export function createMcpHandler(
       // Reported in the result, not as a protocol error, so the model sees
       // what went wrong and can correct the call.
       const prefix = error instanceof ToolArgumentError ? 'Invalid arguments: ' : '';
-      return { content: [{ type: 'text', text: prefix + errorMessage(error) }], isError: true };
+      const { message } = describeError(error);
+      return { content: [{ type: 'text', text: prefix + message }], isError: true };
     }
   }
 
@@ -194,7 +192,7 @@ export function createMcpHandler(
       return { jsonrpc: '2.0', id: requestId, result };
     } catch (error) {
       const code = error instanceof RpcError ? error.code : INTERNAL_ERROR;
-      return rpcError(requestId, code, errorMessage(error));
+      return rpcError(requestId, code, describeError(error).message);
     }
   }
 

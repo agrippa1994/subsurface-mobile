@@ -6,7 +6,7 @@ import type { GasInfoInput, GasInfoRow } from './index';
 import type { MixInput } from './mix-input';
 import { WATER_SALINITY, type Water } from './planner';
 import { formatDepthLimit, type Units } from './units';
-import { t } from '@/i18n';
+import { decimals, t } from '@/i18n';
 
 export type GasCalculatorInput = MixInput & {
   water: Water;
@@ -58,7 +58,7 @@ export function rowTexts(
   units: Units,
 ): { po2: string; mod: string; narcotic: string } {
   return {
-    po2: `${(row.po2Mbar / 1000).toFixed(1)} bar`,
+    po2: `${decimals((row.po2Mbar / 1000).toFixed(1))} bar`,
     mod: formatDepthLimit(row.modMm, units, 'down'),
     narcotic: formatDepthLimit(row.narcoticDepthMm, units, 'up'),
   };

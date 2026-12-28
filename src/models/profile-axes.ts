@@ -3,6 +3,7 @@
 
 import type { Point, ProfilePlot } from './profile-plot';
 import { inUnit, type Units } from './units';
+import { decimals } from '@/i18n';
 
 export type Tick<T> = { value: T; label: string };
 
@@ -144,8 +145,8 @@ export type BandLabel = { position: number; label: string };
 function bandLabels(min: number, max: number): BandLabel[] {
   // A narrow range would print the same integer twice, so it keeps a decimal.
   const digits = max - min < 2 ? 1 : 0;
-  const bottom = min.toFixed(digits);
-  const top = max.toFixed(digits);
+  const bottom = decimals(min.toFixed(digits));
+  const top = decimals(max.toFixed(digits));
   return bottom === top
     ? [{ position: 0, label: bottom }]
     : [

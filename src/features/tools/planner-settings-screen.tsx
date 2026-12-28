@@ -29,12 +29,15 @@ export function PlannerSettingsScreen() {
       </Section>
 
       {screen.sections.map((section) => (
-        <Section key={section.title} title={section.title} footer={section.footer}>
+        <Section
+          key={section.key}
+          title={t(`plannerSettings.section.${section.key}`)}
+          footer={section.footer}>
           {section.settings.map((setting) =>
             setting.kind === 'toggle' ? (
               <SwitchRow
                 key={setting.key}
-                label={setting.label}
+                label={t(`plannerSettings.label.${setting.key}`)}
                 value={screen.toggleValue(setting)}
                 onChange={(value) => screen.setToggle(setting, value)}
               />

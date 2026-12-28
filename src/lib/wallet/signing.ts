@@ -16,6 +16,7 @@ import { zipSync } from 'fflate';
 import forge from 'node-forge';
 
 import { t } from '@/i18n';
+import { describeError } from '@/models/errors';
 
 import { WWDR_G4_PEM } from './pass-assets';
 
@@ -83,9 +84,8 @@ export function importPassIdentity(p12Base64: string, password: string): PassIde
     const asn1 = forge.asn1.fromDer(forge.util.decode64(p12Base64));
     p12 = forge.pkcs12.pkcs12FromAsn1(asn1, false, password);
   } catch (caught) {
-    const message = caught instanceof Error ? caught.message : String(caught);
     throw new PassCertificateError(
-      /mac|password|decrypt/i.test(message)
+      /mac|password|decrypt/i.test(describeError(caught).message)
         ? t('certificates.wallet.wrongPassword')
         : t('certificates.wallet.unreadable'),
     );

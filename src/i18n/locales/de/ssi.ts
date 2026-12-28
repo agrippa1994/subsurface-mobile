@@ -23,7 +23,7 @@ const ssi: typeof en = {
     allYear: 'Ganzjährig',
     range: '{{from}} bis {{to}}',
     noData: '{{month}}: keine Daten',
-    value: '{{month}}: {{value}} {{unit}}, aus {{dives}}',
+    value: '{{month}}: {{value}} {{unit}}, {{dives}}',
     dives: '{{month}}: {{dives}}',
   },
   buddy: {

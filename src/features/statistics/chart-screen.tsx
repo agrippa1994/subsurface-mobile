@@ -4,13 +4,12 @@
 // A list, with everything above its first row in the header: the rows are the chart's
 // values, or, for a chart of rows, the chart. Being a virtualized list is what keeps a
 // chart of a few hundred sites smooth.
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { HeaderAction } from '@/components/header-action';
+import { LandscapeModal } from '@/components/landscape-modal';
 import { StatsChartView, StatsLegend, StatsMarkers } from '@/components/stats-chart';
 import { StatsRow } from '@/components/stats-row';
 import { StatusView } from '@/components/status-view';
@@ -18,15 +17,9 @@ import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { StatsFilterBar } from './stats-filter-bar';
 import { useChartScreen, type ChartScreen } from './use-chart-screen';
-import { useStatisticsScreen } from './use-statistics-screen';
 import { useLandscapeCapable } from '@/hooks/use-landscape';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  chartDescription,
-  chartEmptyText,
-  chartHeadline,
-  diveCount,
-} from '@/models/stats-chart-words';
+import { chartDescription, chartEmptyText, chartHeadline } from '@/models/stats-chart-words';
 import { chartRows, drawnAsRows } from '@/models/stats-chart-rows';
 import { chartSummary } from '@/models/stats-chart-readout';
 import { t } from '@/i18n';
@@ -35,11 +28,9 @@ const CHART_HEIGHT = 300;
 
 export function StatisticsChartScreen() {
   const screen = useChartScreen();
-  const filterScreen = useStatisticsScreen();
   const theme = useTheme();
   const router = useRouter();
-  const focused = useIsFocused();
-  const landscape = useLandscapeCapable(focused);
+  const landscape = useLandscapeCapable();
   const { build } = useLocalSearchParams<{ build?: string }>();
 
   // "Build your own" opens with the builder up, once.
@@ -95,7 +86,7 @@ export function StatisticsChartScreen() {
         <>
           <StatsLegend chart={chart} />
           <Text style={[styles.caption, { color: theme.textSecondary }]} accessibilityLabel={summary}>
-            {t('statsScreen.inChart', { dives: diveCount(dives) })}
+            {t('statsScreen.inChart', { dives: t('common.diveCount', { count: dives }) })}
           </Text>
         </>
       ) : (
@@ -114,7 +105,7 @@ export function StatisticsChartScreen() {
         </>
       )}
 
-      <StatsFilterBar screen={filterScreen} />
+      <StatsFilterBar />
 
       {rows.length > 0 && !horizontal ? (
         <Text style={[styles.section, { color: theme.textSecondary }]} accessibilityRole="header">
@@ -185,7 +176,9 @@ function Readout({ screen }: { screen: ChartScreen }) {
           <Text style={[styles.readoutButtonText, { color: theme.accent }]}>
             {readout.dives.length === 1
               ? t('statsScreen.openDive')
-              : t('statsScreen.showDives', { dives: diveCount(readout.dives.length) })}
+              : t('statsScreen.showDives', {
+                  dives: t('common.diveCount', { count: readout.dives.length }),
+                })}
           </Text>
           <SymbolView name="chevron.right" size={12} tintColor={theme.accent} />
         </Pressable>
@@ -194,11 +187,7 @@ function Readout({ screen }: { screen: ChartScreen }) {
   );
 }
 
-/**
- * The chart with the screen to itself in landscape, which suits most of them. A modal
- * rather than a layout of its own, for the reason the profile's is: the tab bar cannot
- * be hidden from a screen pushed under it. See profile-fullscreen.tsx.
- */
+/** The chart with the screen to itself in landscape, which suits most of them. */
 function ChartFullscreen({ screen, visible, summary }: { screen: ChartScreen; visible: boolean; summary: string }) {
   const theme = useTheme();
   const [height, setHeight] = useState(0);
@@ -207,42 +196,33 @@ function ChartFullscreen({ screen, visible, summary }: { screen: ChartScreen; vi
     return null;
   }
   return (
-    <Modal
-      visible={visible}
-      animationType="fade"
-      statusBarTranslucent
-      supportedOrientations={['portrait', 'landscape-left', 'landscape-right']}
-      onRequestClose={() => {}}>
-      <SafeAreaProvider>
-        <GestureHandlerRootView style={{ flex: 1, backgroundColor: theme.background }}>
-          <SafeAreaView style={styles.full} edges={['top', 'bottom', 'left', 'right']}>
-            <View style={styles.fullChart}>
-              <Text style={[styles.fullTitle, { color: theme.text }]} numberOfLines={1}>
-                {chartHeadline(config, screen.options)}
-              </Text>
-              <View style={styles.flex} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
-                {height > 0 ? (
-                  <StatsChartView
-                    chart={chart}
-                    config={config}
-                    height={Math.max(120, height - 18)}
-                    summary={summary}
-                    selection={screen.selection}
-                    onSelect={screen.setSelection}
-                  />
-                ) : null}
-              </View>
-              {config.features.legend ? <StatsLegend chart={chart} /> : null}
-            </View>
-            {/* Always there, or a first tap would resize the chart under the finger. */}
-            <ScrollView style={styles.fullSide} contentContainerStyle={styles.fullSideContent}>
-              <StatsMarkers chart={chart} config={config} />
-              <Readout screen={screen} />
-            </ScrollView>
-          </SafeAreaView>
-        </GestureHandlerRootView>
-      </SafeAreaProvider>
-    </Modal>
+    <LandscapeModal visible={visible}>
+      <View style={styles.full}>
+        <View style={styles.fullChart}>
+          <Text style={[styles.fullTitle, { color: theme.text }]} numberOfLines={1}>
+            {chartHeadline(config, screen.options)}
+          </Text>
+          <View style={styles.flex} onLayout={(event) => setHeight(event.nativeEvent.layout.height)}>
+            {height > 0 ? (
+              <StatsChartView
+                chart={chart}
+                config={config}
+                height={Math.max(120, height - 18)}
+                summary={summary}
+                selection={screen.selection}
+                onSelect={screen.setSelection}
+              />
+            ) : null}
+          </View>
+          {config.features.legend ? <StatsLegend chart={chart} /> : null}
+        </View>
+        {/* Always there, or a first tap would resize the chart under the finger. */}
+        <ScrollView style={styles.fullSide} contentContainerStyle={styles.fullSideContent}>
+          <StatsMarkers chart={chart} config={config} />
+          <Readout screen={screen} />
+        </ScrollView>
+      </View>
+    </LandscapeModal>
   );
 }
 
@@ -320,7 +300,6 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
   },
   fullChart: {
     flex: 1,

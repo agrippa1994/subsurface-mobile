@@ -21,14 +21,7 @@ import { StatusView } from '@/components/status-view';
 import { SurfaceGfChart } from '@/components/surface-gf-chart';
 import { t } from '@/i18n';
 import { errorText } from '@/models/errors';
-import {
-  BELOW_THRESHOLDS,
-  formatGf,
-  PLANNED_ENTRY_PRESETS,
-  singlePressureNote,
-  surfaceGfDisclaimer,
-  surfaceGfExplainer,
-} from '@/models/surface-gf';
+import { BELOW_THRESHOLDS, formatGf, PLANNED_ENTRY_PRESETS } from '@/models/surface-gf';
 import { TIMELINE_SPANS } from '@/models/surface-gf-chart';
 import { instantOf, wallClockOf } from '@/models/wall-clock';
 
@@ -165,7 +158,10 @@ export function SurfaceGfScreen() {
         <NoteRow text={screen.belowText ?? ''} />
       </Section>
 
-      <Section title={t('surfaceGfScreen.ambientPressure')} footer={singlePressureNote()}>
+      {/* The pressure has no history, so one has to do for the whole interval. */}
+      <Section
+        title={t('surfaceGfScreen.ambientPressure')}
+        footer={t('surfaceGf.singlePressureNote')}>
         <SegmentedRow
           label={t('surfaceGfScreen.source')}
           labelHidden
@@ -176,9 +172,9 @@ export function SurfaceGfScreen() {
         {settings.pressureSource === 'altitude' || surface.ambient.source !== 'barometer' ? (
           <StepperRow
             label={`${t('common.altitude')}  ${screen.altitudeText}`}
-            value={settings.altitudeMm}
+            value={screen.altitude}
             {...screen.altitudeRange}
-            onChange={screen.setAltitudeMm}
+            onChange={screen.setAltitude}
           />
         ) : null}
         <ValueRow inline label={t('surfaceGfScreen.inUse')} value={surface.ambient.label} />
@@ -210,8 +206,8 @@ export function SurfaceGfScreen() {
         ) : null}
       </Section>
 
-      <Section footer={surfaceGfDisclaimer()}>
-        <NoteRow small tone="secondary" text={surfaceGfExplainer()} />
+      <Section footer={t('surfaceGf.disclaimer')}>
+        <NoteRow small tone="secondary" text={t('surfaceGf.explainer')} />
       </Section>
     </NativeForm>
   );

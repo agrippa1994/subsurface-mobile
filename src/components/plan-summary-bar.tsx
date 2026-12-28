@@ -11,7 +11,6 @@ import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import type { PlanGasRow, PlanWarning } from '@/models/planner';
-import { planShortDisclaimer } from '@/models/planner';
 import { t } from '@/i18n';
 
 export function PlanSummaryBar({
@@ -100,7 +99,7 @@ export function PlanSummaryBar({
           </>
         ) : (
           <Text numberOfLines={2} style={[styles.alertText, { color: theme.textSecondary }]}>
-            {planShortDisclaimer()}
+            {t('planner.shortDisclaimer')}
           </Text>
         )}
       </View>

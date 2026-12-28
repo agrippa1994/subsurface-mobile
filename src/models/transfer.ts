@@ -10,6 +10,7 @@
 
 import type { CsvFormat, DiveSummary, ImportResult } from '@/models';
 import { t } from '@/i18n';
+import { isoDay, isoUtcDay } from './date-format';
 
 /**
  * What the document picker accepts. These are MIME types, not UTIs:
@@ -48,40 +49,22 @@ export function isLogbookName(name: string): boolean {
 }
 
 /** `subsurface-2026-08-14.ssrf`: sorts by date and says what wrote it. */
-export function exportFileName(when: Date = new Date()): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `subsurface-${when.getFullYear()}-${pad(when.getMonth() + 1)}-${pad(when.getDate())}.ssrf`;
+export function exportFileName(when = new Date()): string {
+  return `subsurface-${isoDay(when)}.ssrf`;
 }
 
-/** The CSV formats in the order the export menu offers them, with their labels. */
-export const CSV_FORMATS: readonly {
-  format: CsvFormat;
-  readonly label: string;
-  readonly description: string;
-}[] = (['details', 'summary', 'profile'] as const).map((format) => ({
-  format,
-  get label() {
-    return t(`transfer.csv.${format}.label`);
-  },
-  get description() {
-    return t(`transfer.csv.${format}.description`);
-  },
-}));
+/** The CSV formats in the order the export menu offers them. */
+export const CSV_FORMATS = ['details', 'summary', 'profile'] as const satisfies readonly CsvFormat[];
 
-/**
- * `dive-12-2026-08-14-details.csv`. The date is read in UTC because
- * `dive::when` is the logged wall-clock time stored as if it were UTC (see
- * models/dive-list.ts); an unnumbered dive leaves the number out.
- */
+/** `dive-12-2026-08-14-details.csv`. An unnumbered dive leaves the number out. */
 export function csvFileName(dive: Pick<DiveSummary, 'number' | 'when'>, format: CsvFormat): string {
-  const date = new Date(dive.when * 1000).toISOString().slice(0, 10);
   const number = dive.number > 0 ? `-${dive.number}` : '';
-  return `dive${number}-${date}-${format}.csv`;
+  return `dive${number}-${isoUtcDay(dive.when)}-${format}.csv`;
 }
 
 /** `dive-2026-08-14.ssrf`. Without the number, which is the sender's. */
 export function sharedDiveFileName({ when }: Pick<DiveSummary, 'when'>): string {
-  return `dive-${new Date(when * 1000).toISOString().slice(0, 10)}.ssrf`;
+  return `dive-${isoUtcDay(when)}.ssrf`;
 }
 
 /** The dives a shared one coincides with: "Dive 7, Blue Hole". */

@@ -9,12 +9,10 @@ import {
   Text,
   TextButton,
 } from '@expo/ui/jetpack-compose';
-import { useState } from 'react';
 
 import { M3Icon } from '@/components/material/icon';
+import { useMenuOpen } from '@/components/material/use-menu-open';
 import { MenuRow } from '@/components/native-rows';
-
-import { makeFirstLabel } from '@/models/dive-computers';
 
 import type { ComputerPickerProps } from './computer-picker';
 import { t } from '@/i18n';
@@ -28,7 +26,7 @@ export function ComputerPicker({
   compact = false,
   onMakeFirst,
 }: ComputerPickerProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenuOpen();
   const canMakeFirst = onMakeFirst !== undefined && selectedIndex > 0;
   if (!compact) {
     return (
@@ -84,7 +82,7 @@ export function ComputerPicker({
                 <M3Icon name="arrow_upward" />
               </DropdownMenuItem.LeadingIcon>
               <DropdownMenuItem.Text>
-                <Text>{makeFirstLabel()}</Text>
+                <Text>{t('diveComputers.makeFirst')}</Text>
               </DropdownMenuItem.Text>
             </DropdownMenuItem>
           ) : null}

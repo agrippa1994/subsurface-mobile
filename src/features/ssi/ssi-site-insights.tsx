@@ -26,7 +26,7 @@ import {
 import { useSsiSiteLookups } from '@/queries/ssi';
 import { useUnits } from '@/queries/settings';
 import { unitLabel } from '@/models/units';
-import { t } from '@/i18n';
+import { decimals, t } from '@/i18n';
 
 function WildlifeRow({
   name,
@@ -82,14 +82,18 @@ export function SsiSiteInsights({ detail }: { detail: SiteDetail }) {
   const facts: [string, string][] = [];
   if (insights.avgDepthM !== null)
     facts.push([t('ssiSite.avgMaxDepth'), formatSsiDepth(insights.avgDepthM, units)]);
-  if (insights.avgMinutes !== null) facts.push([t('ssiSite.avgDiveTime'), t('common.minutesShort', { minutes: insights.avgMinutes })]);
+  if (insights.avgMinutes !== null)
+    facts.push([
+      t('ssiSite.avgDiveTime'),
+      t('common.minutesShort', { minutes: Math.round(insights.avgMinutes) }),
+    ]);
   if (insights.water) facts.push([t('common.water'), insights.water]);
   if (environment.length) facts.push([t('ssiSite.environment'), environment.join(', ')]);
   if (levels.length) facts.push([t('ssiSite.level'), levels.join(', ')]);
   if (insights.rating !== null)
     facts.push([
       t('ssiSite.rating'),
-      `${t('ssiSite.ratingValue', { rating: insights.rating.toFixed(1) })}${
+      `${t('ssiSite.ratingValue', { rating: decimals(insights.rating.toFixed(1)) })}${
         insights.ratingCount ? ` (${insights.ratingCount.toLocaleString()})` : ''
       }`,
     ]);

@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 // Where a map opens, and what it has to show.
 
+import type { Position } from './coordinates';
 import type { DiveSite } from './index';
 import { udegToDegrees } from './units';
 
@@ -9,8 +10,14 @@ export type MapCamera = { latitude: number; longitude: number; zoom: number };
 
 /** Zoom of a map around a single site: close enough to see the reef. */
 export const SITE_ZOOM = 13;
-/** Zoom of a map with nothing to show: the whole world. */
-export const WORLD_ZOOM = 1;
+/**
+ * The widest zoom of any map. On a phone it shows the world as wide as Apple Maps goes. Not
+ * 1: expo-maps asks for as many degrees of latitude as of longitude, and in a view wider than
+ * high Apple Maps answers more than about 120 of them with the other side of the globe.
+ */
+export const WORLD_ZOOM = 1.6;
+/** The same for the strip of map a tablet's keyboard leaves, several times wider than high. */
+export const STRIP_ZOOM = 2.75;
 
 /** Sites the map can place: the ones with a position. */
 export function mappableSites(sites: readonly DiveSite[]): DiveSite[] {
@@ -22,8 +29,7 @@ export const NEARBY_ZOOM = 9;
 
 /**
  * The camera to restore a map to from what the map last reported. Null for a
- * report without a usable position. The zoom floor keeps the region the map
- * rebuilds from it valid: at zoom 0 its 360 degree span is not a real latitude.
+ * report without a usable position.
  */
 export function mapCameraFromMove(move: {
   coordinates: { latitude?: number; longitude?: number };
@@ -34,24 +40,33 @@ export function mapCameraFromMove(move: {
   return { latitude, longitude, zoom: Math.max(WORLD_ZOOM, move.zoom) };
 }
 
+/** The camera that frames every site of the logbook, the world if none has a position. */
+export function fitSitesCamera(sites: readonly DiveSite[]): MapCamera {
+  const placed = mappableSites(sites).map((site) => ({
+    lat: udegToDegrees(site.latUdeg),
+    lon: udegToDegrees(site.lonUdeg),
+  }));
+  return fitCamera(placed) ?? { latitude: 0, longitude: 0, zoom: WORLD_ZOOM };
+}
+
 /**
- * The camera that frames every site with a position. Longitudes are framed
+ * The camera that frames every place, null for none. Longitudes are framed
  * across the antimeridian when that is the shorter way round, so a trip to
  * Fiji does not open on a map of the whole Pacific's other side.
  */
-export function fitSitesCamera(sites: readonly DiveSite[]): MapCamera {
-  const placed = mappableSites(sites);
-  if (placed.length === 0) {
-    return { latitude: 0, longitude: 0, zoom: WORLD_ZOOM };
+export function fitCamera(places: readonly Position[]): MapCamera | null {
+  if (places.length === 0) {
+    return null;
   }
 
-  const lats = placed.map((site) => udegToDegrees(site.latUdeg));
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
+  // Not Math.min(...): SSI's catalogue is tens of thousands of places.
+  const lats = places.map(({ lat }) => lat).sort((a, b) => a - b);
+  const minLat = lats[0];
+  const maxLat = lats[lats.length - 1];
 
-  // The narrowest longitude band holding every site is the circle minus its
-  // widest empty gap between neighbouring sites.
-  const lons = placed.map((site) => udegToDegrees(site.lonUdeg)).sort((a, b) => a - b);
+  // The narrowest longitude band holding every place is the circle minus its
+  // widest empty gap between neighbouring ones.
+  const lons = places.map(({ lon }) => lon).sort((a, b) => a - b);
   let gap = lons[0] + 360 - lons[lons.length - 1];
   let west = lons[0];
   for (let i = 1; i < lons.length; i++) {

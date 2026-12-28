@@ -11,7 +11,6 @@ const statistics: typeof en = {
     lastDive: 'Letzter Tauchgang',
   },
   average: 'Ø {{value}}',
-  averageSac: '{{period}}: {{sac}} im Durchschnitt',
   first: 'erster am {{date}}',
   matched_one: '{{count}} passend',
   matched_other: '{{count}} passend',
@@ -20,9 +19,6 @@ const statistics: typeof en = {
   deep_one: '{{count}} tiefer als {{depth}}',
   deep_other: '{{count}} tiefer als {{depth}}',
   range: '{{from}} bis {{to}}',
-  caption: '{{range}}: {{dives}}',
-  durationOver: 'über {{minutes}} min',
-  durationRange: '{{from}} bis {{to}} min',
   period: {
     lastMonth: 'Letzter Monat',
     months_one: '{{count}} Monat',

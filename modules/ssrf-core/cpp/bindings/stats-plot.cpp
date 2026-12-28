@@ -32,31 +32,33 @@ json dive_ids(const std::vector<dive *> &dives)
 
 // What a chart consists of follows from its family: StatsChart in src/types/stats-chart.ts
 // names the fields of each, and tests/contract.test.ts holds the two together.
-json new_chart(const char *family, const QString &title)
+json new_chart(const char *family)
 {
-	return json{ { "family", family }, { "title", title.str() } };
+	return json{ { "family", family } };
 }
 
-json empty_chart(const QString &title)
+json empty_chart()
 {
-	return new_chart("empty", title);
+	return new_chart("empty");
 }
 
+// An axis says which variable it is of, by upstream's name, and in which unit. What is
+// written beside it is the app's, in the language of the app.
 json count_axis(int max)
 {
-	return json{ { "kind", "count" }, { "title", "No. dives" }, { "min", 0 }, { "max", max }, { "decimals", 0 }, { "unit", "" } };
+	return json{ { "kind", "count" }, { "min", 0 }, { "max", max }, { "decimals", 0 }, { "unit", "" } };
 }
 
 json value_axis(const StatsVariable &variable, double min, double max)
 {
-	return json{ { "kind", "value" }, { "title", variable.nameWithUnit().str() }, { "min", number(min) }, { "max", number(max) }, { "decimals", variable.decimals() }, { "unit", variable.unitSymbol().str() } };
+	return json{ { "kind", "value" }, { "name", variable.name().str() }, { "min", number(min) }, { "max", number(max) }, { "decimals", variable.decimals() }, { "unit", variable.unitSymbol().str() } };
 }
 
 // The axis the bins are on. A histogram's is a scale, and its bins have bounds on it;
 // otherwise it is a row of names.
 json bin_axis(const StatsVariable &category, const StatsBinner &binner, bool histogram, const StatsBin &last)
 {
-	json out = { { "kind", histogram ? "histogram" : "category" }, { "title", category.nameWithBinnerUnit(binner).str() } };
+	json out = { { "kind", histogram ? "histogram" : "category" }, { "name", category.name().str() }, { "unit", binner.unitSymbol().str() } };
 	if (histogram) {
 		out["lastLabel"] = binner.formatUpperBound(last).str();
 		out["lastBound"] = binner.upperBoundToFloat(last);
@@ -192,17 +194,16 @@ json plot_bar_chart(const std::vector<dive *> &dives, ChartSubType subType, Char
 		    const StatsVariable &category, const StatsBinner &binner,
 		    const StatsVariable &value, const StatsBinner &valueBinner)
 {
-	QString title = value.nameWithBinnerUnit(valueBinner);
 	std::vector<StatsBinDives> categoryBins = binner.bin_dives(dives, histogram);
 	if (categoryBins.empty())
-		return empty_chart(title);
+		return empty_chart();
 	if (!histogram && sortMode == ChartSortMode::Count)
 		sort_by_count(categoryBins);
 
 	bool isStacked = histogram || subType == ChartSubType::VerticalStacked || subType == ChartSubType::HorizontalStacked;
 	bool isHorizontal = subType == ChartSubType::HorizontalGrouped || subType == ChartSubType::HorizontalStacked;
 
-	json out = new_chart("segments", title);
+	json out = new_chart("segments");
 	out["horizontal"] = isHorizontal;
 	out["histogram"] = histogram;
 	out["stacked"] = isStacked;
@@ -227,10 +228,9 @@ json plot_value_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 		      const StatsVariable &category, const StatsBinner &binner,
 		      const StatsVariable &value, StatsOperation operation)
 {
-	QString title = QStringLiteral("%1 (%2)").arg(value.name(), StatsVariable::operationName(operation));
 	std::vector<StatsBinOp> categoryBins = value.bin_operations(binner, dives, histogram);
 	if (categoryBins.empty())
-		return empty_chart(title);
+		return empty_chart();
 
 	if (sortMode == ChartSortMode::Count) {
 		sort_by_count(categoryBins);
@@ -245,7 +245,7 @@ json plot_value_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 			values.add(res.get(operation));
 	}
 
-	json out = new_chart("values", title);
+	json out = new_chart("values");
 	out["horizontal"] = subType == ChartSubType::Horizontal;
 	out["histogram"] = histogram;
 	out["catAxis"] = bin_axis(category, binner, histogram, *categoryBins.back().bin);
@@ -269,10 +269,9 @@ json plot_value_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 json plot_count_chart(const std::vector<dive *> &dives, ChartSubType subType, ChartSortMode sortMode, bool histogram,
 		      const StatsVariable &category, const StatsBinner &binner)
 {
-	QString title = histogram ? category.name() : category.nameWithBinnerUnit(binner);
 	std::vector<StatsBinDives> categoryBins = binner.bin_dives(dives, histogram);
 	if (categoryBins.empty())
-		return empty_chart(title);
+		return empty_chart();
 	if (!histogram && sortMode == ChartSortMode::Count)
 		sort_by_count(categoryBins);
 
@@ -282,7 +281,7 @@ json plot_count_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 		most = std::max(most, binDives.size());
 	}
 
-	json out = new_chart("counts", title);
+	json out = new_chart("counts");
 	out["horizontal"] = subType == ChartSubType::Horizontal;
 	out["histogram"] = histogram;
 	out["catAxis"] = bin_axis(category, binner, histogram, *categoryBins.back().bin);
@@ -307,10 +306,9 @@ json plot_count_chart(const std::vector<dive *> &dives, ChartSubType subType, Ch
 json plot_pie_chart(const std::vector<dive *> &dives, ChartSortMode sortMode,
 		    const StatsVariable &category, const StatsBinner &binner)
 {
-	QString title = category.nameWithBinnerUnit(binner);
 	std::vector<StatsBinDives> categoryBins = binner.bin_dives(dives, false);
 	if (categoryBins.empty())
-		return empty_chart(title);
+		return empty_chart();
 
 	std::vector<std::pair<QString, std::vector<dive *>>> data;
 	data.reserve(categoryBins.size());
@@ -394,7 +392,7 @@ json plot_pie_chart(const std::vector<dive *> &dives, ChartSortMode sortMode,
 		series.push_back(name.str());
 	}
 
-	json out = new_chart("pie", title);
+	json out = new_chart("pie");
 	out["series"] = series;
 	out["items"] = items;
 	return out;
@@ -404,10 +402,9 @@ json plot_pie_chart(const std::vector<dive *> &dives, ChartSortMode sortMode,
 json plot_box_chart(const std::vector<dive *> &dives, bool histogram,
 		    const StatsVariable &category, const StatsBinner &binner, const StatsVariable &value)
 {
-	QString title = value.name();
 	std::vector<StatsBinQuartiles> categoryBins = value.bin_quartiles(binner, dives, histogram);
 	if (categoryBins.empty())
-		return empty_chart(title);
+		return empty_chart();
 
 	extent values;
 	for (const auto &[bin, q] : categoryBins) {
@@ -415,7 +412,7 @@ json plot_box_chart(const std::vector<dive *> &dives, bool histogram,
 		values.add(q.max);
 	}
 
-	json out = new_chart("boxes", title);
+	json out = new_chart("boxes");
 	out["histogram"] = histogram;
 	out["catAxis"] = bin_axis(category, binner, histogram, *categoryBins.back().bin);
 	out["valAxis"] = value_axis(value, values.min(), values.max());
@@ -437,10 +434,9 @@ json plot_box_chart(const std::vector<dive *> &dives, bool histogram,
 json plot_discrete_scatter(const std::vector<dive *> &dives, const StatsVariable &category,
 			   const StatsBinner &binner, const StatsVariable &value)
 {
-	QString title = value.name();
 	std::vector<StatsBinValues> categoryBins = value.bin_values(binner, dives, false);
 	if (categoryBins.empty())
-		return empty_chart(title);
+		return empty_chart();
 
 	extent values;
 	json xs = json::array(), ys = json::array(), ids = json::array(), items = json::array();
@@ -463,7 +459,7 @@ json plot_discrete_scatter(const std::vector<dive *> &dives, const StatsVariable
 		items.push_back(std::move(item));
 	}
 
-	json out = new_chart("dots", title);
+	json out = new_chart("dots");
 	out["histogram"] = false;
 	out["catAxis"] = bin_axis(category, binner, false, *categoryBins.back().bin);
 	out["valAxis"] = value_axis(value, values.min(), values.max());
@@ -542,10 +538,9 @@ json regression_json(const std::vector<StatsScatterItem> &v)
 // StatsView::plotScatter
 json plot_scatter(const std::vector<dive *> &dives, const StatsVariable &category, const StatsVariable &value)
 {
-	QString title = QStringLiteral("%1 vs. %2").arg(value.name(), category.name());
 	std::vector<StatsScatterItem> points = category.scatter(value, dives);
 	if (points.empty())
-		return empty_chart(title);
+		return empty_chart();
 
 	extent values;
 	json xs = json::array(), ys = json::array(), ids = json::array();
@@ -556,9 +551,9 @@ json plot_scatter(const std::vector<dive *> &dives, const StatsVariable &categor
 		ids.push_back(d->id);
 	}
 
-	json out = new_chart("scatter", title);
+	json out = new_chart("scatter");
 	bool dates = category.type() == StatsVariable::Type::Continuous;
-	out["catAxis"] = dates ? json{ { "kind", "date" }, { "title", category.nameWithUnit().str() }, { "min", points.front().x }, { "max", points.back().x } }
+	out["catAxis"] = dates ? json{ { "kind", "date" }, { "name", category.name().str() }, { "min", points.front().x }, { "max", points.back().x } }
 			       : value_axis(category, points.front().x, points.back().x);
 	out["valAxis"] = value_axis(value, values.min(), values.max());
 	out["points"] = { { "x", xs }, { "y", ys }, { "dives", ids } };
@@ -571,7 +566,7 @@ json plot_scatter(const std::vector<dive *> &dives, const StatsVariable &categor
 // StatsView::plotChart
 json plot_stats_chart(const StatsState &state, const std::vector<struct dive *> &dives)
 {
-	const json nothing = empty_chart(QString());
+	const json nothing = empty_chart();
 	const ChartType type = state.type;
 	const StatsVariable *var1 = state.var1, *var2 = state.var2;
 	if (!var1)

@@ -17,7 +17,6 @@ import {
   tripSubtitle,
   tripSummaryFooter,
   tripSummaryRows,
-  tripTitle,
 } from './trips';
 import { METRIC_UNITS } from './units';
 
@@ -55,13 +54,6 @@ function dive(overrides: Partial<DiveSummary> & { id: number }): DiveSummary {
 function trip(overrides: Partial<Trip> & { id: number }): Trip {
   return { location: 'Elba', notes: '', diveCount: 1, when: 0, lastDiveWhen: 0, ...overrides };
 }
-
-describe('tripTitle', () => {
-  it('names a trip without a location', () => {
-    expect(tripTitle('  ')).toBe('Untitled trip');
-    expect(tripTitle(' Elba ')).toBe('Elba');
-  });
-});
 
 describe('tripDateText and tripSubtitle', () => {
   const start = Date.UTC(2024, 2, 12, 9) / 1000;

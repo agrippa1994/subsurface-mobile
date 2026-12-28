@@ -18,7 +18,7 @@ const settingsScreen: typeof en = {
   nothingToShare: 'Nichts zu teilen',
   nothingToShareMessage: 'Auf diesem Gerät wurden keine Probleme aufgezeichnet.',
   unitsEach: 'Jede Größe in ihrer eigenen Einheit, überall in der App: Listen, Profile, Statistiken, Planer, Editoren und CSV-Export.',
-  unitsCustom: 'Wähle Benutzerdefiniert, um jede Einheit einzeln festzulegen.',
+  unitsCustom: 'Wähle „Eigene“, um jede Einheit einzeln festzulegen.',
   syncNow: 'Jetzt synchronisieren',
   copyUrl: '{{kind}}-URL kopieren',
   transferIos: 'Importieren führt Tauchgänge in dieses Logbuch zusammen - Suunto-Exporte (XML, JSON, SDE) ebenso wie Subsurface-Dateien. Öffnen ersetzt es.',

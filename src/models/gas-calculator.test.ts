@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import {
   gasInfoInput,
   gasRowLevel,
@@ -25,6 +26,7 @@ describe('the table', () => {
     const row = { po2Mbar: 1400, modMm: 56900, narcoticDepthMm: 30400 };
     expect(rowTexts(row, METRIC_UNITS)).toEqual({ po2: '1.4 bar', mod: '56 m', narcotic: '31 m' });
     expect(rowTexts(row, IMPERIAL_UNITS).mod).toBe('186 ft');
+    expect(inGerman(() => rowTexts(row, METRIC_UNITS)).po2).toBe('1,4 bar');
   });
 
   it('tells the working limits from the rest', () => {

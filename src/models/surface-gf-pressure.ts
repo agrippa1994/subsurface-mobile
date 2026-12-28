@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The air pressure the surface interval is computed for, and the preferences behind it.
 
-import type { DepthUnit } from './units';
+import { field, whole, type ValuesOf } from './settings-schema';
 import { t } from '@/i18n';
 
 // --- Ambient pressure -------------------------------------------------------
@@ -17,19 +17,6 @@ export const SEA_LEVEL_MBAR = 1013;
 
 /** The range the binding accepts (cpp/bindings/surface-gf.cpp). */
 export const AMBIENT_RANGE_MBAR = { min: 500, max: 1100 } as const;
-
-/** Altitudes the setting takes: sea level to about 5000 m, where the range above ends. */
-export const ALTITUDE_RANGE_MM = { min: 0, max: 5_000_000 } as const;
-
-/**
- * Altitude to air pressure with the core's barometric formula
- * (`altitude_to_pressure` in core/units.h): 1013 mbar at sea level, a scale
- * height of 7800 m. The same as the dive planner's altitude, so the two agree.
- */
-export function altitudeToMbar(altitudeMm: number): number {
-  // int_cast is lrint: round to nearest.
-  return Math.round(SEA_LEVEL_MBAR * Math.exp(-altitudeMm / 7_800_000));
-}
 
 export function isPlausibleAmbient(mbar: number | null | undefined): mbar is number {
   return (
@@ -56,12 +43,13 @@ export type BarometerState =
   | { kind: 'reading'; mbar: number };
 
 /**
- * The ambient pressure the surface interval is computed for. In order: the
- * phone's barometer when chosen and reading, the altitude setting, 1013 mbar.
+ * The ambient pressure the surface interval is computed for. In order: the phone's
+ * barometer when chosen and reading, the altitude setting, 1013 mbar. `altitudeMbar` is
+ * the pressure the core has for that setting, null at sea level.
  */
 export function resolveAmbient(
   source: PressureSource,
-  altitudeMm: number,
+  altitudeMbar: number | null,
   barometer: BarometerState,
 ): Ambient {
   if (source === 'barometer' && barometer.kind === 'reading' && isPlausibleAmbient(barometer.mbar)) {
@@ -77,8 +65,8 @@ export function resolveAmbient(
           ? t('surfaceGf.ambient.noBarometer')
           : t('surfaceGf.ambient.outOfRange');
   }
-  if (altitudeMm > 0) {
-    const mbar = clampAmbient(altitudeToMbar(altitudeMm));
+  if (altitudeMbar !== null) {
+    const mbar = altitudeMbar;
     return { mbar, source: 'altitude', label: t('surfaceGf.ambient.altitude', { mbar }), fallbackNote };
   }
   return {
@@ -89,55 +77,20 @@ export function resolveAmbient(
   };
 }
 
-function clampAmbient(mbar: number): number {
-  return Math.min(AMBIENT_RANGE_MBAR.max, Math.max(AMBIENT_RANGE_MBAR.min, Math.round(mbar)));
-}
-
-/** Altitude for display in the diver's depth unit, rounded the way a map shows it. */
-export function formatAltitude(altitudeMm: number, unit: DepthUnit): string {
-  if (unit === 'ft') {
-    return `${Math.round(altitudeMm / 304.8 / 10) * 10} ft`;
-  }
-  return `${Math.round(altitudeMm / 1000 / 10) * 10} m`;
-}
-
-/** The step a stepper moves the altitude by: 100 m or 250 ft (in mm). */
-export function altitudeStepMm(unit: DepthUnit): number {
-  return unit === 'ft' ? 76_200 : 100_000;
-}
-
 // --- Preferences ------------------------------------------------------------
 
-export type SurfaceGfSettings = {
-  pressureSource: PressureSource;
+export const SURFACE_GF_FIELDS = {
+  // The barometer when there is one: it knows the altitude and the weather.
+  pressureSource: field<PressureSource>('barometer', (raw) =>
+    raw === 'altitude' ? 'altitude' : 'barometer',
+  ),
   /** Altitude above sea level of where the diver is, mm. 0 is sea level. */
-  altitudeMm: number;
+  altitudeMm: whole(0, 0, 5_000_000),
   /**
    * When the diver plans to be in the water next, ms since the epoch. A
    * preference rather than dive data: it lives in settings.json, not the log.
    */
-  plannedEntryMs: number | null;
+  plannedEntryMs: whole<number | null>(null),
 };
 
-export const DEFAULT_SURFACE_GF_SETTINGS: SurfaceGfSettings = {
-  // The barometer when there is one: it knows the altitude and the weather.
-  pressureSource: 'barometer',
-  altitudeMm: 0,
-  plannedEntryMs: null,
-};
-
-export function parseSurfaceGfSettings(raw: unknown): SurfaceGfSettings {
-  if (typeof raw !== 'object' || raw === null) {
-    return DEFAULT_SURFACE_GF_SETTINGS;
-  }
-  const value = raw as Record<string, unknown>;
-  const altitude = typeof value.altitudeMm === 'number' && Number.isFinite(value.altitudeMm)
-    ? Math.round(Math.min(ALTITUDE_RANGE_MM.max, Math.max(ALTITUDE_RANGE_MM.min, value.altitudeMm)))
-    : DEFAULT_SURFACE_GF_SETTINGS.altitudeMm;
-  const planned = value.plannedEntryMs;
-  return {
-    pressureSource: value.pressureSource === 'altitude' ? 'altitude' : 'barometer',
-    altitudeMm: altitude,
-    plannedEntryMs: typeof planned === 'number' && Number.isFinite(planned) ? planned : null,
-  };
-}
+export type SurfaceGfSettings = ValuesOf<typeof SURFACE_GF_FIELDS>;

@@ -168,7 +168,7 @@ export type DiveComputer = {
 export type DivePicture = { filename: string; offsetSec: number };
 
 export type Dive = DiveSummary & {
-  pictures?: DivePicture[];
+  pictures: DivePicture[];
   notes: string;
   wavesize: number;
   current: number;

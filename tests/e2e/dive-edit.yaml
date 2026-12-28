@@ -36,6 +36,14 @@ tags: [seed]
           text: "Notes"
           index: 1
 - inputText: "Cold but clear"
+# Leaving with a change asks first. The system back button would only close the keyboard.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- runFlow: shared/back.yaml
+- tapOn: "(?i)keep editing"
 - tapOn: "Save"
 - runFlow: shared/launch.yaml
 - tapOn: ".*dive number 1,.*"

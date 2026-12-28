@@ -153,7 +153,7 @@ export type DownloadedDiveRow = {
   detailText: string;
 };
 
-/** Newest first, as the dive list. `when` is wall-clock as if UTC, see dive-list.ts. */
+/** Newest first, as the dive list. `when` is wall-clock as if UTC, see date-format.ts. */
 export function downloadedDiveRows(
   dives: readonly DownloadedDive[],
   units: Units,
@@ -178,16 +178,13 @@ export type DownloadOutcome = {
   detail: string;
 };
 
-// A dive computer hands out its newest dive first, and the next "only new" download
-// stops at the newest dive the logbook has. So if a download breaks off and what came
-// through is accepted, the older dives it never reached are skipped from then on.
-function partialWarning(): string {
-  return t('download.outcome.partial');
-}
-
 /** What the screen says about the state of the session. */
 export function describeOutcome(status: DownloadStatus): DownloadOutcome {
   const got = status.dives.length;
+  // A dive computer hands out its newest dive first, and the next "only new" download
+  // stops at the newest dive the logbook has. So if a download breaks off and what came
+  // through is accepted, the older dives it never reached are skipped from then on.
+  const partial = t('download.outcome.partial');
   switch (status.state) {
     case 'idle':
       return { kind: 'none', title: '', detail: '' };
@@ -203,7 +200,7 @@ export function describeOutcome(status: DownloadStatus): DownloadOutcome {
           };
     case 'failed': {
       if (got > 0) {
-        return { kind: 'review', title: t('download.outcome.downloaded', { count: got }), detail: partialWarning() };
+        return { kind: 'review', title: t('download.outcome.downloaded', { count: got }), detail: partial };
       }
       const reasons = status.errors.length > 0 ? `\n${status.errors.join('\n')}` : '';
       return {
@@ -214,7 +211,7 @@ export function describeOutcome(status: DownloadStatus): DownloadOutcome {
     }
     case 'cancelled':
       return got > 0
-        ? { kind: 'review', title: t('download.outcome.downloaded', { count: got }), detail: partialWarning() }
+        ? { kind: 'review', title: t('download.outcome.downloaded', { count: got }), detail: partial }
         : { kind: 'cancelled', title: t('download.outcome.cancelled'), detail: '' };
   }
 }

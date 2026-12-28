@@ -6,6 +6,7 @@
 // half-typed number under the cursor is the classic way to make a form unusable.
 
 import { fromUnit, inUnit, UNIT_DIGITS, type Quantity, type Units } from './units';
+import { decimals } from '@/i18n';
 
 /**
  * What a field is seeded with, so that editing round-trips: the figure in the diver's unit
@@ -20,7 +21,7 @@ export function unitInputText(quantity: Quantity, raw: number, units: Units): st
 
 /** Trailing zeros are noise in a field the user is about to edit. */
 export function plainNumber(value: number, digits: number): string {
-  return String(Number(value.toFixed(digits)));
+  return decimals(Number(value.toFixed(digits)));
 }
 
 /**

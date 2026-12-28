@@ -18,7 +18,7 @@ import {
 import type { TripAction } from '@/models/trips';
 import { t } from '@/i18n';
 
-import type { DiveStackPath } from './detail/stack-path';
+import { useDiveStack } from './dive-stack';
 
 export type TripActions = {
   /** `onDone` gets the new trip. */
@@ -56,10 +56,9 @@ export function useTripActions(): TripActions {
   }, [add, create, remove]);
 }
 
-/** Does what one of `tripActionsFor`'s actions says, opening trips in the given stack. */
-export function useRunTripAction(
-  stackPath: DiveStackPath,
-): (dive: DiveSummary, action: TripAction) => void {
+/** Does what one of `tripActionsFor`'s actions says, opening trips in the stack it is in. */
+export function useRunTripAction(): (dive: DiveSummary, action: TripAction) => void {
+  const { dive: divePath } = useDiveStack();
   const router = useRouter();
   const { createTrip, addToTrip, removeFromTrip } = useTripActions();
 
@@ -67,22 +66,22 @@ export function useRunTripAction(
     (dive, action) => {
       switch (action.kind) {
         case 'open':
-          router.push(`${stackPath}/trip/${action.tripId}`);
+          router.push(`${divePath}/trip/${action.tripId}`);
           break;
         case 'pick':
-          router.push(`${stackPath}/trip/pick?diveIds=${dive.id}`);
+          router.push(`${divePath}/trip/pick?diveIds=${dive.id}`);
           break;
         case 'add':
           addToTrip([dive], action.tripId);
           break;
         case 'new':
-          createTrip([dive], (trip) => router.push(`${stackPath}/trip/${trip.id}`));
+          createTrip([dive], (trip) => router.push(`${divePath}/trip/${trip.id}`));
           break;
         case 'remove':
           removeFromTrip([dive]);
           break;
       }
     },
-    [addToTrip, createTrip, removeFromTrip, router, stackPath],
+    [addToTrip, createTrip, divePath, removeFromTrip, router],
   );
 }

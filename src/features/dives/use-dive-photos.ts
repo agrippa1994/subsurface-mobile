@@ -2,8 +2,9 @@
 // The photos and videos linked to a dive, found again in Photos. Looked up once more
 // whenever the app comes back: access, or the library itself, may have changed.
 import { useEffect, useState } from 'react';
-import { Alert, AppState } from 'react-native';
+import { Alert } from 'react-native';
 
+import { useOnForeground } from '@/hooks/use-on-foreground';
 import { t } from '@/i18n';
 import { photos, type Access } from '@/lib/dive-photos';
 import type { Dive } from '@/models';
@@ -13,13 +14,7 @@ export function useDivePhotos(dive?: Dive) {
   const [access, setAccess] = useState<Access>('unknown');
   const [resolved, setResolved] = useState<Record<string, PhotoAsset>>({});
   const [revision, refresh] = useState(0);
-  useEffect(() => {
-    if (!photos) return;
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh((n) => n + 1);
-    });
-    return () => sub.remove();
-  }, []);
+  useOnForeground(() => refresh((n) => n + 1));
   useEffect(() => {
     if (!photos) return;
     const library = photos;

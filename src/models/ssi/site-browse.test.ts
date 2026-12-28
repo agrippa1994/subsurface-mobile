@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   browseSsiSites,
-  fitSsiSitesCamera,
+
   groupSsiSites,
-  hasSsiPosition,
+
   parseSsiSiteDetail,
   recentSsiSiteIds,
   ssiPlainText,
@@ -53,7 +53,6 @@ describe('SSI site browsing', () => {
       longitudeDelta: 10,
     });
     expect(groups.flatMap((g) => g.sites).map((s) => s.id)).toEqual([1]);
-    expect(hasSsiPosition({ lat: 91, lon: 1 })).toBe(false);
   });
   it('parses the live endpoint array shape and rejects mismatched sites', () => {
     expect(
@@ -68,18 +67,6 @@ describe('SSI site browsing', () => {
   });
 });
 
-describe('fitSsiSitesCamera', () => {
-  const located = (lat: number, lon: number): SsiSite => ({ ...sites[0], lat, lon });
-
-  it('centres on the located sites and ignores unknown positions', () => {
-    const camera = fitSsiSitesCamera([located(10, 20), located(20, 40), located(0, 0)]);
-    expect(camera).toMatchObject({ latitude: 15, longitude: 30 });
-  });
-
-  it('has no camera when no site is located', () => {
-    expect(fitSsiSitesCamera([located(0, 0)])).toBeNull();
-  });
-});
 
 describe('browseSsiSites by name', () => {
   it('ignores the whitespace around catalogue names', () => {

@@ -156,7 +156,7 @@ describe('runSync', () => {
   test('starts the history on an empty server', async () => {
     world.book = logbook('dive 1');
     const result = await world.sync();
-    expect(result).toMatchObject({ outcome: 'sent', pushed: true, logbookChanged: false });
+    expect(result).toMatchObject({ outcome: 'sent', pushed: true });
     expect(world.serverLogbook()).toBe(logbook('dive 1'));
     expect(world.commits.get(world.server as string)?.parents).toEqual([]);
   });
@@ -165,7 +165,7 @@ describe('runSync', () => {
     world.serverCommits(logbook('server dive'));
     world.book = logbook('phone dive');
     const result = await world.sync();
-    expect(result).toMatchObject({ outcome: 'merged', pushed: true, logbookChanged: true });
+    expect(result).toMatchObject({ outcome: 'merged', pushed: true });
     expect(world.serverLogbook()).toBe(logbook('phone dive', 'server dive'));
   });
 
@@ -173,7 +173,7 @@ describe('runSync', () => {
     const server = world.serverCommits(logbook('server dive'));
     world.book = logbook();
     const result = await world.sync();
-    expect(result).toMatchObject({ outcome: 'received', pushed: false, logbookChanged: true });
+    expect(result).toMatchObject({ outcome: 'received', pushed: false });
     expect(world.local).toBe(server);
     expect(world.book).toBe(logbook('server dive'));
   });
@@ -209,7 +209,7 @@ describe('runSync', () => {
     // Another device deleted dive 2: a fast-forward must honour that.
     const server = world.serverCommits(logbook('dive 1'));
     const result = await world.sync();
-    expect(result).toMatchObject({ outcome: 'received', pushed: false, logbookChanged: true });
+    expect(result).toMatchObject({ outcome: 'received', pushed: false });
     expect(world.book).toBe(logbook('dive 1'));
     expect(world.local).toBe(server);
     expect(world.installs).toEqual([{ adopt: false }]);
@@ -222,7 +222,7 @@ describe('runSync', () => {
     world.book = logbook('dive 1', 'from phone');
 
     const result = await world.sync();
-    expect(result).toMatchObject({ outcome: 'merged', pushed: true, logbookChanged: true });
+    expect(result).toMatchObject({ outcome: 'merged', pushed: true });
     expect(world.serverLogbook()).toBe(logbook('dive 1', 'from laptop', 'from phone'));
     const merge = world.commits.get(world.server as string) as Commit;
     expect(merge.parents).toHaveLength(2);

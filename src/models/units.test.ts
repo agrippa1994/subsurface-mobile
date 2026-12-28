@@ -7,6 +7,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import {
   IMPERIAL_UNITS,
   METRIC_UNITS,
@@ -19,6 +20,7 @@ import {
   degreesToUdeg,
   feetToMm,
   formatDepth,
+  formatDistance,
   formatPressure,
   formatTemperature,
   formatVolume,
@@ -122,6 +124,13 @@ describe('formatting', () => {
     expect(formatDepth(20100, IMPERIAL_UNITS)).toBe('66 ft');
   });
 
+  it('says how far a place is, in feet and miles with depths in feet', () => {
+    const metric = [12.4, 999, 1000, 2440, 123_456].map((m) => formatDistance(m, METRIC_UNITS));
+    expect(metric).toEqual(['12 m', '999 m', '1 km', '2.4 km', '123 km']);
+    const imperial = [100, 804.672, 2414, 200_000].map((m) => formatDistance(m, IMPERIAL_UNITS));
+    expect(imperial).toEqual(['328 ft', '0.5 mi', '1.5 mi', '124 mi']);
+  });
+
   it('formats pressure in both systems', () => {
     expect(formatPressure(227527, METRIC_UNITS)).toBe('228 bar');
     expect(formatPressure(227527, IMPERIAL_UNITS)).toBe('3300 psi');
@@ -136,6 +145,18 @@ describe('formatting', () => {
     expect(formatVolume(15000, METRIC_UNITS)).toBe('15 l');
     expect(formatWeight(4500, METRIC_UNITS)).toBe('4.5 kg');
     expect(formatWeight(4536, IMPERIAL_UNITS)).toBe('10 lbs');
+  });
+
+  it('writes the comma in German', () => {
+    inGerman(() => {
+      expect(formatDepth(20100, METRIC_UNITS)).toBe('20,1 m');
+      expect(formatTemperature(291650, METRIC_UNITS)).toBe('18,5 C');
+      expect(formatVolume(11100, METRIC_UNITS)).toBe('11,1 l');
+      expect(formatWeight(4500, METRIC_UNITS)).toBe('4,5 kg');
+      expect(formatSac(14200, METRIC_UNITS)).toBe('14,2 l/min');
+      expect(formatSac(15000, IMPERIAL_UNITS)).toBe('0,53 cuft/min');
+      expect(formatDistance(2440, METRIC_UNITS)).toBe('2,4 km');
+    });
   });
 });
 

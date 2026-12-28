@@ -12,18 +12,20 @@
 // validators. They stay there rather than moving into this screen because that
 // is what keeps them covered by the Node test suite.
 
-import { useForm } from '@tanstack/react-form';
-import { Stack, useRouter } from 'expo-router';
+import { useForm, useStore } from '@tanstack/react-form';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { HeaderAction } from '@/components/header-action';
 import { fieldError, FormButtonRow, FormField, FormSection } from '@/components/form';
+import { FormPage } from '@/components/form-page';
 import { SiteMap } from '@/components/site-map';
 import { StatusView } from '@/components/status-view';
-import { Spacing } from '@/constants/theme';
+
 import { operationSucceeded } from '@/lib/haptics';
 import { rememberScreenOfLastChange } from '@/lib/logbook-history';
+import { useDiscardQuestion } from '@/hooks/use-discard-question';
 import { useTheme } from '@/hooks/use-theme';
 import type { DiveSite } from '@/models';
 import { errorText } from '@/models/errors';
@@ -49,7 +51,9 @@ import { t } from '@/i18n';
  */
 type SiteFormValues = SiteDraft & { coordinateText: string };
 
-export function SiteEditor({ uuid }: { uuid: number }) {
+export function SiteEditor() {
+  // The route for a new site names none, and 0 is none to the core.
+  const uuid = Number(useLocalSearchParams<{ uuid?: string }>().uuid ?? 0);
   const router = useRouter();
   const theme = useTheme();
   const { data: sites = [] } = useSites();
@@ -81,9 +85,15 @@ export function SiteEditor({ uuid }: { uuid: number }) {
       if (!isEmptySiteInput(input)) {
         await saveSite.mutateAsync(input);
       }
+      letGo();
       router.back();
     },
   });
+  const untouched = useStore(form.store, (state) => state.isDefaultValue);
+  const saving = useStore(form.store, (state) => state.isSubmitting);
+  // A site that is gone leaves nothing to keep editing.
+  const gone = !isNew && !original;
+  const letGo = useDiscardQuestion({ changed: !untouched && !gone, saving });
 
   /** Typing a position: the text is the field, the parsed pair follows it. */
   const onCoordinateText = useCallback(
@@ -113,7 +123,7 @@ export function SiteEditor({ uuid }: { uuid: number }) {
     [form]
   );
 
-  const onDelete = useCallback(() => {
+  const onDelete = () => {
     if (!original) {
       return;
     }
@@ -123,11 +133,12 @@ export function SiteEditor({ uuid }: { uuid: number }) {
       // Undoing this comes back to the site's own screen, which this closes.
       rememberScreenOfLastChange(`/sites/${original.uuid}`);
       // Past the site's own page too: it would only say "not found".
+      letGo();
       router.dismissTo('/sites');
     })().catch(() => undefined); // Shown above the form, from deleteSite.error.
-  }, [deleteSite, original, router]);
+  };
 
-  if (!isNew && !original) {
+  if (gone) {
     return (
       <StatusView
         kind="error"
@@ -142,26 +153,16 @@ export function SiteEditor({ uuid }: { uuid: number }) {
   const failure = saveSite.error ?? deleteSite.error;
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardDismissMode="on-drag">
-      <form.Subscribe selector={(state) => state.isSubmitting}>
-        {(isSubmitting) => (
-          <>
-            <Stack.Screen options={{ title: isNew ? t('nav.newSite') : t('nav.editSite') }} />
-            {/* A native bar button item, so Save gets the system confirmation
-                style (prominent liquid glass on iOS 26). */}
-            <HeaderAction
-              label={t('common.save')}
-              done
-              disabled={isSubmitting}
-              onPress={() => void form.handleSubmit()}
-            />
-          </>
-        )}
-      </form.Subscribe>
+    <FormPage>
+      <Stack.Screen options={{ title: isNew ? t('nav.newSite') : t('nav.editSite') }} />
+      {/* A native bar button item, so Save gets the system confirmation
+          style (prominent liquid glass on iOS 26). */}
+      <HeaderAction
+        label={t('common.save')}
+        done
+        disabled={saving}
+        onPress={() => void form.handleSubmit()}
+      />
 
       {failure ? (
         <Text style={[styles.error, { color: theme.danger }]}>
@@ -267,9 +268,7 @@ export function SiteEditor({ uuid }: { uuid: number }) {
           <FormButtonRow label={t('siteEditor.deleteSite')} onPress={onDelete} destructive />
         </FormSection>
       ) : null}
-
-      <View style={styles.footerSpace} />
-    </ScrollView>
+    </FormPage>
   );
 }
 
@@ -311,14 +310,7 @@ function DuplicateWarning({
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-  },
   error: {
     fontSize: 15,
-  },
-  footerSpace: {
-    height: Spacing.six,
   },
 });

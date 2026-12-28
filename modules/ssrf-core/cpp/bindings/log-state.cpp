@@ -7,6 +7,8 @@
 #include "log-state.h"
 
 #include "api-errors.h"
+#include "fnv1a.h"
+#include "logbook-io.h"
 
 #include "core/device.h"
 #include "core/dive.h"
@@ -15,10 +17,8 @@
 #include "core/divesite.h"
 #include "core/divesitetable.h"
 #include "core/membuffer.h"
-#include "core/parse.h"
 #include "core/selection.h"
 #include "core/trip.h"
-#include "core/xmlparams.h"
 
 #include <algorithm>
 #include <deque>
@@ -64,19 +64,18 @@ bool starts_chunk(std::string_view xml, size_t at)
 
 uint64_t fingerprint_key()
 {
-	uint64_t hash = 0xcbf29ce484222325; // FNV-1a
-	auto add = [&hash](uint64_t value) { hash = (hash ^ value) * 0x100000001b3; };
-	add(fingerprints.size());
+	fnv1a hash;
+	hash.add(fingerprints.size());
 	for (const fingerprint_record &fp : fingerprints) {
-		add(fp.model);
-		add(fp.serial);
-		add(fp.fdeviceid);
-		add(fp.fdiveid);
-		add(fp.fsize);
+		hash.add(fp.model);
+		hash.add(fp.serial);
+		hash.add(fp.fdeviceid);
+		hash.add(fp.fdiveid);
+		hash.add(fp.fsize);
 		for (unsigned int i = 0; i < fp.fsize; ++i)
-			add(fp.raw_data[i]);
+			hash.add(fp.raw_data[i]);
 	}
-	return hash;
+	return hash.value();
 }
 
 // The state being captured, for the hook, which is a plain function.
@@ -164,11 +163,8 @@ void parse_into_log(const log_state &state)
 		xml += *part;
 
 	divelog.clear();
-	struct xml_params params;
-	if (parse_xml_buffer("logbook history", xml.c_str(), static_cast<int>(xml.size()), &divelog, &params))
+	if (!parse_xml("logbook history", xml, divelog))
 		throw api_error("failed to restore the logbook");
-	// As load_from_xml(): the app never autogroups, whatever a file has latched.
-	divelog.autogroup = false;
 	divelog.process_loaded_dives();
 }
 
@@ -310,8 +306,7 @@ std::optional<dive_set> swap_dives(const log_state &state, const log_state &now)
 		const int newest = dive_getUniqID();
 		std::string xml = "<divelog program='subsurface' version='3'>\n<dives>\n";
 		xml.append(dive.text).append("</dives>\n</divelog>\n");
-		struct xml_params params;
-		if (parse_xml_buffer("logbook history", xml.c_str(), static_cast<int>(xml.size()), &divelog, &params))
+		if (!parse_xml("logbook history", xml, divelog))
 			return std::nullopt;
 		auto added = std::find_if(divelog.dives.begin(), divelog.dives.end(),
 					  [&](const auto &d) { return d->id > newest; });
@@ -333,7 +328,6 @@ std::optional<dive_set> swap_dives(const log_state &state, const log_state &now)
 		}
 		parsed.insert(ids.id);
 	}
-	divelog.autogroup = false;
 	divelog.process_loaded_dives();
 
 	const bool as_it_was = std::equal(

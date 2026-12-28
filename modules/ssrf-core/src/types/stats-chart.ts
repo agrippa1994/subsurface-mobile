@@ -105,10 +105,19 @@ export type StatsChartOptions = {
   features: { key: StatsFeature; on: boolean }[];
 };
 
-/** An axis of numbers: dives counted, or the values of a variable. */
+/** The dives of a bin, counted. */
+export type StatsCountAxis = {
+  kind: 'count';
+  min: number;
+  max: number;
+  decimals: number;
+  unit: string;
+};
+
+/** The values of a variable. An axis names its variable, and the app words it. */
 export type StatsValueAxis = {
-  kind: 'count' | 'value';
-  title: string;
+  kind: 'value';
+  name: string;
   /** Null when no dive has a value. */
   min: number | null;
   max: number | null;
@@ -118,13 +127,13 @@ export type StatsValueAxis = {
 
 /** The axis the bins are on: a row of names, or a scale on which each bin has bounds. */
 export type StatsBinAxis =
-  | { kind: 'category'; title: string }
-  | { kind: 'histogram'; title: string; lastLabel: string; lastBound: number };
+  | { kind: 'category'; name: string; unit: string }
+  | { kind: 'histogram'; name: string; unit: string; lastLabel: string; lastBound: number };
 
 /** Days since 1970. */
-export type StatsDateAxis = { kind: 'date'; title: string; min: number; max: number };
+export type StatsDateAxis = { kind: 'date'; name: string; min: number; max: number };
 
-export type StatsAxis = StatsValueAxis | StatsBinAxis | StatsDateAxis;
+export type StatsAxis = StatsCountAxis | StatsValueAxis | StatsBinAxis | StatsDateAxis;
 
 export type StatsOperationResults = {
   median: number | null;
@@ -172,16 +181,15 @@ export type StatsRegression = {
 /** Parallel arrays: thousands of points are cheaper this way than as objects. */
 export type StatsPoints = { x: number[]; y: number[]; dives: number[] };
 
-type Titled = { title: string };
-type Binned<Item> = Titled & {
+type Binned<ValAxis, Item> = {
   histogram: boolean;
   catAxis: StatsBinAxis;
-  valAxis: StatsValueAxis;
+  valAxis: ValAxis;
   items: (StatsBin & Item)[];
 };
 
 /** How many dives each bin has. */
-export type StatsCounts = { family: 'counts' } & Binned<{
+export type StatsCounts = { family: 'counts' } & Binned<StatsCountAxis, {
   /** All dives of the chart's bins, for a percentage. */
   total: number;
   dives: number[];
@@ -193,7 +201,7 @@ export type StatsCounts = { family: 'counts' } & Binned<{
   };
 
 /** An operation over a second variable, per bin. */
-export type StatsValues = { family: 'values' } & Binned<{
+export type StatsValues = { family: 'values' } & Binned<StatsValueAxis, {
   /** Both null when no dive of the bin has a value. */
   value: number | null;
   operations: StatsOperationResults | null;
@@ -201,7 +209,7 @@ export type StatsValues = { family: 'values' } & Binned<{
 }> & { horizontal: boolean };
 
 /** The bins of a second variable inside those of the first, in stacks or side by side. */
-export type StatsSegments = { family: 'segments' } & Binned<{ segments: StatsSegment[] }> & {
+export type StatsSegments = { family: 'segments' } & Binned<StatsCountAxis, { segments: StatsSegment[] }> & {
     horizontal: boolean;
     stacked: boolean;
     /** The names of the segments, which every item has in this order. */
@@ -217,32 +225,33 @@ export type StatsSlice = Omit<StatsBin, 'tick' | 'prefer'> & {
   other?: { name: string; count: number }[];
 };
 
-export type StatsPie = { family: 'pie' } & Titled & { series: string[]; items: StatsSlice[] };
+export type StatsPie = { family: 'pie'; series: string[]; items: StatsSlice[] };
 
 /** Quartiles and extremes per bin. */
-export type StatsBoxes = { family: 'boxes' } & Binned<{
+export type StatsBoxes = { family: 'boxes' } & Binned<StatsValueAxis, {
   /** Null when no dive of the bin has a value. */
   box: StatsBox | null;
   dives: number[];
 }>;
 
 /** A dot per dive, in columns: the x of a point is the index of its item. */
-export type StatsDots = { family: 'dots' } & Binned<{
+export type StatsDots = { family: 'dots' } & Binned<StatsValueAxis, {
   quartiles: StatsQuartiles | null;
   dives: number[];
 }> & { points: StatsPoints };
 
 /** A dot per dive, over two variables. */
-export type StatsScatter = { family: 'scatter' } & Titled & {
-    catAxis: StatsValueAxis | StatsDateAxis;
-    valAxis: StatsValueAxis;
-    points: StatsPoints;
-    /** Null when the fit is not significant. */
-    regression: StatsRegression | null;
-  };
+export type StatsScatter = {
+  family: 'scatter';
+  catAxis: StatsValueAxis | StatsDateAxis;
+  valAxis: StatsValueAxis;
+  points: StatsPoints;
+  /** Null when the fit is not significant. */
+  regression: StatsRegression | null;
+};
 
 /** Nothing is left to draw. */
-export type StatsNothing = { family: 'empty' } & Titled;
+export type StatsNothing = { family: 'empty' };
 
 export type StatsChart =
   | StatsCounts

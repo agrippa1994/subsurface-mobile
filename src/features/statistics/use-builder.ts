@@ -13,7 +13,6 @@ import {
   binnerLabel,
   chartDescription,
   chartOptionLabel,
-  featureLabel,
   groupVariables,
   operationLabel,
   secondBinnerLabel,
@@ -143,7 +142,7 @@ function builderFields(screen: ChartScreen) {
       .filter((feature) => !(feature.key === 'labels' && screen.chart !== null && drawnAsRows(screen.chart)))
       .map((feature) => ({
         key: feature.key,
-        label: featureLabel(feature.key),
+        label: t(`stats.feature.${feature.key}`),
         on: feature.on,
       })),
     setFeature: (key: StatsFeature, on: boolean) => change({ kind: 'feature', value: { key, on } }),

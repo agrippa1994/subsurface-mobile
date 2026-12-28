@@ -264,23 +264,22 @@ json strings_json(const std::vector<QString> &strings)
 	return out;
 }
 
+json variables_json(const StatsState::VariableList &list)
+{
+	json out = json::array();
+	for (const auto &variable : list.variables) {
+		if (variable.id < 0)
+			continue; // "none" is the null of the configuration.
+		const StatsVariable &v = *stats_variables[variable.id];
+		out.push_back({ { "name", v.name().str() }, { "type", type_name(v) }, { "unit", v.unitSymbol().str() } });
+	}
+	return out;
+}
+
 } // namespace
 
 json stats_options_json(const StatsState::UIState &ui)
 {
-	json var1 = json::array();
-	for (const auto &variable : ui.var1.variables) {
-		const StatsVariable &v = *stats_variables[variable.id];
-		var1.push_back({ { "name", v.name().str() }, { "type", type_name(v) }, { "unit", v.unitSymbol().str() } });
-	}
-	json var2 = json::array();
-	for (const auto &variable : ui.var2.variables) {
-		if (variable.id < 0)
-			continue; // "none" is the null of the configuration.
-		const StatsVariable &v = *stats_variables[variable.id];
-		var2.push_back({ { "name", v.name().str() }, { "type", type_name(v) }, { "unit", v.unitSymbol().str() } });
-	}
-
 	json charts = json::array();
 	for (const auto &chart : ui.charts.charts) {
 		auto type = static_cast<ChartType>(chart.id >> 16);
@@ -315,8 +314,8 @@ json stats_options_json(const StatsState::UIState &ui)
 	}
 
 	return json{
-		{ "var1", var1 },
-		{ "var2", var2 },
+		{ "var1", variables_json(ui.var1) },
+		{ "var2", variables_json(ui.var2) },
 		{ "binners1", strings_json(ui.binners1.binners) },
 		{ "binners2", strings_json(ui.binners2.binners) },
 		{ "operations", operations_out },
