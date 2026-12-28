@@ -8,9 +8,9 @@ far the mobile build diverges from upstream.
 
 | Component | Pin |
 | --- | --- |
-| `subsurface/` submodule | `77a85b5db` ("build(deps): bump anthropics/claude-code-action from 1.0.290 to 1.0.294") |
-| Core version string | `6.0.5864` (from `subsurface/scripts/get-version.sh`) |
-| `subsurface/libdivecomputer` submodule | `dbf9fc7e5` — 0.10.0-devel-Subsurface-NG |
+| `subsurface/` submodule | `e6ebf3c5e` ("stats: Exclude rounding padding from high-DPI label textures") |
+| Core version string | `6.0.5873` (from `subsurface/scripts/get-version.sh`) |
+| `subsurface/libdivecomputer` submodule | `66c395283` — 0.10.0-devel-Subsurface-NG |
 
 ## How the build is assembled
 
@@ -22,7 +22,7 @@ before `pod install`; `scripts/build-host.sh` runs it for the host build.
 Include order matters: the core includes its headers by bare name, so an
 overridden header wins by replacing the copy in `cpp/generated/core/`.
 
-## Compiled core sources (44)
+## Compiled core sources (45)
 
 **Model** — `dive.cpp`, `divecomputer.cpp`, `divelist.cpp`, `divelog.cpp`,
 `divesite.cpp`, `device.cpp`, `equipment.cpp`, `event.cpp`, `eventtype.cpp`,

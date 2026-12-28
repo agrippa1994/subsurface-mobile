@@ -12,6 +12,10 @@ and the manual pass in `device-acceptance.md`, which is what closes task 12's
 acceptance in place of a TestFlight build. A free personal signing team is
 enough - the app asks for no paid-tier entitlements.
 
+Builds for testers go to a private app-distributor server: `/appdist-release`
+(`.agents/skills/appdist-release`) raises the version, builds a signed ad-hoc .ipa and/or a
+signed .apk with `appdist`, and uploads them.
+
 The rest of this file is the TestFlight route, kept because it was worked out
 and because two things in it stay true whatever the distribution channel: the
 submodule has to be part of any upload, and linking the GPL-2.0 core has
