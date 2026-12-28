@@ -2,6 +2,7 @@
 #include "profile-plot.h"
 
 #include "args.h"
+#include "fnv1a.h"
 #include "gradient-factors.h"
 #include "restored.h"
 
@@ -24,6 +25,10 @@
 namespace ssrf {
 
 namespace {
+
+// How long after a dive the core starts the next one with its nitrogen (init_decompression(),
+// divelist.cpp).
+constexpr int RESIDUAL_LIMIT_SEC = 48 * 60 * 60;
 
 // A plot with the core's calculated NDL and TTS, which it leaves out unless told otherwise.
 // The switch is a process-global the rest of the module expects to stay false.
@@ -54,7 +59,6 @@ struct hidden_dives_scope {
 // the last interval. A negative value means the dives overlap.
 int surface_interval_before(const struct dive &d)
 {
-	const int none = 48 * 60 * 60;
 	const struct dive *prev = nullptr;
 	for (const auto &p : divelog.dives) {
 		if (p.get() == &d || p->when >= d.when)
@@ -64,12 +68,18 @@ int surface_interval_before(const struct dive &d)
 		if (!prev || p->when > prev->when)
 			prev = p.get();
 	}
-	if (!prev || prev->endtime() + none < d.when)
-		return none;
+	if (!prev || prev->endtime() + RESIDUAL_LIMIT_SEC < d.when)
+		return RESIDUAL_LIMIT_SEC;
 	return static_cast<int>(d.when - prev->endtime());
 }
 
 } // namespace
+
+json residual_interval(int surface_interval_sec)
+{
+	const bool loaded = surface_interval_sec >= 0 && surface_interval_sec < RESIDUAL_LIMIT_SEC;
+	return loaded ? json(surface_interval_sec) : json(nullptr);
+}
 
 json get_profile(const json &args)
 {
@@ -110,10 +120,9 @@ json get_profile(const json &args)
 	// The surface interval before this dive, or 48h when no earlier dive is
 	// close enough to leave nitrogen behind. Only a dive that starts loaded
 	// gets the clean-tissue comparison.
-	int surface_interval = surface_interval_before(d);
-	bool loaded = surface_interval >= 0 && surface_interval < 48 * 60 * 60;
-	out["surfaceIntervalSec"] = loaded ? json(surface_interval) : json(nullptr);
-	if (!loaded) {
+	const json interval = residual_interval(surface_interval_before(d));
+	out["surfaceIntervalSec"] = interval;
+	if (interval.is_null()) {
 		out["fresh"] = nullptr;
 		return out;
 	}
@@ -147,11 +156,8 @@ json list_sample_hashes()
 {
 	json out = json::array();
 	for (const auto &d : divelog.dives) {
-		uint64_t hash = 0xcbf29ce484222325; // FNV-1a, a value at a time
-		auto add = [&hash](int64_t value) {
-			hash = (hash ^ static_cast<uint64_t>(value)) * 0x100000001b3;
-			hash ^= hash >> 32;
-		};
+		fnv1a hash;
+		auto add = [&hash](int64_t value) { hash.add(static_cast<uint64_t>(value)); };
 		for (const struct divecomputer &dc : d->dcs) {
 			add(dc.samples.size());
 			for (const struct sample &s : dc.samples) {
@@ -165,7 +171,7 @@ json list_sample_hashes()
 				add(ev.time.seconds);
 		}
 		char text[17];
-		snprintf(text, sizeof(text), "%016llx", static_cast<unsigned long long>(hash));
+		snprintf(text, sizeof(text), "%016llx", static_cast<unsigned long long>(hash.value()));
 		out.push_back(json{ { "id", d->id }, { "hash", text } });
 	}
 	return out;

@@ -1,9 +1,10 @@
 // AI-generated (Claude)
 import { Text, Pressable, ScrollView, View } from 'react-native';
 import { SymbolView } from '@/components/symbol';
+import { TextButton } from '@/components/text-button';
 import type { Packing } from '@/models/packing';
 import { useTheme } from '@/hooks/use-theme';
-import { Label, Meter, styles, TextLink, tr, useOpenPacking } from './ui';
+import { Label, Meter, styles, tr, useOpenPacking } from './ui';
 export function Overview({ lists }: { lists: Packing[] }) {
   const theme = useTheme();
   const open = useOpenPacking();
@@ -24,7 +25,7 @@ export function Overview({ lists }: { lists: Packing[] }) {
                 >
                   {tr(template ? 'templates' : 'trips')}
                 </Text>
-                <TextLink
+                <TextButton
                   label={'+ ' + tr(template ? 'template' : 'trip')}
                   onPress={() => open(template ? 'template' : 'trip')}
                 />

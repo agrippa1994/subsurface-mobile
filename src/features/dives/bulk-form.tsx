@@ -6,12 +6,15 @@ import type { DiveSite, DiveSummary } from '@/models';
 import { t } from '@/i18n';
 import { useTheme } from '@/hooks/use-theme';
 import { availableTags, toggleGear, type Draft } from '@/models/bulk-edit';
-import { Row, fieldLabels } from './bulk-controls';
+import type { BulkField } from '@/models/bulk-review';
+import { searchSites } from '@/models/site-list';
+import { CheckRow } from '@/components/check-row';
 import { SymbolView } from '@/components/symbol';
 import type { SFSymbol } from '@/constants/symbols';
 import { FormSection as Section, FormField as Field, RatingField } from '@/components/form';
 import { NameField } from '@/components/name-field';
 import { SuggestField, SuggestionChips } from '@/components/suggest-field';
+import { TextButton } from '@/components/text-button';
 import {
   harvestNames,
   harvestSuits,
@@ -19,6 +22,24 @@ import {
   suggestNames,
   applySuggestion,
 } from '@/models/dive-edit';
+
+/** What each field is called, in the form and in the review of what it does. */
+export function fieldLabels(): Record<BulkField, string> {
+  return {
+    buddy: t('dive.field.buddy'),
+    diveguide: t('dive.field.divemaster'),
+    suit: t('dive.field.suit'),
+    rating: t('dive.field.rating'),
+    siteUuid: t('bulk.site'),
+    addTags: t('bulk.addTags'),
+    removeTags: t('bulk.removeTags'),
+    addGear: t('bulk.addGear'),
+    removeGear: t('bulk.removeGear'),
+    number: t('bulk.number'),
+    when: t('bulk.time'),
+  };
+}
+
 function EditRow({
   icon,
   label,
@@ -114,7 +135,7 @@ export function BulkForm({
   const selectedTags = useMemo(() => harvestTags(selected), [selected]);
   const [limit, setLimit] = useState(15);
   const [filter, search] = useState('');
-  const matchingSites = sites.filter((s) => s.name.toLowerCase().includes(filter.toLowerCase()));
+  const matchingSites = searchSites(sites, filter);
   const keep = t('bulk.keep'),
     clear = t('bulk.clear');
   const labels = fieldLabels();
@@ -135,7 +156,7 @@ export function BulkForm({
   const reset = (key: 'buddy' | 'suit' | 'diveguide' | 'rating' | 'siteUuid') => {
     const changed = draft[key] !== undefined;
     return (
-      <Row
+      <TextButton
         label={changed ? t('bulk.original') : clear}
         onPress={() =>
           set({
@@ -211,15 +232,16 @@ export function BulkForm({
           >
             <Field label={t('bulk.search')} value={filter} onChangeText={search} />
             {matchingSites.slice(0, limit).map((s) => (
-              <Row
+              <CheckRow
                 key={s.uuid}
-                label={siteName(s.uuid)}
-                value={draft.siteUuid === s.uuid ? '✓' : ''}
+                single
+                title={siteName(s.uuid)}
+                checked={draft.siteUuid === s.uuid}
                 onPress={() => set({ ...draft, siteUuid: s.uuid })}
               />
             ))}
             {matchingSites.length > limit && (
-              <Row label={t('bulk.more')} onPress={() => setLimit(limit + 15)} />
+              <TextButton label={t('bulk.more')} onPress={() => setLimit(limit + 15)} />
             )}
             {!matchingSites.length && (
               <Text style={{ color: theme.textSecondary }}>{t('bulk.none')}</Text>
@@ -271,14 +293,14 @@ export function BulkForm({
               {book?.items.length ? t('bulk.gearHint') : t('bulk.noGear')}
             </Text>
             {book?.configurations.map((c) => (
-              <Row
+              <TextButton
                 key={c.id}
                 label={t('gear.configurations') + ' · ' + c.name}
                 onPress={() => toggle(c.itemIds)}
               />
             ))}
             {book?.items.map((i) => (
-              <Row
+              <TextButton
                 key={i.id}
                 label={gearLabels.get(i.id) ?? i.name}
                 value={

@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 import { expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import { unitStepper } from './unit-stepper';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
@@ -28,6 +29,7 @@ it('collects no dust from steps that are no whole number', () => {
   );
   expect(sac.value(20000, IMPERIAL_UNITS)).toBe(0.7);
   expect(sac.format(0.7, IMPERIAL_UNITS)).toBe('0.70 cuft/min');
+  expect(inGerman(() => sac.format(0.7, IMPERIAL_UNITS))).toBe('0,70 cuft/min');
   expect(sac.format(sac.value(20000, METRIC_UNITS), METRIC_UNITS)).toBe('20 l/min');
 });
 

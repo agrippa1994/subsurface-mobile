@@ -20,7 +20,7 @@ import {
 } from '@/components/form';
 import { NameField } from '@/components/name-field';
 import { SuggestField, SuggestionChips } from '@/components/suggest-field';
-import { Spacing } from '@/constants/theme';
+
 import { CylinderEditor } from '@/features/dives/cylinder-editor';
 import { PreviousDiveCard } from '@/features/dives/previous-dive-card';
 import { SitePicker } from '@/features/dives/site-picker';
@@ -489,35 +489,27 @@ export function DiveFormSections({
         )}
       </form.Subscribe>
       <FormSection title={t('dive.field.tags')}>
-        <form.Subscribe selector={(state) => state.values.tags}>
-          {(tags) => (
-            <>
-              <form.Field name="tagText">
-                {(field) => (
-                  <FormField
-                    label={t('dive.field.tags')}
-                    value={field.state.value}
-                    onChangeText={(text) => {
-                      field.handleChange(text);
-                      form.setFieldValue('tags', parseNameList(text));
-                    }}
-                    placeholder={t('diveForm.tagsPlaceholder')}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                  />
-                )}
-              </form.Field>
-              <SuggestionChips
-                suggestions={knownTags.filter((tag) => !tags.includes(tag)).slice(0, 6)}
-                onSelect={(tag) => {
-                  const next = [...tags, tag];
-                  form.setFieldValue('tags', next);
-                  form.setFieldValue('tagText', next.join(', '));
-                }}
-              />
-            </>
-          )}
-        </form.Subscribe>
+        <form.Field name="tagText">
+          {(field) => {
+            const tags = parseNameList(field.state.value);
+            return (
+              <>
+                <FormField
+                  label={t('dive.field.tags')}
+                  value={field.state.value}
+                  onChangeText={field.handleChange}
+                  placeholder={t('diveForm.tagsPlaceholder')}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <SuggestionChips
+                  suggestions={knownTags.filter((tag) => !tags.includes(tag)).slice(0, 6)}
+                  onSelect={(tag) => field.handleChange([...tags, tag].join(', '))}
+                />
+              </>
+            );
+          }}
+        </form.Field>
       </FormSection>
 
       <FormSection title={t('common.notes')}>
@@ -536,16 +528,6 @@ export function DiveFormSections({
     </>
   );
 }
-
-export const diveFormStyles = StyleSheet.create({
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-  },
-  footerSpace: {
-    height: Spacing.six,
-  },
-});
 
 const styles = StyleSheet.create({
   error: {

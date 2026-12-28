@@ -16,9 +16,9 @@ export default {
     inlinePlain: 'dive site',
   },
   trip: {
-    title: 'Trip {{location}}',
+    title: 'Trip {{name}}',
     titlePlain: 'Trip',
-    inline: 'trip {{location}}',
+    inline: 'trip {{name}}',
     inlinePlain: 'trip',
   },
   count: {
@@ -51,7 +51,6 @@ export default {
     downloadCount_other: 'Download {{count}} Dives',
     download: 'Download',
     savePlan: 'Add Planned Dive',
-    other: 'Change to the Logbook',
   },
   done: {
     linkDiveMedia: 'Photos and videos linked',
@@ -80,7 +79,6 @@ export default {
     downloaded_other: '{{count}} dives downloaded',
     downloadedNone: 'Logbook updated from the dive computer',
     savePlan: 'Planned dive added',
-    other: 'Logbook changed',
   },
   undoTitle: 'Undo {{title}}',
   redoTitle: 'Redo {{title}}',

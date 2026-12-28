@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { HISTORY_KINDS } from '../src/models';
 import { MODULE_ROOT, REPO_ROOT, fixture, tempDir } from './harness/fixtures';
 import { readContract } from './harness/contract';
 import { SsrfHost } from './harness/ssrf-host';
@@ -81,6 +82,17 @@ describe('the methods', () => {
       const reads = table[method] === 'reads' && method !== 'saveToXML';
       expect([method, carrier]).toEqual([method, reads ? 'call' : 'write']);
     }
+  });
+});
+
+describe('the kinds of change', () => {
+  // The app has words for each of them (src/models/logbook-history.ts), and for no other.
+  it('are the edits, with updateDives by what it came to or was called', async () => {
+    const table: Record<string, string> = await host.call('host.methods');
+    const edits = Object.keys(table).filter((method) => table[method] === 'edits');
+    const updates = ['updateDive', 'bulkEdit', 'linkDiveMedia', 'ssiSyncTag'];
+    const kinds = edits.flatMap((method) => (method === 'updateDives' ? updates : [method]));
+    expect([...HISTORY_KINDS].sort()).toEqual(kinds.sort());
   });
 });
 

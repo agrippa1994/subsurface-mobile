@@ -4,10 +4,12 @@
 // Every number comes from `statsChart`, and through it from the desktop's
 // stats/statsvariables.cpp; which choices exist comes from its stats/statsstate.cpp.
 // This file decides what to call them, on a phone. The rest of the presentation is beside
-// it: the presets (stats-chart-config.ts), series past the eighth colour (-series.ts), the
-// rows (-rows.ts), readouts and what VoiceOver says (-readout.ts), geometry (-layout.ts).
+// it: the presets (stats-chart-config.ts), the names of the bins (-bins.ts), series past the
+// eighth colour (-series.ts), the rows (-rows.ts), readouts and what VoiceOver says
+// (-readout.ts), geometry (-layout.ts).
 
 import type {
+  StatsAxis,
   StatsChart,
   StatsChartChange,
   StatsChartConfig,
@@ -15,31 +17,14 @@ import type {
   StatsChartOptions,
   StatsChartSubtype,
   StatsChartType,
-  StatsFeature,
   StatsOperationName,
   StatsSortMode,
   StatsVariableOption,
 } from './index';
-import { formatDayNumber, shortMonthName } from './date-format';
-import { t } from '@/i18n';
+import { shortMonthName } from './date-format';
+import { decimals, t } from '@/i18n';
 
 // --- Names ---------------------------------------------------------------------
-
-/** Upstream's rating and visibility bins are a row of star emoji. */
-const STAR = /\u{1F31F}/gu;
-
-/** A bin as it is written and read: upstream leaves an unnamed one empty. */
-export function binLabel(label: string): string {
-  const stars = label.match(STAR)?.length ?? 0;
-  if (stars > 0) {
-    return t('stats.stars', { count: stars });
-  }
-  return label.trim() === '' ? t('stats.notSet') : label;
-}
-
-export function diveCount(n: number): string {
-  return t('common.diveCount', { count: n });
-}
 
 /**
  * Upstream's variable names are its identifiers too (the configuration stores
@@ -84,20 +69,31 @@ export function variableLabel(name: string): string {
   return key ? t(`stats.variable.${key}`) : name;
 }
 
+/** What an axis is of, without its unit: "Max. depth", "No. dives". */
+export function axisName(axis: StatsAxis): string {
+  return axis.kind === 'count' ? t('stats.axis.dives') : variableLabel(axis.name);
+}
+
+/** Upstream writes litres as in "ℓ/min", the rest of the app "l/min". */
+export const unitText = (unit: string) => unit.replace('ℓ', 'l');
+
+/** What stands beside an axis: "Max. depth [m]". */
+export function axisTitle(axis: StatsAxis): string {
+  const name = axisName(axis);
+  return 'unit' in axis && axis.unit !== ''
+    ? t('stats.axis.withUnit', { name, unit: unitText(axis.unit) })
+    : name;
+}
+
 /** Upstream's value labels: "%L1" with the variable's decimals. */
-export function formatStat(value: number, decimals: number, unit = ''): string {
-  const text = value.toFixed(Math.max(0, decimals));
-  return unit ? `${text} ${unit}` : text;
+export function formatStat(value: number, digits: number, unit = ''): string {
+  const text = decimals(value.toFixed(Math.max(0, digits)));
+  return unit ? `${text} ${unitText(unit)}` : text;
 }
 
 /** A share of all dives, or nothing without any. */
 export function percent(count: number, total: number): string {
-  return total > 0 ? `${((count * 100) / total).toFixed(1)}%` : '';
-}
-
-/** A date axis counts days since 1970, as upstream's date variable does. */
-export function formatDay(days: number): string {
-  return formatDayNumber(days);
+  return total > 0 ? `${decimals(((count * 100) / total).toFixed(1))}%` : '';
 }
 
 export function monthYear(days: number): { month: string; year: number } {
@@ -114,18 +110,18 @@ export type VariableGroup = { title: string; variables: StatsVariableOption[] };
  * names are upstream's, and the order within a group follows `stats_variables`; a
  * variable a submodule bump adds lands in Other rather than getting lost.
  */
-const GROUPS: { title: () => string; names: string[] }[] = [
-  { title: () => t('stats.group.when'), names: ['Date', 'Month of year', 'Day of week', 'Dive #'] },
-  { title: () => t('stats.group.depthTime'), names: ['Max. Depth', 'Mean Depth', 'Duration', 'NDL / Deco time'] },
-  { title: () => t('stats.group.airGas'), names: ['SAC', 'Gas type', 'O₂ (max)', 'O₂ (bottom gas)', 'He (max)'] },
-  { title: () => t('stats.group.conditions'), names: ['Water temperature', 'Air temperature', 'Visibility', 'Rating'] },
-  { title: () => t('stats.group.people'), names: ['People', 'Buddies', 'Dive guides'] },
-  { title: () => t('stats.group.place'), names: ['Dive site', 'Dive trip', 'Tags'] },
+const GROUPS = [
+  { key: 'when', names: ['Date', 'Month of year', 'Day of week', 'Dive #'] },
+  { key: 'depthTime', names: ['Max. Depth', 'Mean Depth', 'Duration', 'NDL / Deco time'] },
+  { key: 'airGas', names: ['SAC', 'Gas type', 'O₂ (max)', 'O₂ (bottom gas)', 'He (max)'] },
+  { key: 'conditions', names: ['Water temperature', 'Air temperature', 'Visibility', 'Rating'] },
+  { key: 'people', names: ['People', 'Buddies', 'Dive guides'] },
+  { key: 'place', names: ['Dive site', 'Dive trip', 'Tags'] },
   {
-    title: () => t('stats.group.equipment'),
+    key: 'equipment',
     names: ['Dive mode', 'Suit type', 'Cylinder type', 'Weight', 'Weightsystem', 'Dive computer'],
   },
-];
+] as const;
 
 export function groupVariables(variables: readonly StatsVariableOption[]): VariableGroup[] {
   const byName = new Map(variables.map((variable) => [variable.name, variable]));
@@ -140,7 +136,7 @@ export function groupVariables(variables: readonly StatsVariableOption[]): Varia
       return variable ? [variable] : [];
     });
     if (members.length > 0) {
-      out.push({ title: group.title(), variables: members });
+      out.push({ title: t(`stats.group.${group.key}`), variables: members });
     }
   }
   const rest = variables.filter((variable) => !placed.has(variable.name));
@@ -218,7 +214,7 @@ export function binnerLabel(name: string): string {
   // Upstream's own words: "in 5 m steps", "In 10% steps", "in hours", "Yearly".
   const steps = /^in (.+) steps$/i.exec(name);
   if (steps) {
-    return t('stats.binner.steps', { size: steps[1] });
+    return t('stats.binner.steps', { size: decimals(unitText(steps[1])) });
   }
   switch (name) {
     case 'in hours':
@@ -231,6 +227,8 @@ export function binnerLabel(name: string): string {
       return t('stats.binner.monthly');
     case 'NDL / Deco bins':
       return t('stats.binner.ndlDeco');
+    case 'General':
+      return t('stats.binner.general');
     default:
       return name.replace(/^in /, 'In ');
   }
@@ -263,10 +261,6 @@ const SORT_KEYS = {
 
 export function sortLabel(key: StatsSortMode): string {
   return t(`stats.sort.${SORT_KEYS[key]}`);
-}
-
-export function featureLabel(key: StatsFeature): string {
-  return t(`stats.feature.${key}`);
 }
 
 /** A chart in the picker, by what it looks like. */

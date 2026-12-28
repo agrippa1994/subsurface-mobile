@@ -17,6 +17,7 @@ import {
   limit,
   manifest,
 } from '@/models/book-format';
+import { attachmentKind } from '@/models/attachments';
 import type { Configuration, Equipment } from '@/models/inventory';
 import type { Packing } from '@/models/packing';
 
@@ -54,7 +55,6 @@ function readEquipment() {
   return { book, revisionFor };
 }
 
-const OWNED_ATTACHMENT = /^attachments\/(equipment|receipts)\//;
 
 /**
  * Writes changed equipment metadata. `added` maps new attachment paths to the
@@ -81,7 +81,7 @@ export function saveEquipment(
     if (additions.some((path) => current.attachments.includes(path)))
       throw new Error('Attachment exists');
     const removed = current.attachments.filter(
-      (path) => OWNED_ATTACHMENT.test(path) && !referenced.has(path),
+      (path) => attachmentKind(path) !== null && !referenced.has(path),
     );
     const final = [...current.attachments.filter((p) => !removed.includes(p)), ...additions];
     const union = [...current.attachments, ...additions];

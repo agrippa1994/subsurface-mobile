@@ -7,7 +7,9 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { aboutRows, licenseNotice, privacyNotice, type AboutInfo } from './about';
+import { t } from '@/i18n';
+
+import { aboutRows, type AboutInfo } from './about';
 
 const INFO: AboutInfo = {
   appVersion: '1.0.0',
@@ -33,12 +35,12 @@ describe('aboutRows', () => {
 
 describe('the notices', () => {
   it('names the licence and disclaims warranty', () => {
-    expect(licenseNotice()).toContain('GNU General Public License version 2');
-    expect(licenseNotice()).toContain('no warranty');
+    expect(t('about.license')).toContain('GNU General Public License version 2');
+    expect(t('about.license')).toContain('no warranty');
   });
 
   it('states that nothing is sent anywhere', () => {
-    expect(privacyNotice()).toContain('sends nothing anywhere');
-    expect(privacyNotice()).toContain('no analytics');
+    expect(t('about.privacy')).toContain('sends nothing anywhere');
+    expect(t('about.privacy')).toContain('no analytics');
   });
 });

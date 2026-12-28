@@ -5,8 +5,8 @@
 
 import * as Clipboard from 'expo-clipboard';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
 
+import { useOnForeground } from '@/hooks/use-on-foreground';
 import { operationSucceeded } from '@/lib/haptics';
 import {
   serverAddresses,
@@ -60,6 +60,8 @@ function addressKey(addresses: readonly LabelledAddress[]): string {
  */
 function useAddresses(running: boolean): LabelledAddress[] {
   const [addresses, setAddresses] = useState<LabelledAddress[]>([]);
+  const [wake, setWake] = useState(0);
+  useOnForeground(() => setWake((n) => n + 1));
 
   useEffect(() => {
     if (!running) {
@@ -71,16 +73,8 @@ function useAddresses(running: boolean): LabelledAddress[] {
     };
     read();
     const timer = setInterval(read, ADDRESS_POLL_MS);
-    const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') {
-        read();
-      }
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
-  }, [running]);
+    return () => clearInterval(timer);
+  }, [running, wake]);
 
   return addresses;
 }

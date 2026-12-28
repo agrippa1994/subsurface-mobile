@@ -17,6 +17,7 @@ import {
   type HealthPoint,
   type HealthQuantity,
 } from '../../modules/dive-health/src/types';
+import { MANUAL_DC_MODEL, PLANNED_DC_MODEL } from './dive-basics';
 import { wasDived } from './dive-list';
 import { fnv1a32, hex32 } from './fnv1a';
 import { englishGasName } from './gas';
@@ -79,7 +80,7 @@ const DIVE_MODES = ['Open circuit', 'CCR', 'pSCR', 'Freedive'];
 export function healthDevice(dive: Dive, vendors: readonly string[]): HealthDevice | null {
   const dc = dive.dcs[0];
   const model = dc?.model.trim() ?? '';
-  if (!dc || model === '' || model === 'planned dive' || model === 'manually added dive') {
+  if (!dc || model === '' || model === PLANNED_DC_MODEL || model === MANUAL_DC_MODEL) {
     return null;
   }
   const vendor = [...vendors]

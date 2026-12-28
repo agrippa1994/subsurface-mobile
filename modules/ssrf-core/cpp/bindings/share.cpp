@@ -6,6 +6,7 @@
 
 #include "args.h"
 #include "dive-edit.h"
+#include "logbook-io.h"
 #include "text-fold.h"
 
 #include "core/dive.h"
@@ -14,11 +15,9 @@
 #include "core/divesite.h"
 #include "core/divesitetable.h"
 #include "core/membuffer.h"
-#include "core/parse.h"
 #include "core/tag.h"
 #include "core/trip.h"
 #include "core/units.h"
-#include "core/xmlparams.h"
 
 #include <algorithm>
 #include <memory>
@@ -96,8 +95,7 @@ struct dive_site *find_known_site(const struct dive_site &site)
 shared_dive parse_shared_dive(const std::string &contents, const std::string &name)
 {
 	shared_dive out;
-	struct xml_params params;
-	if (parse_xml_buffer(name.c_str(), contents.c_str(), static_cast<int>(contents.size()), &out.log, &params))
+	if (!parse_xml(name, contents, out.log))
 		fail("failed to parse " + name);
 	if (out.log.dives.size() != 1)
 		fail("not one dive in " + name);

@@ -17,7 +17,7 @@ import { UploadSession, readAttachment, removeAttachment } from './attachments';
 import { discard } from '../files';
 import { uuid } from 'expo';
 import { serialQueue } from '@/lib/serial';
-import { commitDiveChanges } from '@/lib/dive-changes';
+
 import {
   flush,
   logbookStamp,
@@ -26,7 +26,7 @@ import {
   subscribeSession,
   unchangedSince,
 } from '@/lib/logbook-persist';
-import { refreshLogbook } from '@/lib/logbook-write';
+import { commitLogbook, refreshLogbook } from '@/lib/logbook-write';
 import { createStore, useStore } from '@/lib/store';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 import Constants from 'expo-constants';
@@ -44,12 +44,14 @@ import {
   getStatistics,
   listDives,
   listDiveSites,
+  updateDives,
 } from '../../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
 import { equipmentBook, saveEquipment, savePacking } from '@/lib/equipment-book';
 import { toNativePath } from '@/lib/native-path';
 import { queryClient } from '@/lib/query-client';
 import { queryKeys } from '@/lib/query-keys';
+import { describeError } from '@/models/errors';
 import { labelAddresses, MCP_DEFAULT_PORT } from '@/models/mcp/address';
 import { createMcpHandler } from '@/models/mcp/protocol';
 import type { McpLogbook } from '@/models/mcp/tools';
@@ -165,17 +167,25 @@ function requestBook(epoch: number, admitted: LogbookStamp): McpLogbook {
       return item;
     },
     async editDives(changes) {
-      check();
       try {
-        const dives = await commitDiveChanges(queryClient, changes).catch((error: unknown) => {
-          throw Error(`${message(error)}. No dives were changed.`);
+        const edit = () => {
+          check();
+          try {
+            return changes.length === 0 ? [] : updateDives(changes);
+          } catch (error) {
+            throw Error(`${describeError(error).message}. No dives were changed.`);
+          }
+        };
+        const dives = await commitLogbook(queryClient, edit, {
+          changed: (edited) => edited.length > 0,
         });
         // A client that is told "done" must not be ahead of the file. With nothing left to
         // change, this is the retry that finishes a save which failed.
         await flush().catch((error: unknown) => {
           const ids = dives.map((dive) => dive.id).join(', ');
+          const { message } = describeError(error);
           throw Error(
-            `Changed dives ${ids} in the app, but saving failed: ${message(error)}. Retry to save.`,
+            `Changed dives ${ids} in the app, but saving failed: ${message}. Retry to save.`,
           );
         });
         return dives;
@@ -232,10 +242,6 @@ function setState(next: McpServerState): void {
   state.set(next);
 }
 
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
 async function listen(): Promise<void> {
   const mine = ++attempt;
   setState({ status: 'starting' });
@@ -261,7 +267,7 @@ async function listen(): Promise<void> {
     setState({ status: 'running', uploads, edits: false, port: server.port, stop: server.stop });
   } catch (error) {
     if (mine === attempt) {
-      setState({ status: 'off', error: message(error) });
+      setState({ status: 'off', error: describeError(error).message });
     }
   }
 }

@@ -9,6 +9,7 @@ import type {
   StatsFilter,
   StatsSummary,
 } from '../index';
+import type { AttachmentKind } from '@/models/attachments';
 import type { Equipment, Configuration } from '@/models/inventory';
 import type { Packing } from '@/models/packing';
 import type { Json } from './format';
@@ -27,7 +28,7 @@ export type AttachmentRead = {
 };
 export type AttachmentUpload = {
   equipmentId: string;
-  kind: 'photo' | 'receipt';
+  kind: AttachmentKind;
   data: string;
   uploadId?: string;
   offset: number;
@@ -44,7 +45,7 @@ export type McpLogbook = {
     id: string,
     path: string,
   ): Promise<{ equipmentId: string; path: string; deleted: boolean }>;
-  packing?: {
+  packing: {
     read(): {
       revision: string;
       packing: Packing[];

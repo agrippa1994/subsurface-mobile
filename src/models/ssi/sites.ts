@@ -14,7 +14,8 @@
 
 import type { Site } from 'divessi-client';
 
-import { distanceMeters } from '../coordinates';
+import { distanceMeters, isPosition, type Position } from '../coordinates';
+import { decodeEntities } from '../html-entities';
 import { t } from '@/i18n';
 
 /** The compact cache entry inferred from the catalogue mapping. */
@@ -49,10 +50,11 @@ export function isDeletedSsiSite(entry: Site): boolean {
 /**
  * A site's name. `odin_dive_sites_name` is genuinely not always a string in the
  * real dump: sites really are called 42 or 1980, and JSON keeps those as numbers.
+ * Some were stored as HTML: "Samantha&#039;s Reef".
  */
 function siteName(raw: unknown): string {
   if (typeof raw === 'string') {
-    return raw;
+    return decodeEntities(raw);
   }
   return isFiniteNumber(raw) ? String(raw) : '';
 }
@@ -61,7 +63,7 @@ function siteName(raw: unknown): string {
  * Reduces the downloaded catalogue. Deleted rows and entries without a usable id
  * or name are dropped rather than defaulted: an unnamed site cannot be searched
  * for or shown. Sites without a position are kept - they are still findable by
- * name - with 0/0 standing in, which `nearestSsiSite` skips.
+ * name - with 0/0 standing in, which is no position (`isPosition`).
  */
 export function reduceSsiSites(raw: readonly Site[]) {
   const sites = [];
@@ -97,19 +99,15 @@ export type NearestSsiSite = { site: SsiSite; distanceMeters: number };
  * The closest catalogue site to a position, or null when the closest one is
  * further off than NEAREST_MAX_METERS.
  */
-export function nearestSsiSite(
-  sites: readonly SsiSite[],
-  lat: number,
-  lon: number
-): NearestSsiSite | null {
+export function nearestSsiSite(sites: readonly SsiSite[], at: Position): NearestSsiSite | null {
   let best: SsiSite | null = null;
   let bestDistance = Number.POSITIVE_INFINITY;
 
   for (const site of sites) {
-    if (site.lat === 0 && site.lon === 0) {
+    if (!isPosition(site)) {
       continue;
     }
-    const distance = distanceMeters(lat, lon, site.lat, site.lon);
+    const distance = distanceMeters(at, site);
     if (distance < bestDistance) {
       bestDistance = distance;
       best = site;
@@ -126,7 +124,7 @@ export function describeSsiSite(site: SsiSite): string {
   if (site.country !== '') {
     return site.country;
   }
-  return site.lat === 0 && site.lon === 0
-    ? t('sites.noPosition')
-    : `${site.lat.toFixed(4)}, ${site.lon.toFixed(4)}`;
+  return isPosition(site)
+    ? `${site.lat.toFixed(4)}, ${site.lon.toFixed(4)}`
+    : t('sites.noPosition');
 }

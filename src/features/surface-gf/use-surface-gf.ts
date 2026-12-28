@@ -6,9 +6,10 @@
 // counts down without a pull to refresh. The detail screen can pin it to
 // another instant ("as of") to look at an old log as if the dive were today.
 import { useEffect, useMemo, useState } from 'react';
-import { AppState } from 'react-native';
 
 import { useBarometer } from './use-barometer';
+import { useOnForeground } from '@/hooks/use-on-foreground';
+import { surfacePressureAt } from '@/lib/calculators';
 import { latestDive } from '@/models/dive-list';
 import { resolveAmbient, type Ambient, type BarometerState } from '@/models/surface-gf-pressure';
 import {
@@ -31,16 +32,9 @@ export function useNow(): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), TICK_MS);
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        setNow(Date.now());
-      }
-    });
-    return () => {
-      clearInterval(timer);
-      subscription.remove();
-    };
+    return () => clearInterval(timer);
   }, []);
+  useOnForeground(() => setNow(Date.now()));
   return now;
 }
 
@@ -86,9 +80,13 @@ export function useSurfaceGf({
   // asks for Motion & Fitness access, which must not pop up over a dive list
   // whose last dive is weeks old.
   const barometer = useBarometer(settings.pressureSource === 'barometer' && reference !== null);
+  const altitudeMbar = useMemo(
+    () => (settings.altitudeMm > 0 ? surfacePressureAt(settings.altitudeMm) : null),
+    [settings.altitudeMm],
+  );
   const ambient = useMemo(
-    () => resolveAmbient(settings.pressureSource, settings.altitudeMm, barometer),
-    [settings.pressureSource, settings.altitudeMm, barometer],
+    () => resolveAmbient(settings.pressureSource, altitudeMbar, barometer),
+    [settings.pressureSource, altitudeMbar, barometer],
   );
 
   const query = useSurfaceGfSeries(reference, gf, ambient.mbar);

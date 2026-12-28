@@ -1,8 +1,9 @@
 // AI-generated (Claude)
 // Where an SSI dive was, as a site of the logbook: one that is there already if there is one.
 
-import { distanceMeters } from '../coordinates';
+import { distanceMeters, isPosition, type Position } from '../coordinates';
 import { fnv1a32, hex32 } from '../fnv1a';
+import { decodeEntities } from '../html-entities';
 import { num, positive, str, type Json } from './raw-fields';
 import { element, tag, wrap } from './ssrf-xml';
 
@@ -34,37 +35,24 @@ export type SiteDraft = {
   region: string;
 };
 
-function validPosition(lat: number | null, lon: number | null): boolean {
-  return (
-    lat !== null &&
-    lon !== null &&
-    (lat !== 0 || lon !== 0) &&
-    Math.abs(lat) <= 90 &&
-    Math.abs(lon) <= 180
-  );
+function positionOf(lat: number | null, lon: number | null): Position | null {
+  return lat !== null && lon !== null && isPosition({ lat, lon }) ? { lat, lon } : null;
 }
 
 /** The site already in the log that this one is, by position or by name and place. */
 function matchExistingSite(
   name: string,
-  lat: number | null,
-  lon: number | null,
+  at: Position | null,
   existing: readonly ExistingSite[],
 ): ExistingSite | undefined {
   const wanted = name.toLocaleLowerCase();
-  const located = validPosition(lat, lon);
 
   return existing.find((site) => {
     const sameName = site.name.trim().toLocaleLowerCase() === wanted && wanted !== '';
-    if (!site.hasGps || !located) {
+    if (!site.hasGps || at === null) {
       return sameName;
     }
-    const distance = distanceMeters(
-      lat as number,
-      lon as number,
-      site.latUdeg / 1e6,
-      site.lonUdeg / 1e6,
-    );
+    const distance = distanceMeters(at, { lat: site.latUdeg / 1e6, lon: site.lonUdeg / 1e6 });
     return distance <= NEARBY_SITE_METERS || (sameName && distance <= SAME_NAME_SITE_METERS);
   });
 }
@@ -89,22 +77,27 @@ export function resolveSite(
   const site = id === null ? undefined : ssiSites.get(id);
   const entry = id === null ? undefined : catalogue.get(id);
 
-  let lat = num(site?.odin_dive_sites_lat) ?? entry?.lat ?? null;
-  let lon = num(site?.odin_dive_sites_lon) ?? entry?.lon ?? null;
-  if (!validPosition(lat, lon)) {
-    lat = num(raw.odin_user_log_pos_start_latitude);
-    lon = num(raw.odin_user_log_pos_start_longitude);
-  }
-  const located = validPosition(lat, lon);
+  const at =
+    positionOf(
+      num(site?.odin_dive_sites_lat) ?? entry?.lat ?? null,
+      num(site?.odin_dive_sites_lon) ?? entry?.lon ?? null,
+    ) ??
+    positionOf(
+      num(raw.odin_user_log_pos_start_latitude),
+      num(raw.odin_user_log_pos_start_longitude),
+    );
 
-  const named = str(site?.odin_dive_sites_name) || (entry?.name ?? '');
-  if (named === '' && id === null && !located) {
+  // Without an id there is neither an entry nor a name, only where the dive was.
+  const known = id !== null ? `ssi-site-${id}` : at && `ssi-position-${at.lat},${at.lon}`;
+  if (known === null) {
     return null;
   }
   const name =
-    named !== '' ? named : id !== null ? `SSI site ${id}` : `SSI position ${lat}, ${lon}`;
+    decodeEntities(str(site?.odin_dive_sites_name)) ||
+    entry?.name ||
+    (id !== null ? `SSI site ${id}` : `SSI position ${at?.lat}, ${at?.lon}`);
 
-  const match = matchExistingSite(name, lat, lon, existing);
+  const match = matchExistingSite(name, at, existing);
   if (match) {
     return {
       uuid: match.uuid,
@@ -119,10 +112,10 @@ export function resolveSite(
   }
 
   return {
-    uuid: siteId(id !== null ? `ssi-site-${id}` : `ssi-position-${lat},${lon}`),
+    uuid: siteId(known),
     name,
-    lat: located ? lat : null,
-    lon: located ? lon : null,
+    lat: at?.lat ?? null,
+    lon: at?.lon ?? null,
     description: '',
     notes: '',
     country: str(site?.odin_dive_sites_meta_country) || (entry?.country ?? ''),

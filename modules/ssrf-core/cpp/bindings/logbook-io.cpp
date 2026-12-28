@@ -31,9 +31,12 @@ namespace ssrf {
 // not reset it. Clearing it after every parse, before any post-processing, is
 // what keeps "the file had no trips" and "the app shows no trips" the same
 // statement.
-void disable_autogroup()
+bool parse_xml(const std::string &name, const std::string &xml, struct divelog &log)
 {
-	divelog.autogroup = false;
+	struct xml_params params;
+	const int error = parse_xml_buffer(name.c_str(), xml.c_str(), static_cast<int>(xml.size()), &log, &params);
+	log.autogroup = false;
+	return !error;
 }
 
 namespace {
@@ -55,10 +58,8 @@ json parse_logbook(const std::string &contents, const std::string &name)
 	if (contents.empty())
 		fail("empty logbook: " + name);
 
-	struct xml_params params;
-	if (parse_xml_buffer(name.c_str(), contents.c_str(), static_cast<int>(contents.size()), &divelog, &params))
+	if (!parse_xml(name, contents, divelog))
 		fail("failed to parse " + name);
-	disable_autogroup();
 
 	// The XML parser accepts a well-formed document it has no table entry for
 	// and simply produces nothing, so a recipe file or a settings export would
@@ -157,7 +158,6 @@ json replace_logbook(const json &args)
 json clear_logbook(const json &)
 {
 	divelog.clear();
-	disable_autogroup();
 	return json::object();
 }
 

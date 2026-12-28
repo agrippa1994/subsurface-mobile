@@ -16,6 +16,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { CoverHost } from '@/components/cover-host';
 import { StatusView } from '@/components/status-view';
 import { UndoToastHost } from '@/features/history/undo-toast';
 import { useIncomingFileImports } from '@/features/transfer/use-incoming-files';
@@ -109,12 +110,14 @@ function AppShell() {
 
   return (
     <ThemeProvider value={navigationTheme}>
-      <Stack key={i18n.language} screenOptions={rootScreenOptions}>
-        <Stack.Screen name="(tabs)" />
-        {/* Pushed over the tabs from the Dives list; its stack draws its own bar. */}
-        <Stack.Screen name="statistics" />
-        <Stack.Screen name="ssi-site-picker" options={{ presentation: 'fullScreenModal' }} />
-      </Stack>
+      <CoverHost>
+        <Stack key={i18n.language} screenOptions={rootScreenOptions}>
+          <Stack.Screen name="(tabs)" />
+          {/* Pushed over the tabs from the Dives list; its stack draws its own bar. */}
+          <Stack.Screen name="statistics" />
+          <Stack.Screen name="ssi-site-picker" options={{ presentation: 'fullScreenModal' }} />
+        </Stack>
+      </CoverHost>
       {/* Above every screen: any of them can make a change. */}
       <UndoToastHost />
     </ThemeProvider>

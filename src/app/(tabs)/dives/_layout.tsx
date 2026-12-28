@@ -12,6 +12,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { STACK_OPTIONS } from '@/constants/navigation';
 import { DiveListScreen } from '@/features/dives/dive-list-screen';
+import { DiveStackProvider, diveScreens } from '@/features/dives/dive-stack';
 import { useSplitLayout } from '@/hooks/use-adaptive-layout';
 import { useTheme } from '@/hooks/use-theme';
 import { detailIsBusy } from '@/models/adaptive-layout';
@@ -24,24 +25,26 @@ export default function DivesLayout() {
   const busy = split && detailIsBusy(pathname);
 
   return (
-    <View style={styles.row}>
-      {split ? (
-        <View
-          // Picking a dive now would drop the edit or transfer open in the detail.
-          pointerEvents={busy ? 'none' : 'auto'}
-          style={{
-            width: sidebarWidth,
-            opacity: busy ? 0.5 : 1,
-            borderRightWidth: StyleSheet.hairlineWidth,
-            borderRightColor: theme.separator,
-          }}>
-          <DiveListScreen pane />
+    <DiveStackProvider name="dives">
+      <View style={styles.row}>
+        {split ? (
+          <View
+            // Picking a dive now would drop the edit or transfer open in the detail.
+            pointerEvents={busy ? 'none' : 'auto'}
+            style={{
+              width: sidebarWidth,
+              opacity: busy ? 0.5 : 1,
+              borderRightWidth: StyleSheet.hairlineWidth,
+              borderRightColor: theme.separator,
+            }}>
+            <DiveListScreen pane />
+          </View>
+        ) : null}
+        <View style={styles.detail}>
+          <DivesStack split={split} />
         </View>
-      ) : null}
-      <View style={styles.detail}>
-        <DivesStack split={split} />
       </View>
-    </View>
+    </DiveStackProvider>
   );
 }
 
@@ -62,11 +65,9 @@ function DivesStack({ split }: { split: boolean }) {
           : STACK_OPTIONS;
       }}>
       <Stack.Screen name="index" options={{ title: t('nav.dives') }} />
-      <Stack.Screen name="[id]" options={{ title: t('nav.dive'), headerLargeTitle: false }} />
+      {diveScreens('')}
       {/* Where a widget's link lands; it hands over to [id] once the dive is found. */}
       <Stack.Screen name="at/[when]" options={{ title: t('nav.dive'), headerLargeTitle: false }} />
-      <Stack.Screen name="edit/[id]" options={{ title: t('nav.editDive'), headerLargeTitle: false }} />
-      <Stack.Screen name="ssi/[id]" options={{ title: t('nav.syncToSsi'), headerLargeTitle: false }} />
       <Stack.Screen name="site/[uuid]" options={{ title: t('nav.diveSite'), headerLargeTitle: false }} />
       <Stack.Screen
         name="add"
@@ -93,25 +94,6 @@ function DivesStack({ split }: { split: boolean }) {
       />
       <Stack.Screen name="download" options={{ title: t('nav.diveComputer'), headerLargeTitle: false }} />
       <Stack.Screen name="surface-gf" options={{ title: t('nav.surfaceGf'), headerLargeTitle: false }} />
-      <Stack.Screen
-        name="trip/[id]"
-        options={{ title: t('nav.trip'), headerLargeTitle: false, headerBackButtonDisplayMode: 'minimal' }}
-      />
-      <Stack.Screen
-        name="trip/edit/[id]"
-        options={{ title: t('nav.editTrip'), headerLargeTitle: false }}
-      />
-      <Stack.Screen
-        name="trip/pick"
-        options={{
-          title: t('nav.addToTrip'),
-          headerLargeTitle: false,
-          animation: 'default',
-          presentation: 'formSheet',
-          sheetGrabberVisible: true,
-          sheetAllowedDetents: [0.6, 1],
-        }}
-      />
     </Stack>
   );
 }

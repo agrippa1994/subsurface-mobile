@@ -1,8 +1,6 @@
 // AI-generated (Claude)
 // The SSH key the server knows this device by: generated here, or brought along.
 
-import * as DocumentPicker from 'expo-document-picker';
-import { File } from 'expo-file-system';
 import { useState } from 'react';
 import { Share, StyleSheet, Text } from 'react-native';
 
@@ -10,30 +8,10 @@ import { FormButtonRow, FormField, FormSection } from '@/components/form';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { alertFailure, confirm } from '@/lib/alerts';
-import { discard } from '@/lib/files';
 import { operationSucceeded } from '@/lib/haptics';
+import { withPickedFile } from '@/lib/pick-file';
 import { describePrivateKey } from '@/models/git/ssh-key';
 import { useDeleteKey, useGenerateKey, useGitKey, useImportKey } from '@/queries/git-sync';
-
-/** The text of a file the user picks, or null if none was. */
-async function pickText(): Promise<string | null> {
-  const picked = await DocumentPicker.getDocumentAsync({
-    type: '*/*',
-    copyToCacheDirectory: true,
-    multiple: false,
-  });
-  if (picked.canceled) {
-    return null;
-  }
-  const copy = new File(picked.assets[0].uri);
-  try {
-    return copy.textSync();
-  } finally {
-    // The cache copy is a private key in plain text; it goes as soon as it
-    // has been read, whatever happens next.
-    discard(copy);
-  }
-}
 
 /**
  * What a protected key still needs. Asked in the form, not in an alert: only iOS has one
@@ -109,7 +87,7 @@ export function KeySection() {
   const pick = async () => {
     let text: string | null;
     try {
-      text = await pickText();
+      text = await withPickedFile('*/*', (file) => file.textSync());
     } catch (error) {
       alertFailure(t('gitScreen.readFailed'), error);
       return;

@@ -3,6 +3,8 @@ export default {
   makeFirst: 'Make First Computer',
   unknown: 'Unknown computer',
   position: '{{label}}, {{index}} of {{count}}',
+  manual: 'Manually added dive',
+  planned: 'Planned dive',
   mode: {
     openCircuit: 'Open circuit',
     freedive: 'Freedive',

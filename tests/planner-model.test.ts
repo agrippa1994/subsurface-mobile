@@ -33,7 +33,10 @@ import {
   PLAN_DEPTH,
   PLAN_FILL,
 } from '../src/models/planner';
+import { planNoteWarnings } from '../src/models/plan-notes';
+import { planText } from '../src/models/plan-texts';
 import { DEFAULT_PLANNER_SETTINGS, type PlannerSettings } from '../src/models/planner-settings';
+import { inGerman } from './harness/german';
 import { SsrfHost } from './harness/ssrf-host';
 import { IMPERIAL_UNITS, METRIC_UNITS, type Units } from '../src/models/units';
 
@@ -225,6 +228,60 @@ describe('the reply', () => {
     expect(surfaceIntervalText(result)).toBeNull();
     expect(surfaceIntervalText({ ...result, surfaceIntervalSec: 5400 })).toContain('1:30 h');
     expect(surfaceIntervalText({ ...result, surfaceIntervalSec: -60 })).toBeNull();
+  });
+});
+
+describe('what the core says of a plan', () => {
+  const planned = (
+    cylinder: Parameters<typeof patchCylinder>[2],
+    { depthMm = 40000, minutes = 30 } = {},
+  ): PlanDraft => {
+    const draft = deep();
+    const segment = draft.segments[0].key;
+    return patchSegment(patchCylinder(draft, draft.cylinders[0].key, cylinder), segment, { depthMm, minutes });
+  };
+  const rich = () => run(planned({ o2Percent: 50 }));
+  const noBailout = () =>
+    run(setDiveMode(deep(), PlanDiveMode.Ccr), { ...DEFAULT_PLANNER_SETTINGS, doBailout: true });
+
+  it("is all known: the core's sentences in English, and German ones in German", async () => {
+    const trimix = planned({ o2Percent: 18, hePercent: 45, sizeMl: 24000 }, { depthMm: 60000, minutes: 20 });
+    // Every warning but the two the core has for a failure of its own.
+    const results = await Promise.all([
+      run(planned({ sizeMl: 3000 }, { minutes: 5 })),
+      run(planned({ sizeMl: 10000 }, { minutes: 5 })),
+      run(planned({ sizeMl: 30000 })),
+      rich(),
+      run(planned({ o2Percent: 10 }, { depthMm: 3000 })),
+      run(addCylinder(trimix, { ...newCylinderDraft(METRIC_UNITS), o2Percent: 32 })),
+      run(deep(), { ...DEFAULT_PLANNER_SETTINGS, decoMode: PlanDecoMode.Recreational }),
+      noBailout(),
+      run(planned({ use: CylinderUse.Diluent })),
+    ]);
+    const said = results.flatMap((result) => [...planNoteWarnings(result.notes), result.disclaimer]);
+    expect(new Set(said.map((text) => text.replace(/\d.*/, ''))).size).toBe(10);
+    for (const text of said) {
+      const english = planText(text);
+      // Its first letter apart, or upstream has changed the sentence.
+      expect(english.slice(1)).toBe(text.slice(1));
+      const german = inGerman(() => planText(text));
+      expect(german).not.toBe(english);
+      expect(german).not.toMatch(/\d\.\d/);
+    }
+  });
+
+  it('is on the planner in German', async () => {
+    const result = await rich();
+    const warnings = inGerman(() => planWarnings(result, METRIC_UNITS, WHEN, []));
+    expect(warnings.map(({ text }) => text)).toContain(
+      'Hoher pO₂ von 2,495 bar bei 30:00 mit EAN50 auf 40 m!',
+    );
+    const failed = await noBailout();
+    expect(inGerman(() => planFailure(failed))).toMatch(/^Für das Bailout/);
+  });
+
+  it('is left as it is where the core says something new', () => {
+    expect(inGerman(() => planText('something else.'))).toBe('Something else.');
   });
 });
 

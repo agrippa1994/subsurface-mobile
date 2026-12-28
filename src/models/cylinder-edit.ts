@@ -17,6 +17,7 @@
 
 import type { Cylinder, CylinderPatch, Dive } from './index';
 import { CylinderUse } from './index';
+import { rowErrors, rowKey, type RowErrors } from './editor-rows';
 import { buildRowPatches, type RowField } from './row-patches';
 import { parseNumberInput, parseUnitInput, plainNumber, unitInputText } from './unit-input';
 import { formatPressure, formatVolume, inUnit, type Units } from './units';
@@ -52,13 +53,6 @@ export type CylinderDraft = {
   used: boolean;
 };
 
-let nextKey = 0;
-
-function makeKey(): string {
-  nextKey += 1;
-  return `cyl-${nextKey}`;
-}
-
 // --- Draft <-> core units --------------------------------------------------
 
 export function cylinderDraftFrom(
@@ -67,7 +61,7 @@ export function cylinderDraftFrom(
   units: Units
 ): CylinderDraft {
   return {
-    key: makeKey(),
+    key: rowKey('cyl'),
     sourceIndex,
     description: cylinder.description,
     sizeText: unitInputText('volume', cylinder.sizeMl, units),
@@ -95,10 +89,10 @@ export function cylinderDraftsFrom(dive: Pick<Dive, 'cylinders'>, units: Units):
  */
 export function newCylinderDraft(template?: Cylinder | null, units?: Units): CylinderDraft {
   if (template && units) {
-    return { ...cylinderDraftFrom(template, 0, units), key: makeKey(), sourceIndex: null, endText: '', used: false };
+    return { ...cylinderDraftFrom(template, 0, units), key: rowKey('cyl'), sourceIndex: null, endText: '', used: false };
   }
   return {
-    key: makeKey(),
+    key: rowKey('cyl'),
     sourceIndex: null,
     description: '',
     sizeText: '',
@@ -128,27 +122,14 @@ export function parseFractionInput(text: string): number | null | undefined {
 
 // --- Validation ------------------------------------------------------------
 
-/** Per-row messages, keyed by the draft's `key`. Empty when everything parses. */
-export type CylinderErrors = Record<string, string>;
-
 /**
  * What the editor refuses to save. Only the mistakes that would put a wrong
  * number in the logbook: a pressure that is not a number, a mix over 100%, an
  * end pressure above the start. A missing size or pressure is not an error -
  * plenty of dives are logged without one.
  */
-export function validateCylinderDrafts(
-  drafts: readonly CylinderDraft[],
-  units: Units
-): CylinderErrors {
-  const errors: CylinderErrors = {};
-  for (const draft of drafts) {
-    const message = validateCylinderDraft(draft, units);
-    if (message !== null) {
-      errors[draft.key] = message;
-    }
-  }
-  return errors;
+export function validateCylinderDrafts(drafts: readonly CylinderDraft[], units: Units): RowErrors {
+  return rowErrors(drafts, (draft) => validateCylinderDraft(draft, units));
 }
 
 function validateCylinderDraft(draft: CylinderDraft, units: Units): string | null {

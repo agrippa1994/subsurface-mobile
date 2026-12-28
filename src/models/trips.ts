@@ -7,29 +7,24 @@
 // modules/ssrf-core/cpp/API.md). Totals come out of statistics.cpp; nothing is
 // aggregated here.
 
-import { formatDate, sortDivesNewestFirst, tripTitle } from './dive-list';
+import { formatDiveDate } from './date-format';
+import { sortDivesNewestFirst, tripTitle } from './dive-list';
 import type { DiveSummary, StatsSummary, Trip, TripPatch } from './index';
 import { formatDepth, formatTemperature, type Units } from './units';
 import { formatHoursMinutes } from './duration';
 import { changedFields } from './changed-fields';
 import { t } from '@/i18n';
 
-export { tripTitle };
-
-export function diveCountText(count: number): string {
-  return t('common.diveCount', { count });
-}
-
 /** "12 Mar 2024", or "12 Mar 2024 to 15 Mar 2024" for a trip over several days. */
 export function tripDateText(trip: Trip): string {
-  const first = formatDate(trip.when);
-  const last = formatDate(trip.lastDiveWhen);
+  const first = formatDiveDate(trip.when);
+  const last = formatDiveDate(trip.lastDiveWhen);
   return first === last ? first : t('trips.dateRange', { first, last });
 }
 
 /** "3 dives - 12 Mar 2024", the same line a section header of the list has. */
 export function tripSubtitle(trip: Trip): string {
-  return `${diveCountText(trip.diveCount)} - ${tripDateText(trip)}`;
+  return `${t('common.diveCount', { count: trip.diveCount })} - ${tripDateText(trip)}`;
 }
 
 // --- Ordering and search ---------------------------------------------------

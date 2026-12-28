@@ -4,14 +4,16 @@
 // A widget runs in its own process and cannot reach the native module, the
 // query cache or anything else the app holds: it renders the props it was last
 // handed and nothing more (see src/widgets/). This file turns the dive list
-// into those props. Everything is formatted here, in the app, so the widget
-// only lays out strings - its layout function cannot import a formatter.
+// and the core's statistics into those props. Everything is formatted here, in
+// the app, so the widget only lays out strings - its layout function cannot
+// import a formatter. Nothing is added up here: a total the diver sees on the
+// home screen is the one the Statistics tab has.
 //
 // Kept free of React Native and expo imports so it runs in the Node test suite.
 
-import { diveRowTitle, formatDate, latestDive, wasDived } from './dive-list';
-import type { DiveSummary, PlotEntry } from './index';
-import { shortMonthName } from './date-format';
+import { diveRowTitle, latestDive, wasDived } from './dive-list';
+import type { DiveSummary, PlotEntry, StatsFilter, StatsSummary } from './index';
+import { formatDiveDate, shortMonthName } from './date-format';
 import {
   formatDepth,
   formatTemperature,
@@ -174,7 +176,7 @@ export type SurfaceIntervalWidgetProps = {
   };
 };
 
-/** Every widget's props, computed in one pass over the dive list. */
+/** Every widget's props. */
 export type WidgetSnapshot = {
   lastDive: LastDiveWidgetProps;
   totals: TotalsWidgetProps;
@@ -189,6 +191,8 @@ export type WidgetLinks = {
 
 export type WidgetSnapshotInput = {
   dives: readonly DiveSummary[];
+  /** The core's statistics of each period, by `totalsFilters`. */
+  stats: Record<TotalsPeriodKey, StatsSummary>;
   /** The newest dive's profile, if it has one. */
   lastProfile?: readonly PlotEntry[] | null;
   /** One unit per quantity, as everywhere in the app. */
@@ -256,7 +260,7 @@ export function downsampleProfile(
   return points;
 }
 
-/** The dive's own wall clock year and month, read the way `formatDate` reads it. */
+/** The dive's own wall clock year and month, read the way `formatDiveDate` reads it. */
 function wallMonth(when: number): { year: number; month: number } {
   const date = new Date(when * 1000);
   return { year: date.getUTCFullYear(), month: date.getUTCMonth() };
@@ -321,7 +325,7 @@ function lastDiveProps(
     hasDive: true,
     numberText: numberText(dive),
     title: diveRowTitle(dive),
-    dateText: formatDate(dive.when),
+    dateText: formatDiveDate(dive.when),
     depthText: formatDepth(dive.maxDepthMm, input.units),
     durationText: formatHoursMinutes(dive.durationSec),
     temperatureText:
@@ -343,69 +347,68 @@ function lastDiveProps(
   };
 }
 
+/** The dives of each period of the totals: what was dived, and not only planned. */
+export function totalsFilters(now: number): Record<TotalsPeriodKey, StatsFilter> {
+  const { year, month } = wallMonth(wallClockOf(now));
+  const start = (ofYear: number, ofMonth: number) => Date.UTC(ofYear, ofMonth, 1) / 1000;
+  return {
+    all: { excludePlanned: true },
+    year: { excludePlanned: true, fromWhen: start(year, 0), toWhen: start(year + 1, 0) - 1 },
+    // Whole months: this one, and the eleven before it.
+    last12: { excludePlanned: true, fromWhen: start(year, month - 11) },
+  };
+}
+
 function totalsFor(
   label: string,
-  dives: readonly DiveSummary[],
-  units: Units,
+  { total, siteCount }: StatsSummary,
+  filter: StatsFilter,
+  { dives, units }: WidgetSnapshotInput,
 ): TotalsPeriod {
-  let seconds = 0;
-  let depthSum = 0;
-  let depthCount = 0;
-  let deepest: DiveSummary | undefined;
-  let longest: DiveSummary | undefined;
-  const sites = new Set<number>();
-  for (const dive of dives) {
-    seconds += dive.durationSec;
-    if (dive.meanDepthMm > 0) {
-      depthSum += dive.meanDepthMm;
-      depthCount++;
-    }
-    if (!deepest || dive.maxDepthMm > deepest.maxDepthMm) {
-      deepest = dive;
-    }
-    if (!longest || dive.durationSec > longest.durationSec) {
-      longest = dive;
-    }
-    if (dive.siteUuid !== 0) {
-      sites.add(dive.siteUuid);
-    }
-  }
-  const hoursText = formatHours(seconds);
-  const deepestText = deepest ? formatDepth(deepest.maxDepthMm, units) : '-';
-  const deepestWhere = deepest ? `${diveRowTitle(deepest)}, ${formatDate(deepest.when)}` : '';
-  const countText = t('common.diveCount', { count: dives.length });
+  const count = total.selectionSize;
+  const deepest = dives.find(
+    (dive) =>
+      wasDived(dive) &&
+      dive.maxDepthMm === total.maxDepthMm &&
+      dive.when >= (filter.fromWhen ?? -Infinity) &&
+      dive.when <= (filter.toWhen ?? Infinity),
+  );
+  const hoursText = formatHours(total.totalTimeSec);
+  const deepestText = count > 0 ? formatDepth(total.maxDepthMm, units) : '-';
+  const deepestWhere = deepest ? `${diveRowTitle(deepest)}, ${formatDiveDate(deepest.when)}` : '';
+  const countText = t('common.diveCount', { count });
   return {
     label,
-    dives: dives.length,
+    dives: count,
     hoursText,
     deepestText,
     deepestWhere,
-    longestText: longest ? formatHoursMinutes(longest.durationSec) : '-',
-    averageDepthText: depthCount > 0 ? formatDepth(depthSum / depthCount, units) : '-',
-    sites: sites.size,
-    divesWord: t('widgets.divesWord', { count: dives.length }),
+    longestText: count > 0 ? formatHoursMinutes(total.longestTimeSec) : '-',
+    averageDepthText: total.avgDepthMm > 0 ? formatDepth(total.avgDepthMm, units) : '-',
+    sites: siteCount,
+    divesWord: t('widgets.divesWord', { count }),
     countText,
     inlineText: t('widgets.inlineTotals', { dives: countText, hours: hoursText }),
     summaryText: t('widgets.summary', { hours: hoursText, deepest: deepestText }),
     underwaterText: t('widgets.underwaterText', { hours: hoursText }),
     deepestLine: t('widgets.deepestLine', { depth: deepestText }),
-    sitesText: t('widgets.sites', { count: sites.size }),
+    sitesText: t('widgets.sites', { count: siteCount }),
     deepestDiveText: deepestWhere === '' ? '' : t('widgets.deepestDive', { where: deepestWhere }),
   };
 }
 
-function totalsProps(dives: readonly DiveSummary[], input: WidgetSnapshotInput): TotalsWidgetProps {
-  const today = wallMonth(wallClockOf(input.now));
-  const thisMonth = monthIndex(today);
-  const thisYear = dives.filter((dive) => wallMonth(dive.when).year === today.year);
-  const last12 = dives.filter((dive) => thisMonth - monthIndex(wallMonth(dive.when)) < 12);
-  const total = dives.length;
+function totalsProps(input: WidgetSnapshotInput): TotalsWidgetProps {
+  const { year } = wallMonth(wallClockOf(input.now));
+  const filters = totalsFilters(input.now);
+  const period = (key: TotalsPeriodKey, label: string) =>
+    totalsFor(label, input.stats[key], filters[key], input);
+  const total = input.stats.all.total.selectionSize;
   const previousMilestone = Math.floor(total / MILESTONE_STEP) * MILESTONE_STEP;
   return {
     periods: {
-      all: totalsFor(t('widgets.allDives'), dives, input.units),
-      year: totalsFor(String(today.year), thisYear, input.units),
-      last12: totalsFor(t('widgets.last12Months'), last12, input.units),
+      all: period('all', t('widgets.allDives')),
+      year: period('year', String(year)),
+      last12: period('last12', t('widgets.last12Months')),
     },
     totalDives: total,
     previousMilestone,
@@ -423,40 +426,30 @@ function totalsProps(dives: readonly DiveSummary[], input: WidgetSnapshotInput):
   };
 }
 
-function activityProps(
-  dives: readonly DiveSummary[],
-  input: WidgetSnapshotInput,
-): ActivityWidgetProps {
-  const today = wallMonth(wallClockOf(input.now));
+function activityProps({ stats, now, links }: WidgetSnapshotInput): ActivityWidgetProps {
+  const today = wallMonth(wallClockOf(now));
   const current = monthIndex(today);
-  const counts = new Array<number>(12).fill(0);
-  let seconds = 0;
-  let thisYear = 0;
-  let lastYear = 0;
-  for (const dive of dives) {
-    const month = wallMonth(dive.when);
-    const age = current - monthIndex(month);
-    // A dive dated after today (a clock set wrong) is left out of the bars.
-    if (age >= 0 && age < 12) {
-      counts[11 - age]++;
-      seconds += dive.durationSec;
-    }
-    if (month.year === today.year) {
-      thisYear++;
-    } else if (month.year === today.year - 1) {
-      lastYear++;
-    }
-  }
-  const months = counts.map((count, index) => {
-    const month = (((current - 11 + index) % 12) + 12) % 12;
-    return { label: shortMonthName(month + 1), dives: count };
+  // A dive dated after this month (a clock set wrong) has no bar.
+  const months = Array.from({ length: 12 }, (_, index) => {
+    const at = current - 11 + index;
+    const logged = stats.last12.timeline.find(({ year, month }) => monthIndex({ year, month: month - 1 }) === at);
+    return {
+      label: shortMonthName((at % 12) + 1),
+      dives: logged?.dives ?? 0,
+      seconds: logged?.totalTimeSec ?? 0,
+    };
   });
+  const seconds = months.reduce((sum, month) => sum + month.seconds, 0);
+  const inYear = (year: number) =>
+    stats.all.yearly.find(({ period }) => period === year)?.selectionSize ?? 0;
+  const thisYear = inYear(today.year);
+  const lastYear = inYear(today.year - 1);
   const busiest = months.reduce<ActivityMonth | null>(
     (best, month) => (month.dives > 0 && (!best || month.dives >= best.dives) ? month : best),
     null,
   );
   return {
-    months,
+    months: months.map(({ label, dives }) => ({ label, dives })),
     thisYear,
     lastYear,
     yearLabel: String(today.year),
@@ -464,7 +457,7 @@ function activityProps(
     busiestText: busiest
       ? t('widgets.busiest', { month: busiest.label, dives: t('common.diveCount', { count: busiest.dives }) })
       : '',
-    url: input.links.url('/statistics'),
+    url: links.url('/statistics'),
     text: {
       caption: t('widgets.activity'),
       inYear: t('widgets.inYear', { year: today.year }),
@@ -502,7 +495,7 @@ function surfaceIntervalProps(
     hasDive: true,
     endedAt: diveEndInstant(dive, input.now),
     title: diveRowTitle(dive),
-    dateText: formatDate(dive.when),
+    dateText: formatDiveDate(dive.when),
     numberText: numberText(dive),
     url: diveUrl(dive, input.links),
     text: surfaceIntervalText(t('widgets.since', { title: diveRowTitle(dive) })),
@@ -520,12 +513,11 @@ function surfaceIntervalText(since: string): SurfaceIntervalWidgetProps['text'] 
 }
 
 export function buildWidgetSnapshot(input: WidgetSnapshotInput): WidgetSnapshot {
-  const dives = input.dives.filter(wasDived);
-  const latest = latestDive(dives);
+  const latest = latestDive(input.dives);
   return {
     lastDive: lastDiveProps(latest, input),
-    totals: totalsProps(dives, input),
-    activity: activityProps(dives, input),
+    totals: totalsProps(input),
+    activity: activityProps(input),
     surfaceInterval: surfaceIntervalProps(latest, input),
   };
 }

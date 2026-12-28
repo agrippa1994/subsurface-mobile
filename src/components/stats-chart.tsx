@@ -11,14 +11,15 @@
 // under the chart carry the values one by one.
 import { Canvas, Circle, Group, Line, Path, Points, Skia, vec } from '@shopify/react-native-skia';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, useColorScheme } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 
 import { ThemedText } from '@/components/themed-text';
-import { ChartColors, type ChartPalette } from '@/constants/chart-theme';
+import type { ChartPalette } from '@/constants/chart-theme';
 import { Spacing } from '@/constants/theme';
+import { useChartColors } from '@/hooks/use-chart-colors';
 import type { StatsChart, StatsChartConfig, StatsPie } from '@/models';
-import { binLabel, formatStat } from '@/models/stats-chart-words';
+import { axisTitle, formatStat } from '@/models/stats-chart-words';
 import type { ChartSelection } from '@/models/stats-chart-readout';
 import {
   bandOutline,
@@ -47,7 +48,7 @@ export function seriesColor(colors: ChartPalette, series: number): string {
 }
 
 export function StatsChartView({ chart, config, height, summary, selection, onSelect }: StatsChartViewProps) {
-  const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const colors = useChartColors();
   const [width, setWidth] = useState(0);
   const scene = useMemo(() => buildScene(chart, width, height), [chart, width, height]);
 
@@ -69,8 +70,8 @@ export function StatsChartView({ chart, config, height, summary, selection, onSe
     return Gesture.Race(scrub, tap);
   }, [scene, onSelect]);
 
-  const yTitle = 'valAxis' in chart ? chart.valAxis.title : '';
-  const xTitle = 'catAxis' in chart ? chart.catAxis.title : '';
+  const yTitle = 'valAxis' in chart ? axisTitle(chart.valAxis) : '';
+  const xTitle = 'catAxis' in chart ? axisTitle(chart.catAxis) : '';
 
   return (
     <View style={styles.container}>
@@ -389,7 +390,7 @@ function BarLabels({ scene, text }: { scene: ChartScene; text: (mark: BarMark) =
       numberOfLines={1}
       style={[
         styles.valueLabel,
-        { left: mark.x + mark.width / 2 - 30, top: Math.max(scene.plot.top - 2, mark.y - 16) },
+        { left: mark.x + mark.width / 2 - 30, top: mark.y - 16 },
       ]}>
       {text(mark)}
     </ThemedText>
@@ -402,7 +403,7 @@ function BarLabels({ scene, text }: { scene: ChartScene; text: (mark: BarMark) =
  * none, its title names it.
  */
 export function StatsLegend({ chart }: { chart: StatsChart }) {
-  const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const colors = useChartColors();
   const names = 'series' in chart ? chart.series : [];
   if (names.length < 2) {
     return null;
@@ -411,12 +412,12 @@ export function StatsLegend({ chart }: { chart: StatsChart }) {
     <View
       style={styles.legend}
       accessible
-      accessibilityLabel={t('charts.legend', { names: names.map((name) => binLabel(name)).join(', ') })}>
+      accessibilityLabel={t('charts.legend', { names: names.join(', ') })}>
       {names.map((name, series) => (
         <View key={name} style={styles.legendEntry}>
           <View style={[styles.swatch, { backgroundColor: seriesColor(colors, series) }]} />
           <ThemedText type="small" themeColor="textSecondary" numberOfLines={1}>
-            {binLabel(name)}
+            {name}
           </ThemedText>
         </View>
       ))}
@@ -426,12 +427,11 @@ export function StatsLegend({ chart }: { chart: StatsChart }) {
 
 /** The markers a numeric histogram can carry, spelled out next to it. */
 export function StatsMarkers({ chart, config }: { chart: StatsChart; config: StatsChartConfig }) {
-  const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const colors = useChartColors();
   if (chart.family !== 'counts') {
     return null;
   }
   const { mean, median } = chart;
-  const axis = chart.catAxis.title.match(/\[(.*)\]$/)?.[1] ?? '';
   const markers = [
     config.features.mean && mean !== null
       ? { label: t('stats.readout.mean'), value: mean, color: colors.trend }
@@ -449,7 +449,7 @@ export function StatsMarkers({ chart, config }: { chart: StatsChart; config: Sta
         <View key={marker.label} style={styles.legendEntry} accessible>
           <View style={[styles.line, { backgroundColor: marker.color }]} />
           <ThemedText type="small" themeColor="textSecondary">
-            {`${marker.label} ${formatStat(marker.value, 1, axis)}`}
+            {`${marker.label} ${formatStat(marker.value, 1, chart.catAxis.unit)}`}
           </ThemedText>
         </View>
       ))}

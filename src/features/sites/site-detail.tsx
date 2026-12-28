@@ -1,12 +1,13 @@
 // AI-generated (Claude)
 // One dive site: its position and the dives logged there.
 //
-// Reached from a pin on the Sites map or a row of the Sites list. The map here
-// is read-only; moving the pin is the editor's job (Edit), where the new
+// Reached from a pin on the Sites map, a row of the Sites list, or a dive in any of the
+// stacks. A dive tapped here stays in that stack; editing the site is the Sites tab's. The
+// map here is read-only; moving the pin is the editor's job (Edit), where the new
 // position is only written when the form is saved. Without a map (Android)
 // the position is the coordinate line alone.
 
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
@@ -16,6 +17,7 @@ import { HeaderAction } from '@/components/header-action';
 import { SiteMap } from '@/components/site-map';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
+import { useDiveStack } from '@/features/dives/dive-stack';
 import { useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
 import { useTheme } from '@/hooks/use-theme';
 import { mapsAppName } from '@/models/maps-link';
@@ -26,17 +28,9 @@ import { useDives, useSites } from '@/queries/logbook';
 import { useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
 
-export function SiteDetail({
-  uuid,
-  divePath = '/sites/dive',
-  editable = true,
-}: {
-  uuid: number;
-  /** Where this stack opens a dive, so a dive tapped here stays in it. */
-  divePath?: '/dives' | '/sites/dive' | '/statistics/dive';
-  /** Offers Edit; the editor lives in the Sites stack. */
-  editable?: boolean;
-}) {
+export function SiteDetail() {
+  const uuid = Number(useLocalSearchParams<{ uuid: string }>().uuid);
+  const stack = useDiveStack();
   const router = useRouter();
   const openInMaps = useOpenInMaps();
   const theme = useTheme();
@@ -73,7 +67,7 @@ export function SiteDetail({
       contentInsetAdjustmentBehavior="automatic"
     >
       <Stack.Screen options={{ title: row.title }} />
-      {editable ? (
+      {stack.site === '/sites' ? (
         <HeaderAction history label={t('common.edit')} onPress={() => router.push(`/sites/edit/${uuid}`)} />
       ) : null}
 
@@ -108,7 +102,7 @@ export function SiteDetail({
                 ) : null}
                 <DiveRowView
                   row={toSiteDiveRow(dive, units)}
-                  onPress={() => router.push(`${divePath}/${dive.id}`)}
+                  onPress={() => router.push(`${stack.dive}/${dive.id}`)}
                 />
               </View>
             ))}

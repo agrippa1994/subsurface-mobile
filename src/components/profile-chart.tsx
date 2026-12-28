@@ -20,7 +20,7 @@ import {
   vec,
 } from '@shopify/react-native-skia';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 
 import {
@@ -31,8 +31,8 @@ import {
 } from '@/components/profile-layers';
 import { ProfileLegend } from '@/components/profile-legend';
 import { ProfileMarkers, type ProfileMarker } from '@/components/profile-markers';
-import { ChartColors } from '@/constants/chart-theme';
 import { Spacing } from '@/constants/theme';
+import { useChartColors } from '@/hooks/use-chart-colors';
 import { useProfileViewport } from '@/hooks/use-profile-viewport';
 import type { PlotInfo, Units } from '@/models';
 import { inUnit } from '@/models';
@@ -79,7 +79,7 @@ export function ProfileChart({
   markers = [],
 }: ProfileChartProps) {
   const { threeMeterGrid } = series;
-  const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const colors = useChartColors();
   const [width, setWidth] = useState(0);
 
   // The pressure and temperature bands are labelled at their edges on the right,
@@ -186,7 +186,9 @@ export function ProfileChart({
           accessible
           accessibilityRole="image"
           accessibilityLabel={profileSummary(plot, units, series)}>
-          <Canvas style={StyleSheet.absoluteFill}>
+          {/* One for light and one for dark: a canvas that is out of sight when the system
+              changes between them keeps its old picture. */}
+          <Canvas key={colors.grid} style={StyleSheet.absoluteFill}>
             <Path path={grid} style="stroke" strokeWidth={1} color={colors.grid} />
 
             {layers.map(({ key, line, color, dash, round, fill }) => (

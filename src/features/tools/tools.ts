@@ -1,68 +1,32 @@
 // AI-generated (Claude)
-// The tools the Tools tab lists. A new tool is a screen under
-// src/app/(tabs)/tools/, its screen here, plus one entry here; the list renders from this table.
+// What the Tools tab lists. A new tool is a route under src/app/(tabs)/tools/, its screen
+// here, its words under `tools.<key>`, and one entry in this table.
 
 import type { Href } from 'expo-router';
+
 import type { SFSymbol } from '@/constants/symbols';
-import { t } from '@/i18n';
 
-export type Tool = {
-  key: string;
-  readonly title: string;
-  /** One line under the title saying what the tool answers. */
-  readonly summary: string;
-  systemImage: SFSymbol;
-  href: Href;
-};
-
-/** A tool whose words are looked up when read. */
-function tool(
-  key: 'packing' | 'equipment' | 'planner' | 'gas' | 'nitrox' | 'surfaceGf',
-  rest: Omit<Tool, 'key' | 'title' | 'summary'> & { key: string },
-): Tool {
-  return {
-    ...rest,
-    get title() {
-      return t(`tools.${key}.title`);
-    },
-    get summary() {
-      return t(`tools.${key}.summary`);
-    },
-  };
-}
-
-export const TOOLS: readonly Tool[] = [
-  tool('equipment', { key: 'equipment', systemImage: 'bag.fill', href: '/tools/equipment' }),
-  tool('packing', { key: 'packing', systemImage: 'checklist', href: '/tools/packing' }),
-  tool('planner', {
-    key: 'planner',
-    systemImage: 'list.bullet.clipboard',
-    href: '/tools/planner',
-  }),
-  tool('gas', {
-    key: 'gas',
-    systemImage: 'cylinder.fill',
-    href: '/tools/gas',
-  }),
-  tool('nitrox', {
-    key: 'nitrox',
-    systemImage: 'percent',
-    href: '/tools/nitrox',
-  }),
-  tool('surfaceGf', {
-    key: 'surface-gf',
-    systemImage: 'chart.line.downtrend.xyaxis',
-    href: '/tools/surface-gf',
-  }),
-];
-
-export const toolGroups = [
+export const TOOL_GROUPS = [
   {
     title: 'gear.inventory',
-    tools: TOOLS.filter((tool) => ['equipment', 'packing'].includes(tool.key)),
+    footer: undefined,
+    tools: [
+      { key: 'equipment', systemImage: 'bag.fill', href: '/tools/equipment' },
+      { key: 'packing', systemImage: 'checklist', href: '/tools/packing' },
+    ],
   },
   {
     title: 'toolsScreen.planning',
-    tools: TOOLS.filter((tool) => !['equipment', 'packing'].includes(tool.key)),
+    footer: 'disclaimer.tools',
+    tools: [
+      { key: 'planner', systemImage: 'list.bullet.clipboard', href: '/tools/planner' },
+      { key: 'gas', systemImage: 'cylinder.fill', href: '/tools/gas' },
+      { key: 'nitrox', systemImage: 'percent', href: '/tools/nitrox' },
+      { key: 'surfaceGf', systemImage: 'chart.line.downtrend.xyaxis', href: '/tools/surface-gf' },
+    ],
   },
-] as const;
+] as const satisfies readonly {
+  title: string;
+  footer: string | undefined;
+  tools: readonly { key: string; systemImage: SFSymbol; href: Href }[];
+}[];

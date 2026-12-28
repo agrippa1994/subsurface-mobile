@@ -4,28 +4,24 @@ import { useRouter } from 'expo-router';
 
 import { ActionRow, NativeForm, Section } from '@/components/native-rows';
 import { t } from '@/i18n';
-import { toolsDisclaimer } from '@/models/disclaimer';
 
-import { toolGroups } from './tools';
+import { TOOL_GROUPS } from './tools';
 
 export function ToolsScreen() {
   const router = useRouter();
   return (
     <NativeForm>
-      {toolGroups.map(({ title, tools }) => (
-        <Section
-          key={title}
-          title={t(title)}
-          footer={title === 'toolsScreen.planning' ? toolsDisclaimer() : undefined}>
-          {tools.map((tool) => (
+      {TOOL_GROUPS.map(({ title, footer, tools }) => (
+        <Section key={title} title={t(title)} footer={footer && t(footer)}>
+          {tools.map(({ key, systemImage, href }) => (
             <ActionRow
-              key={tool.key}
-              icon={tool.systemImage}
-              label={tool.title}
-              detail={tool.summary}
+              key={key}
+              icon={systemImage}
+              label={t(`tools.${key}.title`)}
+              detail={t(`tools.${key}.summary`)}
               prominent
               opens
-              onPress={() => router.push(tool.href)}
+              onPress={() => router.push(href)}
             />
           ))}
         </Section>

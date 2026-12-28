@@ -3,18 +3,16 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
+import { IS_TABLET } from '@/hooks/use-adaptive-layout';
 import { useTheme } from '@/hooks/use-theme';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { createMapViewport, type MapViewport } from '@/models/map-viewport';
-import { distanceMeters } from '@/models/coordinates';
-import { NEARBY_ZOOM } from '@/models/map-camera';
-import {
-  browseSsiSites,
-  fitSsiSitesCamera,
-  hasSsiPosition,
-  type SitePosition,
-} from '@/models/ssi/site-browse';
+import { distanceMeters, isPosition, type Position } from '@/models/coordinates';
+import { fitCamera, NEARBY_ZOOM, STRIP_ZOOM } from '@/models/map-camera';
+import { browseSsiSites } from '@/models/ssi/site-browse';
 import { describeSsiSite, type SsiSite } from '@/models/ssi/sites';
+import { formatDistance } from '@/models/units';
+import { useUnits } from '@/queries/settings';
 import { useSsiAccount, useSsiLogbook, useSsiSiteIndex } from '@/queries/ssi';
 import { SsiBrowserHeader, type SsiBrowserView, type SsiSiteSort } from './ssi-browser-header';
 import { SsiSitesMap } from './ssi-sites-map';
@@ -28,7 +26,7 @@ export function SsiSiteBrowser({
   onClose,
   onMySites,
 }: {
-  position?: SitePosition | null;
+  position?: Position | null;
   /** Passed in when the viewport should outlive this browser. */
   viewport?: MapViewport;
   /** Pushes the site's details: a real screen, so the back swipe works. */
@@ -38,6 +36,7 @@ export function SsiSiteBrowser({
   onMySites?: () => void;
 }) {
   const theme = useTheme();
+  const units = useUnits();
   const catalogue = useSsiSiteIndex();
   const account = useSsiAccount();
   const history = useSsiLogbook(Boolean(account.data));
@@ -78,8 +77,8 @@ export function SsiSiteBrowser({
     if (fittedQuery.current === searchQuery) return;
     fittedQuery.current = searchQuery;
     if (!searchQuery.trim()) return;
-    const fit = fitSsiSitesCamera(allMatches);
-    if (fit) viewport.move(fit);
+    const fit = fitCamera(allMatches.filter(isPosition));
+    if (fit) viewport.move(IS_TABLET ? { ...fit, zoom: Math.max(STRIP_ZOOM, fit.zoom) } : fit);
   }, [searchQuery, allMatches, viewport]);
   const changeView = (next: SsiBrowserView) => {
     Keyboard.dismiss();
@@ -104,17 +103,11 @@ export function SsiSiteBrowser({
   const back = cluster ? () => setCluster(null) : undefined;
   const header = (
     <SsiBrowserHeader
-      title={
-        (catalogue.data && searchQuery.trim() && allMatches.length === 0
-          ? t('ssiBrowser.noMatch')
-          : null) ??
-        (cluster ? t('ssiBrowser.atLocation') : onSelect ? t('ssiPicker.title') : t('sitesScreen.ssiSites'))
-      }
+      title={onSelect ? t('ssiPicker.title') : t('sitesScreen.ssiSites')}
       view={view}
       sort={sort}
       onViewChange={changeView}
       onSortChange={changeSort}
-      query={query}
       onSearch={(text) => {
         setQuery(text);
         setCluster(null);
@@ -126,8 +119,10 @@ export function SsiSiteBrowser({
       onMySites={onMySites}
     />
   );
-  const listHint =
-    view !== 'list' || cluster || sort === 'name'
+  // Said here and not in the title, which a tablet has no room for beside its tabs.
+  const listHint = cluster
+    ? t('ssiBrowser.atLocation')
+    : sort === 'name'
       ? null
       : sort === 'recent'
         ? t('ssiBrowser.fromLogbook')
@@ -138,6 +133,28 @@ export function SsiSiteBrowser({
             : position === initialPosition
               ? t('ssiBrowser.nearestDive')
               : t('ssiBrowser.nearestYou');
+  const searching = searchQuery.trim() !== '';
+  const nothing =
+    rows.length > 0 ? null : (
+      <StatusView
+        kind="empty"
+        title={
+          searching
+            ? t('ssiBrowser.noMatch')
+            : sort === 'recent'
+              ? t('ssiBrowser.noRecent')
+              : t('ssiBrowser.none')
+        }
+        description={
+          searching
+            ? t('ssiBrowser.tryAnother')
+            : !account.data && sort === 'recent'
+              ? t('ssiBrowser.signIn')
+              : t('ssiBrowser.useMap')
+        }
+        systemImage={searching ? 'magnifyingglass' : undefined}
+      />
+    );
   let body;
   if (!catalogue.data && catalogue.isError)
     body = (
@@ -163,17 +180,23 @@ export function SsiSiteBrowser({
     );
   else if (view === 'map' && !cluster)
     body = (
-      <SsiSitesMap
-        sites={allMatches}
-        position={position}
-        viewport={viewport}
-        showsUserLocation={locationGranted}
-        onSelect={openSite}
-        onCluster={(sites) => {
-          Keyboard.dismiss();
-          setCluster(sites);
-        }}
-      />
+      <>
+        <SsiSitesMap
+          sites={allMatches}
+          position={position}
+          viewport={viewport}
+          showsUserLocation={locationGranted}
+          onSelect={openSite}
+          onCluster={(sites) => {
+            Keyboard.dismiss();
+            setCluster(sites);
+          }}
+        />
+        {/* Over the map, not instead of it: the next search moves it. */}
+        {nothing ? (
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: theme.background }]}>{nothing}</View>
+        ) : null}
+      </>
     );
   else if (view === 'list' && sort === 'recent' && !history.data && account.data)
     body = (
@@ -186,6 +209,7 @@ export function SsiSiteBrowser({
         onAction={() => void history.refetch()}
       />
     );
+  else if (nothing) body = nothing;
   else
     body = (
       <FlatList
@@ -199,25 +223,6 @@ export function SsiSiteBrowser({
           listHint ? (
             <Text style={[styles.hint, { color: theme.textSecondary }]}>{listHint}</Text>
           ) : undefined
-        }
-        ListEmptyComponent={
-          <StatusView
-            kind="empty"
-            title={
-              query
-                ? t('ssiBrowser.noMatch')
-                : sort === 'recent'
-                  ? t('ssiBrowser.noRecent')
-                  : t('ssiBrowser.none')
-            }
-            description={
-              query
-                ? t('ssiBrowser.tryAnother')
-                : !account.data && sort === 'recent'
-                  ? t('ssiBrowser.signIn')
-                  : t('ssiBrowser.useMap')
-            }
-          />
         }
         renderItem={({ item }) => (
           <Pressable
@@ -234,12 +239,9 @@ export function SsiSiteBrowser({
                 {describeSsiSite(item)}
               </Text>
             </View>
-            {position && hasSsiPosition(item) ? (
+            {position && isPosition(item) ? (
               <Text style={[styles.subtitle, { color: theme.textSecondary }]}>
-                {(
-                  distanceMeters(position.lat, position.lon, item.lat, item.lon) / 1000
-                ).toLocaleString(undefined, { maximumFractionDigits: 1 })}{' '}
-                km
+                {formatDistance(distanceMeters(position, item), units)}
               </Text>
             ) : null}
           </Pressable>

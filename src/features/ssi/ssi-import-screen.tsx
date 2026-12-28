@@ -11,23 +11,23 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 
+import { CheckRow, checkRowStyles } from '@/components/check-row';
 import { FormButtonRow, FormSection } from '@/components/form';
 import { HeaderAction } from '@/components/header-action';
 import { SkeletonGroup, SkeletonText } from '@/components/skeleton';
 import { StatusView } from '@/components/status-view';
-import { SymbolView } from '@/components/symbol';
+import { TextButton } from '@/components/text-button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { alertFailure, confirm } from '@/lib/alerts';
 import { operationSucceeded } from '@/lib/haptics';
-import { formatDate } from '@/models/dive-list';
+import { formatDiveDate } from '@/models/date-format';
 import { errorText } from '@/models/errors';
 import {
   countDivesOnlyInLog,
@@ -208,14 +208,10 @@ export function SsiImportScreen() {
                     })}
               </Text>
               {newKeys.length > 0 ? (
-                <Pressable
-                  accessibilityRole="button"
-                  hitSlop={Spacing.two}
-                  onPress={() => setSelected(allChosen ? new Set() : new Set(newKeys))}>
-                  <Text style={{ color: theme.accent }}>
-                    {allChosen ? t('ssiImport.selectNone') : t('download.selectAll')}
-                  </Text>
-                </Pressable>
+                <TextButton
+                  label={allChosen ? t('ssiImport.selectNone') : t('download.selectAll')}
+                  onPress={() => setSelected(allChosen ? new Set() : new Set(newKeys))}
+                />
               ) : null}
             </View>
           </View>
@@ -263,14 +259,16 @@ function SsiImportSkeleton() {
             <FormSection footer={t('ssiImport.replaceFooter')}>
               <SkeletonText text={t('ssiImport.replaceAll')} style={styles.skeletonButton} />
             </FormSection>
-            <SkeletonText text="128 new dives, 0 selected" style={styles.listTitleText} />
+            <View style={styles.skeletonTitle}>
+              <SkeletonText text="128 new dives, 0 selected" style={styles.listTitleText} />
+            </View>
           </View>
           {SKELETON_ROWS.map(([title, detail]) => (
-            <View key={title} style={styles.row}>
+            <View key={title} style={checkRowStyles.row}>
               <View style={[styles.skeletonCheck, { backgroundColor: theme.backgroundSelected }]} />
-              <View style={styles.rowBody}>
-                <SkeletonText text={title} style={styles.rowTitle} />
-                <SkeletonText text={detail} style={styles.rowDetail} />
+              <View style={checkRowStyles.text}>
+                <SkeletonText text={title} style={checkRowStyles.title} />
+                <SkeletonText text={detail} style={checkRowStyles.detail} />
               </View>
             </View>
           ))}
@@ -291,58 +289,34 @@ function DiveRow({
   selected: boolean;
   onToggle: () => void;
 }) {
-  const theme = useTheme();
-  const title = dive.siteName || t('common.noDiveSite');
+  const number = dive.number === null ? '' : `#${dive.number} `;
+  const title = number + (dive.siteName || t('common.noDiveSite'));
   const detail = [
-    formatDate(dive.when),
+    formatDiveDate(dive.when),
     dive.maxDepthMm > 0 ? formatDepth(dive.maxDepthMm, units) : '',
     dive.durationSec > 0 ? formatDuration(dive.durationSec) : '',
   ]
     .filter((part) => part !== '')
     .join(' - ');
-  const number = dive.number === null ? '' : `#${dive.number} `;
 
   return (
-    <Pressable
+    <CheckRow
+      title={title}
+      detail={dive.inLog ? `${detail} - ${t('ssiImport.inLogbook')}` : detail}
+      accessibilityLabel={`${title}, ${detail}${dive.inLog ? `, ${t('ssiImport.alreadyIn')}` : ''}`}
+      checked={selected}
       disabled={dive.inLog}
       onPress={onToggle}
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked: selected, disabled: dive.inLog }}
-      accessibilityLabel={`${number}${title}, ${detail}${dive.inLog ? `, ${t('ssiImport.alreadyIn')}` : ''}`}
-      style={({ pressed }) => [
-        styles.row,
-        { backgroundColor: pressed ? theme.backgroundSelected : theme.background },
-      ]}>
-      {dive.inLog ? (
-        <SymbolView name="checkmark" size={20} tintColor={theme.textSecondary} />
-      ) : (
-        <SymbolView
-          name={selected ? 'checkmark.circle.fill' : 'circle'}
-          size={22}
-          tintColor={selected ? theme.accent : theme.textSecondary}
-        />
-      )}
-      <View style={styles.rowBody}>
-        <Text
-          numberOfLines={1}
-          style={[styles.rowTitle, { color: dive.inLog ? theme.textSecondary : theme.text }]}>
-          {number}
-          {title}
-        </Text>
-        <Text numberOfLines={1} style={[styles.rowDetail, { color: theme.textSecondary }]}>
-          {dive.inLog ? `${detail} - ${t('ssiImport.inLogbook')}` : detail}
-        </Text>
-      </View>
-    </Pressable>
+    />
   );
 }
 
 const styles = StyleSheet.create({
   content: {
+    padding: Spacing.three,
     paddingBottom: Spacing.six,
   },
   header: {
-    padding: Spacing.three,
     gap: Spacing.four,
   },
   busy: {
@@ -363,31 +337,18 @@ const styles = StyleSheet.create({
   },
   separator: {
     height: StyleSheet.hairlineWidth,
-    marginLeft: Spacing.three,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.three,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
   },
   skeletonButton: {
     fontSize: 17,
+  },
+  // As high as the button beside the title will be.
+  skeletonTitle: {
+    minHeight: 44,
+    justifyContent: 'center',
   },
   skeletonCheck: {
     width: 22,
     height: 22,
     borderRadius: 11,
-  },
-  rowBody: {
-    flex: 1,
-    gap: Spacing.half,
-  },
-  rowTitle: {
-    fontSize: 16,
-  },
-  rowDetail: {
-    fontSize: 13,
   },
 });

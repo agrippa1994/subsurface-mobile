@@ -8,14 +8,14 @@ import {
   describeSyncResult,
 } from './presentation';
 
-const result = { logbookChanged: false, pushed: false, unpushed: false, head: 'abc' };
+const result = { pushed: false, unpushed: false, head: 'abc' };
 
 describe('describeSyncResult', () => {
   test('one line per outcome', () => {
     expect(describeSyncResult({ ...result, outcome: 'up-to-date' })).toMatch(/up to date/);
     expect(describeSyncResult({ ...result, outcome: 'sent', pushed: true })).toMatch(/pushed/);
     expect(describeSyncResult({ ...result, outcome: 'sent', unpushed: true })).toMatch(/next push/);
-    expect(describeSyncResult({ ...result, outcome: 'received', logbookChanged: true })).toMatch(
+    expect(describeSyncResult({ ...result, outcome: 'received' })).toMatch(
       /changes from the server/,
     );
     expect(describeSyncResult({ ...result, outcome: 'merged', pushed: true })).toMatch(

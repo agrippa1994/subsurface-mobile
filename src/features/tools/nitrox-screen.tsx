@@ -10,7 +10,6 @@ import {
   ValueRow,
 } from '@/components/native-rows';
 import { t } from '@/i18n';
-import { calculatorDisclaimer } from '@/models/disclaimer';
 import { O2_RANGE, PO2_OPTIONS, type NitroxFigure } from '@/models/nitrox';
 import { WATER_OPTIONS } from '@/models/planner';
 
@@ -26,7 +25,7 @@ export function NitroxScreen() {
   const { input, figures } = screen;
   return (
     <NativeForm>
-      <Section title={t('common.dive')} footer={calculatorDisclaimer()}>
+      <Section title={t('common.dive')} footer={t('disclaimer.calculator')}>
         <StepperRow
           label={screen.depthTitle}
           value={screen.depth}

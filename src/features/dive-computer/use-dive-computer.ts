@@ -7,8 +7,6 @@
 // anything beyond what the form has chosen.
 
 import { useKeepAwake } from 'expo-keep-awake';
-import { File } from 'expo-file-system';
-import * as Sharing from 'expo-sharing';
 import { ScanPermission } from './scan-permission';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert } from 'react-native';
@@ -28,6 +26,7 @@ import {
 } from '@/lib/dive-computer';
 import { operationFailed, operationSucceeded } from '@/lib/haptics';
 import { fromNativePath } from '@/lib/native-path';
+import { shareExisting } from '@/lib/share-file';
 import type { BleDevice, BleScanStatus, DiveComputerVendor, DownloadStatus } from '@/models';
 import {
   acceptSummary,
@@ -302,7 +301,7 @@ export function useDiveComputer(onDone: () => void): DiveComputerScreen {
       return null;
     }
     return () => {
-      void Sharing.shareAsync(new File(fromNativePath(logPath)).uri, {
+      void shareExisting(fromNativePath(logPath), {
         mimeType: 'text/plain',
         UTI: 'public.plain-text',
         dialogTitle: t('download.log'),

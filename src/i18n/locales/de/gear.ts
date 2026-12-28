@@ -71,7 +71,7 @@ const gear: typeof en = {
     library: 'Fotomediathek',
     files: 'Dateien',
     remove: 'Foto entfernen',
-    invalid: 'Ungültiges JPEG-Bild',
+    invalid: 'Die Datei ist weder ein Bild noch, für einen Beleg, ein PDF.',
     failed: 'Anhang konnte nicht geladen werden',
     tooLarge: 'Die Datei ist zu groß.',
   },

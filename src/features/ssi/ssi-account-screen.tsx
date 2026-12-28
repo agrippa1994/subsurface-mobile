@@ -13,7 +13,7 @@
 import { useForm } from '@tanstack/react-form';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 
 import {
   fieldError,
@@ -22,6 +22,7 @@ import {
   FormSection,
   FormValueRow,
 } from '@/components/form';
+import { FormPage } from '@/components/form-page';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { alertFailure, confirm } from '@/lib/alerts';
@@ -29,6 +30,7 @@ import { operationFailed, operationSucceeded } from '@/lib/haptics';
 import { shareExisting } from '@/lib/share-file';
 import { errorText } from '@/models/errors';
 import { EMPTY_CREDENTIALS, validateCredentials } from '@/models/ssi/credentials';
+import { ssiCatalogueText } from '@/models/ssi/site-catalogue';
 import {
   useDownloadSsiLogbook,
   useRefreshSsiSites,
@@ -42,7 +44,6 @@ import { useWalletSetup } from '@/features/certificates/use-wallet-setup';
 import { canAddPasses } from '@/lib/wallet/add-to-wallet';
 import { t } from '@/i18n';
 
-const dateFormatter = { format: formatInstantDate };
 
 export function SsiAccountScreen() {
   const theme = useTheme();
@@ -119,21 +120,15 @@ export function SsiAccountScreen() {
     });
   };
 
-  const info = siteIndex.data ?? { count: 0, downloadedAt: null };
+  const { count, downloadedAt } = siteIndex.data ?? { count: 0, downloadedAt: null };
   const sitesValue = refreshSites.isPending
     ? t('ssiScreen.downloading')
-    : info.count === 0
-      ? t('settingsScreen.notDownloaded')
-      : `${t('settingsScreen.siteCount', { count: info.count, formatted: info.count.toLocaleString() })}${
-          info.downloadedAt === null ? '' : `, ${dateFormatter.format(info.downloadedAt)}`
-        }`;
+    : [ssiCatalogueText(count), count > 0 && downloadedAt ? formatInstantDate(downloadedAt) : '']
+        .filter(Boolean)
+        .join(', ');
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled">
+    <FormPage>
       {account.data ? (
         <FormSection
           title={t('common.account')}
@@ -245,21 +240,16 @@ export function SsiAccountScreen() {
         title={t('common.diveSites')}
         footer={t('ssiScreen.catalogueFooter')}>
         <FormButtonRow
-          label={info.count === 0 ? t('ssiScreen.downloadSites') : t('ssiScreen.refreshSites')}
+          label={count === 0 ? t('ssiScreen.downloadSites') : t('ssiScreen.refreshSites')}
           value={sitesValue}
           onPress={downloadSites}
         />
       </FormSection>
-    </ScrollView>
+    </FormPage>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    paddingBottom: Spacing.six,
-  },
   error: {
     fontSize: 15,
   },

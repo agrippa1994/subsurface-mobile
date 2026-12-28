@@ -18,6 +18,8 @@ import { t } from '@/i18n';
 
 /** `manual_dc_name` in core/divecomputer.cpp, which is how the core recognizes one. */
 export const MANUAL_DC_MODEL = 'manually added dive';
+/** `planner_dc_name` there: the same for a plan. */
+export const PLANNED_DC_MODEL = 'planned dive';
 
 export function isManualDive(dive: Pick<DiveSummary, 'dcModel'>): boolean {
   return dive.dcModel === MANUAL_DC_MODEL;

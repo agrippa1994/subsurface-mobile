@@ -11,7 +11,7 @@ import type {
   StatsSegments,
   StatsValues,
 } from './index';
-import { binLabel, diveCount, formatStat, percent } from './stats-chart-words';
+import { formatStat, percent } from './stats-chart-words';
 import { t } from '@/i18n';
 
 export type StatRow = {
@@ -34,8 +34,7 @@ export type StatRow = {
 
 type RowParts = Pick<StatRow, 'value' | 'detail' | 'dives'> & Partial<StatRow>;
 
-function statRow(index: number, name: string, parts: RowParts): StatRow {
-  const label = binLabel(name);
+function statRow(index: number, label: string, parts: RowParts): StatRow {
   return {
     key: String(index),
     label,
@@ -82,7 +81,7 @@ function countRows({ items }: StatsCounts): StatRow[] {
   const peak = Math.max(0, ...items.map((item) => item.count));
   return items.map((item, index) =>
     statRow(index, item.full, {
-      value: diveCount(item.count),
+      value: t('common.diveCount', { count: item.count }),
       detail: percent(item.count, item.total),
       fraction: fractionOf(item.count, peak),
       dives: item.dives,
@@ -95,7 +94,7 @@ function valueRows({ items, valAxis: { decimals, unit } }: StatsValues): StatRow
   return items.map(({ value, count, dives, full }, index) =>
     statRow(index, full, {
       value: value === null ? t('stats.noValue') : formatStat(value, decimals, unit),
-      detail: count > 0 ? diveCount(count) : '',
+      detail: count > 0 ? t('common.diveCount', { count }) : '',
       fraction: fractionOf(Math.abs(value ?? 0), peak),
       negative: value !== null && value < 0,
       dives,
@@ -112,7 +111,7 @@ function segmentRows(chart: StatsSegments): StatRow[] {
   );
   return chart.items.map((item, index) => {
     const { dives, lines } = segmentValues(chart.series, item.segments);
-    const value = diveCount(item.count);
+    const value = t('common.diveCount', { count: item.count });
     const detail = lines.map((line) => `${line.label}: ${line.value}`).join(', ');
     return statRow(index, item.full, {
       value,
@@ -123,7 +122,7 @@ function segmentRows(chart: StatsSegments): StatRow[] {
         fraction: fractionOf(segment.count, peak),
       })),
       dives,
-      accessibilityLabel: `${binLabel(item.full)}: ${[value, detail].filter(Boolean).join('. ')}`,
+      accessibilityLabel: `${item.full}: ${[value, detail].filter(Boolean).join('. ')}`,
     });
   });
 }
@@ -133,7 +132,7 @@ export function segmentValues(series: readonly string[], segments: readonly Stat
   return {
     dives: [...new Set(segments.flatMap((segment) => segment.dives))],
     lines: segments.flatMap((segment, i) =>
-      segment.count > 0 ? [{ label: binLabel(series[i]), value: String(segment.count) }] : [],
+      segment.count > 0 ? [{ label: series[i], value: String(segment.count) }] : [],
     ),
   };
 }
@@ -141,7 +140,7 @@ export function segmentValues(series: readonly string[], segments: readonly Stat
 function pieRows({ items }: StatsPie): StatRow[] {
   return items.map((item, index) =>
     statRow(index, item.full, {
-      value: diveCount(item.count),
+      value: t('common.diveCount', { count: item.count }),
       detail: percent(item.count, item.total),
       series: index,
       dives: item.dives,
@@ -158,7 +157,7 @@ function boxRows({ items, valAxis: { decimals, unit } }: StatsBoxes): StatRow[] 
           detail: t('stats.range', {
             from: formatStat(box.min, decimals),
             to: formatStat(box.max, decimals, unit),
-            dives: diveCount(count),
+            dives: t('common.diveCount', { count }),
           }),
           dives,
         }),
@@ -171,7 +170,7 @@ function dotRows({ items, valAxis: { decimals, unit } }: StatsDots): StatRow[] {
       ? []
       : statRow(index, full, {
           value: t('stats.medianValue', { value: formatStat(quartiles.q2, decimals, unit) }),
-          detail: diveCount(count),
+          detail: t('common.diveCount', { count }),
           dives,
         }),
   );

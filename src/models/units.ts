@@ -13,7 +13,7 @@
 // `Units`, never a unit system - a unit system alone cannot say whether a diver
 // who logs feet also wants bar.
 
-import { t } from '@/i18n';
+import { decimals, labelled, t } from '@/i18n';
 
 /** Millikelvin of 0 C. `ZERO_C_IN_MKELVIN` in core/units.h. */
 export const ZERO_C_IN_MKELVIN = 273150;
@@ -281,7 +281,7 @@ export function round(value: number, digits: number): number {
 
 function format(quantity: Quantity, raw: number, units: Units): string {
   const value = round(inUnit(quantity, raw, units), UNIT_DIGITS[units[quantity]]);
-  return `${value} ${units[quantity]}`;
+  return `${decimals(value)} ${units[quantity]}`;
 }
 
 export function formatDepth(mm: number, units: Units): string {
@@ -295,6 +295,19 @@ export function formatDepth(mm: number, units: Units): string {
 export function formatDepthLimit(mm: number, units: Units, towards: 'down' | 'up'): string {
   const value = inUnit('depth', mm, units);
   return `${towards === 'down' ? Math.floor(value) : Math.ceil(value)} ${units.depth}`;
+}
+
+const METERS_PER_MILE = 1609.344;
+
+/** How far away a place is: "350 m" or "2.4 km", in feet and miles where depths are in feet. */
+export function formatDistance(meters: number, units: Units): string {
+  const far = (value: number, unit: string) =>
+    `${decimals(round(value, value < 100 ? 1 : 0))} ${unit}`;
+  if (units.depth === 'ft') {
+    const miles = meters / METERS_PER_MILE;
+    return miles < 0.2 ? `${Math.round(mmToFeet(meters * 1000))} ft` : far(miles, 'mi');
+  }
+  return meters < 1000 ? `${Math.round(meters)} m` : far(meters / 1000, 'km');
 }
 
 export function formatPressure(mbar: number, units: Units): string {
@@ -321,7 +334,7 @@ export function formatWeight(grams: number, units: Units): string {
  */
 export function formatSac(mlPerMin: number, units: Units): string {
   const value = inUnit('volume', mlPerMin, units);
-  return `${round(value, units.volume === 'cuft' ? 2 : 1)} ${units.volume}/min`;
+  return `${decimals(round(value, units.volume === 'cuft' ? 2 : 1))} ${units.volume}/min`;
 }
 
 // --- Unit-only helpers -----------------------------------------------------
@@ -339,55 +352,22 @@ export function temperatureUnitName(units: Units): string {
 
 export type UnitPresetChoice = UnitSystem | 'personalized';
 
-// The labels are getters so they are looked up in the language in force each
-// time a row is drawn, not once when this module loads.
-
 /** The three choices of the legacy app's unit setting (qml/Settings.qml). */
 export const UNIT_PRESET_OPTIONS: readonly { value: UnitPresetChoice; readonly label: string }[] = [
-  {
-    value: 'metric',
-    get label() {
-      return t('units.preset.metric');
-    },
-  },
-  {
-    value: 'imperial',
-    get label() {
-      return t('units.preset.imperial');
-    },
-  },
-  {
-    value: 'personalized',
-    get label() {
-      return t('units.preset.custom');
-    },
-  },
+  labelled({ value: 'metric' }, () => t('units.preset.metric')),
+  labelled({ value: 'imperial' }, () => t('units.preset.imperial')),
+  labelled({ value: 'personalized' }, () => t('units.preset.custom')),
 ];
 
-type UnitRow = {
-  key: keyof Units;
-  readonly label: string;
-  options: readonly { value: string; readonly label: string }[];
-};
-
-/** A row whose labels are looked up when read. */
-function unitRow(key: keyof Units, options: readonly (readonly [string, () => string])[]): UnitRow {
-  return {
-    key,
-    get label() {
-      return t(`units.quantity.${key}`);
-    },
-    options: options.map(([value, label]) => ({
-      value,
-      get label() {
-        return label();
-      },
-    })),
-  };
+function unitRow(key: keyof Units, options: readonly (readonly [string, () => string])[]) {
+  return labelled(
+    { key, options: options.map(([value, label]) => labelled({ value }, label)) },
+    () => t(`units.quantity.${key}`),
+  );
 }
 
 /** One row per quantity, in the order desktop's preferences list them. */
-export const UNIT_ROWS: readonly UnitRow[] = [
+export const UNIT_ROWS = [
   unitRow('depth', [
     ['m', () => t('units.name.meters')],
     ['ft', () => t('units.name.feet')],
@@ -408,15 +388,10 @@ export const UNIT_ROWS: readonly UnitRow[] = [
     ['kg', () => t('units.name.kilograms')],
     ['lbs', () => t('units.name.pounds')],
   ]),
-];
+] as const;
 
 /** A footer line naming the units in force, e.g. "Meters, bar, liters, Celsius, kilograms." */
 export function unitsSummary(units: Units): string {
-  const names = UNIT_ROWS.map((row) => {
-    const option = row.options.find((candidate) => candidate.value === units[row.key]);
-    return option ? t(`units.inline.${option.value as InlineUnit}`) : '';
-  });
+  const names = UNIT_ROWS.map(({ key }) => t(`units.inline.${units[key]}`));
   return t('units.summary', { list: names.join(', ') });
 }
-
-type InlineUnit = 'm' | 'ft' | 'bar' | 'psi' | 'l' | 'cuft' | 'C' | 'F' | 'kg' | 'lbs';

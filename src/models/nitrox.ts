@@ -6,12 +6,12 @@
 // no-decompression limits from the Buehlmann model in deco.cpp. This file only
 // holds the inputs, turns them into the call's arguments, and labels the reply.
 
-import { gasName, mixOf } from './gas';
+import { formatPo2, gasName, mixOf } from './gas';
 import type { GradientFactors, NitroxPlan, NitroxPlanInput } from './index';
 import { WATER_SALINITY, type Water } from './planner';
 import { unitStepper } from './unit-stepper';
 import { formatDepthLimit, type Units } from './units';
-import { t } from '@/i18n';
+import { decimals, labelled, t } from '@/i18n';
 
 /** What the screen lets the diver set. Depth is kept in mm so a unit switch loses nothing. */
 export type NitroxInput = {
@@ -32,10 +32,9 @@ export const NITROX_DEFAULTS: NitroxInput = {
 export const O2_RANGE = { min: 21, max: 100, step: 1 } as const;
 
 /** The working pO2 limits training agencies use, 1.2 to the 1.6 contingency. */
-export const PO2_OPTIONS = [1200, 1300, 1400, 1500, 1600].map((mbar) => ({
-  value: mbar,
-  label: (mbar / 1000).toFixed(1),
-}));
+export const PO2_OPTIONS = [1200, 1300, 1400, 1500, 1600].map((mbar) =>
+  labelled({ value: mbar }, () => decimals((mbar / 1000).toFixed(1))),
+);
 
 /** The bindings refuse anything shallower than 3 m (the core computes no NDL there) or deeper than 100 m. */
 export const NITROX_DEPTH = unitStepper('depth', {
@@ -52,10 +51,6 @@ export function planInput(input: NitroxInput, gf: GradientFactors): NitroxPlanIn
     gfLow: gf.gfLow,
     gfHigh: gf.gfHigh,
   };
-}
-
-export function formatPo2(mbar: number): string {
-  return `${(mbar / 1000).toFixed(2)} bar`;
 }
 
 export function formatNdl(minutes: number | null): string {

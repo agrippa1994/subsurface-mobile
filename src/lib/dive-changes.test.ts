@@ -4,6 +4,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { Dive } from '@/models';
+import { gearIds } from '@/models/gear';
 
 const native = vi.hoisted(() => ({
   dives: [] as { id: number; when: number; tags: string[]; notes?: string }[],
@@ -24,7 +25,9 @@ vi.mock('../../modules/ssrf-core/src', () => ({
   }),
 }));
 
-const { assignReviewed, commitDiveChanges } = await import('./dive-changes');
+vi.mock('./logbook-load', () => ({ ensureLogbookLoaded: async () => undefined }));
+
+const { assignReviewed } = await import('./dive-changes');
 const persist = await import('./logbook-persist');
 const core = await import('../../modules/ssrf-core/src');
 
@@ -33,7 +36,7 @@ const a = '12345678-1234-4123-a123-123456789aaa';
 const dive = (id: number, tags: string[] = []) => ({ id, when: 1000 + id, tags });
 const reviewOf = (dives: typeof native.dives) => ({
   stamp: persist.logbookStamp(),
-  dives: dives.map((d) => ({ id: d.id, when: d.when, gear: [], computers: '' })),
+  dives: dives.map((d) => ({ id: d.id, when: d.when, gear: gearIds(d.tags), computers: '' })),
 });
 
 beforeEach(async () => {
@@ -68,7 +71,7 @@ it('keeps the change when the disk write fails, for the next save to write', asy
   expect(dives.map((d: Dive) => d.id)).toEqual([1, 2, 3]);
   expect(persist.hasPendingChanges()).toBe(true);
   // Nothing left to change, so nothing is changed again.
-  expect(await commitDiveChanges(client, [])).toEqual([]);
+  expect(await assignReviewed(client, reviewOf(native.dives), [a])).toEqual([]);
   expect(core.updateDives).toHaveBeenCalledOnce();
   await persist.flush();
   expect(saveToXML).toHaveBeenCalledTimes(2);

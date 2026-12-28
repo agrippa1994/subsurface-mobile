@@ -5,6 +5,7 @@ import {
   distanceMeters,
   formatCoordinateInput,
   formatCoordinates,
+  isPosition,
   parseCoordinates,
 } from './coordinates';
 
@@ -60,6 +61,33 @@ describe('coordinate parsing', () => {
     expect(parsed!.lonUdeg).toBeCloseTo(8_541_700, -3);
   });
 
+  it.each([
+    '47.3769',
+    'N47.3769',
+    '47.3769N',
+    '47.3769 n',
+    'N 47 22.614',
+    '47 22.614 N',
+    "47deg 22.614'",
+    "47º 22.614' N",
+    'N 47 22 36.84',
+    '47°22\'36.84"N',
+  ])('reads %s as a latitude', (latitude) => {
+    const parsed = parseCoordinates(`${latitude}, 8.5417`);
+    expect(parsed?.latUdeg).toBeCloseTo(47_376_900, -1);
+    expect(parsed?.lonUdeg).toBe(8_541_700);
+  });
+
+  it('refuses coordinates with text beside them, whose letters are no hemisphere', () => {
+    expect(parseCoordinates('7.340746, 134.450729 Wall dive')).toBeNull();
+    expect(parseCoordinates('7.340746 South reef, 134.450729')).toBeNull();
+    expect(parseCoordinates('N7.340746 E134.450729 West wall')).toBeNull();
+    expect(parseCoordinates('7.340746, 134.450729 m')).toBeNull();
+    expect(parseCoordinates('7.340746, 134.450729 Стена')).toBeNull();
+    expect(parseCoordinates('134.450729 E, 7.340746 N')).toBeNull();
+    expect(parseCoordinates('N 7.340746 S, 134.450729')).toBeNull();
+  });
+
   it('reads a decimal comma when it is unambiguous', () => {
     expect(parseCoordinates('47,3769 8,5417')).toEqual({
       latUdeg: 47_376_900,
@@ -80,5 +108,12 @@ describe('coordinate parsing', () => {
 
 it('measures distance', () => {
   // One degree of latitude is about 111 km anywhere on the globe.
-  expect(distanceMeters(0, 0, 1, 0)).toBeCloseTo(111_195, -2);
+  expect(distanceMeters({ lat: 0, lon: 0 }, { lat: 1, lon: 0 })).toBeCloseTo(111_195, -2);
+});
+
+it('tells a place from the 0/0 of one that is not known', () => {
+  expect(isPosition({ lat: 0, lon: 0 })).toBe(false);
+  expect(isPosition({ lat: 0, lon: 6.5 })).toBe(true);
+  expect(isPosition({ lat: 91, lon: 1 })).toBe(false);
+  expect(isPosition({ lat: Number.NaN, lon: 1 })).toBe(false);
 });

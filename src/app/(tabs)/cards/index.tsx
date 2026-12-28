@@ -1,6 +1,2 @@
 // AI-generated (Claude)
-import { CardsScreen } from '@/features/certificates/cards-screen';
-
-export default function CardsRoute() {
-  return <CardsScreen />;
-}
+export { CardsScreen as default } from '@/features/certificates/cards-screen';

@@ -8,8 +8,8 @@
 // The work itself is in src/lib/health/health-sync.ts.
 
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
 
+import { useOnForeground } from '@/hooks/use-on-foreground';
 import { canWriteHealth, enableHealth, syncHealth } from '@/lib/health/health-sync';
 import { useDives } from '@/queries/logbook';
 import { useGradientFactors, useSettings } from '@/queries/settings';
@@ -22,15 +22,7 @@ export function useHealthSync(): void {
   const { data: dives } = useDives();
   const gf = useGradientFactors();
   const [wake, setWake] = useState(0);
-
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') {
-        setWake((n) => n + 1);
-      }
-    });
-    return () => subscription.remove();
-  }, []);
+  useOnForeground(() => setWake((n) => n + 1));
 
   useEffect(() => enableHealth(appleHealth), [appleHealth]);
 

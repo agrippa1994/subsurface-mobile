@@ -1,25 +1,18 @@
 // AI-generated (Claude)
-// Changing several dives as one operation.
-//
-// The general patch path, also used by MCP. The module takes the batch whole or not at
-// all, as one undo step.
+// Adding equipment to several dives as one operation, as the diver reviewed it. The module
+// takes the batch whole or not at all, as one undo step.
 
 import type { QueryClient } from '@tanstack/react-query';
 
 import { getDive, listDives, updateDives } from '../../modules/ssrf-core/src';
-import type { Dive, DiveEdit, DiveSummary } from '@/models';
+import type { Dive, DiveSummary } from '@/models';
 import { t } from '@/i18n';
+import { computerModel } from '@/models/dive-computers';
 import { gearIds, planAssignment } from '@/models/gear';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 import { logbookStamp, sameLogbook } from './logbook-persist';
 import { commitLogbook } from './logbook-write';
 
-export async function commitDiveChanges(
-  client: QueryClient,
-  changes: readonly DiveEdit[],
-): Promise<Dive[]> {
-  return changes.length === 0 ? [] : commitLogbook(client, () => updateDives(changes));
-}
 
 /** What the diver reviewed: which dives, as they were, in which logbook. */
 export type GearReview = {
@@ -43,7 +36,10 @@ export function reviewDives(dives: readonly DiveSummary[]): GearReview {
       // Device ids are only in the full dive; read them for the chosen few.
       computers: getDive(id)
         .dcs.map((dc) =>
-          [dc.model, dc.deviceId ? t('gear.assign.device', { id: dc.deviceId }) : '']
+          [
+            computerModel(dc.model),
+            dc.deviceId ? t('gear.assign.device', { id: dc.deviceId }) : '',
+          ]
             .filter(Boolean)
             .join(' · '),
         )
@@ -57,14 +53,26 @@ export function reviewDives(dives: readonly DiveSummary[]): GearReview {
  * reviewed dive's time or equipment, changed after the review; anything else
  * about a dive may change without invalidating it.
  */
-export async function assignReviewed(
+export function assignReviewed(
   client: QueryClient,
   review: GearReview,
   ids: readonly string[],
 ): Promise<Dive[]> {
+  return commitLogbook(
+    client,
+    () => {
+      const changes = planAssignment(reviewedDives(review), ids, 'add');
+      return changes.length === 0 ? [] : updateDives(changes);
+    },
+    { changed: (dives) => dives.length > 0 },
+  );
+}
+
+/** The dives of a review as they are now. Throws if they are not what was reviewed. */
+function reviewedDives(review: GearReview): DiveSummary[] {
   if (!sameLogbook(review.stamp)) throw new Error(t('gear.reviewStale'));
   const current = new Map(listDives().map((dive) => [dive.id, dive]));
-  const dives = review.dives.map((reviewed) => {
+  return review.dives.map((reviewed) => {
     const dive = current.get(reviewed.id);
     const gear = dive ? gearIds(dive.tags) : [];
     if (
@@ -76,5 +84,4 @@ export async function assignReviewed(
       throw new Error(t('gear.reviewStale'));
     return dive;
   });
-  return commitDiveChanges(client, planAssignment(dives, ids, 'add'));
 }

@@ -12,7 +12,7 @@ import {
   rowTexts,
   type GasCalculatorInput,
 } from '@/models/gas-calculator';
-import { gasName } from '@/models/gas';
+import { formatPo2, gasName } from '@/models/gas';
 import { patchMix, type MixInput } from '@/models/mix-input';
 import { PLAN_DEPTH, type Water } from '@/models/planner';
 import { usePlannerSettings, useUnits } from '@/queries/settings';
@@ -51,7 +51,7 @@ export function useGasCalculatorScreen() {
     bestDepth: PLAN_DEPTH.value(input.bestMixDepthMm, units),
     bestDepthRange: PLAN_DEPTH.range(units),
     bestDepthLabel: `${PLAN_DEPTH.value(input.bestMixDepthMm, units)} ${units.depth}`,
-    bottomPo2Text: `${(planner.bottomPo2Mbar / 1000).toFixed(2)} bar`,
+    bottomPo2Text: formatPo2(planner.bottomPo2Mbar),
     setMix: (change: Partial<MixInput>) => setInput((prev) => patchMix(prev, change)),
     setWater: (water: Water) => setInput((prev) => ({ ...prev, water })),
     setBestDepth: (value: number) =>

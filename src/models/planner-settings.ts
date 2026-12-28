@@ -5,12 +5,13 @@
 // Kept in the core's own units, so a unit switch loses nothing. The screen is drawn from
 // PLANNER_SETTING_SECTIONS below, so a setting is added in one place.
 
+import { formatPo2 } from './gas';
 import type { PlanSettingsInput } from './index';
 import { PlanDecoMode } from './index';
-import { defaultsOf, field, flag, readFields, whole, type ValuesOf } from './settings-schema';
+import { defaultsOf, field, flag, whole, type ValuesOf } from './settings-schema';
 import { type StepRange, toStep, unitStepper, type UnitStepper } from './unit-stepper';
 import { type Units } from './units';
-import { t } from '@/i18n';
+import { decimals, labelled, t } from '@/i18n';
 import type en from '@/i18n/locales/en';
 
 const DECO_MODES = [PlanDecoMode.Buehlmann, PlanDecoMode.Recreational, PlanDecoMode.VpmB];
@@ -23,7 +24,7 @@ export const SURFACE_PRESSURE_RANGE = { min: 689, max: 1100, step: 1 } as const;
  * from the screen. The defaults are default_prefs' in core/pref.cpp, except what the
  * comments say.
  */
-const PLANNER_FIELDS = {
+export const PLANNER_FIELDS = {
   decoMode: field<PlanDecoMode>(PlanDecoMode.Buehlmann, (raw) =>
     DECO_MODES.includes(raw as PlanDecoMode) ? (raw as PlanDecoMode) : PlanDecoMode.Buehlmann,
   ),
@@ -73,10 +74,6 @@ export type PlannerSettings = ValuesOf<typeof PLANNER_FIELDS>;
 
 export const DEFAULT_PLANNER_SETTINGS: PlannerSettings = defaultsOf(PLANNER_FIELDS);
 
-export function parsePlannerSettings(raw: unknown): PlannerSettings {
-  return readFields(PLANNER_FIELDS, raw);
-}
-
 /** The planner's arguments the settings hold. Gradient factors resolved by the caller. */
 export function plannerSettingsInput(
   settings: PlannerSettings,
@@ -111,10 +108,12 @@ export function rateFromValue(value: number, units: Units): number {
 
 // --- The table the screens draw --------------------------------------------
 
+/** A setting with a row of its own. The row reads `plannerSettings.label.<key>`. */
+type SettingKey = keyof typeof en.plannerSettings.label;
+
 export type StepperSetting = {
   kind: 'stepper';
-  key: string;
-  readonly label: string;
+  key: SettingKey;
   /** The value in the unit shown, which is what the stepper moves. */
   value: (settings: PlannerSettings, units: Units, gf: { gfLow: number; gfHigh: number }) => number;
   format: (value: number, units: Units) => string;
@@ -125,33 +124,27 @@ export type StepperSetting = {
 
 export type ToggleSetting = {
   kind: 'toggle';
-  key: keyof PlannerSettings;
-  readonly label: string;
+  key: SettingKey;
   visible?: (settings: PlannerSettings) => boolean;
 };
 
-export type PlannerSetting = StepperSetting | ToggleSetting;
-
-export type PlannerSettingSection = {
-  readonly title: string;
-  readonly footer?: string | ((settings: PlannerSettings) => string | undefined);
-  settings: PlannerSetting[];
+type PlannerSettingSection = {
+  /** The title is `plannerSettings.section.<key>`. */
+  key: keyof typeof en.plannerSettings.section;
+  footer?: (settings: PlannerSettings) => string | undefined;
+  settings: (StepperSetting | ToggleSetting)[];
 };
 
 type NumericKey = {
-  [K in keyof PlannerSettings]: PlannerSettings[K] extends number ? K : never;
-}[keyof PlannerSettings] &
-  SettingLabelKey;
+  [K in SettingKey]: PlannerSettings[K] extends number ? K : never;
+}[SettingKey];
 
 function rate(key: NumericKey, visible?: StepperSetting['visible']): StepperSetting {
   return {
     kind: 'stepper',
     key,
-    get label() {
-      return settingLabel(key);
-    },
     visible,
-    value: (s, units) => rateValue(s[key] as number, units),
+    value: (s, units) => rateValue(s[key], units),
     format: (value, units) => `${value} ${units.depth}/min`,
     range: (units) => (units.depth === 'ft' ? { min: 1, max: 99, step: 5 } : { min: 1, max: 99, step: 1 }),
     patch: (value, units) => ({ [key]: rateFromValue(value, units) }),
@@ -168,11 +161,8 @@ function plain(
   return {
     kind: 'stepper',
     key,
-    get label() {
-      return settingLabel(key);
-    },
     visible,
-    value: (s) => (s[key] as number) / scale,
+    value: (s) => s[key] / scale,
     format,
     range: () => range,
     patch: (value) => ({ [key]: Math.round(value * scale) }),
@@ -188,11 +178,8 @@ function measured(
   return {
     kind: 'stepper',
     key,
-    get label() {
-      return settingLabel(key);
-    },
     visible,
-    value: (s, units) => stepper.value(s[key] as number, units),
+    value: (s, units) => stepper.value(s[key], units),
     format: stepper.format,
     range: stepper.range,
     patch: (value, units) => ({ [key]: stepper.raw(value, units) }),
@@ -213,58 +200,37 @@ const BEST_MIX_END = unitStepper('depth', {
   ft: { min: 10, max: 300, step: 5 },
 });
 
-function toggle(key: keyof PlannerSettings & SettingLabelKey, visible?: ToggleSetting['visible']): ToggleSetting {
-  return {
-    kind: 'toggle',
-    key,
-    get label() {
-      return settingLabel(key);
-    },
-    visible,
-  };
+function toggle(key: SettingKey, visible?: ToggleSetting['visible']): ToggleSetting {
+  return { kind: 'toggle', key, visible };
 }
 
 function po2(key: NumericKey, range: StepRange) {
-  return plain(key, range, (value) => `${value.toFixed(2)} bar`, undefined, 1000);
+  return plain(key, range, (bar) => formatPo2(bar * 1000), undefined, 1000);
 }
+
+/** The steps are whole minutes, but a file can hold any time. */
+const minutes = (value: number) => `${decimals(value)} min`;
 
 const isBuehlmann = (s: PlannerSettings) => s.decoMode === PlanDecoMode.Buehlmann;
 const isVpmb = (s: PlannerSettings) => s.decoMode === PlanDecoMode.VpmB;
 const isRecreational = (s: PlannerSettings) => s.decoMode === PlanDecoMode.Recreational;
 const isDeco = (s: PlannerSettings) => s.decoMode !== PlanDecoMode.Recreational;
 
-/** A setting's row label, by its key. */
-function settingLabel(key: SettingLabelKey): string {
-  return t(`plannerSettings.label.${key}`);
-}
-
-type SettingLabelKey = keyof typeof en.plannerSettings.label;
-
 export const DECO_MODE_OPTIONS: readonly { value: PlanDecoMode; readonly label: string }[] = [
   { value: PlanDecoMode.Buehlmann, label: 'Bühlmann' },
   { value: PlanDecoMode.VpmB, label: 'VPM-B' },
-  {
-    value: PlanDecoMode.Recreational,
-    get label() {
-      return t('plannerSettings.recreational');
-    },
-  },
+  labelled({ value: PlanDecoMode.Recreational }, () => t('plannerSettings.recreational')),
 ];
 
 /** Everything DivePlannerSetup.qml offers, in the order a diver thinks of it. */
 export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
   {
-    get title() {
-      return t('plannerSettings.section.decompression');
-    },
+    key: 'decompression',
     footer: (s) => (isRecreational(s) ? t('plannerSettings.footer.recreational') : undefined),
     settings: [
       {
         kind: 'stepper',
         key: 'gfLow',
-        get label() {
-          return settingLabel('gfLow');
-        },
         visible: isBuehlmann,
         value: (s, _system, gf) => s.gfLow ?? gf.gfLow,
         format: (value) => `${value}%`,
@@ -274,9 +240,6 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
       {
         kind: 'stepper',
         key: 'gfHigh',
-        get label() {
-          return settingLabel('gfHigh');
-        },
         visible: isBuehlmann,
         value: (s, _system, gf) => s.gfHigh ?? gf.gfHigh,
         format: (value) => `${value}%`,
@@ -294,12 +257,8 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
     ],
   },
   {
-    get title() {
-      return t('plannerSettings.section.ascent');
-    },
-    get footer() {
-      return t('plannerSettings.footer.ascent');
-    },
+    key: 'ascent',
+    footer: () => t('plannerSettings.footer.ascent'),
     settings: [
       rate('ascrate75'),
       rate('ascrate50'),
@@ -308,47 +267,37 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
     ],
   },
   {
-    get title() {
-      return t('plannerSettings.section.descent');
-    },
-    get footer() {
-      return t('plannerSettings.footer.descent');
-    },
+    key: 'descent',
+    footer: () => t('plannerSettings.footer.descent'),
     settings: [
       toggle('dropStone'),
       rate('descrate', (s) => s.dropStone),
     ],
   },
   {
-    get title() {
-      return t('plannerSettings.section.stops');
-    },
+    key: 'stops',
     settings: [
       toggle('lastStop6m', isDeco),
       toggle('o2Breaks', isDeco),
       toggle('switchAtRequiredStop', isDeco),
-      plain(
-        'minSwitchSec',
-        { min: 0, max: 4, step: 1 },
-        (value) => `${value} min`,
-        isDeco,
-        60,
-      ),
-      plain('surfaceSegmentSec', { min: 0, max: 60, step: 1 }, (value) => `${value} min`, undefined, 60),
+      plain('minSwitchSec', { min: 0, max: 4, step: 1 }, minutes, isDeco, 60),
+      plain('surfaceSegmentSec', { min: 0, max: 60, step: 1 }, minutes, undefined, 60),
     ],
   },
   {
-    get title() {
-      return t('plannerSettings.section.gas');
-    },
-    get footer() {
-      return t('plannerSettings.footer.gas');
-    },
+    key: 'gas',
+    footer: () => t('plannerSettings.footer.gas'),
     settings: [
       measured('bottomSacMl', SAC),
       measured('decoSacMl', SAC),
-      plain('sacFactor', { min: 1, max: 9.9, step: 0.1 }, (value) => value.toFixed(1), undefined, 100),
-      plain('problemSolvingMin', { min: 1, max: 9, step: 1 }, (value) => `${value} min`),
+      plain(
+        'sacFactor',
+        { min: 1, max: 9.9, step: 0.1 },
+        (value) => decimals(value.toFixed(1)),
+        undefined,
+        100,
+      ),
+      plain('problemSolvingMin', { min: 1, max: 9, step: 1 }, minutes),
       po2('bottomPo2Mbar', { min: 1, max: 2, step: 0.05 }),
       po2('decoPo2Mbar', { min: 1, max: 2, step: 0.05 }),
       po2('defaultSetpointMbar', { min: 0.2, max: 2, step: 0.05 }),
@@ -357,9 +306,7 @@ export const PLANNER_SETTING_SECTIONS: readonly PlannerSettingSection[] = [
     ],
   },
   {
-    get title() {
-      return t('plannerSettings.section.notes');
-    },
+    key: 'notes',
     settings: [
       toggle('displayRuntime'),
       toggle('displayDuration'),

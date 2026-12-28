@@ -102,24 +102,20 @@ export async function runSync<Book>(
     legacy,
   });
 
-  const done = async (
-    head: string,
-    outcome: SyncOutcome,
-    logbookChanged: boolean,
-  ): Promise<SyncResult> => {
+  const done = async (head: string, outcome: SyncOutcome): Promise<SyncResult> => {
     const needsPush = server !== head;
     const pushed = mode === 'sync' && needsPush;
     if (pushed) await git.pushBranch(branch, remote);
-    return { outcome, logbookChanged, pushed, unpushed: needsPush && !pushed, head };
+    return { outcome, pushed, unpushed: needsPush && !pushed, head };
   };
 
   switch (plan.kind) {
     case 'up-to-date':
-      return done(plan.head, 'up-to-date', false);
+      return done(plan.head, 'up-to-date');
     case 'push':
-      return done(plan.head, 'sent', false);
+      return done(plan.head, 'sent');
     case 'start':
-      return done(await commit([], messages.update), 'sent', false);
+      return done(await commit([], messages.update), 'sent');
     case 'take': {
       const taken = await logbook.withServerBook(plan.server, pathInRepo, async (book) => {
         if (book === null) return false;
@@ -129,8 +125,8 @@ export async function runSync<Book>(
       // A server without the logbook, new or removed: ours goes on top of its history
       // rather than the deletion winning.
       return taken
-        ? done(plan.server, 'received', true)
-        : done(await commit([plan.server], messages.update), 'sent', false);
+        ? done(plan.server, 'received')
+        : done(await commit([plan.server], messages.update), 'sent');
     }
     case 'merge': {
       const merged = await logbook.withServerBook(plan.server, pathInRepo, async (book) => {
@@ -141,7 +137,7 @@ export async function runSync<Book>(
       const head = await (plan.local === null
         ? commit([plan.server], messages.update)
         : commit([plan.local, plan.server], messages.merge));
-      return done(head, merged ? 'merged' : 'sent', merged);
+      return done(head, merged ? 'merged' : 'sent');
     }
   }
 }

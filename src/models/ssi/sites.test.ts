@@ -54,6 +54,13 @@ describe('reduceSsiSites wire quirks', () => {
   // The wire sends these despite the declared types, so the fixtures cast.
   const wire = (rows: unknown[]) => rows as Site[];
 
+  it('reads a name that SSI stored as HTML', () => {
+    const reduced = reduceSsiSites(
+      wire([{ odin_dive_sites_id: 22175, odin_dive_sites_name: 'Samantha&#039;s Reef &amp; Wall' }]),
+    );
+    expect(reduced.map((site) => site.name)).toEqual(["Samantha's Reef & Wall"]);
+  });
+
   it('keeps a site whose name is a number, as a string', () => {
     const reduced = reduceSsiSites(wire([{ odin_dive_sites_id: 129088, odin_dive_sites_name: 42 }]));
     expect(reduced.map((site) => site.name)).toEqual(['42']);
@@ -82,23 +89,23 @@ describe('nearestSsiSite', () => {
   const bells = ssiSite({ id: 3, name: 'The Bells', lat: 28.5768, lon: 34.5333 });
 
   it('returns the closest site with its distance', () => {
-    const nearest = nearestSsiSite([bells, blueHole], 28.5722, 34.537);
+    const nearest = nearestSsiSite([bells, blueHole], { lat: 28.5722, lon: 34.537 });
     expect(nearest?.site.id).toBe(2);
     expect(nearest?.distanceMeters).toBeLessThan(50);
   });
 
   it('returns null when nothing is within range', () => {
     // Lake Constance is a continent away from the Red Sea.
-    expect(nearestSsiSite([blueHole, bells], 47.7705, 9.1377)).toBeNull();
+    expect(nearestSsiSite([blueHole, bells], { lat: 47.7705, lon: 9.1377 })).toBeNull();
   });
 
   it('ignores sites with no position', () => {
     const positionless = ssiSite({ id: 9, name: 'Quarry', lat: 0, lon: 0 });
-    expect(nearestSsiSite([positionless], 0.001, 0.001)).toBeNull();
+    expect(nearestSsiSite([positionless], { lat: 0.001, lon: 0.001 })).toBeNull();
   });
 
   it('returns null for an empty catalogue', () => {
-    expect(nearestSsiSite([], 28.5721, 34.5369)).toBeNull();
+    expect(nearestSsiSite([], { lat: 28.5721, lon: 34.5369 })).toBeNull();
   });
 });
 

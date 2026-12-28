@@ -1,11 +1,11 @@
 // AI-generated (Claude)
 // What the widgets show, read out of the logbook that is loaded.
 
-import { getProfile } from '../../modules/ssrf-core/src';
+import { getProfile, getStatistics } from '../../modules/ssrf-core/src';
 import { recordProblem } from '@/lib/diagnostics';
 import type { DiveSummary, GradientFactors, PlotEntry, Units } from '@/models';
 import { latestDive } from '@/models/dive-list';
-import { buildWidgetSnapshot, type WidgetSnapshot } from '@/models/widgets';
+import { buildWidgetSnapshot, totalsFilters, type WidgetSnapshot } from '@/models/widgets';
 
 export function widgetSnapshot(
   dives: DiveSummary[],
@@ -13,11 +13,18 @@ export function widgetSnapshot(
   gf: GradientFactors,
   url: (path: string) => string,
 ): WidgetSnapshot {
+  const now = Date.now();
+  const filters = totalsFilters(now);
   return buildWidgetSnapshot({
     dives,
+    stats: {
+      all: getStatistics(filters.all),
+      year: getStatistics(filters.year),
+      last12: getStatistics(filters.last12),
+    },
     lastProfile: profileOf(latestDive(dives), gf),
     units,
-    now: Date.now(),
+    now,
     links: { url },
   });
 }

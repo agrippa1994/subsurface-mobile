@@ -1,6 +1,2 @@
 // AI-generated (Claude)
-import { ExploreScreen } from '@/features/statistics/explore-screen';
-
-export default function ExploreRoute() {
-  return <ExploreScreen />;
-}
+export { ExploreScreen as default } from '@/features/statistics/explore-screen';

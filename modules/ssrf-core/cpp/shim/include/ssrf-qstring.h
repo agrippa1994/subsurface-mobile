@@ -55,32 +55,63 @@ inline std::string format_double(double value, char format, int precision)
 inline unsigned next_code_point(std::string_view text, size_t &at)
 {
 	unsigned char c = static_cast<unsigned char>(text[at++]);
-	int extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
+	size_t extra = c >= 0xF0 ? 3 : c >= 0xE0 ? 2 : c >= 0xC0 ? 1 : 0;
 	if (extra == 0 || at + extra > text.size())
 		return c;
 	unsigned value = c & (0x3F >> extra);
-	while (extra-- > 0)
-		value = (value << 6) | (static_cast<unsigned char>(text[at++]) & 0x3F);
+	for (size_t i = 0; i < extra; ++i) {
+		unsigned char next = static_cast<unsigned char>(text[at + i]);
+		if ((next & 0xC0) != 0x80)
+			return c;
+		value = (value << 6) | (next & 0x3F);
+	}
+	at += extra;
 	return value;
 }
 
+// The small letter of a capital, for the alphabets a dive log is likely to be written in:
+// Latin with its accents, Greek and Cyrillic. The C library folds beyond ASCII only in the
+// locale of the process, and Qt's tables are not in this build. The bindings search with
+// it too (text-fold.cpp).
 inline unsigned fold_case(unsigned c)
 {
 	if (c >= 'A' && c <= 'Z')
 		return c + 32;
-	if (c >= 0xC0 && c <= 0xDE && c != 0xD7)
+	if (c < 0x80)
+		return c;
+	if (c >= 0xC0 && c <= 0xDE && c != 0xD7) // Latin-1
 		return c + 32;
-	// Latin Extended-A pairs capital and small, in steps that shift half way.
-	if ((c >= 0x100 && c <= 0x137) || (c >= 0x14A && c <= 0x177))
-		return c | 1;
+	if (c == 0x178)
+		return 0xFF;
+	// Latin Extended-A: pairs, whose capital is even, or odd in two stretches.
 	if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E))
 		return (c & 1) ? c + 1 : c;
-	if (c >= 0x391 && c <= 0x3A9 && c != 0x3A2)
+	if (c >= 0x100 && c <= 0x177 && c != 0x130 && c != 0x131 && c != 0x138 && c != 0x149)
+		return c | 1;
+	// Greek: the accented vowels stand apart, and a sigma that ends a word is still one.
+	switch (c) {
+	case 0x386:
+		return 0x3AC;
+	case 0x388:
+	case 0x389:
+	case 0x38A:
+		return c + 0x25;
+	case 0x38C:
+		return 0x3CC;
+	case 0x38E:
+	case 0x38F:
+		return c + 0x3F;
+	case 0x3C2:
+		return 0x3C3;
+	}
+	if (c >= 0x391 && c <= 0x3AB)
 		return c + 32;
-	if (c >= 0x410 && c <= 0x42F)
+	if (c >= 0x410 && c <= 0x42F) // Cyrillic
 		return c + 32;
 	if (c >= 0x400 && c <= 0x40F)
 		return c + 80;
+	if ((c >= 0x48A && c <= 0x4BF) || (c >= 0x4D0 && c <= 0x52F))
+		return c | 1;
 	return c;
 }
 

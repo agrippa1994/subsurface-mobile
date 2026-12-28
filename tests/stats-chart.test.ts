@@ -311,7 +311,7 @@ describe('operations', () => {
       operation: 'Mean',
       chart: { type: 'HistogramValue', subtype: 'Vertical' },
     });
-    expect(results.title).toBe('Max. Depth (Mean)');
+    expect(results.valAxis).toMatchObject({ name: 'Max. Depth', unit: 'm' });
     for (const item of results.items) {
       const of = dives.filter((dive) => yearOf(dive) === Number(item.label));
       if (of.length === 0) {
@@ -606,7 +606,7 @@ describe('units', () => {
     // Same dives, cut differently.
     const feet = as('counts', imperial);
     expect(feet.items.reduce((acc, item) => acc + item.count, 0)).toBe(18);
-    expect(feet.catAxis.title).toBe('Max. Depth [ft]');
+    expect(feet.catAxis).toMatchObject({ name: 'Max. Depth', unit: 'ft' });
     expect(feet.mean).toBeCloseTo((as('counts', metric).mean! * 1000) / 304.8, 1);
   });
 

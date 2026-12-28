@@ -3,9 +3,11 @@
 
 import { Image } from 'expo-image';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { FormSection } from '@/components/form';
+import { SearchField } from '@/components/search-field';
+import { TextButton } from '@/components/text-button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { errorText } from '@/models/errors';
@@ -75,9 +77,7 @@ export function SsiBuddyPicker({
           <Text style={[styles.error, { color: theme.danger }]}>
             {errorText(logbook.error)}
           </Text>
-          <Pressable onPress={() => void logbook.refetch()} accessibilityRole="button">
-            <Text style={{ color: theme.accent }}>{t('common.tryAgain')}</Text>
-          </Pressable>
+          <TextButton label={t('common.tryAgain')} onPress={() => void logbook.refetch()} />
         </View>
       ) : buddies.length === 0 ? (
         <Text style={{ color: theme.textSecondary }}>
@@ -85,14 +85,12 @@ export function SsiBuddyPicker({
         </Text>
       ) : (
         <>
-          <TextInput
+          <SearchField
             value={query}
             onChangeText={setQuery}
             placeholder={t('ssiSync.searchBuddies')}
-            placeholderTextColor={theme.textSecondary}
             autoCapitalize="words"
-            autoCorrect={false}
-            style={[styles.search, { backgroundColor: theme.background, color: theme.text }]}
+            tint={theme.background}
           />
           {offered.length === 0 ? (
             <Text style={{ color: theme.textSecondary }}>
@@ -214,11 +212,6 @@ function initialsOf(name: string): string {
 }
 
 const styles = StyleSheet.create({
-  search: {
-    borderRadius: Spacing.two,
-    fontSize: 17,
-    paddingVertical: Spacing.one,
-  },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',

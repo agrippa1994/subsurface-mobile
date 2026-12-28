@@ -15,6 +15,7 @@
 //
 // Neither part needs authentication; they are fetched before the user has an account.
 
+import { queryOptions, type QueryClient } from '@tanstack/react-query';
 import type { Site, SitesResponse } from 'divessi-client';
 import { File, Paths } from 'expo-file-system';
 import { unzipSync } from 'fflate';
@@ -33,6 +34,7 @@ import { reduceSsiSites, type SsiSite } from '@/models/ssi/sites';
 
 import { createSsiClient, ssiData } from './api';
 import { readText, writeText } from '../files';
+import { queryKeys } from '../query-keys';
 import { t } from '@/i18n';
 
 /** The reduced catalogue, in app documents so it survives a cache eviction. */
@@ -48,8 +50,9 @@ const INFO_FILENAME = 'ssi-sites-info.json';
 /**
  * Which rules built the stored index. A complete index from older rules counts
  * as incomplete, so it is rebuilt in the background. 2: placeholders removed.
+ * 3: names without HTML entities.
  */
-const CATALOGUE_VERSION = 2;
+const CATALOGUE_VERSION = 3;
 
 function indexFile(): File {
   return new File(Paths.document, INDEX_FILENAME);
@@ -222,4 +225,29 @@ export async function ensureSiteIndex(
     void downloadSiteIndex().then(onUpgraded, () => {});
   }
   return stored;
+}
+
+/** Hands a catalogue that was just stored to whoever shows it, and its size to Settings. */
+export function showSiteIndex(client: QueryClient, sites: SsiSite[]): void {
+  client.setQueryData(queryKeys.ssiSiteIndex(), sites);
+  void client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
+}
+
+/**
+ * The catalogue in memory, pinned for the life of the app: reading it takes seconds. Every
+ * screen and every import asks this query, so that a download is known everywhere,
+ * whoever it was made for.
+ */
+export function siteIndexQuery(client: QueryClient) {
+  return queryOptions({
+    queryKey: queryKeys.ssiSiteIndex(),
+    queryFn: async () => {
+      const sites = await ensureSiteIndex((upgraded) => showSiteIndex(client, upgraded));
+      void client.invalidateQueries({ queryKey: queryKeys.ssiSiteIndexInfo() });
+      return sites;
+    },
+    staleTime: Infinity,
+    gcTime: Infinity,
+    retry: false,
+  });
 }

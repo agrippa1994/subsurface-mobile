@@ -2,7 +2,7 @@
 import { DatePicker, Host, Toggle, VStack } from '@expo/ui/swift-ui';
 import { datePickerStyle } from '@expo/ui/swift-ui/modifiers';
 import { t } from '@/i18n';
-import { localDay } from '@/models/equipment';
+import { isoDay } from '@/models/date-format';
 
 export function EquipmentDate({
   optional = false,
@@ -22,7 +22,7 @@ export function EquipmentDate({
           <Toggle
             label={label}
             isOn={!!value}
-            onIsOnChange={(enabled) => onChange(enabled ? localDay() : '')}
+            onIsOnChange={(enabled) => onChange(enabled ? isoDay() : '')}
           />
         )}
         {value ? (
@@ -31,7 +31,7 @@ export function EquipmentDate({
             selection={new Date(value + 'T12:00:00')}
             displayedComponents={['date']}
             modifiers={[datePickerStyle('compact')]}
-            onDateChange={(date) => onChange(localDay(date))}
+            onDateChange={(date) => onChange(isoDay(date))}
           />
         ) : null}
       </VStack>

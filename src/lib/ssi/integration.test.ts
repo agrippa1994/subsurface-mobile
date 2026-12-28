@@ -2,6 +2,7 @@
 // Exercise the real registry client with synthetic network responses and
 // in-memory platform storage. Never send credentials or writes to SSI.
 
+import { QueryObserver } from '@tanstack/react-query';
 import * as SecureStore from 'expo-secure-store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
@@ -11,7 +12,9 @@ import { fetchSsiLogbook } from './divelog';
 import { createSsiClient, ssiData } from './api';
 import { buildSsiSsrf, writeSsiSsrfFile } from './logbook-download';
 import { fetchSsiSiteLookups } from './site-detail';
-import { downloadSiteIndex, ensureSiteIndex, siteIndexInfo } from './site-cache';
+import { downloadSiteIndex, ensureSiteIndex, siteIndexInfo, siteIndexQuery } from './site-cache';
+import { createQueryClient } from '../query-client';
+import { queryKeys } from '../query-keys';
 
 const { secrets, files } = vi.hoisted(() => ({
   secrets: new Map<string, string>(),
@@ -282,7 +285,9 @@ describe('SSI site catalogue', () => {
 
   it('rebuilds a complete index that older rules produced', async () => {
     storeOldInstall([reef]);
-    files.set('/documents/ssi-sites-info.json', JSON.stringify({ count: 1, downloadedAt: 1, complete: true }));
+    // Version 2 kept the names as SSI stores them: "Samantha&#039;s Reef".
+    const info = { count: 1, downloadedAt: 1, complete: true, version: 2 };
+    files.set('/documents/ssi-sites-info.json', JSON.stringify(info));
     expect(siteIndexInfo().complete).toBe(false);
     mockFullDownload();
     const upgraded = new Promise((resolve) => { void ensureSiteIndex(resolve); });
@@ -291,6 +296,27 @@ describe('SSI site catalogue', () => {
     fetchMock.mockClear();
     await ensureSiteIndex();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the first download', []],
+    ['an upgrade', [reef, reef, reef]],
+  ])('has Settings show its size after %s', async (_name, stored) => {
+    if (stored.length > 0) storeOldInstall(stored);
+    const client = createQueryClient();
+    const settings = new QueryObserver(client, {
+      queryKey: queryKeys.ssiSiteIndexInfo(),
+      queryFn: () => siteIndexInfo(),
+    });
+    const close = settings.subscribe(() => {});
+    const shown = () => settings.getCurrentResult().data?.count;
+    await vi.waitFor(() => expect(shown()).toBe(stored.length));
+
+    mockFullDownload();
+    await client.fetchQuery(siteIndexQuery(client));
+    await vi.waitFor(() => expect(shown()).toBe(2));
+    expect(client.getQueryData(queryKeys.ssiSiteIndex())).toEqual([reef, wall]);
+    close();
   });
 
   it('shares one download between concurrent callers', async () => {
@@ -382,35 +408,48 @@ describe('SSI logbook download', () => {
                   odin_user_log_date: '2026-03-08',
                   odin_user_log_entry_time: '13:31',
                   odin_user_log_gear: [8],
+                  odin_user_log_dive_sites_id: 9,
                 },
               ],
+              logbook_sites: [{ odin_dive_sites_id: 9, odin_dive_sites_name: 'Samantha&#039;s Reef' }],
             },
       );
     });
 
-    const result = await buildSsiSsrf({ lookups: null });
+    const readCatalogue = vi.fn();
+    const result = await buildSsiSsrf({ lookups: null, readCatalogue });
 
+    expect(readCatalogue).not.toHaveBeenCalled();
     expect(result.dives).toBe(1);
     expect(result.xml).toContain("max='18.5 m'");
     expect(result.xml).toContain('Gear: Example Regulator');
+    expect(result.xml).toContain("name='Samantha&apos;s Reef'");
     const actions = fetchMock.mock.calls.map(
       ([url]) => new URL(String(url)).searchParams.get('what'),
     );
     expect(actions.sort()).toEqual(['get_divelog', 'get_gear']);
   });
 
-  it('still converts the dives when the gear list fails', async () => {
+  it('still converts the dives when the gear list fails, and takes a missing site from the catalogue', async () => {
     storedAccount();
     fetchMock.mockImplementation(async (url) =>
       new URL(String(url)).searchParams.get('what') === 'get_gear'
         ? new Response('nope', { status: 500 })
         : Response.json({
             logbook_details: [
-              { odin_user_log_date: '2026-03-08', odin_user_log_divetime: 40, odin_user_log_depth_m: 10 },
+              {
+                odin_user_log_date: '2026-03-08',
+                odin_user_log_divetime: 40,
+                odin_user_log_depth_m: 10,
+                odin_user_log_dive_sites_id: 5,
+              },
             ],
           }),
     );
-    expect((await buildSsiSsrf({ lookups: null })).dives).toBe(1);
+    const readCatalogue = async () => [{ id: 5, name: 'Reef', lat: 12, lon: 34, country: '' }];
+    const { dives, xml } = await buildSsiSsrf({ lookups: null, readCatalogue });
+    expect(dives).toBe(1);
+    expect(xml).toContain("name='Reef'");
   });
 
   it('replaces an earlier file of the same name', () => {

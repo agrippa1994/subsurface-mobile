@@ -9,13 +9,15 @@
 // model (models/dive-list.ts), never here.
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Stars } from '@/components/stars';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { ratingStars, type DiveRow } from '@/models/dive-list';
+import type { DiveRow } from '@/models/dive-list';
 import { t } from '@/i18n';
 
 const BADGE_WIDTH = 44;
+const STAR = '#FFB300';
 
 /** Where a separator between rows starts: under the title, past the badge. */
 export const DIVE_ROW_SEPARATOR_INSET = Spacing.three + BADGE_WIDTH + Spacing.three;
@@ -71,9 +73,7 @@ export function DiveRowView({
         ) : null}
         {row.rating > 0 || row.mediaCount > 0 ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.one }}>
-            {row.rating > 0 ? (
-              <Text style={diveRowTextStyles.stars}>{ratingStars(row.rating)}</Text>
-            ) : null}
+            {row.rating > 0 ? <Stars value={row.rating} size={12} tint={STAR} /> : null}
             {row.mediaCount > 0 ? (
               <>
                 <SymbolView name="photo.on.rectangle" size={13} tintColor={theme.textSecondary} />
@@ -135,10 +135,6 @@ export const diveRowTextStyles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 14,
-  },
-  stars: {
-    fontSize: 13,
-    color: '#FFB300',
   },
   depth: {
     fontSize: 16,

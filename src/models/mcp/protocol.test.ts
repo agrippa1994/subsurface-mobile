@@ -20,6 +20,13 @@ const stub: McpLogbook = {
   removeAttachment: () => {
     throw Error('Unexpected attachment operation');
   },
+  packing: {
+    read: () => ({ revision: 'v', packing: [], items: [], configurations: [] }),
+    newId: () => 'unused',
+    save: async () => {
+      throw Error('unexpected write');
+    },
+  },
   equipment: () => ({ items: [], configurations: [] }),
   saveItem: async () => {
     throw Error('unexpected write');
@@ -342,7 +349,6 @@ it('uses the same packing order and linked upgrade as the app and rejects unrela
   const { revision } = (await read.call({}, book)) as { revision: string };
   const args = { action: 'edit', id: 'sea', gear: ['m'], revision };
   await expect(edit.call({ ...args, index: 0 }, book)).rejects.toThrow('Unexpected');
-  await expect(read.call({}, stub)).rejects.toThrow('unavailable');
   await edit.call(args, book);
   const preview = propose(trip.lines, [{ ...paste('Mask')[0], gear: 'm' }]);
   expect(stored).toEqual(

@@ -15,7 +15,10 @@ import {
 import type { Dive } from '@/models';
 import { photoPromotions } from '@/models/dive-photos';
 import { matchLogbook, type PhotoGroup, type PhotoMatch } from '@/models/photo-matches';
+import { t } from '@/i18n';
+import type { LogbookStamp } from '@/models/logbook-stamp';
 import type { Photos } from './dive-photos';
+import { unchangedSince } from './logbook-persist';
 import { commitLogbook } from './logbook-write';
 
 /** Matches the photo library with every dive. `correction`: the camera's clock, in seconds. */
@@ -39,14 +42,21 @@ export function findPhotoMatches(
   );
 }
 
-/** Links the photos of a reviewed match, all or none. */
-export function linkPhotos(client: QueryClient, groups: readonly PhotoGroup[]): Promise<Dive[]> {
-  return commitLogbook(client, () =>
-    updateDives(
+/** A match the diver reviewed, and the logbook it was made in. */
+export type ReviewedPhotos = { stamp: LogbookStamp; groups: readonly PhotoGroup[] };
+
+/** Links the photos of a reviewed match, all or none, in the logbook they were matched with. */
+export function linkPhotos(
+  client: QueryClient,
+  { stamp, groups }: ReviewedPhotos,
+): Promise<Dive[]> {
+  return commitLogbook(client, () => {
+    if (!unchangedSince(stamp)) throw new Error(t('dive.media.changed'));
+    return updateDives(
       groups.map(({ id, add }) => ({ id, patch: { media: { add } } })),
       { exclusive: true, historyKind: 'linkDiveMedia' },
-    ),
-  );
+    );
+  });
 }
 
 /**
@@ -63,8 +73,8 @@ export async function promotePhotos(
   const current = () => active() && getHistoryState().redoDepth === 0;
   if (!current()) return;
   const links = await photoPromotions(localPhotoLinks(), library, current);
-  if (!Object.keys(links).length || !current()) return;
-  await commitLogbook(client, () => promotePhotoLinks(links), {
+  if (!Object.keys(links).length) return;
+  await commitLogbook(client, () => (current() ? promotePhotoLinks(links) : 0), {
     changed: (promoted) => promoted > 0,
   });
 }

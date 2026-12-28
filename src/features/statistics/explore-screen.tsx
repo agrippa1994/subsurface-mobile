@@ -32,8 +32,8 @@ export function ExploreScreen() {
           <ActionRow
             key={preset.key}
             icon={preset.icon}
-            label={preset.title}
-            detail={preset.detail}
+            label={t(`stats.preset.${preset.key}.title`)}
+            detail={t(`stats.preset.${preset.key}.detail`)}
             opens
             onPress={() => screen.openPreset(preset)}
           />

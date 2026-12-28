@@ -122,14 +122,16 @@ export function findNearbySites(
   if (draft.latUdeg === null || draft.lonUdeg === null) {
     return [];
   }
-  const lat = udegToDegrees(draft.latUdeg);
-  const lon = udegToDegrees(draft.lonUdeg);
+  const here = { lat: udegToDegrees(draft.latUdeg), lon: udegToDegrees(draft.lonUdeg) };
 
   return sites
     .filter((site) => site.uuid !== draft.uuid && site.hasGps)
     .map((site) => ({
       site,
-      distance: distanceMeters(lat, lon, udegToDegrees(site.latUdeg), udegToDegrees(site.lonUdeg)),
+      distance: distanceMeters(here, {
+        lat: udegToDegrees(site.latUdeg),
+        lon: udegToDegrees(site.lonUdeg),
+      }),
     }))
     .filter((entry) => entry.distance <= radiusMeters)
     .sort((a, b) => a.distance - b.distance)

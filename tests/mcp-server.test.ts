@@ -34,6 +34,11 @@ beforeAll(async () => {
     uploadAttachment: () => { throw Error('Unexpected attachment operation'); },
     readAttachment: () => { throw Error('Unexpected attachment operation'); },
     removeAttachment: () => { throw Error('Unexpected attachment operation'); },
+    packing: {
+      read: () => { throw Error('Unexpected packing operation'); },
+      newId: () => { throw Error('Unexpected packing operation'); },
+      save: () => { throw Error('Unexpected packing operation'); },
+    },
     equipment: () => ({ items, configurations: [] }),
     async saveItem(fields, id) {
       if (id) {

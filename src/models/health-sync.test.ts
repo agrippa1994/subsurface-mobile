@@ -84,6 +84,7 @@ function dive(overrides: Partial<Dive> = {}): Dive {
     surfacePressureMbar: 1013,
     totalWeightGrams: 6000,
     notrip: false,
+    pictures: [],
     cylinders: [
       {
         description: 'AL80',

@@ -4,7 +4,6 @@ import type en from '../en/dive-form';
 const diveForm: typeof en = {
   discardTitle: 'Diesen Tauchgang verwerfen?',
   discardMessage: 'Deine Eingaben gehen verloren.',
-  keepEditing: 'Weiter bearbeiten',
   deleteDive: 'Tauchgang löschen',
   fixFields: 'Korrigiere die rot markierten Felder vor dem Sichern.',
   fixCylinders: 'Korrigiere die rot markierten Flaschenfelder vor dem Sichern.',

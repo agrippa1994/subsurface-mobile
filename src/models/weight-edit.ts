@@ -9,6 +9,7 @@
 // Fields are text rather than numbers, see unit-input.ts.
 
 import type { Dive, WeightSystem, WeightSystemPatch } from './index';
+import { rowErrors, rowKey, type RowErrors } from './editor-rows';
 import { buildRowPatches } from './row-patches';
 import { parseUnitInput, unitInputText } from './unit-input';
 import type { Units } from './units';
@@ -32,13 +33,6 @@ export type WeightDraft = {
   weightText: string;
 };
 
-let nextKey = 0;
-
-function makeKey(): string {
-  nextKey += 1;
-  return `weight-${nextKey}`;
-}
-
 // --- Draft <-> core units --------------------------------------------------
 
 export function weightDraftFrom(
@@ -47,7 +41,7 @@ export function weightDraftFrom(
   units: Units
 ): WeightDraft {
   return {
-    key: makeKey(),
+    key: rowKey('weight'),
     sourceIndex,
     description: weight.description,
     weightText: unitInputText('weight', weight.weightGrams, units),
@@ -61,7 +55,7 @@ export function weightDraftsFrom(dive: Pick<Dive, 'weightsystems'>, units: Units
 /** A new, blank weight row. */
 export function newWeightDraft(): WeightDraft {
   return {
-    key: makeKey(),
+    key: rowKey('weight'),
     sourceIndex: null,
     description: '',
     weightText: '',
@@ -83,26 +77,16 @@ export function totalWeightGrams(drafts: readonly WeightDraft[], units: Units): 
 
 // --- Validation ------------------------------------------------------------
 
-/** Per-row messages, keyed by the draft's `key`. Empty when everything parses. */
-export type WeightErrors = Record<string, string>;
-
 /**
  * What the editor refuses to save. Only a weight that is not a number: a blank
  * weight and a blank description are both legitimate - plenty of dives are
  * logged with "6 kg" and no idea what kind of belt it was, or the other way
  * around.
  */
-export function validateWeightDrafts(
-  drafts: readonly WeightDraft[],
-  units: Units
-): WeightErrors {
-  const errors: WeightErrors = {};
-  for (const draft of drafts) {
-    if (parseUnitInput('weight', draft.weightText, units) === null) {
-      errors[draft.key] = t('equipment.weight.invalid');
-    }
-  }
-  return errors;
+export function validateWeightDrafts(drafts: readonly WeightDraft[], units: Units): RowErrors {
+  return rowErrors(drafts, ({ weightText }) =>
+    parseUnitInput('weight', weightText, units) === null ? t('equipment.weight.invalid') : null,
+  );
 }
 
 // --- Patch building --------------------------------------------------------

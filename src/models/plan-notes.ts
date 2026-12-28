@@ -9,34 +9,13 @@
 //
 // A saved plan keeps these notes in the logbook, so the dive screen draws them too.
 
+import { decodeEntities } from './html-entities';
+
 export type NoteSpan = { text: string; bold: boolean; danger: boolean };
 
 export type NoteBlock =
   | { kind: 'line'; spans: NoteSpan[] }
   | { kind: 'table'; header: string[]; rows: string[][] };
-
-const ENTITIES: Record<string, string> = {
-  nbsp: ' ',
-  mdash: '—',
-  lt: '<',
-  gt: '>',
-  amp: '&',
-  quot: '"',
-  Delta: 'Δ',
-};
-
-/** The arrows are outside what the system font draws on every version; so says the Qt model. */
-const CODE_POINTS: Record<number, string> = { 10136: '↓', 10137: '→', 10138: '↑' };
-
-export function decodeEntities(text: string): string {
-  return text.replace(/&(#\d+|\w+);/g, (whole, name: string) => {
-    if (name.startsWith('#')) {
-      const code = Number(name.slice(1));
-      return CODE_POINTS[code] ?? String.fromCodePoint(code);
-    }
-    return ENTITIES[name] ?? whole;
-  });
-}
 
 type Token = { tag: string; closing: boolean; attributes: string } | { text: string };
 

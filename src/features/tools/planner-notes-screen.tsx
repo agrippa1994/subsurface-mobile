@@ -8,6 +8,7 @@ import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
 import { usePlanner } from './use-planner';
 import { useTheme } from '@/hooks/use-theme';
+import { planText } from '@/models/plan-texts';
 import { t } from '@/i18n';
 
 export function PlannerNotesScreen() {
@@ -25,7 +26,7 @@ export function PlannerNotesScreen() {
     >
       <PlanNotesView notes={outcome.result.notes} />
       <Text selectable style={[styles.disclaimer, { color: theme.textSecondary }]}>
-        {outcome.result.disclaimer}
+        {planText(outcome.result.disclaimer)}
       </Text>
     </ScrollView>
   );

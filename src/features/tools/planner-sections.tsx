@@ -19,11 +19,10 @@ import { ProfileChart } from '@/components/profile-chart';
 import { t } from '@/i18n';
 import { PlanDecoMode } from '@/models';
 import { formatMinutes } from '@/models/duration';
-import { gasName, mixOf } from '@/models/gas';
+import { formatPo2, gasName, mixOf } from '@/models/gas';
 import {
   cylinderSummary,
   DIVE_MODE_OPTIONS,
-  planDisclaimer,
   SETPOINT_RANGE,
   TIME_RANGE,
   WATER_OPTIONS,
@@ -99,7 +98,7 @@ function Level({ screen, segment, index }: Screen & { segment: PlanSegmentDraft;
       ) : null}
       {screen.isCcr && screen.isDiluent(cylinder) ? (
         <StepperRow
-          label={`${t('toolsScreen.setpoint')}  ${(setpointMbar / 1000).toFixed(2)} bar`}
+          label={`${t('toolsScreen.setpoint')}  ${formatPo2(setpointMbar)}`}
           value={setpointMbar}
           {...SETPOINT_RANGE}
           onChange={(value) => screen.setSetpoint(segment.key, value)}
@@ -268,7 +267,7 @@ export function PlanResults({ screen }: Screen) {
 
 export function PlanEnding({ screen }: Screen) {
   return (
-    <Section footer={planDisclaimer()}>
+    <Section footer={t('planner.disclaimer')}>
       <ActionRow label={t('nav.plannerSettings')} icon="gearshape" opens onPress={screen.openSettings} />
       <ActionRow label={t('plannerScreen.startOver')} destructive onPress={screen.resetDraft} />
     </Section>

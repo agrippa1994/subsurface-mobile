@@ -5,10 +5,10 @@ import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 import { confirm } from '@/lib/alerts';
-import type { SitePosition } from '@/models/ssi/site-browse';
+import type { Position } from '@/models/coordinates';
 import { t } from '@/i18n';
 
-export function useUserLocation(initialPosition: SitePosition | null = null) {
+export function useUserLocation(initialPosition: Position | null = null) {
   const [position, setPosition] = useState(initialPosition);
   const [locating, setLocating] = useState(false);
   const inFlight = useRef(false);
@@ -16,7 +16,7 @@ export function useUserLocation(initialPosition: SitePosition | null = null) {
   // position as soon as it may.
   const [permission, , refreshPermission] = Location.useForegroundPermissions();
 
-  const locate = async (): Promise<SitePosition | null> => {
+  const locate = async (): Promise<Position | null> => {
     if (inFlight.current) return null;
     inFlight.current = true;
     setLocating(true);

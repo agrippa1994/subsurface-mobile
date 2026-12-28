@@ -3,11 +3,11 @@
 // its bar. Horizontal charts are these rows rather than a canvas, so that a chart of a
 // few hundred dive sites scrolls like any list, and each row is a button VoiceOver can
 // read and a finger can open. Under a canvas chart they are its table.
-import { Pressable, StyleSheet, Text, View, useColorScheme } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
-import { ChartColors } from '@/constants/chart-theme';
 import { Spacing } from '@/constants/theme';
+import { useChartColors } from '@/hooks/use-chart-colors';
 import { useTheme } from '@/hooks/use-theme';
 import type { StatRow } from '@/models/stats-chart-rows';
 
@@ -16,7 +16,7 @@ import { t } from '@/i18n';
 
 export function StatsRow({ row, showBar, onPress }: { row: StatRow; showBar: boolean; onPress: () => void }) {
   const theme = useTheme();
-  const colors = ChartColors[useColorScheme() === 'dark' ? 'dark' : 'light'];
+  const colors = useChartColors();
   const opens = row.dives.length > 0;
   return (
     <Pressable

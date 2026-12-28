@@ -24,6 +24,7 @@ import { t } from '@/i18n';
 import { alertFailure } from '@/lib/alerts';
 import { operationSucceeded, selectionChanged } from '@/lib/haptics';
 import { canAddPasses, NoPassIdentityError } from '@/lib/wallet/add-to-wallet';
+import { isoDay } from '@/models/date-format';
 import { errorText } from '@/models/errors';
 import { isExpired, type SsiCertificate } from '@/models/ssi/certificates';
 import { useAddCardToWallet, useSsiCard } from '@/queries/certificates';
@@ -31,7 +32,6 @@ import { useAddCardToWallet, useSsiCard } from '@/queries/certificates';
 import { AddPassButton } from '@/components/add-pass-button';
 import { CardFace } from './card-face';
 import { CARD_ASPECT, formatCardDate } from './certificate-card';
-import { todayIso } from './cards-screen';
 import { useWalletSetup } from './use-wallet-setup';
 
 /** The card, turning over when tapped. */
@@ -132,7 +132,7 @@ export function CardDetailScreen() {
   }
 
   const width = Math.min(windowWidth - Spacing.three * 2, MaxContentWidth / 1.6);
-  const expired = isExpired(card, todayIso());
+  const expired = isExpired(card, isoDay());
   const walletAvailable = canAddPasses();
 
   const add = async () => {

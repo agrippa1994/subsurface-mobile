@@ -1,0 +1,16 @@
+appId: ${APP_ID}
+name: Choose a dive computer, from its vendor on to the model
+tags: [empty]
+---
+# AI-generated (Claude)
+- runFlow: shared/launch.yaml
+- tapOn: "Download from dive computer"
+- tapOn: "Vendor.*"
+- tapOn: "Search"
+- inputText: "shear"
+# One tap, although the keyboard is open. The same sheet goes on to all of its models.
+- tapOn: "Shearwater"
+- tapOn: "Perdix"
+- assertNotVisible: "Done"
+- assertVisible: ".*Shearwater"
+- assertVisible: ".*Perdix"

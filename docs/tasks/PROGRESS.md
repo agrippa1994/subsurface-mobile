@@ -228,3 +228,93 @@ Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
   that build, and the end-to-end flows in the simulator (17) and the Android emulator (16). The
   eleven screens were looked at on both, and a key with a passphrase was imported on Android.
   **Not verified:** a physical device, VoiceOver and TalkBack by ear, and a sync over SSH.
+
+- 2026-12-25 - **A third review of the whole code base, carried out.** Rules every caller had to
+  remember are kept by one function now, and what TypeScript worked out again is asked of the core:
+  - `commitLogbook` waits for the logbook to be loaded, and what was reviewed is compared with the
+    logbook in the same step that changes it.
+  - The statistics overview draws the core's charts, as Explore does, and the widgets take their
+    totals from `getStatistics`. The core sends the name and the unit of an axis, not a sentence.
+  - The dive screens are described once for the three stacks they open in
+    (`src/features/dives/dive-stack.tsx`); their routes are one line each.
+  - The names of undo steps are one table over `HISTORY_KINDS`, which a test compares with the
+    methods of the core.
+  - Attachments: `src/models/attachments.ts` and `src/lib/attachments.ts` say where they are and
+    what is allowed. A book is staged first and then restored (`src/lib/logbook-file.ts`).
+  - Header buttons and menus are data (`src/components/header-menu.ts`). A sheet, a row to tick, a
+    text button, a chart over the whole screen and the editor of a list are one component each in
+    `src/components`.
+  - A setting is declared once, with its default and its range, and the core converts altitude to
+    pressure. Each section of Settings asks its own hook. Texts are looked up where they are drawn.
+  - Core: `parse_xml()` is the only way in for XML, `fold_case()` the only table of upper and lower
+    case. `ssrf-smoke api` is gone, the tests cover it.
+
+  Fixed by it:
+  - Importing the certificate for Wallet waited forever if the file picker failed, for example
+    after a double tap. Every imported logbook left a copy in the cache.
+  - German: the axes of the charts were in English.
+  - The overview left out years without dives, and the widget's average depth was not the one of
+    the statistics.
+  - The map of the SSI sites opened near Africa for sites on both sides of the date line, and
+    distances were in kilometres whatever the units. On an iPad, a map of sites far apart could
+    show the other side of the globe (`WORLD_ZOOM` in `map-camera.ts`).
+  - An SSI logbook downloaded in the evening in America was named after the next day.
+  - A dive site or a vendor took two taps while the keyboard was open.
+  - Android: the header menus of Sites and of the SSI browser were dialogs.
+
+  Checked: the type check, lint, all tests, the AddressSanitizer sweep and all tests of the core on
+  that build, and the end-to-end flows in the simulator (17) and the Android emulator (16). The
+  changed screens were looked at on an iPhone, an iPad and Android, in English, German and dark
+  mode. **Not verified:** a physical device, a dive computer, and what needs an SSI account.
+
+  Older bugs were seen on the devices. The next entry has them.
+
+- 2026-12-26 - **The bugs seen on the devices during that review, fixed.**
+  - iOS: with a menu or a photo open over the full-screen chart, turning the phone back left the app
+    black until it was killed. The chart is no modal any more: it is drawn over the navigation
+    (`src/components/cover-host.tsx`), so what UIKit presents lies over it and can stay.
+  - A phone turns only while the screen in front wants it (`src/lib/orientation-lock.ts`). A dive
+    opened from the site of another one took landscape from the first, and other screens turned as
+    long as a dive was open somewhere.
+  - Photos: thumbnails were missing wherever Photos had nothing for `.fastFormat`. The close button
+    of the viewer was black on black.
+  - Leaving an editor with changes asks first, in one way for dives, trips, sites, equipment,
+    configurations and packing lists (`src/hooks/use-discard-question.ts`). Most dropped them.
+  - Dive computer download: choosing a vendor goes on to its models, in the same sheet.
+  - Sites: text behind coordinates is refused. The W of "134.45 Wall" was west.
+  - SSI: Settings knows at once of a catalogue that was downloaded. While it loads the screen says
+    so, and a list without a match does too. Names are free of HTML entities; the stored catalogue
+    is built again once, in the background. On a site's page the axes have room for long figures
+    and a vertical drag scrolls. A map comes back where it was (`platform-map.ios.tsx`).
+  - iOS: the title of the selection keeps its count, names in rows with five stars use the free
+    width, and VoiceOver passes over symbols. A form in a short sheet lost its first rows.
+  - The keyboard covered the field that was typed in: on Android in every form and sheet, since the
+    app is drawn edge to edge and the window no longer shrinks for it; on iOS in the forms that
+    lacked a setting, and in long notes. One page serves all forms (`src/components/form-page.tsx`),
+    and a sheet ends at the keyboard (`src/components/sheet.tsx`).
+  - iPad: the tiles of the statistics keep two columns after turning, and the surface GF chart uses
+    the width there is. A profile that was out of sight while the system changed between light and
+    dark has the new colours.
+  - Ratings are stars in every list, and filled ones on Android too.
+  - German: a decimal comma in every figure the app shows (`decimals()` in `src/i18n`), the names of
+    the core's bins (`stats-chart-bins.ts`) and the planner's warnings (`plan-texts.ts`). What
+    leaves the app keeps the point, which `tests/decimal-point.test.ts` checks.
+  - Android: a menu closes with its screen (`src/components/material/use-menu-open.ts`). One that
+    came up late lay unseen over the next screen and took a tap.
+  - "Open logbook" keeps no copy of the old logbook any more. It was in a folder of its own,
+    `Documents/replaced-<uuid>`, that nothing in the app could open. The next start removes those of
+    earlier versions. A git sync still keeps the last one it replaced (`logbook-retired`).
+
+  Checked: the type check, lint, all tests, and the end-to-end flows in the simulator (18, one of
+  them new) and the Android emulator (17). Each bug was seen on a device or in a test before the fix
+  and gone after it. **Not verified:** a physical device, a photo that is only in iCloud, VoiceOver
+  and TalkBack by ear, a dive computer, and what needs an SSI account.
+
+  Still open, all small:
+  - iPad: with a dive open, a change of tab and back can put its title into a row of its own.
+  - Android: the search field in a header stays white if the system turns from dark to light while
+    the app runs.
+  - A packing template with one item says "1 Items". A tap on a cluster of the SSI map zooms in
+    less in landscape.
+  - German: progress and errors of a dive computer download are in English, and a trip of one day in
+    the statistics reads "9 März 2021".

@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import { DiveMode } from './index';
 import type { Dive, WeightSystem } from './index';
 import {
@@ -68,6 +69,7 @@ function dive(weightsystems: WeightSystem[]): Dive {
     surfacePressureMbar: 0,
     totalWeightGrams: weightsystems.reduce((sum, w) => sum + w.weightGrams, 0),
     notrip: false,
+    pictures: [],
     cylinders: [],
     weightsystems,
     dcs: [],
@@ -178,5 +180,11 @@ describe('buildWeightPatches', () => {
     // text rather than the number is what keeps this a no-op.
     const d = dive([weight({ weightGrams: 5987 })]);
     expect(buildWeightPatches(d, weightDraftsFrom(d, IMPERIAL_UNITS), IMPERIAL_UNITS)).toBeNull();
+    inGerman(() => {
+      const drafts = weightDraftsFrom(d, IMPERIAL_UNITS);
+      expect(drafts[0].weightText).toBe('13,2');
+      expect(buildWeightPatches(d, drafts, IMPERIAL_UNITS)).toBeNull();
+      expect(totalWeightGrams(drafts, IMPERIAL_UNITS)).toBe(5988);
+    });
   });
 });

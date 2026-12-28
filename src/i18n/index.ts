@@ -10,11 +10,12 @@
 // The instance is initialised synchronously with every language bundled, so a
 // `t()` call made while a module loads or in a vitest run (which never touches
 // React Native) already answers in English. The device's language is applied by
-// src/lib/device-clock.ts, before the first screen renders.
+// src/lib/device-clock.ts, before the first screen renders and again when it
+// changes while the app runs.
 //
 // Every string is looked up when it is shown, never cached in a module-level
-// constant, so the root layout can re-render the whole tree after a language
-// change (see `useLanguage`).
+// constant: after a change the root layout (src/app/_layout.tsx) mounts the
+// screens anew, and that is when they read the new words.
 
 import { createInstance } from 'i18next';
 import { initReactI18next } from 'react-i18next';
@@ -79,11 +80,19 @@ export function setLanguage(language: Language): void {
 }
 
 /**
+ * Decimals as the language writes them, with a comma in German. Takes a number, or a text
+ * with numbers in it, such as "10.5 m". Not for coordinates or files: those keep the point.
+ */
+export function decimals(text: number | string): string {
+  return i18n.language === 'de' ? String(text).replace(/(\d)\.(?=\d)/g, '$1,') : String(text);
+}
+
+/**
  * An option whose `label` is looked up each time it is read, for the option
  * lists modules export as constants: `labelled({ value: 'salt' }, () =>
- * t('planner.water.salt'))`.
+ * t('planner.water.salt'))`. The value keeps its literal type.
  */
-export function labelled<T extends object>(base: T, label: () => string): T & { readonly label: string } {
+export function labelled<const T extends object>(base: T, label: () => string): T & { readonly label: string } {
   return Object.defineProperty({ ...base }, 'label', { get: label, enumerable: true }) as T & {
     readonly label: string;
   };

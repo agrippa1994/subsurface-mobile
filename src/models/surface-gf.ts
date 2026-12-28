@@ -14,7 +14,7 @@ import { formatInstantDayMonth, formatInstantTime } from './date-format';
 import type { SurfaceGfSeries } from './index';
 import { instantOf } from './wall-clock';
 import { formatWait } from './duration';
-import { t } from '@/i18n';
+import { labelled, t } from '@/i18n';
 
 // --- The series on the phone's clock ----------------------------------------
 
@@ -168,30 +168,10 @@ export function sparklineSpan(timeline: SurfaceGfTimeline): { fromMs: number; to
 
 /** The quick presets, minutes from now. */
 export const PLANNED_ENTRY_PRESETS = [
-  {
-    get label() {
-      return t('surfaceGf.preset.minutes', { count: 30 });
-    },
-    minutes: 30,
-  },
-  {
-    get label() {
-      return t('surfaceGf.preset.hours', { count: 1 });
-    },
-    minutes: 60,
-  },
-  {
-    get label() {
-      return t('surfaceGf.preset.hours', { count: 2 });
-    },
-    minutes: 120,
-  },
-  {
-    get label() {
-      return t('surfaceGf.preset.hours', { count: 3 });
-    },
-    minutes: 180,
-  },
+  labelled({ minutes: 30 }, () => t('surfaceGf.preset.minutes', { count: 30 })),
+  labelled({ minutes: 60 }, () => t('surfaceGf.preset.hours', { count: 1 })),
+  labelled({ minutes: 120 }, () => t('surfaceGf.preset.hours', { count: 2 })),
+  labelled({ minutes: 180 }, () => t('surfaceGf.preset.hours', { count: 3 })),
 ] as const;
 
 /** `minutes` from now, rounded up to the next five minutes as dive briefings are. */
@@ -274,20 +254,6 @@ export function formatClock(ms: number, nowMs: number): string {
     return t('surfaceGf.clock.yesterday', { time });
   }
   return `${formatInstantDayMonth(ms, nowMs)} ${time}`;
-}
-
-/** Said once wherever the value is shown. */
-export function surfaceGfDisclaimer(): string {
-  return t('surfaceGf.disclaimer');
-}
-
-/** Why one pressure for the whole interval: v1 has no pressure history. */
-export function singlePressureNote(): string {
-  return t('surfaceGf.singlePressureNote');
-}
-
-export function surfaceGfExplainer(): string {
-  return t('surfaceGf.explainer');
 }
 
 /** What the card on the dive list shows. Null when there is nothing to show. */

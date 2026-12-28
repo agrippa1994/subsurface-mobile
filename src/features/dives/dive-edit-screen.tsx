@@ -11,20 +11,21 @@
 // form hands over full values, so the diff against the loaded dive is what keeps
 // a field nobody touched from being written back.
 
-import { Stack, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useStore } from '@tanstack/react-form';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
 
 import { HeaderAction } from '@/components/header-action';
 import { FormButtonRow, FormSection } from '@/components/form';
+import { FormPage } from '@/components/form-page';
 import { StatusView } from '@/components/status-view';
-import { DiveFormSections, diveFormStyles, useDiveForm } from '@/features/dives/dive-form';
-import { useTheme } from '@/hooks/use-theme';
+import { DiveFormSections, useDiveForm } from '@/features/dives/dive-form';
+import { useDiveStack } from '@/features/dives/dive-stack';
+import { useDiscardQuestion } from '@/hooks/use-discard-question';
 import { useLastRestore, useLeaveWhenGone } from '@/features/history/use-leave-when-gone';
 import { loggedDiveSac } from '@/lib/dive-preview';
 import { operationSucceeded } from '@/lib/haptics';
 import { rememberScreenOfLastChange } from '@/lib/logbook-history';
-import { diveScreenOfEditor } from '@/models/logbook-history';
 import type { Dive, Units } from '@/models';
 import { rulesForDive } from '@/models/dive-basics';
 import { isEmptyPatch } from '@/models/dive-edit';
@@ -71,8 +72,8 @@ export function DiveEditScreen() {
 
 function DiveEditForm({ dive, units }: { dive: Dive; units: Units }) {
   const router = useRouter();
-  const pathname = usePathname();
-  const theme = useTheme();
+  const stack = useDiveStack();
+
   const updateDive = useUpdateDive();
   const deleteDive = useDeleteDive();
 
@@ -91,45 +92,39 @@ function DiveEditForm({ dive, units }: { dive: Dive; units: Units }) {
       if (!isEmptyPatch(patch)) {
         await updateDive.mutateAsync({ id: dive.id, patch });
       }
+      letGo();
       router.back();
     },
   });
+  const untouched = useStore(form.store, (state) => state.isDefaultValue);
+  const saving = useStore(form.store, (state) => state.isSubmitting);
+  const letGo = useDiscardQuestion({ changed: !untouched, saving });
 
-  const onDelete = useCallback(() => {
+  const onDelete = () => {
     void (async () => {
       await deleteDive.mutateAsync(dive.id);
       operationSucceeded();
       // Undoing this comes back to the dive's own screen, which this closes.
-      rememberScreenOfLastChange(diveScreenOfEditor(pathname));
+      rememberScreenOfLastChange(`${stack.dive}/${dive.id}`);
       // Not back(): the screen behind is this dive's detail view, which
       // would come up as "Dive not found". Pop past it to whatever opened
       // the dive - the dive list, or the site it was opened from.
+      letGo();
       router.dismiss(2);
     })().catch(() => undefined); // Shown above the form, from deleteDive.error.
-  }, [deleteDive, dive, pathname, router]);
+  };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={diveFormStyles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      automaticallyAdjustKeyboardInsets
-      keyboardDismissMode="on-drag">
-      <form.Subscribe selector={(state) => state.isSubmitting}>
-        {(isSubmitting) => (
-          <>
-            <Stack.Screen options={{ title: t('nav.editDive') }} />
-            {/* A native bar button item, so Save gets the system confirmation
-                style (prominent liquid glass on iOS 26). */}
-            <HeaderAction
-              label={t('common.save')}
-              done
-              disabled={isSubmitting}
-              onPress={() => void form.handleSubmit()}
-            />
-          </>
-        )}
-      </form.Subscribe>
+    <FormPage>
+      <Stack.Screen options={{ title: t('nav.editDive') }} />
+      {/* A native bar button item, so Save gets the system confirmation
+          style (prominent liquid glass on iOS 26). */}
+      <HeaderAction
+        label={t('common.save')}
+        done
+        disabled={saving}
+        onPress={() => void form.handleSubmit()}
+      />
 
       <DiveFormSections
         form={form}
@@ -143,8 +138,6 @@ function DiveEditForm({ dive, units }: { dive: Dive; units: Units }) {
       <FormSection>
         <FormButtonRow label={t('diveForm.deleteDive')} onPress={onDelete} destructive />
       </FormSection>
-
-      <View style={diveFormStyles.footerSpace} />
-    </ScrollView>
+    </FormPage>
   );
 }

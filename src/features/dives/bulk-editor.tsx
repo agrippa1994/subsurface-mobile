@@ -1,26 +1,16 @@
 // AI-generated (Claude)
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useMemo, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Keyboard,
-  Modal,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ActivityIndicator, Alert, FlatList, Keyboard, Text, View } from 'react-native';
 import { ActionButton } from '@/components/action-button';
 import { FormSection as Section } from '@/components/form';
-import { Row, fieldLabels } from './bulk-controls';
-import { BulkForm } from './bulk-form';
+import { Sheet } from '@/components/sheet';
+import { TextButton } from '@/components/text-button';
+import { BulkForm, fieldLabels } from './bulk-form';
 import { useGear } from '@/queries/equipment';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { LogbookLockedError, type DiveSummary } from '@/models';
-import { BulkError, filteredIds, type Draft } from '@/models/bulk-edit';
+import { BulkError, type Draft } from '@/models/bulk-edit';
 import { distinctLabels, reviewBulk, type BulkReview } from '@/models/bulk-review';
 import { formatDiveDateTime } from '@/models/date-format';
 import type { LogbookStamp } from '@/models/logbook-stamp';
@@ -35,44 +25,32 @@ type EditorProps = {
   all: DiveSummary[];
   selected: DiveSummary[];
 };
-type Props = {
-  selected: DiveSummary[];
-  matches: DiveSummary[];
+/** Above the list, on Android and in a tablet's sidebar. */
+export function BulkActions({
+  selected,
+  hidden,
+  found,
+  select,
+  edit,
+}: {
+  selected: number;
+  /** How many of them the search leaves out. */
+  hidden: number;
+  /** How many dives it finds. */
+  found: number;
   select: () => void;
-  edit?: () => void;
-};
-// The large iOS navigation bar overlays non-scrolling content. The tablet
-// sidebar and Android already lay out the controls below their own headers.
-function InsetActions(props: Props) {
-  const height = useHeaderHeight();
-  return (
-    <View style={{ paddingTop: height }}>
-      <Actions {...props} />
-    </View>
-  );
-}
-
-export function BulkActions({ pane, ...props }: Props & { pane: boolean }) {
-  return process.env.EXPO_OS === 'ios' && !pane ? (
-    <InsetActions {...props} />
-  ) : (
-    <Actions {...props} />
-  );
-}
-
-function Actions(props: Props) {
+  edit: () => void;
+}) {
   const theme = useTheme();
-  const ids = filteredIds(props.matches);
-  const hidden = props.selected.filter((d) => !ids.has(d.id)).length;
   return (
-    <View style={{ backgroundColor: theme.backgroundElement, paddingHorizontal: 12 }}>
+    <View style={{ backgroundColor: theme.backgroundElement, paddingHorizontal: 16 }}>
       {hidden > 0 && (
         <Text style={{ color: theme.textSecondary }}>{t('bulk.hidden', { count: hidden })}</Text>
       )}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-        <Row label={t('bulk.select', { count: ids.size })} onPress={props.select} />
-        {props.edit && !!props.selected.length && (
-          <Row label={t('bulk.edit', { count: props.selected.length })} onPress={props.edit} />
+        <TextButton label={t('bulk.select', { count: found })} onPress={select} />
+        {selected > 0 && (
+          <TextButton label={t('bulk.edit', { count: selected })} onPress={edit} />
         )}
       </View>
     </View>
@@ -112,7 +90,6 @@ function ReviewList({ review }: { review: BulkReview }) {
   );
 }
 export function BulkEditor({ all, selected, stamp, close, done }: EditorProps) {
-  const theme = useTheme();
   const [draft, set] = useState<Draft>({});
   const [review, show] = useState<BulkReview>();
   const { data: sites } = useSites();
@@ -162,81 +139,45 @@ export function BulkEditor({ all, selected, stamp, close, done }: EditorProps) {
     else close();
   };
   return (
-    <Modal visible onRequestClose={cancel} presentationStyle="pageSheet" animationType="slide">
-      <SafeAreaView
-        style={{ flex: 1, backgroundColor: theme.background, paddingHorizontal: 16, gap: 12 }}
-      >
-        <View
-          style={{
-            flexDirection: 'row',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            flexWrap: 'wrap',
-          }}
-        >
-          <Row label={review ? t('common.back') : t('common.cancel')} onPress={cancel} />
-          <Text
-            accessibilityRole="header"
-            style={{
-              color: theme.text,
-              fontWeight: '600',
-              fontSize: 16,
-              flexShrink: 1,
-              textAlign: 'center',
-            }}
-          >
-            {review
-              ? t('bulk.changed', { count: review.rows.length, total: selected.length })
-              : t('diveList.selected', { count: selected.length })}
-          </Text>
-          {!review && (
-            <Pressable
-              accessibilityRole="button"
-              style={{ minHeight: 48, justifyContent: 'center', paddingHorizontal: 6 }}
-              onPress={preview}
-            >
-              <Text
-                style={{
-                  fontWeight: '600',
-                  fontSize: 16,
-                  color: theme.action,
-                }}
-              >
-                {t('bulk.preview')}
-              </Text>
-            </Pressable>
-          )}
-        </View>
-        {review ? (
-          <ReviewList review={review} />
-        ) : (
-          <BulkForm
-            all={all}
-            selected={selected}
-            book={book}
-            sites={sites ?? []}
-            loadGear={() => requestGear(true)}
-            siteLabels={siteLabels}
-            gearLabels={gearLabels}
-            draft={draft}
-            set={set}
-          />
-        )}
-        {mutation.isPending ? (
-          <ActivityIndicator accessibilityLabel={t('bulk.saving')} />
-        ) : review ? (
-          <ActionButton
-            primary
-            label={t('bulk.apply')}
-            onPress={() =>
-              mutation.mutate(review, {
-                onSuccess: done,
-                onError: handleError,
-              })
-            }
-          />
-        ) : null}
-      </SafeAreaView>
-    </Modal>
+    <Sheet
+      title={
+        review
+          ? t('bulk.changed', { count: review.rows.length, total: selected.length })
+          : t('diveList.selected', { count: selected.length })
+      }
+      left={{ label: review ? t('common.back') : t('common.cancel'), onPress: cancel }}
+      right={review ? undefined : { label: t('bulk.preview'), onPress: preview }}
+      onClose={cancel}
+    >
+      {review ? (
+        <ReviewList review={review} />
+      ) : (
+        <BulkForm
+          all={all}
+          selected={selected}
+          book={book}
+          sites={sites ?? []}
+          loadGear={() => requestGear(true)}
+          siteLabels={siteLabels}
+          gearLabels={gearLabels}
+          draft={draft}
+          set={set}
+        />
+      )}
+      {mutation.isPending ? (
+        <ActivityIndicator accessibilityLabel={t('bulk.saving')} />
+      ) : review ? (
+        <ActionButton
+          primary
+          label={t('bulk.apply')}
+          onPress={() =>
+            mutation.mutate(review, {
+              onSuccess: done,
+              onError: handleError,
+            })
+          }
+        />
+      ) : null}
+    </Sheet>
   );
 }

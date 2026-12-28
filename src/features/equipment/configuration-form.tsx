@@ -10,13 +10,16 @@ import { uuid } from 'expo';
 import { ActionButton } from '@/components/action-button';
 import { HeaderAction } from '@/components/header-action';
 import { FormSection as Section, FormField as Field } from '@/components/form';
+import { useDiscardQuestion } from '@/hooks/use-discard-question';
 import { t } from '@/i18n';
 import { alertFailure, confirm } from '@/lib/alerts';
 import type { EquipmentBook } from '@/lib/equipment-book';
 import type { Configuration } from '@/models/inventory';
+import { sameConfiguration } from '@/models/inventory-changes';
 import { useSaveEquipment } from '@/queries/equipment';
 import { equipmentHref } from './destination';
-import { Entry, describe, photoPaths } from './ui';
+import { attachmentsOf } from '@/models/attachments';
+import { Entry, describe } from './ui';
 
 export function ItemChoices({
   book,
@@ -35,7 +38,7 @@ export function ItemChoices({
           key={item.id}
           name={item.name}
           detail={describe(item)}
-          photo={photoPaths(item)[0]}
+          photo={attachmentsOf(item, 'photo')[0]}
           icon="bag.fill"
           selected={selected.includes(item.id)}
           onPress={() => toggle(item.id)}
@@ -64,10 +67,15 @@ export function ConfigurationForm({
   const router = useRouter();
   const saveEquipment = useSaveEquipment();
   const [base] = useState(book);
-  const [draft, setDraft] = useState<Configuration>(
+  const [original] = useState<Configuration>(
     () => configuration ?? { id: uuid.v4(), name: '', itemIds: [] },
   );
+  const [draft, setDraft] = useState(original);
   const [busy, setBusy] = useState(false);
+  const letGo = useDiscardQuestion({
+    changed: !sameConfiguration(draft, original),
+    saving: saveEquipment.isPending,
+  });
 
   const write = async (remove: boolean) => {
     if (busy) return;
@@ -80,6 +88,7 @@ export function ConfigurationForm({
         items: base.items,
         configurations: remove ? others : [...others, draft],
       });
+      letGo();
       router.back();
     } catch (error) {
       setBusy(false);

@@ -11,6 +11,8 @@ tags: [seed-long]
     element: ".*dive number 1,.*"
     speed: 90
     timeout: 90000
+# To the very end, or the row can lie behind the tab bar.
+- scroll
 - tapOn: ".*dive number 1,.*"
 - assertVisible: "Dive number 1"
 # From the top: the search field scrolls away with the list.

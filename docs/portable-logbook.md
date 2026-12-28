@@ -95,9 +95,11 @@ records. Upgrade peers before exchanging an edited book.
 
 First launch copies the legacy Documents/logbook.ssrf into a staged directory
 with a new UUID and empty sidecars. The original remains in place. Opening a
-standalone logbook starts a fresh identity. The previous directory is retained
-under Documents/replaced-<uuid> for manual recovery. A Git fast-forward retains
-only the latest replaced set under logbook-retired.
+standalone logbook starts a fresh identity. The previous directory is deleted
+once the new one is in place, as the app says before it opens one: nothing in
+the app could open it again. Versions up to 1.23.1 kept each under
+Documents/replaced-<uuid>, and the next start removes those. A Git fast-forward
+retains only the latest replaced set under logbook-retired.
 
 Export, restore and Git share a queue. Editors flush pending changes before
 replacement. The native replacement lock covers installation and cache refresh.

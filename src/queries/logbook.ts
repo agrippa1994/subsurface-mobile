@@ -49,6 +49,7 @@ import type {
   Units,
 } from '@/models';
 import { toStatsFilter, type StatsFilterInput } from '@/models/statistics';
+import { chartInWords } from '@/models/stats-chart-bins';
 import { logbookQuery, type Logbook } from '@/lib/logbook-load';
 import { queryKeys } from '@/lib/query-keys';
 import { t } from '@/i18n';
@@ -174,6 +175,8 @@ export function useStatsChart(
   return useQuery({
     queryKey: queryKeys.statsChart(config, filter, units),
     queryFn: () => statsChart({ config, filter, units }),
+    // Not in what is cached: the words are the app's language's, which can change.
+    select: chartInWords,
     enabled: useLogLoaded(),
     staleTime: statsStaleTime(filter),
     placeholderData: keepPreviousData,
@@ -203,12 +206,24 @@ export function usePrepareProfile(id: number): (dcIndex: number) => Promise<Plot
  * derived from the unfiltered ones - the module recomputes them, which is what
  * keeps them identical to desktop's.
  */
-export function useStatistics(input?: StatsFilterInput): UseQueryResult<StatsSummary> {
-  const filter = input ? toStatsFilter(input) : undefined;
+export function useStatistics(input: StatsFilterInput): UseQueryResult<StatsSummary> {
+  const filter = toStatsFilter(input);
   return useQuery({
     queryKey: queryKeys.statistics(filter),
     queryFn: () => getStatistics(filter),
     enabled: useLogLoaded(),
     staleTime: statsStaleTime(filter),
   });
+}
+
+/** When the recent period of a filter starts, by the core's calendar. Undefined without one. */
+export function usePeriodStart(input: StatsFilterInput): number | undefined {
+  const filter = toStatsFilter(input);
+  return useQuery({
+    queryKey: queryKeys.statistics(filter),
+    queryFn: () => getStatistics(filter),
+    enabled: useLogLoaded() && Boolean(filter?.recentMonths),
+    staleTime: statsStaleTime(filter),
+    select: ({ periodStartWhen }) => periodStartWhen || undefined,
+  }).data;
 }

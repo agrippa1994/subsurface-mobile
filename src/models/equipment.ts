@@ -5,15 +5,8 @@
 
 import type { DiveSummary } from './index';
 import type { Equipment } from '@/models/inventory';
+import { isoDay, isoUtcDay } from './date-format';
 import type { GearIndex } from './gear';
-import { wallClockOf } from './wall-clock';
-
-export const day = (seconds: number) => new Date(seconds * 1000).toISOString().slice(0, 10);
-
-// Device instants use local dates. Stored dives already encode wall time as UTC.
-export function localDay(date = new Date()) {
-  return day(wallClockOf(date.getTime()));
-}
 
 export type Usage = {
   /** Newest first. */
@@ -49,14 +42,14 @@ export function diveEquipmentCosts(ids: readonly string[], items: readonly Equip
   return { rows, totals };
 }
 
-export function usage(item: Equipment, index: GearIndex, today = localDay()): Usage {
+export function usage(item: Equipment, index: GearIndex, today = isoDay()): Usage {
   const linked = index.get(item.id.toLowerCase()) ?? [];
   const services = item.services ?? [];
   const last = services
     .map((s) => s.date)
     .sort()
     .at(-1);
-  const since = last ? linked.filter((d) => day(d.when) > last).length : linked.length;
+  const since = last ? linked.filter((d) => isoUtcDay(d.when) > last).length : linked.length;
   return {
     linked,
     since,

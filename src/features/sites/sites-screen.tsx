@@ -7,13 +7,13 @@
 // header; the map, the sheet and its rows are their own components.
 import { Stack, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
-import { Alert, Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
 
-import { HeaderIconButton } from '@/components/header-icon-button';
+import { HeaderActions } from '@/components/header-action';
+import { useHistoryItems } from '@/components/header-menu';
 import { MapSheet, type MapSheetHandle } from '@/components/map-sheet';
 import { SearchField } from '@/components/search-field';
 import { SitesMap } from '@/components/sites-map';
-import { useHistoryMenu } from '@/hooks/use-history-actions';
 import { SsiSiteBrowser } from '@/features/ssi/ssi-site-browser';
 import { StatusView } from '@/components/status-view';
 import { Spacing } from '@/constants/theme';
@@ -30,7 +30,7 @@ export function SitesScreen() {
   const logbook = useLogbook();
   const { data: sites = [] } = useSites();
   const router = useRouter();
-  const historyMenu = useHistoryMenu();
+  const historyItems = useHistoryItems();
   const [source, setSource] = useState<'logbook' | 'ssi'>('logbook');
   const theme = useTheme();
   const [query, setQuery] = useState('');
@@ -54,98 +54,46 @@ export function SitesScreen() {
     router.push(`/sites/${uuid}`);
   };
 
-  // Native bar button items, so New gets the system add button (liquid glass
-  // on iOS 26) instead of a custom header view.
-  const header = Platform.OS === 'ios' ? (
+  const header = (
     <>
-      {/* A large title has no scroll view to collapse into over a map. */}
+      {/* A large title has no scroll view to collapse into over a map. The search bar is
+          the SSI browser's, which this header takes turns with. */}
       <Stack.Screen
         options={{
           title: t('nav.sites'),
-          headerTransparent: true,
+          headerTransparent: Platform.OS === 'ios',
           headerLargeTitle: false,
           headerSearchBarOptions: undefined,
-          unstable_headerLeftItems: undefined,
         }}
       />
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Menu icon="line.3.horizontal.decrease" accessibilityLabel={t('sitesScreen.options')}>
-          <Stack.Toolbar.MenuAction isOn>{t('sitesScreen.mySites')}</Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction onPress={() => setSource('ssi')}>
-            {t('sitesScreen.ssiSites')}
-          </Stack.Toolbar.MenuAction>
-          {historyMenu ? (
-            <Stack.Toolbar.Menu inline>
-              <Stack.Toolbar.MenuAction
-                icon="arrow.uturn.backward"
-                disabled={!historyMenu.canUndo}
-                onPress={historyMenu.undo}>
-                {historyMenu.undoTitle}
-              </Stack.Toolbar.MenuAction>
-              <Stack.Toolbar.MenuAction
-                icon="arrow.uturn.forward"
-                disabled={!historyMenu.canRedo}
-                onPress={historyMenu.redo}>
-                {historyMenu.redoTitle}
-              </Stack.Toolbar.MenuAction>
-            </Stack.Toolbar.Menu>
-          ) : null}
-        </Stack.Toolbar.Menu>
-        <Stack.Toolbar.Button
-          hidden={sites.length === 0}
-          icon={locating ? 'location.fill' : 'location'}
-          accessibilityLabel={t('sitesScreen.myLocation')}
-          onPress={() => void goToMyLocation()}
-        />
-        <Stack.Toolbar.Button icon="plus" accessibilityLabel={t('sitesScreen.newSite')} onPress={openNew} />
-      </Stack.Toolbar>
+      <HeaderActions
+        actions={[
+          {
+            label: t('sitesScreen.options'),
+            icon: 'line.3.horizontal.decrease',
+            menu: [
+              {
+                items: [
+                  { label: t('sitesScreen.mySites'), selected: true, onPress: () => undefined },
+                  { label: t('sitesScreen.ssiSites'), onPress: () => setSource('ssi') },
+                ],
+              },
+              ...(historyItems.length > 0 ? [{ items: historyItems }] : []),
+            ],
+          },
+          ...(sites.length > 0
+            ? [
+                {
+                  label: t('sitesScreen.myLocation'),
+                  icon: locating ? ('location.fill' as const) : ('location' as const),
+                  onPress: () => void goToMyLocation(),
+                },
+              ]
+            : []),
+          { label: t('sitesScreen.newSite'), icon: 'plus', onPress: openNew },
+        ]}
+      />
     </>
-  ) : (
-    // Android draws only bitmap icons in Stack.Toolbar, and its alerts hold at
-    // most three buttons, so the map actions are buttons of their own.
-    <Stack.Screen
-      options={{
-        headerRight: () => (
-          <View style={{ flexDirection: 'row' }}>
-            {sites.length > 0 ? (
-              <HeaderIconButton
-                label={t('sitesScreen.myLocation')}
-                icon={locating ? 'location.fill' : 'location'}
-                onPress={() => void goToMyLocation()}
-              />
-            ) : null}
-            {historyMenu ? (
-              <HeaderIconButton
-                label={t('common.undoRedo')}
-                icon="arrow.uturn.backward"
-                onPress={() =>
-                  Alert.alert(t('common.undoRedo'), undefined, [
-                    { text: t('common.cancel'), style: 'cancel' },
-                    ...(historyMenu.canRedo
-                      ? [{ text: historyMenu.redoTitle, onPress: historyMenu.redo }]
-                      : []),
-                    ...(historyMenu.canUndo
-                      ? [{ text: historyMenu.undoTitle, onPress: historyMenu.undo }]
-                      : []),
-                  ])
-                }
-              />
-            ) : null}
-            <HeaderIconButton
-              label={t('sitesScreen.options')}
-              icon="ellipsis"
-              onPress={() =>
-                Alert.alert(t('nav.sites'), undefined, [
-                  { text: t('sitesScreen.ssiSites'), onPress: () => setSource('ssi') },
-                  { text: t('sitesScreen.newSite'), onPress: openNew },
-                  { text: t('common.cancel'), style: 'cancel' },
-                ])
-              }
-            />
-          </View>
-        ),
-      }}
-    />
   );
 
   const body = !logbook.isSuccess ? (

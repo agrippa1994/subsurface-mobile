@@ -10,14 +10,14 @@ import type { BulkReview } from '@/models/bulk-review';
 import { unchangedSince } from './logbook-persist';
 import { commitLogbook } from './logbook-write';
 
-export async function commitBulk(
+export function commitBulk(
   client: QueryClient,
   review: BulkReview,
   readInventory: () => string,
 ): Promise<Dive[]> {
-  if (!unchangedSince(review.stamp)) throw new BulkError('stale');
-  if (review.inventory !== undefined) checkInventory(review.inventory, readInventory());
-  return commitLogbook(client, () =>
-    updateDives(review.rows.map(toDiveEdit), { exclusive: true, historyKind: 'bulkEdit' }),
-  );
+  return commitLogbook(client, () => {
+    if (!unchangedSince(review.stamp)) throw new BulkError('stale');
+    if (review.inventory !== undefined) checkInventory(review.inventory, readInventory());
+    return updateDives(review.rows.map(toDiveEdit), { exclusive: true, historyKind: 'bulkEdit' });
+  });
 }

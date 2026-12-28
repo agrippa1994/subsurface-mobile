@@ -56,7 +56,7 @@ gas consumption: every figure is the core's.
 | Drop to first depth | Follows the core's default, off | On by default | Off, a one-level plan descends for its whole time |
 | Isobaric counterdiffusion check | Off, no switch on the page | On, with a switch | Its warning is behind it |
 | END and EAD | `(atm - 1) * 10 m`, 0.79 | `calculate_gas_information_new()`'s formula | Agrees with the profile, at altitude and in fresh water |
-| Autogroup on save | The log's setting | Never | This app's rule: `disable_autogroup` in `api.cpp` |
+| Autogroup on save | The log's setting | Never | This app's rule: `parse_xml()` in `logbook-io.cpp` |
 | First segment on another cylinder | One second on cylinder 0, then a switch | Moved to the front, as desktop does | A switch that never happens is a wrong plan |
 
 ## Left out, on purpose
@@ -68,7 +68,8 @@ gas consumption: every figure is the core's.
   list; here it is the core's table. A free-form size is not offered by legacy either.
 - **"Allow OC gas as diluent".** A desktop preference; the legacy planner has no switch.
 - **Translation of the notes.** `translate()` in the shim returns the English text, as
-  for everything in this app.
+  for everything in this app. The planner's own screens say the warnings in them in the
+  app's language (`src/models/plan-texts.ts`).
 
 ## Acceptance
 

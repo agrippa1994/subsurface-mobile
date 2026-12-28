@@ -56,7 +56,7 @@ const kilograms = known(gramsToKg, 2);
 
 /**
  * `dive::when` is the wall-clock time the diver logged, stored as if it were
- * UTC (see models/dive-list.ts), so the UTC reading of it is the local time of
+ * UTC (see models/date-format.ts), so the UTC reading of it is the local time of
  * the dive. No zone suffix: the zone is not known.
  */
 export function wallClock(when: number): string {

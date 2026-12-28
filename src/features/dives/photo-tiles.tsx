@@ -12,7 +12,7 @@ import { type Dive } from '@/models';
 import { parsePhotoURI, type PhotoAsset } from '@/models/dive-photos';
 import { formatDuration } from '@/models/duration';
 
-export type Picture = NonNullable<Dive['pictures']>[number];
+export type Picture = Dive['pictures'][number];
 export type Candidate = Picture & { asset: PhotoAsset; selected: boolean };
 
 export function time(seconds: number) {
@@ -86,8 +86,8 @@ export function CandidateTile({ item, busy, toggle }: { item: Candidate; busy: b
         style={({ pressed }) => ({ opacity: pressed || !item.selected ? 0.55 : 1 })}
       >
         <Thumb asset={item.asset} />
-        <View style={[styles.selection, { backgroundColor: item.selected ? theme.accent : '#0005' }]}>
-          {item.selected && <SymbolView name="checkmark" size={14} tintColor="white" />}
+        <View style={[styles.selection, { backgroundColor: item.selected ? theme.action : '#0005' }]}>
+          {item.selected && <SymbolView name="checkmark" size={14} tintColor={theme.onAction} />}
         </View>
         <PhotoCaption stamp={stamp} local={!item.asset.cloud} />
       </Pressable>

@@ -17,7 +17,9 @@ import type {
   PlanWaypoint,
 } from './index';
 import { CylinderUse, PlanDiveMode } from './index';
+import { rowKey } from './editor-rows';
 import { planNoteWarnings } from './plan-notes';
+import { planText } from './plan-texts';
 import { plannerSettingsInput, type PlannerSettings } from './planner-settings';
 import { unitStepper } from './unit-stepper';
 import {
@@ -40,8 +42,8 @@ export type Water = 'salt' | 'en13319' | 'fresh';
 export const WATER_SALINITY: Record<Water, number> = { salt: 10300, en13319: 10200, fresh: 10000 };
 
 export const WATER_OPTIONS: readonly { value: Water; readonly label: string }[] = [
-  labelled({ value: 'salt' as Water }, () => t('planner.water.salt')),
-  labelled({ value: 'fresh' as Water }, () => t('planner.water.fresh')),
+  labelled({ value: 'salt' }, () => t('planner.water.salt')),
+  labelled({ value: 'fresh' }, () => t('planner.water.fresh')),
   { value: 'en13319', label: 'EN13319' },
 ];
 
@@ -80,13 +82,6 @@ export type PlanDraft = {
   segments: PlanSegmentDraft[];
 };
 
-let nextKey = 0;
-
-function makeKey(prefix: string): string {
-  nextKey += 1;
-  return `${prefix}-${nextKey}`;
-}
-
 /** The working pressure a cylinder is filled to in the plan until the diver says otherwise. */
 const DEFAULT_TANK: Record<Units['volume'], { name: string; sizeMl: number; fillMbar: number }> = {
   l: { name: '12L 200 bar', sizeMl: 12000, fillMbar: 200000 },
@@ -114,7 +109,7 @@ export function newCylinderDraft(units: Units, template: PlanTankTemplate | null
   // AL80 is a cubic-feet name.
   const tank = template ?? DEFAULT_TANK[units.volume];
   return {
-    key: makeKey('cyl'),
+    key: rowKey('cyl'),
     tank: tank.name,
     sizeMl: tank.sizeMl,
     fillMbar: tank.fillMbar,
@@ -156,7 +151,7 @@ export function defaultPlanDraft(
     cylinders: [cylinder],
     segments: [
       {
-        key: makeKey('seg'),
+        key: rowKey('seg'),
         depthMm: PLAN_DEPTH.raw(units.depth === 'ft' ? 50 : 15, units),
         minutes: 20,
         cylinderKey: cylinder.key,
@@ -192,7 +187,7 @@ export function addSegment(draft: PlanDraft): PlanDraft {
   const last = draft.segments[draft.segments.length - 1];
   return {
     ...draft,
-    segments: [...draft.segments, { ...last, key: makeKey('seg'), minutes: 10 }],
+    segments: [...draft.segments, { ...last, key: rowKey('seg'), minutes: 10 }],
   };
 }
 
@@ -420,12 +415,7 @@ function gasVolume(ml: number, units: Units): string {
   return units.volume === 'cuft' ? formatVolume(ml, units) : `${Math.round(ml / 1000)} l`;
 }
 
-function gasRow(
-  cylinder: PlannedCylinder,
-  index: number,
-  firstGasIndex: number,
-  units: Units,
-): PlanGasRow {
+function gasRow(cylinder: PlannedCylinder, index: number, units: Units): PlanGasRow {
   const carried = cylinder.gasCarriedMl;
   const used = cylinder.gasUsedMl;
   const fraction = carried > 0 ? used / carried : null;
@@ -459,8 +449,9 @@ function gasRow(
       cylinder.decoGasUsedMl > 0
         ? t('planner.gas.inAscent', { volume: gasVolume(cylinder.decoGasUsedMl, units) })
         : null,
+    // The dive starts on the first gas: there is no switch to it.
     switchText:
-      index !== firstGasIndex && cylinder.switchDepthMm > 0
+      index > 0 && cylinder.switchDepthMm > 0
         ? t('planner.gas.switchAt', { depth: formatDepth(cylinder.switchDepthMm, units) })
         : null,
     level,
@@ -480,7 +471,7 @@ export function planGasRows(result: PlanResult, units: Units): PlanGasRow[] {
   return result.cylinders
     .map((cylinder, index) => ({ cylinder, index }))
     .filter(({ cylinder }) => cylinder.use !== CylinderUse.NotUsed)
-    .map(({ cylinder, index }) => gasRow(cylinder, index, 0, units));
+    .map(({ cylinder, index }) => gasRow(cylinder, index, units));
 }
 
 /**
@@ -500,8 +491,8 @@ export function planOverlapsDive(
 export type PlanWarning = { level: 'danger' | 'caution'; text: string };
 
 /**
- * What must not be missed, worst first. Nearly all of it is the core's own wording
- * out of the notes. The others are facts the core reports another way: a waypoint
+ * What must not be missed, worst first. Nearly all of it is what the core warns of
+ * in the notes. The others are facts the core reports another way: a waypoint
  * above the ceiling (a label on the desktop profile), a cylinder below minimum gas
  * (a red line with no "Warning:") and an overlap (a phrase in the notes' title).
  */
@@ -520,8 +511,7 @@ export function planWarnings(
     });
   }
   for (const text of planNoteWarnings(result.notes)) {
-    // The core writes them to follow "Warning:"; here they stand alone.
-    out.push({ level: 'danger', text: text.charAt(0).toUpperCase() + text.slice(1) });
+    out.push({ level: 'danger', text: planText(text) });
   }
   for (const cylinder of result.cylinders) {
     if (belowMinimumGas(cylinder)) {
@@ -547,7 +537,7 @@ export function planWarnings(
 /** The word on a failed plan's message when the notes have none, which they should. */
 export function planFailure(result: PlanResult): string {
   const [warning] = planNoteWarnings(result.notes);
-  return warning ?? t('planner.failure');
+  return warning ? planText(warning) : t('planner.failure');
 }
 
 /** Runtime as a diver reads it, and what is not the bottom time. */
@@ -583,13 +573,4 @@ export function surfaceIntervalText(result: PlanResult): string | null {
 /** The deepest a plan goes as entered: what a best mix is for. */
 export function plannedMaxDepthMm(draft: PlanDraft): number {
   return draft.segments.reduce((max, segment) => Math.max(max, segment.depthMm), 0);
-}
-
-/** The line on the pinned bar when it has nothing more urgent to say. */
-export function planShortDisclaimer(): string {
-  return t('planner.shortDisclaimer');
-}
-
-export function planDisclaimer(): string {
-  return t('planner.disclaimer');
 }

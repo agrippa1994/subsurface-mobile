@@ -9,6 +9,7 @@ import { File, Paths } from 'expo-file-system';
 import { writeText } from '@/lib/files';
 import { toNativePath } from '@/lib/native-path';
 import type { SsiSiteLookups } from '@/models/ssi/site-lookups';
+import type { SsiSite } from '@/models/ssi/sites';
 import {
   convertSsiLogbookToSsrf,
   type SsiToSsrfInput,
@@ -17,7 +18,6 @@ import {
 
 import { createSsiClient, ssiData } from './api';
 import { withToken } from './auth';
-import { ensureSiteIndex } from './site-cache';
 
 type Json = Record<string, unknown>;
 
@@ -68,12 +68,21 @@ function sitesMissingFrom(divelog: Json): boolean {
 /** What the conversion needs, fetched once so a screen can convert it repeatedly. */
 export type SsiDownload = Pick<SsiToSsrfInput, 'divelog' | 'labels' | 'catalogue'>;
 
-export async function fetchSsiDownload(lookups: SsiSiteLookups | null): Promise<SsiDownload> {
+/** SSI's reference data, which the app keeps. */
+export type SsiReferences = {
+  lookups: SsiSiteLookups | null;
+  readCatalogue: () => Promise<SsiSite[]>;
+};
+
+export async function fetchSsiDownload({
+  lookups,
+  readCatalogue,
+}: SsiReferences): Promise<SsiDownload> {
   const [divelog, gear] = await Promise.all([fetchRawDivelog(), fetchGearNames()]);
 
   // `logbook_sites` normally covers the log, and the catalogue is a sizeable first
   // download, so it is only asked for when a dive's site is really not there.
-  const catalogue = sitesMissingFrom(divelog) ? await ensureSiteIndex().catch(() => []) : [];
+  const catalogue = sitesMissingFrom(divelog) ? await readCatalogue().catch(() => []) : [];
 
   const wildlife = new Map<number, string>();
   for (const [id, animal] of lookups?.wildlife ?? []) {
@@ -88,12 +97,8 @@ export async function fetchSsiDownload(lookups: SsiSiteLookups | null): Promise<
 }
 
 /** The whole SSI logbook as one standalone document. */
-export async function buildSsiSsrf({
-  lookups,
-}: {
-  lookups: SsiSiteLookups | null;
-}): Promise<SsiToSsrfResult> {
-  return convertSsiLogbookToSsrf(await fetchSsiDownload(lookups));
+export async function buildSsiSsrf(references: SsiReferences): Promise<SsiToSsrfResult> {
+  return convertSsiLogbookToSsrf(await fetchSsiDownload(references));
 }
 
 /** Writes the document to the cache, replacing any earlier copy of the same name. */

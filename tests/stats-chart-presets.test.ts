@@ -6,7 +6,9 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import type { StatsChartConfig } from '../src/models';
+import type { StatsChartConfig, StatsChartConfigInput } from '../src/models';
+import { setDeviceClock } from '../src/models/date-format';
+import { chartInWords } from '../src/models/stats-chart-bins';
 import {
   chartOptionLabel,
   groupVariables,
@@ -15,10 +17,12 @@ import {
 import { chartRows } from '../src/models/stats-chart-rows';
 import { chartSummary, selectionReadout } from '../src/models/stats-chart-readout';
 import { foldSeries } from '../src/models/stats-chart-series';
-import { STATS_PRESETS } from '../src/models/stats-chart-config';
+import { STATS_PRESETS, type StatsPreset } from '../src/models/stats-chart-config';
+import { overviewCharts } from '../src/models/stats-overview';
 import { buildScene, hitTest } from '../src/models/stats-chart-layout';
 import { IMPERIAL_UNITS, METRIC_UNITS } from '../src/models/units';
 import { fixture } from './harness/fixtures';
+import { inGerman } from './harness/german';
 import { growth, LINEAR_FOR_TEN } from './harness/growth';
 import { SsrfHost } from './harness/ssrf-host';
 import { countsChart } from './harness/stats-charts';
@@ -36,7 +40,7 @@ afterAll(async () => {
 
 describe('every preset', () => {
   for (const preset of STATS_PRESETS) {
-    it(`"${preset.title}" stays what it says, and has something to show`, async () => {
+    it(`${preset.key} stays what it says, and has something to show`, async () => {
       const result = await host.statsChart({ config: preset.config });
       for (const key of ['var1', 'var2', 'operation', 'sort', 'chart'] as const) {
         if (preset.config[key] !== undefined) {
@@ -50,7 +54,7 @@ describe('every preset', () => {
 
   it('picks the binners its detail names, in either unit', async () => {
     for (const units of [METRIC_UNITS, IMPERIAL_UNITS]) {
-      const byKey = async (key: string) => {
+      const byKey = async (key: StatsPreset['key']) => {
         const preset = STATS_PRESETS.find((p) => p.key === key)!;
         const { options, config } = await host.statsChart({
           config: preset.config,
@@ -58,11 +62,60 @@ describe('every preset', () => {
         });
         return options.binners1[config.binner1];
       };
-      expect(await byKey('sac-depth')).toBe('none');
-      expect(await byKey('year-mode')).toBe('Yearly');
-      expect(await byKey('depth-histogram')).toBe(
+      expect(await byKey('sacDepth')).toBe('none');
+      expect(await byKey('yearMode')).toBe('Yearly');
+      expect(await byKey('depthHistogram')).toBe(
         units === IMPERIAL_UNITS ? 'in 15 ft steps' : 'in 5 m steps',
       );
+    }
+  });
+});
+
+describe('the overview', () => {
+  const chartOf = async (key: string, period: 'month' | 'year', units = METRIC_UNITS) => {
+    const { config } = overviewCharts(period).find((chart) => chart.key === key)!;
+    return host.statsChart({ config, units });
+  };
+  const binner = async (...chart: Parameters<typeof chartOf>) => {
+    const { options, config } = await chartOf(...chart);
+    return options.binners1[config.binner1];
+  };
+
+  it('cuts its charts as their titles and axes say, in either unit', async () => {
+    expect(await binner('dives', 'year')).toBe('Yearly');
+    expect(await binner('sac', 'month')).toBe('Monthly');
+    expect(await binner('depth', 'year')).toBe('in 10 m steps');
+    expect(await binner('depth', 'year', IMPERIAL_UNITS)).toBe('in 30 ft steps');
+    expect(await binner('duration', 'year')).toBe('in 10 min steps');
+  });
+
+  it('counts what the core counts, and shows the years between that had no dive', async () => {
+    const { yearly, byDepth, total } = await host.getStatistics();
+    const { chart } = await chartOf('dives', 'year');
+    if (chart?.family !== 'counts') throw new Error('expected a count chart');
+    const counted = new Map(yearly.map((year) => [String(year.period), year.selectionSize]));
+    expect(chart.items.length).toBeGreaterThan(1);
+    chart.items.forEach(({ label, count }, index) => {
+      expect(count).toBe(counted.get(label) ?? 0);
+      expect(Number(label)).toBe(Number(chart.items[0].label) + index);
+    });
+    const { chart: depths } = await chartOf('depth', 'year');
+    if (depths?.family !== 'counts') throw new Error('expected a count chart');
+    expect(depths.items.map((item) => item.count)).toEqual(
+      byDepth.slice(1, depths.items.length + 1).map((bucket) => bucket.selectionSize),
+    );
+    expect(depths.items.reduce((acc, item) => acc + item.count, 0)).toBe(total.selectionSize);
+  });
+
+  it('averages SAC by dive time, as the tiles do', async () => {
+    const { yearly } = await host.getStatistics();
+    const { chart } = await chartOf('sac', 'year');
+    if (chart?.family !== 'values') throw new Error('expected a value chart');
+    const byYear = new Map(yearly.map((year) => [String(year.period), year.avgSacMlPerMin / 1000]));
+    const measured = chart.items.filter((item) => item.value !== null);
+    expect(measured.length).toBeGreaterThan(0);
+    for (const { label, value } of measured) {
+      expect(value).toBeCloseTo(byYear.get(label)!, 1);
     }
   });
 });
@@ -101,6 +154,89 @@ describe('the builder', () => {
   });
 });
 
+describe("the core's own names for bins", () => {
+  // A dive of every mode, gas type and weekday there is. The first of March was a Sunday.
+  const MODES = ['OC', 'CCR', 'PSCR', 'Freedive', 'OC', 'OC', 'OC'];
+  const GASES = ['', "o2='32%'", "o2='16%' he='45%'", "o2='21%' he='35%'", "o2='30%' he='30%'", "o2='100%'", ''];
+  const dive = (index: number) => `<dive number='${index + 1}' tags='Open circuit' rating='${index % 6}'
+      date='2026-03-0${index + 1}' time='10:00:00' duration='40:00 min'>
+    <cylinder size='11.1 l' workpressure='207 bar' start='200 bar' end='60 bar' ${GASES[index]} />
+    <divecomputer model='${index === 0 ? 'manually added dive' : 'Test'}' dctype='${MODES[index]}'>
+      <depth max='20 m' mean='12 m' />
+      <sample time='1:00 min' depth='20 m' ${index === 0 ? "ndl='1:00 min'" : "in_deco='1'"} />
+      <sample time='2:30 min' depth='20 m' />
+    </divecomputer>
+  </dive>`;
+  let log: SsrfHost;
+
+  beforeAll(async () => {
+    log = new SsrfHost();
+    const dives = MODES.map((_, index) => dive(index)).join('');
+    const xml = `<divelog program='subsurface' version='3'><dives>${dives}</dives></divelog>`;
+    await log.loadFromXML(new TextEncoder().encode(xml).buffer as ArrayBuffer);
+  });
+  afterAll(async () => {
+    setDeviceClock({ locale: 'en-GB', uses24Hour: true });
+    await log.close();
+  });
+
+  /** The rows of the dives counted by a variable, on a German phone. */
+  const german = async (config: StatsChartConfigInput, units = METRIC_UNITS) => {
+    setDeviceClock({ locale: 'de-DE', uses24Hour: true });
+    const result = await log.statsChart({ config, units });
+    return inGerman(() => chartRows(chartInWords(result).chart!));
+  };
+  const labels = async (var1: string) => (await german({ var1 })).map(({ label }) => label);
+
+  it('are all known, and read in German', async () => {
+    expect(await labels('Dive mode')).toEqual(['Offener Kreislauf', 'CCR', 'pSCR', 'Apnoe']);
+    expect(await labels('Gas type')).toEqual([
+      'Luft',
+      'Nitrox',
+      'Hypoxisches Trimix',
+      'Normoxisches Trimix',
+      'Hyperoxisches Trimix',
+      'Sauerstoff',
+    ]);
+    expect(await labels('Day of week')).toEqual([
+      'Sonntag',
+      'Montag',
+      'Dienstag',
+      'Mittwoch',
+      'Donnerstag',
+      'Freitag',
+      'Samstag',
+    ]);
+    expect(await labels('Rating')).toEqual([
+      'Nicht festgelegt',
+      '1 Stern',
+      '2 Sterne',
+      '3 Sterne',
+      '4 Sterne',
+      '5 Sterne',
+    ]);
+    expect(await labels('Dive computer')).toEqual(['Test', 'Manuell hinzugefügter Tauchgang']);
+    expect(await labels('NDL / Deco time')).toEqual(['NDL 0–2', 'Deko 0–2']);
+    // The diver's own, though it reads the same.
+    expect(await labels('Tags')).toEqual(['Open circuit']);
+  });
+
+  it('are translated as the series of a stack, and in the steps of a scale', async () => {
+    const [year] = await german({
+      var1: 'Date',
+      binner1: 1,
+      var2: 'Dive mode',
+      chart: { type: 'HistogramStacked', subtype: 'VerticalStacked' },
+    });
+    expect(year.detail).toBe('Offener Kreislauf: 4, CCR: 1, pSCR: 1, Apnoe: 1');
+    const sac = await german({ var1: 'SAC' }, IMPERIAL_UNITS);
+    expect(sac.length).toBeGreaterThan(0);
+    for (const { label } of sac) {
+      expect(label).toMatch(/^\d,\d\d–\d,\d\d cuft\/min$/);
+    }
+  });
+});
+
 describe('every kind of chart, end to end on the large log', () => {
   const configs = async (): Promise<StatsChartConfig[]> => {
     const out: StatsChartConfig[] = [];
@@ -112,7 +248,7 @@ describe('every kind of chart, end to end on the large log', () => {
 
   it('draws, hit-tests, reads and summarises', async () => {
     for (const config of await configs()) {
-      const result = await host.statsChart({ config });
+      const result = chartInWords(await host.statsChart({ config }));
       const chart = foldSeries(result.chart!);
       const summary = chartSummary(result.config, chart, result.dives);
       expect(summary.length).toBeGreaterThan(10);

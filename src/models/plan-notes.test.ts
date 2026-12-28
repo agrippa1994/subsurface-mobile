@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
-import { decodeEntities, parsePlanNotes, planNoteWarnings } from './plan-notes';
+import { parsePlanNotes, planNoteWarnings } from './plan-notes';
 
 // Written by the core: add_plan_to_notes(), on a 30 m plan on air in too small a cylinder.
 const NOTES = `<div>
@@ -81,11 +81,5 @@ describe('planNoteWarnings', () => {
 
   it('finds nothing in clean notes', () => {
     expect(planNoteWarnings('<div>Runtime: 20min<br/></div>')).toEqual([]);
-  });
-});
-
-describe('decodeEntities', () => {
-  it('handles named and numeric ones, and leaves what it does not know', () => {
-    expect(decodeEntities('&#916;N&#8322; &Delta; &lt;= &unknown;')).toBe('ΔN₂ Δ <= &unknown;');
   });
 });

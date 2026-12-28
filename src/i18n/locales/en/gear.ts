@@ -70,7 +70,7 @@ export default {
     library: 'Photo library',
     files: 'Files',
     remove: 'Remove photo',
-    invalid: 'Invalid JPEG image',
+    invalid: 'The file is neither a picture nor, for a receipt, a PDF.',
     failed: 'Could not load attachment',
     tooLarge: 'The file is too large.',
   },

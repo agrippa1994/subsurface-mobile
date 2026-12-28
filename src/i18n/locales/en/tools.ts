@@ -5,7 +5,6 @@ export default {
     conflict: 'Rename or remove the conflicting item before continuing:',
     saveFailed: 'Couldn’t save packing progress',
     retry: 'Retry',
-    discardChanges: 'Discard unsaved changes?',
 
     tripName: 'Trip name',
     templateName: 'Template name',
@@ -42,7 +41,6 @@ export default {
     configs: 'Configurations',
     copy: 'Copy',
     discard: 'Delete this list?',
-    add: 'Add',
     trips: 'Trips',
     search: 'Search',
     edit: 'Edit',

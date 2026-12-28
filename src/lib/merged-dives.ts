@@ -69,12 +69,7 @@ function follow(id: number, links: ReadonlyMap<number, number>): number {
   return current;
 }
 
-/** The id this dive goes by now. */
-export function currentDiveId(id: number): number {
-  return follow(id, mergedInto.get());
-}
-
-/** The same for a screen, which renders again when that changes. */
+/** The id this dive goes by now. The screen that asks renders again when that changes. */
 export function useCurrentDiveId(id: number): number {
   return follow(id, useStore(mergedInto));
 }

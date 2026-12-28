@@ -2,7 +2,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { getDive, updateDive } from '../../../modules/ssrf-core/src';
 import { t } from '@/i18n';
-import { SSI_TAG_KIND } from '@/models/logbook-history';
+
 import { SSI_TAG } from '@/models/ssi/tag';
 import { logbookStamp, sameLogbook } from '../logbook-persist';
 import { commitLogbook } from '../logbook-write';
@@ -35,10 +35,17 @@ export async function uploadAndTag(
   void client.resetQueries({ queryKey: queryKeys.ssiLogbook() });
   void client.invalidateQueries({ queryKey: queryKeys.ssiDownload() });
   const tagDive = async () => {
-    checkLogbook();
-    const { tags } = getDive(id);
-    if (isSyncedToSsi({ tags })) return;
-    await commitLogbook(client, () => updateDive(id, { tags: [...tags, SSI_TAG] }, SSI_TAG_KIND));
+    await commitLogbook(
+      client,
+      () => {
+        checkLogbook();
+        const { tags } = getDive(id);
+        return isSyncedToSsi({ tags })
+          ? null
+          : updateDive(id, { tags: [...tags, SSI_TAG] }, 'ssiSyncTag');
+      },
+      { changed: (dive) => dive !== null },
+    );
   };
   try {
     await tagDive();

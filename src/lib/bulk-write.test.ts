@@ -10,6 +10,7 @@ import { withLogbookReplacement, LogbookLockedError } from '../../modules/ssrf-c
 
 const call = vi.hoisted(() => vi.fn((_method: string) => JSON.stringify({ ok: true, result: [] })));
 vi.mock('../../modules/ssrf-core/src/SsrfCoreModule', () => ({ default: { call } }));
+vi.mock('./logbook-load', () => ({ ensureLogbookLoaded: async () => undefined }));
 const client = new QueryClient();
 const id = '12345678-1234-4123-a123-123456789aaa';
 const all = [summary({ id: 1, number: 1, when: 10000, siteUuid: 1, siteName: 'Bay' })];

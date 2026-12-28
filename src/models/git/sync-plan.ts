@@ -82,8 +82,6 @@ export type SyncOutcome =
 
 export type SyncResult = {
   outcome: SyncOutcome;
-  /** Whether the logbook on screen changed, so the caller refreshes it. */
-  logbookChanged: boolean;
   pushed: boolean;
   /** Commits on this device the server does not have yet (pull only). */
   unpushed: boolean;

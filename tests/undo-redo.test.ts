@@ -383,11 +383,10 @@ describe('undo and redo', () => {
     expect(await dives()).toEqual(before);
   });
 
-  it('records a change it was never told about, under a general kind', async () => {
-    // `historyKind` stands in for a method added later: nothing lists it.
+  it('files a change under the kind its caller names', async () => {
     const [dive] = await dives();
-    await host.updateDive(dive.id, { notes: 'x' }, 'somethingNew');
-    expect((await host.getHistoryState()).undo?.kind).toBe('somethingNew');
+    await host.updateDive(dive.id, { notes: 'x' }, 'ssiSyncTag');
+    expect((await host.getHistoryState()).undo?.kind).toBe('ssiSyncTag');
   });
 
   it('leaves no entry for a change that changes nothing, or a call that failed', async () => {

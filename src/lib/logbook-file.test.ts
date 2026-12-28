@@ -1,8 +1,11 @@
 // AI-generated (Codex)
 import { afterEach, expect, it, vi } from 'vitest';
+import { randomUUID } from 'node:crypto';
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -14,7 +17,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, zipSync } from 'fflate';
 import { File } from 'expo-file-system';
-import { exportBackup, isBackup, ensureLogbook, restore, stage } from './logbook-file';
+import {
+  discardReplacedBooks,
+  exportBackup,
+  isBackup,
+  ensureLogbook,
+  restore,
+  stage,
+  stageZip,
+} from './logbook-file';
 import { equipmentBook, saveEquipment, savePacking } from './equipment-book';
 import { limit, snapshot, validate } from '@/models/book-format';
 import { archive, unarchive } from '../../tests/harness/backup';
@@ -45,10 +56,11 @@ it('rolls back a failed branch advance and recovers interrupted swaps on startup
   const next = snapshot('12345678-1234-4123-a123-123456789abc', strToU8('replacement'));
   const install = (source: string) => readFileSync(source, 'utf8');
   const publish = vi.fn(async (_value: string) => {});
+  const advance = async () => {
+    throw new Error('branch');
+  };
   await expect(
-    restore(next, install, publish, async () => {
-      throw new Error('branch');
-    }),
+    restore(stage(next), { install, publish, advance, keepOld: true }),
   ).rejects.toThrow('branch');
   expect(publish).toHaveBeenCalledWith('original');
   expect(readBook(join(root.path, 'logbook'))).toEqual(original);
@@ -57,8 +69,38 @@ it('rolls back a failed branch advance and recovers interrupted swaps on startup
   renameSync(join(root.path, 'logbook-staging'), join(root.path, 'logbook'));
   ensureLogbook();
   expect(readBook(join(root.path, 'logbook'))).toEqual(original);
-  await restore(next, install, publish);
+  await restore(stage(next), { install, publish });
   expect(readBook(join(root.path, 'logbook'))).toEqual(next);
+});
+
+it('keeps no book the diver replaced, and of those a sync replaced the last', async () => {
+  const books = [migrate()];
+  const install = () => true;
+  const publish = async () => {};
+  const swap = async (dives: string, keepOld?: boolean) => {
+    const book = snapshot('12345678-1234-4123-a123-123456789abc', strToU8(dives));
+    books.push(book);
+    await restore(stage(book), { install, publish, keepOld });
+  };
+  const folders = () => readdirSync(root.path).filter((name) => name !== 'private-key').sort();
+  await swap('synced', true);
+  await swap('synced again', true);
+  expect(readBook(join(root.path, 'logbook-retired'))).toEqual(books[1]);
+  expect(readBook(join(root.path, 'logbook'))).toEqual(books[2]);
+  await swap('opened');
+  expect(folders()).toEqual(['logbook', 'logbook.ssrf']);
+  expect(readBook(join(root.path, 'logbook'))).toEqual(books[3]);
+});
+
+it('removes the books an earlier version kept, and nothing else', () => {
+  migrate();
+  const old = `replaced-${randomUUID()}`;
+  mkdirSync(join(root.path, old, 'attachments'), { recursive: true });
+  writeFileSync(join(root.path, old, 'logbook.ssrf'), 'old');
+  mkdirSync(join(root.path, 'replaced-parts'));
+  const before = readdirSync(root.path);
+  discardReplacedBooks();
+  expect(readdirSync(root.path)).toEqual(before.filter((name) => name !== old));
 });
 
 it('recognizes a complete backup without taking over other ZIP imports', () => {
@@ -81,18 +123,18 @@ it('streams multiple chunks in both directions and rejects corruption before ins
   const zip = new File(root.path, 'backup.zip');
   const install = vi.fn(() => true);
   const publish = async () => {};
-  await restore(files, install, publish);
+  const options = { install, publish };
+  await restore(stage(files), options);
   await exportBackup(zip);
   expect({ ...unarchive(zip.bytesSync()) }['attachments/receipts/a.pdf'].at(-1)).toBe(42);
-  await restore(original, install, publish);
-  await restore(zip, install, publish);
+  await restore(stage(original), options);
+  await restore(await stageZip(zip), options);
   expect(readBook(join(root.path, 'logbook'))['attachments/receipts/a.pdf'].at(-1)).toBe(42);
   const damaged = zip.bytesSync();
   damaged[700000] ^= 1;
   zip.writeSync(damaged);
-  install.mockClear();
-  await expect(restore(zip, install, publish)).rejects.toThrow();
-  expect(install).not.toHaveBeenCalled();
+  await expect(stageZip(zip)).rejects.toThrow();
+  expect(readBook(join(root.path, 'logbook'))['attachments/receipts/a.pdf'].at(-1)).toBe(42);
 });
 it('takes attachments of any size up to the total', () => {
   expect(limit).toBe(256 * 1024 * 1024);

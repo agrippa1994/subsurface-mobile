@@ -7,7 +7,8 @@ import {
   formatDiveDateTime,
   formatDiveTime,
   formatInstant,
-  formatMonthYear,
+  isoDay,
+  isoUtcDay,
   setDeviceClock,
   shortMonthName,
   shortMonthNames,
@@ -16,6 +17,7 @@ import {
 import { sectionSubtitle, toDiveRow } from './dive-list';
 import { METRIC_UNITS } from './units';
 import type { DiveSummary } from './index';
+import { inZone } from '../../tests/harness/zone';
 
 // 2011-12-13 06:35 and 18:05, wall clock, as the core stores a dive's start.
 const MORNING = 1323758100;
@@ -70,11 +72,28 @@ describe('the region', () => {
     setDeviceClock({ locale: 'de-DE', uses24Hour: true });
     expect(shortMonthName(3)).toBe('Mär');
     expect(shortMonthNames()).toHaveLength(12);
-    expect(formatMonthYear(2024, 3)).toMatch(/^März? 2024$/);
+
   });
 
   it('reads the date axis of a chart the same way', () => {
     expect(formatDayNumber(MORNING / 86400)).toBe('13 Dec 2011');
+  });
+});
+
+describe('a day in a file name or a stored date', () => {
+  it.each([
+    ['2026-01-01T23:30:00Z', 'Europe/Vienna', '2026-01-02'],
+    // An evening in America, when it is tomorrow already in UTC.
+    ['2026-01-02T03:30:00Z', 'America/New_York', '2026-01-01'],
+    ['2026-03-29T00:59:59Z', 'Europe/Vienna', '2026-03-29'],
+    ['2026-03-29T01:00:00Z', 'Europe/Vienna', '2026-03-29'],
+  ] as const)('is the one of the device calendar at %s in %s', (instant, zone, expected) => {
+    expect(inZone(zone, () => isoDay(new Date(instant)))).toBe(expected);
+  });
+
+  it('is the one the dive was logged on, wherever the phone is', () => {
+    expect(inZone('Pacific/Auckland', () => isoUtcDay(EVENING))).toBe('2011-12-13');
+    expect(inZone('Pacific/Honolulu', () => isoUtcDay(MORNING))).toBe('2011-12-13');
   });
 });
 

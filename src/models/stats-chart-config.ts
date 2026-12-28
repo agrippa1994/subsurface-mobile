@@ -1,15 +1,13 @@
 // AI-generated (Claude)
 import type { SFSymbol } from '@/constants/symbols';
+import type en from '@/i18n/locales/en';
 import type { StatsChartConfig, StatsChartConfigInput } from './index';
-import { t } from '@/i18n';
 
 // --- Presets ---------------------------------------------------------------------
 
 export type StatsPreset = {
-  key: string;
-  /** Getters on the presets below: looked up in the language in force. */
-  readonly title: string;
-  readonly detail: string;
+  /** Its words are `stats.preset.<key>.title` and `.detail`. */
+  key: keyof typeof en.stats.preset;
   icon: SFSymbol;
   config: StatsChartConfigInput;
 };
@@ -21,35 +19,17 @@ export type StatsPreset = {
  */
 export const STATS_PRESETS: readonly StatsPreset[] = [
   {
-    key: 'sac-depth',
-    get title() {
-      return t('stats.preset.sacDepth.title');
-    },
-    get detail() {
-      return t('stats.preset.sacDepth.detail');
-    },
+    key: 'sacDepth',
     icon: 'wind',
     config: { var1: 'Max. Depth', binner1: 0, var2: 'SAC' },
   },
   {
-    key: 'depth-temperature',
-    get title() {
-      return t('stats.preset.depthTemperature.title');
-    },
-    get detail() {
-      return t('stats.preset.depthTemperature.detail');
-    },
+    key: 'depthTemperature',
     icon: 'thermometer.medium',
     config: { var1: 'Max. Depth', binner1: 0, var2: 'Water temperature' },
   },
   {
-    key: 'year-mode',
-    get title() {
-      return t('stats.preset.yearMode.title');
-    },
-    get detail() {
-      return t('stats.preset.yearMode.detail');
-    },
+    key: 'yearMode',
     icon: 'chart.bar.fill',
     config: {
       var1: 'Date',
@@ -59,13 +39,7 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
     },
   },
   {
-    key: 'sac-year',
-    get title() {
-      return t('stats.preset.sacYear.title');
-    },
-    get detail() {
-      return t('stats.preset.sacYear.detail');
-    },
+    key: 'sacYear',
     icon: 'chart.line.downtrend.xyaxis',
     config: {
       var1: 'Date',
@@ -77,12 +51,6 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
   },
   {
     key: 'sites',
-    get title() {
-      return t('stats.preset.sites.title');
-    },
-    get detail() {
-      return t('stats.preset.sites.detail');
-    },
     icon: 'mappin.and.ellipse',
     config: {
       var1: 'Dive site',
@@ -92,12 +60,6 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
   },
   {
     key: 'people',
-    get title() {
-      return t('stats.preset.people.title');
-    },
-    get detail() {
-      return t('stats.preset.people.detail');
-    },
     icon: 'person.2.fill',
     config: {
       var1: 'People',
@@ -106,13 +68,7 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
     },
   },
   {
-    key: 'depth-histogram',
-    get title() {
-      return t('stats.preset.depthHistogram.title');
-    },
-    get detail() {
-      return t('stats.preset.depthHistogram.detail');
-    },
+    key: 'depthHistogram',
     icon: 'arrow.down.to.line',
     config: {
       var1: 'Max. Depth',
@@ -130,24 +86,12 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
     },
   },
   {
-    key: 'duration-depth',
-    get title() {
-      return t('stats.preset.durationDepth.title');
-    },
-    get detail() {
-      return t('stats.preset.durationDepth.detail');
-    },
+    key: 'durationDepth',
     icon: 'timer',
     config: { var1: 'Max. Depth', binner1: 0, var2: 'Duration' },
   },
   {
-    key: 'temperature-month',
-    get title() {
-      return t('stats.preset.temperatureMonth.title');
-    },
-    get detail() {
-      return t('stats.preset.temperatureMonth.detail');
-    },
+    key: 'temperatureMonth',
     icon: 'calendar',
     config: {
       var1: 'Month of year',
@@ -157,12 +101,6 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
   },
   {
     key: 'gases',
-    get title() {
-      return t('stats.preset.gases.title');
-    },
-    get detail() {
-      return t('stats.preset.gases.detail');
-    },
     icon: 'circle.hexagongrid',
     config: {
       var1: 'Gas type',
@@ -172,12 +110,6 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
   },
   {
     key: 'weekday',
-    get title() {
-      return t('stats.preset.weekday.title');
-    },
-    get detail() {
-      return t('stats.preset.weekday.detail');
-    },
     icon: 'calendar.day.timeline.left',
     config: { var1: 'Day of week', chart: { type: 'DiscreteCount', subtype: 'Vertical' } },
   },

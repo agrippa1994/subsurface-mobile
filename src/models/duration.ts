@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // How long something took, or will take, in words. All of these take seconds.
 
-import { t } from '@/i18n';
+import { decimals, t } from '@/i18n';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -45,7 +45,8 @@ export function formatHoursClock(seconds: number): string {
 /** Hours to a precision that means something at the size: "7.5 h" below ten, "184 h" above. */
 export function formatHours(seconds: number): string {
   const hours = Math.max(0, seconds / 3600);
-  return t('common.hoursShort', { hours: hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours) });
+  const shown = hours < 10 ? Math.round(hours * 10) / 10 : Math.round(hours);
+  return t('common.hoursShort', { hours: decimals(shown) });
 }
 
 /** "45 min", "2 h 05 min", "1 d 7 h": a wait, as it counts down. */

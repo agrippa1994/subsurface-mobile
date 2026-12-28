@@ -11,6 +11,7 @@ const native = vi.hoisted(() => ({
   saveToXML: vi.fn(),
 }));
 vi.mock('../../../modules/ssrf-core/src', () => native);
+vi.mock('../logbook-load', () => ({ ensureLogbookLoaded: async () => undefined }));
 
 beforeEach(async () => {
   vi.resetAllMocks();

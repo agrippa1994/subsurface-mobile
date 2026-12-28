@@ -1,17 +1,17 @@
 // AI-generated (Claude)
-import { useEffect, useRef } from 'react';
+// The SSI site picker, over the form that asked for a site (ssi-site-picker.ts).
+import { useEffect } from 'react';
 import { Stack, useRouter } from 'expo-router';
 import { HeaderAction } from '@/components/header-action';
 import { StatusView } from '@/components/status-view';
 import { SsiSiteBrowser } from '@/features/ssi/ssi-site-browser';
-import { useSsiPickerSession } from '@/features/ssi/ssi-site-picker-session';
+import { endSsiPickerSession, useSsiPickerSession } from '@/features/ssi/ssi-site-picker';
 import { t } from '@/i18n';
 
 export default function SsiSitePickerScreen() {
   const session = useSsiPickerSession();
-  const initial = useRef(session);
   const router = useRouter();
-  useEffect(() => () => initial.current?.onClose(), []);
+  useEffect(() => endSsiPickerSession, []);
   return (
     <>
       <Stack.Screen options={{ headerShown: true, title: t('ssiPicker.title') }} />
@@ -23,10 +23,7 @@ export default function SsiSitePickerScreen() {
             router.back();
             session.onSelect(site);
           }}
-          onClose={() => {
-            router.back();
-            session.onClose();
-          }}
+          onClose={() => router.back()}
         />
       ) : (
         <>

@@ -15,10 +15,8 @@ import {
   Card,
   Column,
   DropdownMenu,
-  DropdownMenuItem,
   FilledTonalIconButton,
   FlowRow,
-  HorizontalDivider,
   LazyColumn,
   LinearProgressIndicator,
   ListItem,
@@ -40,7 +38,7 @@ import {
   toggleable,
   weight,
 } from '@expo/ui/jetpack-compose/modifiers';
-import { Children, useState } from 'react';
+import { Children } from 'react';
 import { View } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
@@ -48,6 +46,8 @@ import { t } from '@/i18n';
 
 import { Host } from './material/host';
 import { M3Icon } from './material/icon';
+import { M3MenuItems } from './material/menu-items';
+import { useMenuOpen } from './material/use-menu-open';
 import type {
   ActionRowProps,
   ButtonsRowProps,
@@ -287,7 +287,7 @@ export function MenuRow<T extends string | number | null>({
   onChange,
 }: MenuRowProps<T>) {
   const palette = useMaterialColors();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useMenuOpen();
   const all = groups ?? [{ title: undefined, options }];
   const current =
     shown ?? all.flatMap((group) => group.options).find((option) => option.value === value)?.label;
@@ -314,38 +314,17 @@ export function MenuRow<T extends string | number | null>({
           </ListItem.TrailingContent>
         </ListItem>
       </DropdownMenu.Trigger>
-      <DropdownMenu.Items>
-        {all.map((group, index) => (
-          <Column key={group.title ?? index}>
-            {index > 0 ? <HorizontalDivider /> : null}
-            {group.title ? (
-              <Text
-                color={palette.primary}
-                style={{ typography: 'labelMedium' }}
-                modifiers={[padding(12, 8, 12, 4)]}>
-                {group.title}
-              </Text>
-            ) : null}
-            {group.options.map((option) => (
-              <DropdownMenuItem
-                key={String(option.value)}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(option.value);
-                }}>
-                <DropdownMenuItem.Text>
-                  <Text>{option.label}</Text>
-                </DropdownMenuItem.Text>
-                {option.value === value ? (
-                  <DropdownMenuItem.TrailingIcon>
-                    <M3Icon name="check" tint={palette.primary} />
-                  </DropdownMenuItem.TrailingIcon>
-                ) : null}
-              </DropdownMenuItem>
-            ))}
-          </Column>
-        ))}
-      </DropdownMenu.Items>
+      <M3MenuItems
+        groups={all.map((group) => ({
+          title: group.title,
+          items: group.options.map((option) => ({
+            label: option.label,
+            selected: option.value === value,
+            onPress: () => onChange(option.value),
+          })),
+        }))}
+        onChosen={() => setOpen(false)}
+      />
     </DropdownMenu>
   );
 }

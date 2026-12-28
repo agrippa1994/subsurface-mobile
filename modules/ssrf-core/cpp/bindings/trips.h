@@ -1,6 +1,6 @@
 // AI-generated (Claude)
-// Grouping dives into trips. Autogrouping is off in this app (see disable_autogroup
-// in logbook-io.cpp): a trip is one a file or the user made.
+// Grouping dives into trips. Autogrouping is off in this app (see parse_xml in
+// logbook-io.cpp): a trip is one a file or the user made.
 #pragma once
 
 #include "edit-step.h"

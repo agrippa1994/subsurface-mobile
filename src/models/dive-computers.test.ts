@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import {
   computerFigures,
   computerLabels,
@@ -81,10 +82,13 @@ describe('computerLabels', () => {
     ).toEqual(['Suunto Vyper (111) (1)', 'Suunto Vyper (111) (2)']);
   });
 
-  it('names a computer without a model, and capitalises the core strings', () => {
-    expect(computerLabels([computer({ model: ' ' }), computer({ model: 'manually added dive' })])).toEqual([
-      'Unknown computer',
-      'Manually added dive',
+  it('names a computer without a model, and has its own words for the core\'s', () => {
+    const none = [' ', 'manually added dive', 'planned dive'].map((model) => computer({ model }));
+    expect(computerLabels(none)).toEqual(['Unknown computer', 'Manually added dive', 'Planned dive']);
+    expect(inGerman(() => computerLabels(none))).toEqual([
+      'Unbekannter Computer',
+      'Manuell hinzugefügter Tauchgang',
+      'Geplanter Tauchgang',
     ]);
   });
 });

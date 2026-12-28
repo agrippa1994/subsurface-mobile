@@ -131,7 +131,7 @@ directly and avoids the copy.
   `divelog.process_loaded_dives()` - the same post-processing the desktop app
   does after a load (dive numbering, surface intervals, CNS, sorting).
 - **Autogrouping is forced off** after every parse, on both the load and the
-  import path (`disable_autogroup()`). A trip exists because the file declares
+  import path (`parse_xml()`). A trip exists because the file declares
   one, never because two dives are within three days of each other. Without
   this the flag latches: `<autogroup state='1'/>` in any file ever loaded sets
   it, `parse-xml.cpp` never clears it and neither does `divelog::clear()`. The
@@ -157,7 +157,7 @@ directly and avoids the copy.
   - a zip archive (`.sde`, `.dld`, `.zip`): every entry is parsed into the same
     import log by `cpp/bindings/zip-reader.cpp`. An entry that fails to parse is
     counted in `failed` rather than aborting the import.
-  - anything else: XML, through `parse_xml_buffer()` - so an import covers
+  - anything else: XML, through `parse_xml()` - so an import covers
     everything the core's XSLT table does (Suunto DM4/SDM, UDDF, MacDive,
     DivingLog, ...) as well as plain SSRF. A Suunto DM4 XML document then has
     its sample blobs decoded by `cpp/bindings/suunto-xml.cpp`, which is a gap in
@@ -303,7 +303,8 @@ directly and avoids the copy.
   `best_he()`, with the helium capped so the mix adds up to 100%.
 - **`plannerOptions`** is `default_tank_info_table()`, sizes in ml at the working
   pressure. **`plannerSurface`** is `altitude_to_pressure()` and
-  `pressure_to_altitude()`, clamped to 689-1100 mbar and sea level.
+  `pressure_to_altitude()`, never below sea level. It is not held to the 689-1100 mbar
+  `planDive` takes, since surface GF goes higher.
 - **`statsChart`** is the desktop's chart configurator. `config` is a `StatsState` as JSON
   (variables by name, binners by index into their list, enums by name, so reordering
   upstream does not move a saved chart); a partial or unknown one completes as `StatsState`
@@ -552,7 +553,7 @@ Add them behind an option if a later task needs them.
 
 ```sh
 ./scripts/build-host.sh --build
-./build/host/ssrf-smoke api ../../subsurface/dives/test29.xml     # acceptance walk-through
+./build/host/ssrf-smoke ../../subsurface/dives/test29.xml         # parses, prints the dive count
 ./build/host/ssrf-smoke call loadFromXML '{"path":"..."}' listDives '{}'
 ```
 
@@ -604,7 +605,7 @@ with a full serialization, and the tests run against that.
 
 Everything the bindings return is in raw core units, but three outputs are text the
 core writes itself: the planner's notes, the configurable statistics (binner names,
-labels, axis titles) and the CSV stylesheets. Those calls take `units`, one unit per
+labels, the units of the axes) and the CSV stylesheets. Those calls take `units`, one unit per
 quantity, the app's `Units` (src/models/units.ts):
 
 ```json

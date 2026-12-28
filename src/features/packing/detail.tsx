@@ -3,7 +3,9 @@ import { useState } from 'react';
 import { View, Alert, FlatList, Switch } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { ActionButton } from '@/components/action-button';
+import { CheckRow } from '@/components/check-row';
 import { HeaderAction } from '@/components/header-action';
+import { TextButton } from '@/components/text-button';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { alertFailure, confirm } from '@/lib/alerts';
@@ -11,7 +13,7 @@ import type { EquipmentBook } from '@/lib/equipment-book';
 import { applyPacking, type Packing } from '@/models/packing';
 import { progressQueue } from './progress';
 import { useRereadGear, useSavePacking } from '@/queries/equipment';
-import { Label, Meter, Row, styles, TextLink, Title, tr, useOpenPacking } from './ui';
+import { Label, Meter, styles, Title, tr, useOpenPacking } from './ui';
 export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
   const theme = useTheme();
   const open = useOpenPacking();
@@ -78,7 +80,7 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
             <Label style={styles.strong}>
               {packed} / {lines.length} {tr('packed')}
             </Label>
-            <TextLink
+            <TextButton
               label={tr('append')}
               onPress={() => {
                 if (!pending) open('edit', id);
@@ -88,7 +90,13 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
           <Meter list={current} />
           <View style={[styles.line, { minHeight: 48 }]}>
             <Label style={styles.fill}>{tr('hide')}</Label>
-            <Switch accessibilityLabel={tr('hide')} value={hide} onValueChange={setHide} />
+            <Switch
+              accessibilityLabel={tr('hide')}
+              value={hide}
+              onValueChange={setHide}
+              // React Native puts a switch at the top of its row.
+              style={{ alignSelf: 'center' }}
+            />
           </View>
           {!!lines.length && packed === lines.length && (
             <Label
@@ -114,11 +122,15 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
         disabled={!!pending}
         icon="ellipsis"
         label={tr('more')}
-        items={[
-          { label: t('common.edit'), onPress: () => open('edit', id) },
-          { label: tr('duplicate'), onPress: () => open('duplicate', id) },
-          ...(!current.template ? [{ label: tr('reset'), onPress: askToReset }] : []),
-          { label: t('common.delete'), onPress: askToRemove },
+        menu={[
+          {
+            items: [
+              { label: t('common.edit'), onPress: () => open('edit', id) },
+              { label: tr('duplicate'), onPress: () => open('duplicate', id) },
+              ...(!current.template ? [{ label: tr('reset'), onPress: askToReset }] : []),
+              { label: t('common.delete'), onPress: askToRemove },
+            ],
+          },
         ]}
       />
       {!current.template && (
@@ -143,10 +155,11 @@ export function Detail({ book, list }: { book: EquipmentBook; list: Packing }) {
             {current.template ? (
               <Label style={{ padding: 10 }}>{line.label}</Label>
             ) : (
-              <Row
-                strike
-                label={line.label}
+              <CheckRow
+                title={line.label}
+                titleStyle={line.packed && [styles.struck, { color: theme.textSecondary }]}
                 checked={line.packed}
+                style={[styles.row, { backgroundColor: theme.backgroundElement }]}
                 onPress={() => enqueue(book, { kind: 'toggle', id, index })}
               />
             )}

@@ -5,7 +5,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { HistoryState } from '@/models';
+import type { HistoryEntry, HistoryState } from '@/models';
 
 const native = vi.hoisted(() => ({
   saveToXML: vi.fn<(path: string) => void>(),
@@ -28,6 +28,13 @@ vi.mock('../../modules/ssrf-core/src', () => ({
   },
 }));
 
+vi.mock('./logbook-load', () => ({ ensureLogbookLoaded: async () => undefined }));
+
+// A hook is asked without a screen: all it needs of React is to read the store.
+vi.mock('react', () => ({
+  useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read(),
+}));
+
 const {
   holdingHistory,
   lastRestoreRevision,
@@ -37,9 +44,16 @@ const {
   stepHistory,
 } = await import('./logbook-history');
 const { setPersistTarget } = await import('./logbook-persist');
-const { currentDiveId, recordMerge } = await import('./merged-dives');
+const { recordMerge, useCurrentDiveId: currentDiveId } = await import('./merged-dives');
 
-const entry = { kind: 'deleteDive', serial: 5, divesBefore: 2, divesAfter: 1, tripsBefore: 0, tripsAfter: 0 };
+const entry: HistoryEntry = {
+  kind: 'deleteDive',
+  serial: 5,
+  divesBefore: 2,
+  divesAfter: 1,
+  tripsBefore: 0,
+  tripsAfter: 0,
+};
 
 function report(fields: Partial<HistoryState>): void {
   native.listener?.({

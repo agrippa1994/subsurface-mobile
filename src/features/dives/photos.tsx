@@ -13,12 +13,12 @@ import {
 } from 'react-native';
 
 import { SymbolView } from '@/components/symbol';
-import type { SFSymbol } from '@/constants/symbols';
+import { TextButton } from '@/components/text-button';
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { t } from '@/i18n';
 import { type Dive } from '@/models';
-import { captureStart, photoURI } from '@/models/dive-photos';
+import { captureStart, parseSeconds, photoURI } from '@/models/dive-photos';
 import { zoneOf } from '@/models/wall-clock';
 import { useUpdateDive } from '@/queries/logbook-mutations';
 
@@ -26,6 +26,7 @@ import { photos } from '@/lib/dive-photos';
 import { logbookStamp, unchangedSince } from '@/lib/logbook-persist';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 
+import { ActionRow } from './detail/rows';
 import { CandidateTile, GalleryTile, time, type Candidate, type Picture } from './photo-tiles';
 import type { useDivePhotos } from './use-dive-photos';
 
@@ -45,7 +46,7 @@ export function DivePhotos({
     candidates: Candidate[];
   }>();
   const [busy, setBusy] = useState(false);
-  const pictures = dive.pictures ?? [];
+  const { pictures } = dive;
   const { access, resolved, reload, open } = media;
 
   async function run(action: () => Promise<void>) {
@@ -115,13 +116,10 @@ export function DivePhotos({
         { text: t('common.cancel'), style: 'cancel' },
         {
           text: t('common.save'),
-          onPress: (input?: string) => {
-            const raw = input?.trim() ?? '';
-            if (!/^[+-]?\d+$/.test(raw) || Math.abs(Number(raw)) > 2147483647) {
-              Alert.alert(t('dive.media.invalid'));
-              return;
-            }
-            apply(Number(raw));
+          onPress: (input = '') => {
+            const seconds = parseSeconds(input);
+            if (seconds === null) Alert.alert(t('dive.media.invalid'));
+            else apply(seconds);
           },
         },
       ],
@@ -155,26 +153,6 @@ export function DivePhotos({
         if (index === 1) void run(() => choose(false, item));
         if (index === 2) void run(() => save([], item.filename));
       },
-    );
-  }
-
-  function action(symbol: SFSymbol, title: string, onPress: () => void, detail?: string) {
-    return (
-      <Pressable
-        accessibilityRole="button"
-        disabled={busy}
-        onPress={onPress}
-        style={({ pressed }) => [
-          styles.action,
-          pressed && { backgroundColor: theme.backgroundSelected },
-        ]}
-      >
-        <SymbolView name={symbol} size={20} tintColor={theme.accent} style={styles.icon} />
-        <View style={styles.label}>
-          <Text style={{ color: theme.accent, fontSize: 17 }}>{title}</Text>
-          {detail && <Text style={{ color: theme.textSecondary, fontSize: 13 }}>{detail}</Text>}
-        </View>
-      </Pressable>
     );
   }
 
@@ -214,18 +192,13 @@ export function DivePhotos({
         <>
           {divider}
           <View style={styles.toolbar}>
-            <Pressable
-              accessibilityRole="button"
+            <TextButton
+              label={t('common.cancel')}
               disabled={busy}
-              onPress={() => {
-                setReview(undefined);
-              }}
-              style={styles.control}
-            >
-              <Text style={{ color: theme.accent, fontSize: 16 }}>{t('common.cancel')}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+              onPress={() => setReview(undefined)}
+            />
+            <TextButton
+              label={`${t('common.save')} (${selected.length})`}
               disabled={busy || !selected.length}
               onPress={() =>
                 stillCurrent(review.stamp) && run(() =>
@@ -235,18 +208,7 @@ export function DivePhotos({
                   ),
                 )
               }
-              style={styles.control}
-            >
-              <Text
-                style={{
-                  color: selected.length ? theme.accent : theme.textSecondary,
-                  fontSize: 16,
-                  fontWeight: '600',
-                }}
-              >
-                {t('common.save')} ({selected.length})
-              </Text>
-            </Pressable>
+            />
           </View>
         </>
       ) : (
@@ -254,22 +216,37 @@ export function DivePhotos({
           <>
             {pictures.length > 0 && divider}
             {access === 'denied' ? (
-              action('gearshape', t('dive.media.settings'), () => void Linking.openSettings())
+              <ActionRow
+                symbol="gearshape"
+                label={t('dive.media.settings')}
+                disabled={busy}
+                onPress={() => void Linking.openSettings()}
+              />
             ) : (
               <>
-                {action('photo.on.rectangle', t('dive.media.pick'), () => run(() => choose(false)))}
+                <ActionRow
+                  symbol="photo.on.rectangle"
+                  label={t('dive.media.pick')}
+                  disabled={busy}
+                  onPress={() => run(() => choose(false))}
+                />
                 {divider}
                 <View style={styles.row}>
-                  {action(
-                    'clock',
-                    t('dive.media.match'),
-                    () => run(() => choose(true)),
-                    correction
-                      ? t('dive.media.adjusted', {
-                          seconds: correction > 0 ? '+' + correction : String(correction),
-                        })
-                      : undefined,
-                  )}
+                  <View style={styles.fill}>
+                    <ActionRow
+                      symbol="clock"
+                      label={t('dive.media.match')}
+                      detail={
+                        correction
+                          ? t('dive.media.adjusted', {
+                              seconds: correction > 0 ? '+' + correction : String(correction),
+                            })
+                          : undefined
+                      }
+                      disabled={busy}
+                      onPress={() => run(() => choose(true))}
+                    />
+                  </View>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('dive.media.clock')}
@@ -290,12 +267,17 @@ export function DivePhotos({
                 {access === 'limited' && (
                   <>
                     {divider}
-                    {action('gearshape', t('dive.media.manage'), () =>
-                      run(async () => {
-                        await photos?.manage();
-                        reload();
-                      }),
-                    )}
+                    <ActionRow
+                      symbol="gearshape"
+                      label={t('dive.media.manage')}
+                      disabled={busy}
+                      onPress={() =>
+                        run(async () => {
+                          await photos?.manage();
+                          reload();
+                        })
+                      }
+                    />
                   </>
                 )}
               </>
@@ -310,21 +292,15 @@ export function DivePhotos({
 const styles = StyleSheet.create({
   strip: { padding: Spacing.three, gap: Spacing.two + Spacing.one },
   row: { flexDirection: 'row', alignItems: 'center' },
-  action: {
-    flexDirection: 'row',
-    flexGrow: 1,
-    flexShrink: 1,
-    alignItems: 'center',
-    gap: Spacing.two + Spacing.one,
-    minHeight: 50,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-  },
-  icon: { width: 24, height: 24 },
-  label: { flex: 1, gap: Spacing.half },
+  fill: { flex: 1 },
   divider: { height: StyleSheet.hairlineWidth, marginLeft: Spacing.three },
   review: { fontSize: 15, paddingHorizontal: Spacing.three, paddingTop: Spacing.three },
-  toolbar: { flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap' },
+  toolbar: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    paddingHorizontal: Spacing.three,
+  },
   control: {
     minHeight: 48,
     minWidth: 48,

@@ -35,6 +35,9 @@ describe('parseGitSyncConfig', () => {
       ...DEFAULT_GIT_SYNC_CONFIG,
       knownHosts: { b: 'SHA256:x' },
     });
+    expect(parseGitSyncConfig('{"knownHosts":"SHA256:x","lastSyncAt":"today"}')).toEqual(
+      DEFAULT_GIT_SYNC_CONFIG,
+    );
   });
 });
 

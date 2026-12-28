@@ -4,7 +4,7 @@ import { DatePickerDialog } from '@expo/ui/jetpack-compose';
 import { Host } from '@/components/material/host';
 import { FormButtonRow } from '@/components/form';
 import { t } from '@/i18n';
-import { day, localDay } from '@/models/equipment';
+import { isoDay, isoUtcDay } from '@/models/date-format';
 import { dateLabel } from './ui';
 
 export function EquipmentDate({
@@ -32,11 +32,12 @@ export function EquipmentDate({
       {open ? (
         <Host matchContents>
           <DatePickerDialog
-            initialDate={new Date(value || localDay()).toISOString()}
+            initialDate={new Date(value || isoDay()).toISOString()}
             onDismissRequest={() => setOpen(false)}
             onDateSelected={(date) => {
               setOpen(false);
-              onChange(day(date.getTime() / 1000));
+              // The dialog gives midnight UTC of the day chosen, whatever zone the phone is in.
+              onChange(isoUtcDay(date.getTime() / 1000));
             }}
           />
         </Host>

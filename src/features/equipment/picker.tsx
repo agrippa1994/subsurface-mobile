@@ -17,7 +17,8 @@ import {
   resolveDefaults,
   type DefaultField,
 } from '@/models/gear';
-import { Entry, describe, photoPaths } from './ui';
+import { attachmentsOf } from '@/models/attachments';
+import { Entry, describe } from './ui';
 import { useGear } from '@/queries/equipment';
 
 export function GearPicker({
@@ -78,7 +79,7 @@ export function GearPicker({
         <Entry
           key={item.id}
           name={item.name}
-          photo={photoPaths(item)[0]}
+          photo={attachmentsOf(item, 'photo')[0]}
           icon="bag.fill"
           detail={describe(item)}
           selected={selected.has(item.id)}

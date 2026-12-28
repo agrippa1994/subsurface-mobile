@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 import { Host, Picker } from '@expo/ui';
-import { Stack } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { Image } from 'expo-image';
 import { ScrollView, Text, View } from 'react-native';
@@ -20,13 +20,8 @@ import { t } from '@/i18n';
  * The route's body in both places details open: the Sites tab and the picker
  * modal. Only the id crosses the route; the site comes from the catalogue.
  */
-export function SsiSiteDetailScreen({
-  id,
-  onSelect,
-}: {
-  id: number;
-  onSelect?: (site: SsiSite) => void;
-}) {
+export function SsiSiteDetailScreen({ onSelect }: { onSelect?: (site: SsiSite) => void }) {
+  const id = Number(useLocalSearchParams<{ id: string }>().id);
   const catalogue = useSsiSiteIndex();
   const site = useMemo(() => catalogue.data?.find((s) => s.id === id), [catalogue.data, id]);
   return (
@@ -56,6 +51,7 @@ function SsiSiteDetailsSkeleton({ site }: { site: SsiSite }) {
   const paragraph = { fontSize: 17, lineHeight: 25 };
   return (
     <ScrollView
+      style={{ backgroundColor: theme.background }}
       scrollEnabled={false}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
@@ -125,6 +121,7 @@ export function SsiSiteDetails({ site }: { site: SsiSite }) {
   );
   return (
     <ScrollView
+      style={{ backgroundColor: theme.background }}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{
         padding: Spacing.three,

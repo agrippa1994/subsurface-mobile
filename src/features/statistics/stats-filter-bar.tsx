@@ -14,14 +14,22 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { RECENT_PERIODS, periodNote } from '@/models/statistics';
+import {
+  isFiltered,
+  periodLabel,
+  periodNote,
+  RECENT_PERIODS,
+  spokenPeriod,
+} from '@/models/statistics';
+import { usePeriodStart } from '@/queries/logbook';
 
-import type { StatisticsScreen } from './use-statistics-screen';
+import { useStatsFilter } from './use-stats-filter';
 import { t } from '@/i18n';
 
-export function StatsFilterBar({ screen }: { screen: StatisticsScreen }) {
+export function StatsFilterBar() {
   const theme = useTheme();
-  const { filter } = screen;
+  const { filter, years, sites, plannedDives, ...set } = useStatsFilter();
+  const periodStart = usePeriodStart(filter);
 
   return (
     <View style={styles.filters}>
@@ -29,47 +37,45 @@ export function StatsFilterBar({ screen }: { screen: StatisticsScreen }) {
         <Chip
           label={t('statsScreen.allTime')}
           selected={filter.year === null && !filter.recentMonths}
-          onPress={() => screen.setYear(null)}
+          onPress={() => set.setYear(null)}
         />
-        {RECENT_PERIODS.map((period) => (
+        {RECENT_PERIODS.map((months) => (
           <Chip
-            key={`recent-${period.months}`}
-            label={period.label}
-            accessibilityLabel={t('statsScreen.periodSpoken', { period: period.spoken })}
-            selected={filter.recentMonths === period.months}
-            onPress={() =>
-              screen.setRecentPeriod(filter.recentMonths === period.months ? null : period.months)
-            }
+            key={`recent-${months}`}
+            label={periodLabel(months)}
+            accessibilityLabel={t('statsScreen.periodSpoken', { period: spokenPeriod(months) })}
+            selected={filter.recentMonths === months}
+            onPress={() => set.setRecentPeriod(filter.recentMonths === months ? null : months)}
           />
         ))}
-        {screen.years.map((year) => (
+        {years.map((year) => (
           <Chip
             key={year}
             label={String(year)}
             selected={filter.year === year}
-            onPress={() => screen.setYear(filter.year === year ? null : year)}
+            onPress={() => set.setYear(filter.year === year ? null : year)}
           />
         ))}
       </ScrollView>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        <Chip label={t('statsScreen.allSites')} selected={filter.siteUuid === null} onPress={() => screen.setSite(null)} />
-        {screen.sites.map((site) => (
+        <Chip label={t('statsScreen.allSites')} selected={filter.siteUuid === null} onPress={() => set.setSite(null)} />
+        {sites.map((site) => (
           <Chip
             key={site.uuid}
             label={`${site.name || t('sites.unnamed')} (${site.diveCount})`}
             selected={filter.siteUuid === site.uuid}
-            onPress={() => screen.setSite(filter.siteUuid === site.uuid ? null : site.uuid)}
+            onPress={() => set.setSite(filter.siteUuid === site.uuid ? null : site.uuid)}
           />
         ))}
       </ScrollView>
 
-      {screen.plannedDives > 0 ? (
+      {plannedDives > 0 ? (
         <View style={styles.planned}>
           <Chip
-            label={t('statsScreen.withoutPlanned', { count: screen.plannedDives })}
+            label={t('statsScreen.withoutPlanned', { count: plannedDives })}
             selected={Boolean(filter.excludePlanned)}
-            onPress={() => screen.setExcludePlanned(!filter.excludePlanned)}
+            onPress={() => set.setExcludePlanned(!filter.excludePlanned)}
           />
           {filter.excludePlanned ? null : (
             <Text style={[styles.note, { color: theme.textSecondary }]}>
@@ -79,12 +85,12 @@ export function StatsFilterBar({ screen }: { screen: StatisticsScreen }) {
         </View>
       ) : null}
 
-      {screen.summary && periodNote(screen.summary) ? (
-        <Text style={[styles.note, { color: theme.textSecondary }]}>{periodNote(screen.summary)}</Text>
+      {periodStart ? (
+        <Text style={[styles.note, { color: theme.textSecondary }]}>{periodNote(periodStart)}</Text>
       ) : null}
 
-      {screen.filtered ? (
-        <Pressable onPress={screen.clearFilter} accessibilityRole="button">
+      {isFiltered(filter) ? (
+        <Pressable onPress={set.clear} accessibilityRole="button">
           <Text style={[styles.clear, { color: theme.textSecondary }]}>{t('statsScreen.clearFilter')}</Text>
         </Pressable>
       ) : null}

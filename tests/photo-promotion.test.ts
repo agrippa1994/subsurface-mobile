@@ -32,6 +32,7 @@ vi.mock('../modules/ssrf-core/src', () => ({
   getHistoryState: () => ({ redoDepth: mock.redoDepth }),
 }));
 vi.mock('@/lib/diagnostics', () => ({ recordProblem: vi.fn() }));
+vi.mock('@/lib/logbook-load', () => ({ ensureLogbookLoaded: async () => undefined }));
 vi.mock('@/lib/logbook-persist', () => ({
   logbookStamp: () => mock.session,
   sameLogbook: (stamp: number) => stamp === mock.session,

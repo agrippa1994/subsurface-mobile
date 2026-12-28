@@ -1,10 +1,11 @@
 // AI-generated (Claude)
 import { describe, expect, it } from 'vitest';
 
+import { inGerman } from '../../tests/harness/german';
 import { PlanDecoMode } from './index';
 import {
   DEFAULT_PLANNER_SETTINGS,
-  parsePlannerSettings,
+  PLANNER_FIELDS,
   plannerSettingsInput,
   PLANNER_SETTING_SECTIONS,
   rateFromValue,
@@ -12,6 +13,7 @@ import {
   snapToStep,
   type StepperSetting,
 } from './planner-settings';
+import { readFields } from './settings-schema';
 import { IMPERIAL_UNITS, METRIC_UNITS } from './units';
 
 const gf = { gfLow: 35, gfHigh: 80 };
@@ -107,6 +109,17 @@ describe('the settings table', () => {
     expect(po2.format(po2.value(s, METRIC_UNITS, gf), METRIC_UNITS)).toBe('1.60 bar');
     expect(po2.patch(1.45, METRIC_UNITS)).toEqual({ decoPo2Mbar: 1450 });
   });
+
+  it('shows no decimal point in German', () => {
+    const s = { ...DEFAULT_PLANNER_SETTINGS, minSwitchSec: 90 };
+    for (const units of [METRIC_UNITS, IMPERIAL_UNITS]) {
+      const shown = inGerman(() =>
+        steppers.map(({ value, format }) => format(value(s, units, gf), units)),
+      );
+      expect(shown.filter((text) => /\d\.\d/.test(text))).toEqual([]);
+      expect(shown).toEqual(expect.arrayContaining(['1,60 bar', '4,0', '1,5 min']));
+    }
+  });
 });
 
 describe('snapToStep', () => {
@@ -116,13 +129,13 @@ describe('snapToStep', () => {
   });
 });
 
-describe('parsePlannerSettings', () => {
+describe('reading the settings', () => {
   it('fills in what a file written before the planner does not have', () => {
-    expect(parsePlannerSettings(undefined)).toEqual(DEFAULT_PLANNER_SETTINGS);
+    expect(readFields(PLANNER_FIELDS, undefined)).toEqual(DEFAULT_PLANNER_SETTINGS);
   });
 
   it('keeps what is valid and refuses what the bindings would', () => {
-    const parsed = parsePlannerSettings({
+    const parsed = readFields(PLANNER_FIELDS, {
       ascrate75: 0,
       descrate: 200,
       verbatim: 'yes',

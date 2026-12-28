@@ -1,27 +1,23 @@
 // AI-generated (Claude)
 // Unit tests for the statistics presentation model. Pure TypeScript: the
 // numbers come from a synthetic summary, so what is checked here is the
-// labelling, bucket trimming, gap filling and axis maths - the module-driven
-// side (that the numbers themselves are right) is tests/statistics.test.ts.
+// labelling - the module-driven side (that the numbers themselves are right)
+// is tests/statistics.test.ts.
 
 import { describe, expect, it } from 'vitest';
 
-import type { Stats, StatsDurationBin, StatsMonth, StatsSummary } from './index';
+import { inGerman } from '../../tests/harness/german';
+import type { Stats, StatsSummary } from './index';
 import {
-  countAxis,
-  depthHistogram,
-  divesOverTime,
-  durationHistogram,
-  filterYears,
+  diveYears,
   isFiltered,
-  pickGranularity,
-  sacAxisUnit,
-  sacOverTime,
   summaryTiles,
   toStatsFilter,
   NO_FILTER,
+  periodLabel,
   periodNote,
   RECENT_PERIODS,
+  spokenPeriod,
   withRecentPeriod,
   withYear,
 } from './statistics';
@@ -54,15 +50,6 @@ function stats(partial: Partial<Stats> = {}): Stats {
   };
 }
 
-function durationBins(counts: number[]): StatsDurationBin[] {
-  return counts.map((dives, index) => ({
-    fromMin: index * 10,
-    toMin: index === counts.length - 1 ? null : (index + 1) * 10,
-    dives,
-    totalTimeSec: dives * (index * 10 + 5) * 60,
-  }));
-}
-
 function summary(partial: Partial<StatsSummary> = {}): StatsSummary {
   return {
     total: stats(),
@@ -74,7 +61,7 @@ function summary(partial: Partial<StatsSummary> = {}): StatsSummary {
     byDepth: [],
     byTemp: [],
     timeline: [],
-    byDuration: durationBins([0]),
+    byDuration: [],
     siteCount: 0,
     firstWhen: 0,
     lastWhen: 0,
@@ -83,10 +70,6 @@ function summary(partial: Partial<StatsSummary> = {}): StatsSummary {
     periodStartWhen: 0,
     ...partial,
   };
-}
-
-function month(year: number, m: number, dives: number): StatsMonth {
-  return { year, month: m, dives, totalTimeSec: dives * 2400, maxDepthMm: 30000 };
 }
 
 describe('summaryTiles', () => {
@@ -120,6 +103,9 @@ describe('summaryTiles', () => {
     expect(tiles[2].detail).toBe('avg 18 m');
     expect(tiles[3].detail).toBe('11 l/min to 21.3 l/min');
     expect(tiles[4].detail).toBe('5 C to 27 C');
+    const german = inGerman(() => summaryTiles(filled, METRIC_UNITS));
+    expect(german[2].value).toBe('42,5 m');
+    expect(german[3]).toMatchObject({ value: '15,4 l/min', detail: '11 l/min bis 21,3 l/min' });
   });
 
   it('converts to imperial', () => {
@@ -153,162 +139,6 @@ describe('summaryTiles', () => {
   });
 });
 
-describe('divesOverTime', () => {
-  it('fills the months with no dives', () => {
-    const bars = divesOverTime(
-      summary({ timeline: [month(2024, 1, 2), month(2024, 4, 1)] }),
-      'month'
-    );
-    expect(bars.map((bar) => bar.value)).toEqual([2, 0, 0, 1]);
-    expect(bars.map((bar) => bar.label)).toEqual(['2024', 'Feb', 'Mar', 'Apr']);
-    expect(bars[1].caption).toBe('Feb 2024: 0 dives');
-    expect(bars[3].caption).toBe('Apr 2024: 1 dive');
-  });
-
-  it('crosses a year boundary', () => {
-    const bars = divesOverTime(
-      summary({ timeline: [month(2023, 11, 1), month(2024, 2, 3)] }),
-      'month'
-    );
-    expect(bars.map((bar) => bar.key)).toEqual(['2023-11', '2023-12', '2024-1', '2024-2']);
-    expect(bars.map((bar) => bar.label)).toEqual(['Nov', 'Dec', '2024', 'Feb']);
-  });
-
-  it('switches to years once the span passes two years', () => {
-    const wide = summary({
-      timeline: [month(2019, 1, 1), month(2024, 6, 2)],
-      yearly: [stats({ period: 2019, selectionSize: 1 }), stats({ period: 2024, selectionSize: 2 })],
-    });
-    expect(pickGranularity(wide)).toBe('year');
-    expect(divesOverTime(wide)).toEqual([
-      { key: '2019', label: '2019', value: 1, caption: '2019: 1 dive' },
-      { key: '2024', label: '2024', value: 2, caption: '2024: 2 dives' },
-    ]);
-  });
-
-  it('keeps months for a span of exactly two years', () => {
-    expect(pickGranularity(summary({ timeline: [month(2023, 1, 1), month(2024, 12, 1)] }))).toBe(
-      'month'
-    );
-  });
-
-  it('is empty without dives', () => {
-    expect(divesOverTime(summary())).toEqual([]);
-    expect(pickGranularity(summary())).toBe('month');
-  });
-});
-
-describe('sacOverTime', () => {
-  const sac = (period: number, avgSacMlPerMin: number) => stats({ period, avgSacMlPerMin });
-
-  it('plots each month with a SAC and skips the ones without', () => {
-    const bars = sacOverTime(
-      summary({
-        timeline: [month(2023, 11, 2), month(2024, 1, 1), month(2024, 3, 4)],
-        monthly: [sac(11, 16000), sac(1, 0), sac(3, 14500)],
-      })
-    , METRIC_UNITS);
-    expect(bars.map((bar) => [bar.label, bar.value])).toEqual([
-      ['2023', 16],
-      ['2024', 14.5],
-    ]);
-    expect(bars[1].caption).toBe('Mar 2024: 14.5 l/min average');
-  });
-
-  it('labels the year only on its first bar', () => {
-    const bars = sacOverTime(
-      summary({
-        timeline: [month(2024, 1, 1), month(2024, 2, 1)],
-        monthly: [sac(1, 15000), sac(2, 15000)],
-      })
-    , METRIC_UNITS);
-    expect(bars.map((bar) => bar.label)).toEqual(['2024', 'Feb']);
-  });
-
-  it('uses the yearly buckets over a long span and converts to cubic feet', () => {
-    const long = summary({
-      timeline: [month(2019, 1, 1), month(2024, 1, 1)],
-      yearly: [sac(2019, 20000), sac(2024, 14158)],
-    });
-    const bars = sacOverTime(long, IMPERIAL_UNITS);
-    expect(bars.map((bar) => bar.label)).toEqual(['2019', '2024']);
-    expect(bars[1].value).toBeCloseTo(0.5, 3);
-    expect(bars[1].caption).toBe('2024: 0.5 cuft/min average');
-    expect(sacAxisUnit(IMPERIAL_UNITS)).toBe('cuft/min');
-  });
-
-  it('is empty when no dive has a SAC', () => {
-    expect(sacOverTime(summary(), METRIC_UNITS)).toEqual([]);
-  });
-});
-
-describe('histograms', () => {
-  const buckets = summary({
-    // Entry 0 is the core's combined total; the rest are 10 m buckets.
-    byDepth: [
-      stats({ selectionSize: 6 }),
-      stats({ selectionSize: 2 }),
-      stats({ selectionSize: 0 }),
-      stats({ selectionSize: 4 }),
-      stats({ selectionSize: 0 }),
-      stats({ selectionSize: 0 }),
-    ],
-    byDuration: durationBins([0, 1, 3, 0, 0]),
-  });
-
-  it('drops the combined bucket and trims the trailing empty ones', () => {
-    const bars = depthHistogram(buckets, METRIC_UNITS);
-    expect(bars.map((bar) => bar.value)).toEqual([2, 0, 4]);
-    expect(bars.map((bar) => bar.label)).toEqual(['10', '20', '30']);
-    expect(bars[2].caption).toBe('20 to 30: 4 dives');
-  });
-
-  it('converts the depth bounds without moving the cuts', () => {
-    expect(depthHistogram(buckets, IMPERIAL_UNITS).map((bar) => bar.label)).toEqual(['33', '66', '98']);
-  });
-
-  it('labels the open-ended duration bucket', () => {
-    const bars = durationHistogram(summary({ byDuration: durationBins([0, 1, 0, 0, 2]) }));
-    expect(bars.map((bar) => bar.label)).toEqual(['10', '20', '30', '40', '40+']);
-    expect(bars[4].caption).toBe('over 40 min: 2 dives');
-    expect(bars[0].value).toBe(0);
-  });
-
-  it('trims duration buckets from the end but keeps the leading empty ones', () => {
-    expect(durationHistogram(buckets).map((bar) => bar.label)).toEqual(['10', '20', '30']);
-    expect(durationHistogram(summary())).toEqual([]);
-  });
-});
-
-describe('countAxis', () => {
-  it('rounds the top up to a whole step', () => {
-    expect(countAxis([{ key: 'a', label: 'a', value: 7, caption: '' }])).toEqual({
-      max: 8,
-      ticks: [0, 2, 4, 6, 8],
-    });
-  });
-
-  it('keeps small charts on whole dives', () => {
-    const axis = countAxis([{ key: 'a', label: 'a', value: 3, caption: '' }]);
-    expect(axis.max).toBe(3);
-    expect(axis.ticks).toEqual([0, 1, 2, 3]);
-  });
-
-  it('keeps a one-dive chart on whole steps', () => {
-    expect(countAxis([{ key: 'a', label: 'a', value: 1, caption: '' }]).ticks).toEqual([0, 1]);
-  });
-
-  it('steps by fractions for a rate', () => {
-    const axis = countAxis([{ key: 'a', label: 'a', value: 0.62, caption: '' }], 5, false);
-    expect(axis).toEqual({ max: 0.8, ticks: [0, 0.2, 0.4, 0.6, 0.8] });
-  });
-
-  it('never returns a zero range', () => {
-    expect(countAxis([])).toEqual({ max: 1, ticks: [0, 1] });
-    expect(countAxis([{ key: 'a', label: 'a', value: 0, caption: '' }]).max).toBe(1);
-  });
-});
-
 describe('filters', () => {
   it('turns a year into UTC bounds', () => {
     const filter = toStatsFilter({ year: 2013, siteUuid: null });
@@ -324,13 +154,10 @@ describe('filters', () => {
     expect(isFiltered({ year: null, siteUuid: 42 })).toBe(true);
   });
 
-  it('offers the years newest first', () => {
-    const years = filterYears(
-      summary({
-        yearly: [stats({ period: 2019 }), stats({ period: 2024 }), stats({ period: 0 })],
-      })
-    );
-    expect(years).toEqual([2024, 2019]);
+  it('offers the years there are dives in, newest first, but none for an invalid dive', () => {
+    const on = (year: number, invalid = false) => ({ when: Date.UTC(year, 5, 1) / 1000, invalid });
+    expect(diveYears([on(2019), on(2024), on(2019), on(2026, true)])).toEqual([2024, 2019]);
+    expect(diveYears([])).toEqual([]);
   });
 });
 
@@ -349,12 +176,13 @@ describe('recent periods', () => {
   });
 
   it('say where the period starts, once the core has worked it out', () => {
-    expect(periodNote(summary({ periodStartWhen: 1323758100 }))).toBe('Dives after 13 Dec 2011');
-    expect(periodNote(summary())).toBeNull();
+    expect(periodNote(1323758100)).toBe('Dives after 13 Dec 2011');
   });
 
   it('offer the legacy summary periods', () => {
-    expect(RECENT_PERIODS.map((period) => period.months)).toEqual([1, 3, 6, 12]);
+    const labels = ['Last month', '3 months', '6 months', '12 months'];
+    expect(RECENT_PERIODS.map(periodLabel)).toEqual(labels);
+    expect([spokenPeriod(1), spokenPeriod(3)]).toEqual(['the last month', 'the last 3 months']);
   });
 });
 

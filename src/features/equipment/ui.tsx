@@ -1,30 +1,14 @@
 // AI-generated (Claude)
 // Building blocks shared by the equipment screens.
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { File, Paths } from 'expo-file-system';
 import { SymbolView } from '@/components/symbol';
 import type { SFSymbol } from '@/constants/symbols';
 import { useTheme } from '@/hooks/use-theme';
+import { attachmentFile } from '@/lib/attachments';
+import { attachmentsOf } from '@/models/attachments';
 import type { Equipment } from '@/models/inventory';
 import { t } from '@/i18n';
 import { formatDiveDate } from '@/models/date-format';
-
-/** The scrolling page every equipment screen but the dive picker sits in. */
-export function Page({ children }: { children: React.ReactNode }) {
-  const theme = useTheme();
-  return (
-    <ScrollView
-      automaticallyAdjustKeyboardInsets
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      contentInsetAdjustmentBehavior="automatic"
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={{ padding: 16, gap: 24, paddingBottom: 100 }}
-    >
-      {children}
-    </ScrollView>
-  );
-}
 
 export function statusLabel(item: Equipment): string {
   return t(`gear.status.${item.status ?? 'owned'}`);
@@ -45,13 +29,6 @@ export function describe(item: Equipment): string {
 export function dateLabel(iso?: string): string | undefined {
   return iso ? formatDiveDate(Date.parse(iso) / 1000) : undefined;
 }
-
-export const photoPaths = (i: Equipment) =>
-  i.files?.filter((f) => f.startsWith('attachments/equipment/')) ?? [];
-export const receiptPaths = (i: Equipment) =>
-  i.files?.filter((f) => f.startsWith('attachments/receipts/')) ?? [];
-
-export const local = (path: string) => new File(Paths.document, 'logbook', path).uri;
 
 export function Entry({
   name,
@@ -85,7 +62,10 @@ export function Entry({
       })}
     >
       {photo ? (
-        <Image source={{ uri: local(photo) }} style={{ width: 50, height: 50, borderRadius: 12 }} />
+        <Image
+          source={{ uri: attachmentFile(photo).uri }}
+          style={{ width: 50, height: 50, borderRadius: 12 }}
+        />
       ) : icon ? (
         <View
           style={{
@@ -139,7 +119,7 @@ export function Photos({
   files?: Record<string, string>;
   remove?: (path: string) => void;
 }) {
-  const paths = photoPaths(item);
+  const paths = attachmentsOf(item, 'photo');
   if (!paths.length) return null;
   return (
     <ScrollView
@@ -152,7 +132,7 @@ export function Photos({
           <Image
             accessible
             accessibilityLabel={item.name + ' · ' + (index + 1)}
-            source={{ uri: files[path] ?? local(path) }}
+            source={{ uri: files[path] ?? attachmentFile(path).uri }}
             resizeMode={remove ? 'cover' : 'contain'}
             style={{ width: remove ? 136 : 270, height: remove ? 136 : 210, borderRadius: 16 }}
           />

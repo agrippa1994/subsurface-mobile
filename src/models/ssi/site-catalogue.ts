@@ -20,6 +20,7 @@
 
 import type { Site } from 'divessi-client';
 
+import { isPosition } from '../coordinates';
 import { isDeletedSsiSite, reduceSsiSites, type SsiSite } from './sites';
 import { t } from '@/i18n';
 
@@ -52,6 +53,13 @@ const MIN_TOTAL_RATIO = 0.95;
  * crowded look like one wrong marker on the map and a wrong nearest-site guess.
  */
 export const PLACEHOLDER_MIN_SITES = 5;
+
+/** How much of the catalogue the app has: "36,281 sites", or "Not downloaded". */
+export function ssiCatalogueText(count: number): string {
+  return count === 0
+    ? t('settingsScreen.notDownloaded')
+    : t('settingsScreen.siteCount', { count, formatted: count.toLocaleString() });
+}
 
 export type SitesPageRequest = { last_sync: number; offset: number; limit: number };
 
@@ -157,8 +165,7 @@ export function removePlaceholderSites(sites: readonly SsiSite[]): SsiSite[] {
     counts.set(key(site), (counts.get(key(site)) ?? 0) + 1);
   }
   return sites.filter(
-    (site) =>
-      (site.lat === 0 && site.lon === 0) || (counts.get(key(site)) ?? 0) < PLACEHOLDER_MIN_SITES
+    (site) => !isPosition(site) || (counts.get(key(site)) ?? 0) < PLACEHOLDER_MIN_SITES
   );
 }
 

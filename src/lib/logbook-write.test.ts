@@ -9,7 +9,9 @@ import { commitLogbook } from './logbook-write';
 
 const steps = vi.hoisted(() => [] as string[]);
 const saveToXML = vi.hoisted(() => vi.fn());
+const loaded = vi.hoisted(() => ({ promise: Promise.resolve() }));
 vi.mock('../../modules/ssrf-core/src', () => ({ saveToXML }));
+vi.mock('./logbook-load', () => ({ ensureLogbookLoaded: () => loaded.promise }));
 
 const client = new QueryClient();
 vi.spyOn(client, 'invalidateQueries').mockImplementation(async () => void steps.push('reread'));
@@ -27,6 +29,7 @@ beforeEach(async () => {
   saveToXML.mockReset().mockImplementation(() => void steps.push('save'));
   await flush();
   steps.length = 0;
+  loaded.promise = Promise.resolve();
 });
 
 it('changes, saves and re-reads, in that order', async () => {
@@ -36,10 +39,36 @@ it('changes, saves and re-reads, in that order', async () => {
   expect(hasPendingChanges()).toBe(false);
 });
 
-it('marks a change for saving in the same breath', async () => {
+// The load replaces the log and says where its file is: a change before it is lost.
+it('holds a change back while the logbook is still loading', async () => {
+  let land = () => undefined as void;
+  loaded.promise = new Promise((resolve) => {
+    land = () => {
+      steps.push('loaded');
+      resolve();
+    };
+  });
   const commit = commitLogbook(client, change);
-  expect(hasPendingChanges()).toBe(true);
+  await Promise.resolve();
+  expect(steps).toEqual([]);
+  land();
   await commit;
+  expect(steps).toEqual(['loaded', 'change', 'save', 'reread']);
+});
+
+it('makes no change to a logbook that could not be loaded', async () => {
+  loaded.promise = Promise.reject(new Error('unreadable'));
+  await expect(commitLogbook(client, change)).rejects.toThrow('unreadable');
+  expect(steps).toEqual([]);
+});
+
+it('marks a change for saving in the same breath', async () => {
+  let marked: boolean | undefined;
+  await commitLogbook(client, () => {
+    // The first thing that can run once the change is made.
+    queueMicrotask(() => (marked = hasPendingChanges()));
+  });
+  expect(marked).toBe(true);
 });
 
 it('resets what was read when ids do not hold, which the result may say', async () => {

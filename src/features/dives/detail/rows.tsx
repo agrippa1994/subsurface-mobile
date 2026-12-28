@@ -1,6 +1,7 @@
 // AI-generated (Claude)
 // The grouped-list look of the dive detail: titled cards of separated rows.
 
+import { Stars } from '@/components/stars';
 import { SymbolView, type SymbolViewProps } from '@/components/symbol';
 import { Children, Fragment, isValidElement } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -101,16 +102,7 @@ export function StarRow({ label, value }: { label: string; value: number }) {
   return (
     <View style={styles.row} accessible accessibilityLabel={t('dive.stars', { label, filled })}>
       <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
-      <View style={styles.stars}>
-        {[1, 2, 3, 4, 5].map((star) => (
-          <SymbolView
-            key={star}
-            name={star <= filled ? 'star.fill' : 'star'}
-            size={15}
-            tintColor={star <= filled ? theme.accent : theme.textSecondary}
-          />
-        ))}
-      </View>
+      <Stars value={filled} size={15} tint={theme.accent} emptyTint={theme.textSecondary} />
     </View>
   );
 }
@@ -234,10 +226,6 @@ const styles = StyleSheet.create({
   },
   detail: {
     fontSize: 13,
-  },
-  stars: {
-    flexDirection: 'row',
-    gap: Spacing.half,
   },
   tags: {
     flexShrink: 1,

@@ -4,9 +4,10 @@
 // Plain React Native, like the SSI account screen and for the same reason
 // (src/components/form.tsx): it is mostly text fields.
 
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 
 import { FormButtonRow, FormSection, FormValueRow } from '@/components/form';
+import { FormPage } from '@/components/form-page';
 import { Spacing } from '@/constants/theme';
 import { useGitSyncRunner } from '@/features/git/use-git-sync-runner';
 import { useTheme } from '@/hooks/use-theme';
@@ -46,12 +47,7 @@ export function GitSyncScreen() {
     });
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.background }}
-      contentContainerStyle={styles.content}
-      contentInsetAdjustmentBehavior="automatic"
-      keyboardShouldPersistTaps="handled"
-    >
+    <FormPage>
       <FormSection title={t('gitScreen.sync')} footer={t('gitScreen.syncFooter')}>
         {configured ? (
           <SyncRows lastSyncAt={config.lastSyncAt} />
@@ -69,7 +65,7 @@ export function GitSyncScreen() {
           <FormButtonRow label={t('gitScreen.turnOffSync')} destructive onPress={askToDisconnect} />
         </FormSection>
       ) : null}
-    </ScrollView>
+    </FormPage>
   );
 }
 
@@ -140,11 +136,6 @@ function TrustedServers({ hosts }: { hosts: Readonly<Record<string, string>> }) 
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: Spacing.three,
-    gap: Spacing.four,
-    paddingBottom: Spacing.six,
-  },
   note: {
     fontSize: 15,
   },

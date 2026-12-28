@@ -60,6 +60,13 @@ export default {
     quarterly: 'Per quarter',
     monthly: 'Per month',
     ndlDeco: 'NDL / Deco bins',
+    general: 'General',
+  },
+  bin: {
+    deco: 'Deco',
+    hypoxicTrimix: 'Hypoxic Trimix',
+    normoxicTrimix: 'Normoxic Trimix',
+    hyperoxicTrimix: 'Hyperoxic Trimix',
   },
   operation: {
     invalid: 'Show the spread',
@@ -193,6 +200,10 @@ export default {
       title: 'Which days do I dive?',
       detail: 'Dives per day of the week',
     },
+  },
+  axis: {
+    dives: 'No. dives',
+    withUnit: '{{name}} [{{unit}}]',
   },
   readout: {
     dives: 'Dives',

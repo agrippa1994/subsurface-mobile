@@ -4,7 +4,7 @@
 // The licence text is a requirement, not a courtesy: the app links the
 // Subsurface core, which is GPL-2.0, so the binary is a derivative work and has
 // to name the licence, say which core it was built against and point at the
-// source. Here rather than in the screen, the wording is covered by a test.
+// source. A test holds its wording (`about.license`) to that.
 
 import { t } from '@/i18n';
 
@@ -32,17 +32,4 @@ export function aboutRows(info: AboutInfo): AboutRow[] {
     { label: t('about.coreCommit'), value: info.coreCommit },
   ];
   return rows;
-}
-
-export function licenseNotice(): string {
-  return t('about.license');
-}
-
-export function privacyNotice(): string {
-  return t('about.privacy');
-}
-
-/** The line under the source link, telling the user what the link is for. */
-export function sourceNotice(): string {
-  return t('about.source');
 }

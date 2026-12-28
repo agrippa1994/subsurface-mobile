@@ -10,6 +10,8 @@
 
 import type { Certificate, CertificatesResponse, User } from 'divessi-client';
 
+import { decodeEntities } from '../html-entities';
+
 /** One certification card. Only `id` and `course` are guaranteed. */
 export type SsiCertificate = {
   /** Stable per card: SSI's card id, or a value derived from the course. */
@@ -48,12 +50,7 @@ function text(value: unknown): string | null {
   if (typeof value !== 'string') {
     return null;
   }
-  const cleaned = value
-    .replace(/&amp;/g, '&')
-    .replace(/&#0?39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const cleaned = decodeEntities(value).replace(/\s+/g, ' ').trim();
   return cleaned === '' || cleaned === '0' || cleaned.toLowerCase() === 'null' ? null : cleaned;
 }
 

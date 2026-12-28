@@ -2,12 +2,40 @@
 // The undo history (cpp/bindings/history.cpp).
 
 /**
- * The facts of one change, as the bindings saw them. `kind` is the method that made
- * it; which of the other fields are there depends on the kind. Worded by
- * src/models/logbook-history.ts.
+ * What a change can be: the edits by their names (cpp/bindings/api.cpp), but `updateDives` by
+ * what it came to, one dive or several, unless whoever called it named a kind of its own.
+ * tests/contract.test.ts holds this against the table there.
+ */
+export const HISTORY_KINDS = [
+  'addDive',
+  'addDivesToTrip',
+  'addSharedDive',
+  'bulkEdit',
+  'createTrip',
+  'dcDownloadAccept',
+  'deleteDive',
+  'deleteDiveSite',
+  'importFile',
+  'linkDiveMedia',
+  'makeFirstDiveComputer',
+  'mergeDives',
+  'promotePhotoLinks',
+  'removeDivesFromTrip',
+  'savePlan',
+  'ssiSyncTag',
+  'ungroupDives',
+  'updateDive',
+  'updateTrip',
+  'upsertDiveSite',
+] as const;
+export type HistoryKind = (typeof HISTORY_KINDS)[number];
+
+/**
+ * The facts of one change, as the bindings saw them. Which of the fields are there depends
+ * on the kind. Worded by src/models/logbook-history.ts.
  */
 export type HistoryEntry = {
-  kind: string;
+  kind: HistoryKind;
   /** Tells entries apart: a label need not be unique. */
   serial: number;
   divesBefore: number;

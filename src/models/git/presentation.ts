@@ -12,7 +12,7 @@ export function describeSyncResult(result: SyncResult): string {
     case 'sent':
       return result.pushed ? t('git.result.sentPushed') : t('git.result.sent');
     case 'received':
-      return result.logbookChanged ? t('git.result.received') : t('git.result.upToDate');
+      return t('git.result.received');
     case 'merged':
       return result.pushed ? t('git.result.mergedPushed') : t('git.result.merged');
   }

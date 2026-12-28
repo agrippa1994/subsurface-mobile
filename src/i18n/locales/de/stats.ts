@@ -62,6 +62,13 @@ const stats: typeof en = {
     quarterly: 'Pro Quartal',
     monthly: 'Pro Monat',
     ndlDeco: 'Nullzeit- / Dekostufen',
+    general: 'Allgemein',
+  },
+  bin: {
+    deco: 'Deko',
+    hypoxicTrimix: 'Hypoxisches Trimix',
+    normoxicTrimix: 'Normoxisches Trimix',
+    hyperoxicTrimix: 'Hyperoxisches Trimix',
   },
   operation: {
     invalid: 'Streuung zeigen',
@@ -195,6 +202,10 @@ const stats: typeof en = {
       title: 'An welchen Tagen tauche ich?',
       detail: 'Tauchgänge pro Wochentag',
     },
+  },
+  axis: {
+    dives: 'Anzahl Tauchgänge',
+    withUnit: '{{name}} [{{unit}}]',
   },
   readout: {
     dives: 'Tauchgänge',

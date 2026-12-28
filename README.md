@@ -229,7 +229,8 @@ creates the first time. `E2E_WORKERS` sets how many run at once.
 | Flow | Covers |
 | --- | --- |
 | `manual-dive` | form validation, discarding, adding, correcting and deleting a dive |
-| `dive-edit` | the detail screen, editing a downloaded dive |
+| `dive-edit` | the detail screen, editing a downloaded dive, the question before a change is dropped |
+| `download` | choosing a dive computer, from its vendor on to the model |
 | `search` | narrowing the list, no match |
 | `long-list` | scrolling 60 trips to the oldest dive |
 | `bulk-edit` | selecting, previewing, cancelling and applying a change to several dives |
@@ -246,7 +247,7 @@ creates the first time. `E2E_WORKERS` sets how many run at once.
 | `shared-dive` | a dive another diver shared: cancel, save, and one at the same time as a dive in the log |
 | `import` | a file handed over by another app: cancel, import, open; on Android also after the system killed the app |
 
-Not covered: Bluetooth download, git sync, SSI, Photos and the widgets.
+Not covered: the download itself, over Bluetooth, git sync, SSI, Photos and the widgets.
 They need a device, an account or a system permission. Their logic is tested with Vitest.
 
 The same flows run on Android, except `health`:
@@ -320,14 +321,20 @@ from `@/i18n`, in screens and presentation models alike. English is the source
 it, so a missing or extra key fails `tsc`, and `src/i18n/i18n.test.ts` checks
 that every translation keeps the English placeholders. Counts use i18next's
 plural keys (`_one`, `_other`) with a `count` option rather than assembling
-words. Strings are looked up when shown, never cached in module constants (an
-option list exports getters, see `labelled()`). The widgets cannot load the
+words. Strings are looked up when shown, never cached in module constants (the
+options of a list are made with `labelled()`). The widgets cannot load the
 translations inside the extension, so their words travel in the widget props.
 The system prompts' German texts are in `assets/locales/de.json`.
 
-Not translated: what the C++ core writes itself (planner notes, dive mode and
-statistics bin names, CSV headers), text written into the logbook or git
-commits, and the MCP server's tool descriptions, which are for the AI client.
+The formatters in `src/models` write their figures through `decimals()`, with a
+comma in German. What leaves the app keeps the point: files, uploads, Apple
+Health, the MCP server, map links and coordinates (`tests/decimal-point.test.ts`).
+
+The core speaks English. Its names for the bins of a chart and its warnings
+about a plan are put into the app's words where they come in
+(`stats-chart-bins.ts`, `plan-texts.ts`). Not translated: its planner notes,
+error messages and CSV headers, text written into the logbook or git commits,
+and the MCP server's tool descriptions, which are for the AI client.
 
 ## License
 

@@ -32,6 +32,7 @@ import {
 import { createStore, useStore } from '@/lib/store';
 import type { LogbookStamp } from '@/models/logbook-stamp';
 import type { Dive, GradientFactors } from '@/models';
+import { describeError } from '@/models/errors';
 import {
   diveIdentity,
   fullHash,
@@ -315,7 +316,7 @@ const operations = new HealthOperations<GradientFactors>(async (gf, cancelled) =
     return !last.failed && !last.conflicts && !last.incomplete;
   } catch (error) {
     recordProblem('health sync', error);
-    set({ error: error instanceof Error ? error.message : String(error) });
+    set({ error: describeError(error).message });
     return false;
   } finally {
     set({ running: false, progress: null });

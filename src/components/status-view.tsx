@@ -4,8 +4,21 @@
 // Uses the system ContentUnavailableView so an empty logbook looks the way an
 // empty list looks everywhere else on the platform, including its typography
 // and its behaviour under Dynamic Type.
-import { Button, ContentUnavailableView, Host, ProgressView, VStack } from '@expo/ui/swift-ui';
-import { buttonStyle, padding } from '@expo/ui/swift-ui/modifiers';
+import {
+  Button,
+  ContentUnavailableView,
+  Host,
+  ProgressView,
+  Text,
+  VStack,
+} from '@expo/ui/swift-ui';
+import {
+  buttonStyle,
+  font,
+  foregroundStyle,
+  multilineTextAlignment,
+  padding,
+} from '@expo/ui/swift-ui/modifiers';
 import type { SFSymbol } from '@/constants/symbols';
 
 export type StatusViewProps = {
@@ -21,7 +34,6 @@ export type StatusViewProps = {
   onSecondaryAction?: () => void;
 };
 
-
 export function StatusView({
   kind,
   title,
@@ -35,10 +47,25 @@ export function StatusView({
   const fallbackSymbol: SFSymbol = kind === 'error' ? 'exclamationmark.triangle' : 'water.waves';
 
   return (
-    <Host style={{ flex: 1 }}>
+    // The system's view for what is missing takes all the room there is; a spinner does not.
+    <Host alignment="center" style={{ flex: 1 }}>
       <VStack spacing={16}>
         {kind === 'loading' ? (
-          <ProgressView />
+          <VStack
+            spacing={8}
+            modifiers={[multilineTextAlignment('center'), padding({ horizontal: 24 })]}>
+            <ProgressView />
+            <Text modifiers={[font({ textStyle: 'headline' })]}>{title}</Text>
+            {description ? (
+              <Text
+                modifiers={[
+                  font({ textStyle: 'subheadline' }),
+                  foregroundStyle({ type: 'hierarchical', style: 'secondary' }),
+                ]}>
+                {description}
+              </Text>
+            ) : null}
+          </VStack>
         ) : (
           <ContentUnavailableView
             title={title}

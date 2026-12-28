@@ -129,7 +129,7 @@ json update_trip(const json &args, edit_step &step)
 // ungroupDives: takes every dive out of its trip and empties the trip table.
 //
 // This exists for logbooks written by a build that still autogrouped (see
-// disable_autogroup): those trips are in the file now, and nothing tells them
+// parse_xml): those trips are in the file now, and nothing tells them
 // apart from a trip the user made in desktop Subsurface - `dive_trip::autogen`
 // is in-memory only, neither saved by save-xml.cpp nor read back by the parser.
 // So the app cannot clean up on its own; the user asks for it, and gets all of

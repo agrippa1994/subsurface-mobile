@@ -42,6 +42,7 @@ import {
 import { PlatformColor, View } from 'react-native';
 
 import { useTheme } from '@/hooks/use-theme';
+import { decimals } from '@/i18n';
 import { instantOf, wallClockOf } from '@/models/wall-clock';
 
 import type {
@@ -84,7 +85,7 @@ function useToneStyle(tone: Tone | undefined) {
 
 export function NativeForm({ children }: NativeFormProps) {
   return (
-    <Host style={{ flex: 1 }} useViewportSizeMeasurement>
+    <Host style={{ flex: 1 }}>
       <Form>{children}</Form>
     </Host>
   );
@@ -189,7 +190,7 @@ export function StepperRow({ label, value, min, max, step, onChange }: StepperRo
       max={whole(max)}
       step={whole(step)}
       onValueChange={(next) => onChange(next / scale)}
-      modifiers={[accessibilityValue(String(value))]}
+      modifiers={[accessibilityValue(decimals(value))]}
     />
   );
 }

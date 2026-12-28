@@ -16,7 +16,8 @@ import type { EquipmentBook } from '@/lib/equipment-book';
 import { isInactive, usage } from '@/models/equipment';
 import type { GearIndex } from '@/models/gear';
 import { equipmentHref } from './destination';
-import { Entry, describe, photoPaths } from './ui';
+import { attachmentsOf } from '@/models/attachments';
+import { Entry, describe } from './ui';
 
 type Group = 'active' | 'due' | 'archive';
 
@@ -85,7 +86,7 @@ export function Inventory({ book, index }: { book: EquipmentBook; index: GearInd
             name={item.name}
             detail={describe(item)}
             icon="bag.fill"
-            photo={photoPaths(item)[0]}
+            photo={attachmentsOf(item, 'photo')[0]}
             warning={due && group !== 'archive' ? t('gear.serviceDue') : undefined}
             onPress={() => router.push(equipmentHref({ kind: 'detail', id: item.id }))}
           />

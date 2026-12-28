@@ -10,8 +10,11 @@
 //
 // Two kinds of moment:
 //  - A dive's `when` is not a UTC instant: the core stores the wall-clock time the
-//    dive was logged at as if it were UTC (see dive-list.ts). It is formatted in
-//    UTC, so a dive at 15:25 in Egypt reads 15:25 wherever the phone is.
+//    dive was logged at as if it were UTC (`utc_mktime()` on the local fields -
+//    parse-xml for SSRF `time='...'`, libdivecomputer and the Suunto JSON importer
+//    alike), and desktop Subsurface reads it back with the UTC calendar. Formatting
+//    it in the phone's zone would shift every dive by the phone's offset, so it is
+//    formatted in UTC: a dive at 15:25 in Egypt reads 15:25 wherever the phone is.
 //  - A real instant (a sync, a download) is formatted in the phone's zone.
 //
 // The region comes from Intl, which Hermes answers from the device. The 12/24
@@ -19,6 +22,8 @@
 // from the region), so the app tells this file what the device says
 // (src/lib/device-clock.ts) and every time is formatted with an explicit hour
 // cycle.
+
+import { wallClockOf } from './wall-clock';
 
 export type DeviceClock = {
   /** BCP 47 tag of the device region, or undefined for Intl's own default. */
@@ -122,16 +127,15 @@ export function longMonthName(month: number): string {
   return formatter('month-long', { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, month - 1, 15));
 }
 
+/** The full name of a day of the week, 0 for Sunday as the core counts: "Sunday", "dimanche". */
+export function weekdayName(day: number): string {
+  // The second of January 2000 was a Sunday.
+  return formatter('weekday', { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2000, 0, 2 + day));
+}
+
 /** All twelve, January first: what the core's own month labels are mapped to. */
 export function shortMonthNames(): string[] {
   return Array.from({ length: 12 }, (_, index) => shortMonthName(index + 1));
-}
-
-/** "Mar 2024", in the region's order. */
-export function formatMonthYear(year: number, month: number): string {
-  return formatter('month-year', { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(
-    Date.UTC(year, month - 1, 15)
-  );
 }
 
 /** A day counted from 1970 (the statistics' date axis): "12 Mar 2024". */
@@ -163,4 +167,16 @@ export function formatInstantDayMonth(ms: number, nowMs: number): string {
 /** "12 Mar 2024" in the phone's zone. */
 export function formatInstantDate(ms: number): string {
   return formatter('instant-date', { dateStyle: 'medium' }).format(ms);
+}
+
+// --- Days to store, to compare and to name files by --------------------------------
+
+/** "2024-03-12", the day of a dive's `when`: in UTC, since that is how its wall clock is stored. */
+export function isoUtcDay(when: number): string {
+  return new Date(when * MS).toISOString().slice(0, 10);
+}
+
+/** "2024-03-12", the day it is where the phone is: today, or at another instant. */
+export function isoDay(instant = new Date()): string {
+  return isoUtcDay(wallClockOf(instant.getTime()));
 }

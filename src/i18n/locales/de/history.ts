@@ -18,9 +18,9 @@ const history: typeof en = {
     inlinePlain: 'Tauchplatz',
   },
   trip: {
-    title: 'Reise {{location}}',
+    title: 'Reise {{name}}',
     titlePlain: 'Reise',
-    inline: 'Reise {{location}}',
+    inline: 'Reise {{name}}',
     inlinePlain: 'Reise',
   },
   count: {
@@ -53,7 +53,6 @@ const history: typeof en = {
     downloadCount_other: '{{count}} Tauchgänge herunterladen',
     download: 'Download',
     savePlan: 'Geplanten Tauchgang hinzufügen',
-    other: 'Änderung am Logbuch',
   },
   done: {
     linkDiveMedia: 'Fotos und Videos verknüpft',
@@ -82,7 +81,6 @@ const history: typeof en = {
     downloaded_other: '{{count}} Tauchgänge heruntergeladen',
     downloadedNone: 'Logbuch vom Tauchcomputer aktualisiert',
     savePlan: 'Geplanter Tauchgang hinzugefügt',
-    other: 'Logbuch geändert',
   },
   undoTitle: 'Widerrufen: {{title}}',
   redoTitle: 'Wiederholen: {{title}}',

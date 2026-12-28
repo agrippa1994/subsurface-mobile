@@ -57,6 +57,9 @@ export function FormField({
         style={[styles.input, { color: theme.text }, multiline ? styles.inputMultiline : null]}
         placeholderTextColor={theme.textSecondary}
         multiline={multiline}
+        // The page scrolls and not the text in the field, so that the line being typed stays
+        // above the keyboard.
+        scrollEnabled={false}
         textContentType={autofill}
         onSubmitEditing={onSubmit}
         {...input}

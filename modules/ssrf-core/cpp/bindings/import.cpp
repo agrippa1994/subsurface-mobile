@@ -3,6 +3,7 @@
 
 #include "args.h"
 #include "download.h"
+#include "logbook-io.h"
 #include "suunto-xml.h"
 #include "zip-reader.h"
 #include "core/dive.h"
@@ -11,7 +12,6 @@
 #include "core/divesitetable.h"
 #include "core/parse.h"
 #include "core/trip.h"
-#include "core/xmlparams.h"
 
 #include <sqlite3.h>
 #include <cctype>
@@ -87,10 +87,6 @@ json merge_import_log(struct divelog &log, int imported, int failed, int flags)
 		divelog.dives.update_cylinder_related_info(*d);
 
 	size_t before = divelog.dives.size();
-	// Both logs: add_imported_dives autogroups the import log on the way in,
-	// process_loaded_dives below autogroups the merged one.
-	log.autogroup = false;
-	divelog.autogroup = false;
 	// Consumes `log`.
 	divelog.add_imported_dives(log, flags);
 	int added = static_cast<int>(divelog.dives.size() - before);
@@ -160,8 +156,7 @@ bool looks_like_sqlite(const std::string &bytes)
 void parse_xml_into(const std::string &contents, const std::string &name, struct divelog &log)
 {
 	size_t before = log.dives.size();
-	struct xml_params params;
-	if (parse_xml_buffer(name.c_str(), contents.c_str(), static_cast<int>(contents.size()), &log, &params))
+	if (!parse_xml(name, contents, log))
 		fail("failed to parse " + name);
 	decode_suunto_dm4_profile(contents, log, before);
 }
@@ -183,9 +178,7 @@ int parse_zip_into(const std::string &contents, const std::string &name, struct 
 		if (entry.name.find("pictures/") != std::string::npos)
 			continue;
 		size_t before = log.dives.size();
-		struct xml_params params;
-		if (parse_xml_buffer((name + "/" + entry.name).c_str(), entry.contents.c_str(),
-				     static_cast<int>(entry.contents.size()), &log, &params)) {
+		if (!parse_xml(name + "/" + entry.name, entry.contents, log)) {
 			failed++;
 			continue;
 		}

@@ -10,22 +10,17 @@
 // the bindings refuse it (dive-edit.cpp, apply_cylinders) - so the row does not offer
 // a delete button for one, rather than offering it and failing on save.
 
-import { SymbolView } from '@/components/symbol';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
-import { FormField, FormFieldRow, FormSection, OptionField } from '@/components/form';
+import { FormField, FormFieldRow, OptionField } from '@/components/form';
+import { RowsEditor } from '@/components/rows-editor';
 import { SuggestField } from '@/components/suggest-field';
-import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
-import { CylinderUse, type Cylinder, type Units } from '@/models';
-import {
-  newCylinderDraft,
-  parseFractionInput,
-  type CylinderDraft,
-  type CylinderErrors,
-} from '@/models/cylinder-edit';
-import { gasName } from '@/models/gas';
 import { labelled, t } from '@/i18n';
+import { CylinderUse, type Cylinder, type Units } from '@/models';
+import { newCylinderDraft, parseFractionInput, type CylinderDraft } from '@/models/cylinder-edit';
+import type { RowErrors } from '@/models/editor-rows';
+import { gasName } from '@/models/gas';
 
 const USE_OPTIONS: readonly { value: CylinderUse; readonly label: string }[] = [
   labelled({ value: CylinderUse.OcGas }, () => t('diveForm.use.ocGas')),
@@ -33,6 +28,8 @@ const USE_OPTIONS: readonly { value: CylinderUse; readonly label: string }[] = [
   labelled({ value: CylinderUse.Oxygen }, () => t('units.gas.oxygen')),
   labelled({ value: CylinderUse.NotUsed }, () => t('diveForm.use.notUsed')),
 ];
+
+type Figure = Extract<keyof CylinderDraft, `${string}Text`>;
 
 export function CylinderEditor({
   drafts,
@@ -43,7 +40,7 @@ export function CylinderEditor({
   template = null,
 }: {
   drafts: readonly CylinderDraft[];
-  errors: CylinderErrors;
+  errors: RowErrors;
   /** Cylinder descriptions the log already knows, for autocomplete. */
   descriptions: readonly string[];
   units: Units;
@@ -52,122 +49,58 @@ export function CylinderEditor({
   template?: Cylinder | null;
 }) {
   const theme = useTheme();
-
-  const patchRow = (key: string, changes: Partial<CylinderDraft>) => {
-    onChange(drafts.map((draft) => (draft.key === key ? { ...draft, ...changes } : draft)));
-  };
-
   return (
-    <View style={styles.container}>
-      {drafts.map((draft, index) => (
-        <FormSection key={draft.key} title={t('dive.cylinderNumber', { number: index + 1 })}>
-          <SuggestField
-            label={t('common.type')}
-            value={draft.description}
-            corpus={descriptions}
-            placeholder="AL80"
-            autoCorrect={false}
-            onChange={(description) => patchRow(draft.key, { description })}
+    <RowsEditor
+      drafts={drafts}
+      errors={errors}
+      title={(number) => t('dive.cylinderNumber', { number })}
+      fields={(draft, change) => {
+        const field = (name: Figure, label: string, placeholder: string) => (
+          <FormField
+            label={label}
+            value={draft[name]}
+            onChangeText={(text) => change({ [name]: text })}
+            keyboardType="decimal-pad"
+            placeholder={placeholder}
           />
-
-          <FormFieldRow>
-            <FormField
-              label={t('diveForm.size', { unit: units.volume })}
-              value={draft.sizeText}
-              onChangeText={(sizeText) => patchRow(draft.key, { sizeText })}
-              keyboardType="decimal-pad"
-              placeholder="12"
+        );
+        return (
+          <>
+            <SuggestField
+              label={t('common.type')}
+              value={draft.description}
+              corpus={descriptions}
+              placeholder="AL80"
+              autoCorrect={false}
+              onChange={(description) => change({ description })}
             />
-            <FormField
-              label={t('diveForm.working', { unit: units.pressure })}
-              value={draft.workingPressureText}
-              onChangeText={(workingPressureText) =>
-                patchRow(draft.key, { workingPressureText })
-              }
-              keyboardType="decimal-pad"
-              placeholder="232"
+            <FormFieldRow>
+              {field('sizeText', t('diveForm.size', { unit: units.volume }), '12')}
+              {field('workingPressureText', t('diveForm.working', { unit: units.pressure }), '232')}
+            </FormFieldRow>
+            <FormFieldRow>
+              {field('o2Text', t('diveForm.oxygenPercent'), '21')}
+              {field('heText', t('diveForm.heliumPercent'), '0')}
+            </FormFieldRow>
+            <Text style={[styles.gasName, { color: theme.textSecondary }]}>{gasLabel(draft)}</Text>
+            <FormFieldRow>
+              {field('startText', t('diveForm.start', { unit: units.pressure }), '200')}
+              {field('endText', t('diveForm.end', { unit: units.pressure }), '50')}
+            </FormFieldRow>
+            <OptionField
+              options={USE_OPTIONS}
+              value={draft.use}
+              onChange={(use) => change({ use })}
             />
-          </FormFieldRow>
-
-          <FormFieldRow>
-            <FormField
-              label={t('diveForm.oxygenPercent')}
-              value={draft.o2Text}
-              onChangeText={(o2Text) => patchRow(draft.key, { o2Text })}
-              keyboardType="decimal-pad"
-              placeholder="21"
-            />
-            <FormField
-              label={t('diveForm.heliumPercent')}
-              value={draft.heText}
-              onChangeText={(heText) => patchRow(draft.key, { heText })}
-              keyboardType="decimal-pad"
-              placeholder="0"
-            />
-          </FormFieldRow>
-          <Text style={[styles.gasName, { color: theme.textSecondary }]}>
-            {gasLabel(draft)}
-          </Text>
-
-          <FormFieldRow>
-            <FormField
-              label={t('diveForm.start', { unit: units.pressure })}
-              value={draft.startText}
-              onChangeText={(startText) => patchRow(draft.key, { startText })}
-              keyboardType="decimal-pad"
-              placeholder="200"
-            />
-            <FormField
-              label={t('diveForm.end', { unit: units.pressure })}
-              value={draft.endText}
-              onChangeText={(endText) => patchRow(draft.key, { endText })}
-              keyboardType="decimal-pad"
-              placeholder="50"
-            />
-          </FormFieldRow>
-
-          <OptionField
-            options={USE_OPTIONS}
-            value={draft.use}
-            onChange={(use) => patchRow(draft.key, { use })}
-          />
-
-          {errors[draft.key] ? (
-            <Text style={[styles.note, { color: theme.danger }]}>{errors[draft.key]}</Text>
-          ) : null}
-
-          {draft.used ? (
-            <Text style={[styles.note, { color: theme.textSecondary }]}>
-              {t('diveForm.cylinderRecorded')}
-            </Text>
-          ) : (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => onChange(drafts.filter((other) => other.key !== draft.key))}
-              style={({ pressed }) => [pressed ? { opacity: 0.6 } : null]}>
-              <Text style={[styles.remove, { color: theme.danger }]}>{t('common.removeCylinder')}</Text>
-            </Pressable>
-          )}
-        </FormSection>
-      ))}
-
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => onChange([...drafts, newCylinderDraft(template, units)])}
-        style={({ pressed }) => [
-          styles.add,
-          {
-            backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement,
-          },
-        ]}>
-        <SymbolView
-          name="plus"
-          size={16}
-          tintColor={theme.accent}
-        />
-        <Text style={[styles.addText, { color: theme.accent }]}>{t('common.addCylinder')}</Text>
-      </Pressable>
-    </View>
+          </>
+        );
+      }}
+      fixed={(draft) => (draft.used ? t('diveForm.cylinderRecorded') : undefined)}
+      removeLabel={t('common.removeCylinder')}
+      addLabel={t('common.addCylinder')}
+      create={() => newCylinderDraft(template, units)}
+      onChange={onChange}
+    />
   );
 }
 
@@ -185,27 +118,7 @@ function gasLabel(draft: CylinderDraft): string {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    gap: Spacing.four,
-  },
   gasName: {
     fontSize: 13,
-  },
-  note: {
-    fontSize: 13,
-  },
-  remove: {
-    fontSize: 15,
-  },
-  add: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
-    borderRadius: Spacing.three,
-    padding: Spacing.three,
-  },
-  addText: {
-    fontSize: 17,
   },
 });

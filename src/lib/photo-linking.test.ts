@@ -2,10 +2,11 @@
 import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { linkPhotos } from './photo-linking';
-import { setPersistTarget } from './logbook-persist';
+import { logbookStamp, markChanged, setPersistTarget } from './logbook-persist';
 
 const native = vi.hoisted(() => ({ updateDives: vi.fn(), saveToXML: vi.fn() }));
 vi.mock('../../modules/ssrf-core/src', () => native);
+vi.mock('./logbook-load', () => ({ ensureLogbookLoaded: async () => undefined }));
 
 const groups = [1, 2].map((id) => ({
   id,
@@ -21,7 +22,7 @@ beforeEach(() => {
 });
 
 it('links every group in one batch that owns its photos, and writes it', async () => {
-  expect(await linkPhotos(client, groups)).toBeUndefined();
+  expect(await linkPhotos(client, { stamp: logbookStamp(), groups })).toBeUndefined();
   expect(native.updateDives).toHaveBeenCalledExactlyOnceWith(
     groups.map(({ id, add }) => ({ id, patch: { media: { add } } })),
     { exclusive: true, historyKind: 'linkDiveMedia' },
@@ -34,6 +35,13 @@ it('writes nothing when the module refuses, which it does for all or none', asyn
   native.updateDives.mockImplementation(() => {
     throw new Error('invalid');
   });
-  await expect(linkPhotos(client, groups)).rejects.toThrow('invalid');
+  await expect(linkPhotos(client, { stamp: logbookStamp(), groups })).rejects.toThrow('invalid');
   expect(native.saveToXML).not.toHaveBeenCalled();
+});
+
+it('links nothing once the logbook has moved on from the review', async () => {
+  const stamp = logbookStamp();
+  markChanged();
+  await expect(linkPhotos(client, { stamp, groups })).rejects.toThrow(/changed/i);
+  expect(native.updateDives).not.toHaveBeenCalled();
 });

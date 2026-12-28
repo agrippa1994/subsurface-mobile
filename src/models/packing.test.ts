@@ -33,6 +33,7 @@ it('copies only selected templates and strips list markers', () => {
 it('keeps distinct identical gear and de-duplicates normalized text', () => {
   const lines = compose(
     {
+      packing: [],
       items: ['a', 'b'].map((id) => ({ id, name: 'Dive light' })),
       configurations: [{ id, name: 'Night', itemIds: ['a', 'b'] }],
     },

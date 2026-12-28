@@ -23,26 +23,23 @@ import { isManualDive } from '@/models/dive-basics';
 import { mapsAppName } from '@/models/maps-link';
 import { toSiteRow } from '@/models/site-list';
 import { CSV_FORMATS } from '@/models/transfer';
-import {
-  adjacentTripsByDive,
-  tripActionsFor,
-  tripSubtitle,
-  tripTitle,
-} from '@/models/trips';
+import { tripTitle } from '@/models/dive-list';
+import { adjacentTripsByDive, tripActionsFor, tripSubtitle } from '@/models/trips';
 import { gasName } from '@/models/gas';
 import { useDives, useSites, useTrips } from '@/queries/logbook';
 import { useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
 
 import { ActionRow, Row, Section, spoken } from './rows';
-import { SITE_PATH, type DiveStackPath } from './stack-path';
+import { useDiveStack } from '../dive-stack';
 
 /**
  * The dive site, when it has a position: a small map of it, the site itself one tap
  * away - as the Sites tab shows it, with its other dives - and the maps app for
  * directions. A site without a position stays a line under People and place.
  */
-export function SiteSection({ dive, stackPath }: { dive: Dive; stackPath: DiveStackPath }) {
+export function SiteSection({ dive }: { dive: Dive }) {
+  const stack = useDiveStack();
   const router = useRouter();
   const openInMaps = useOpenInMaps();
   const { data: sites = [] } = useSites();
@@ -51,7 +48,7 @@ export function SiteSection({ dive, stackPath }: { dive: Dive; stackPath: DiveSt
     return null;
   }
   const row = toSiteRow(site);
-  const openSite = () => router.push(`${SITE_PATH[stackPath]}/${site.uuid}`);
+  const openSite = () => router.push(`${stack.site}/${site.uuid}`);
   return (
     <Section title={t('dive.field.diveSite')}>
       <Pressable
@@ -98,10 +95,10 @@ export function SiteSection({ dive, stackPath }: { dive: Dive; stackPath: DiveSt
  * reason as the export below: the screen's early returns come before these
  * queries could be called.
  */
-export function TripSection({ dive, stackPath }: { dive: Dive; stackPath: DiveStackPath }) {
+export function TripSection({ dive }: { dive: Dive }) {
   const { data: dives = [] } = useDives();
   const { data: trips = [] } = useTrips();
-  const runTripAction = useRunTripAction(stackPath);
+  const runTripAction = useRunTripAction();
   const trip = trips.find((candidate) => candidate.id === dive.tripId);
   const adjacent = adjacentTripsByDive(dives, trips).get(dive.id);
   const actions = tripActionsFor(dive, adjacent);
@@ -188,15 +185,15 @@ export function CsvExportSection({ dive }: { dive: Dive }) {
           : undefined
       }
     >
-      {CSV_FORMATS.map(({ format, label, description }) => (
+      {CSV_FORMATS.map((format) => (
         <ActionRow
           key={format}
           symbol="square.and.arrow.up"
-          label={label}
+          label={t(`transfer.csv.${format}.label`)}
           detail={
             format === 'details' && isManualDive(dive)
               ? t('dive.csv.manualDetails')
-              : description
+              : t(`transfer.csv.${format}.description`)
           }
           disabled={busy}
           onPress={() => share(format)}

@@ -1,10 +1,10 @@
 // AI-generated (Claude)
 // The statistics screen.
 //
-// Every number is computed by the core (statistics.cpp plus the two buckets the
-// bindings add) and only labelled here - see src/models/statistics.ts. The
-// filter row feeds `getStatistics(filter)`, so narrowing to a year or a site
-// recomputes in C++ rather than filtering the rows in JS.
+// Every number is computed by the core and only labelled here: the tiles by its
+// statistics.cpp (src/models/statistics.ts), the charts by the same engine that
+// draws the ones the diver builds (src/models/stats-overview.ts). Narrowing to a
+// year or a site recomputes in C++ rather than filtering the rows in JS.
 //
 // React Native rather than SwiftUI, for the same reason the dive detail screen
 // is: the charts are Skia canvases, and a SwiftUI Form cannot host one.
@@ -12,65 +12,46 @@ import { useRouter } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { BarChart } from '@/components/bar-chart';
 import { StatusView } from '@/components/status-view';
 import { SymbolView } from '@/components/symbol';
 import { Spacing } from '@/constants/theme';
+import { OverviewChartView } from './overview-chart';
+import { useStatisticsContext } from './statistics-context';
 import { StatsFilterBar } from './stats-filter-bar';
-import { useStatisticsScreen } from './use-statistics-screen';
 import { useTheme } from '@/hooks/use-theme';
-import {
-  depthHistogram,
-  divesOverTime,
-  durationHistogram,
-  pickGranularity,
-  sacAxisUnit,
-  sacOverTime,
-  summaryTiles,
-  type StatTile,
-} from '@/models/statistics';
+import { errorText } from '@/models/errors';
+import { isFiltered, summaryTiles, type StatTile } from '@/models/statistics';
 import { chartHeadline } from '@/models/stats-chart-words';
+import { overviewCharts, periodOf } from '@/models/stats-overview';
+import { useDives, useStatistics } from '@/queries/logbook';
 import { useSettings, useUnits } from '@/queries/settings';
 import { t } from '@/i18n';
 
 export function StatisticsScreen() {
-  const screen = useStatisticsScreen();
+  const { filter } = useStatisticsContext();
+  const { data: summary, error, isPending } = useStatistics(filter);
+  const { data: dives } = useDives();
   const units = useUnits();
   const theme = useTheme();
+  const tiles = useMemo(() => (summary ? summaryTiles(summary, units) : []), [summary, units]);
 
-  const summary = screen.summary;
-
-  const tiles = useMemo(
-    () => (summary ? summaryTiles(summary, units) : []),
-    [summary, units]
-  );
-  const overTime = useMemo(() => (summary ? divesOverTime(summary) : []), [summary]);
-  const depths = useMemo(
-    () => (summary ? depthHistogram(summary, units) : []),
-    [summary, units]
-  );
-  const durations = useMemo(() => (summary ? durationHistogram(summary) : []), [summary]);
-  const sacs = useMemo(
-    () => (summary ? sacOverTime(summary, units) : []),
-    [summary, units]
-  );
-
-  if (screen.loading) {
+  if (isPending) {
     return <StatusView kind="loading" title={t('common.openingLogbook')} />;
   }
 
-  if (screen.error || !summary) {
+  if (!summary) {
     return (
       <StatusView
         kind="error"
         title={t('statsScreen.unavailable')}
-        description={screen.error ?? t('errors.unreadable')}
+        description={errorText(error)}
         systemImage="exclamationmark.triangle"
       />
     );
   }
 
-  if (screen.logEmpty) {
+  // The log itself, as opposed to a filter that matches nothing.
+  if (dives?.length === 0) {
     return (
       <StatusView
         kind="empty"
@@ -81,8 +62,6 @@ export function StatisticsScreen() {
     );
   }
 
-  const perYear = pickGranularity(summary) === 'year';
-  const timeLabel = perYear ? t('statsScreen.perYear') : t('statsScreen.perMonth');
 
   return (
     <ScrollView
@@ -97,29 +76,17 @@ export function StatisticsScreen() {
 
       <ExploreRow />
 
-      <StatsFilterBar screen={screen} />
+      <StatsFilterBar />
 
-      {screen.filtered && summary.matched === 0 ? (
+      {isFiltered(filter) && summary.matched === 0 ? (
         <Text style={[styles.note, { color: theme.textSecondary }]}>
           {t('charts.noDivesMatch')}
         </Text>
       ) : null}
 
-      <BarChart title={timeLabel} bars={overTime} />
-      <BarChart
-        title={t('statsScreen.divesByDepth')}
-        bars={depths}
-        axisUnit={units.depth}
-      />
-      <BarChart title={t('statsScreen.divesByDuration')} bars={durations} axisUnit="min" />
-      <BarChart
-        title={perYear ? t('statsScreen.sacPerYear') : t('statsScreen.sacPerMonth')}
-        bars={sacs}
-        axisUnit={sacAxisUnit(units)}
-        integer={false}
-        hint={t('statsScreen.tapBar')}
-        emptyText={t('statsScreen.noSac')}
-      />
+      {overviewCharts(periodOf(summary)).map((chart) => (
+        <OverviewChartView {...chart} key={chart.key} filter={filter} />
+      ))}
     </ScrollView>
   );
 }
@@ -185,7 +152,8 @@ const styles = StyleSheet.create({
   },
   tile: {
     flexGrow: 1,
-    flexBasis: '45%',
+    // Not flexBasis: Yoga works out its percentage once, and a turned tablet keeps the old width.
+    width: '45%',
     borderRadius: 12,
     padding: Spacing.three,
     gap: Spacing.half,
