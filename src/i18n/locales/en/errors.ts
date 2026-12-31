@@ -24,6 +24,7 @@ export default {
     passphrase: 'This key is protected by a passphrase.',
     noRepository: 'Set up the repository first.',
     noKey: 'Generate or import an SSH key first.',
+    noServerLogbook: 'There is no logbook on the server. Nothing was changed.',
   },
   invalidBackup: 'Invalid, oversized or unsupported backup.',
   bookConflict:

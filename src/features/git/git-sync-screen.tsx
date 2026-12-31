@@ -69,11 +69,19 @@ export function GitSyncScreen() {
   );
 }
 
-/** Where the sync stands, and the two ways to run it. */
+/** Where the sync stands, and the ways to run it. */
 function SyncRows({ lastSyncAt }: { lastSyncAt: number | null }) {
   const theme = useTheme();
   const { data: status } = useGitStatus(true);
   const runner = useGitSyncRunner();
+  const askToForcePull = () =>
+    confirm({
+      title: t('gitScreen.forcePullTitle'),
+      message: t('gitScreen.forcePullMessage'),
+      action: t('gitScreen.forcePullAction'),
+      destructive: true,
+      onConfirm: () => runner.run('force-pull'),
+    });
   return (
     <>
       <FormValueRow
@@ -100,6 +108,7 @@ function SyncRows({ lastSyncAt }: { lastSyncAt: number | null }) {
         <>
           <FormButtonRow label={t('gitScreen.commitAndPush')} onPress={() => runner.run('sync')} />
           <FormButtonRow label={t('gitScreen.pull')} onPress={() => runner.run('pull')} />
+          <FormButtonRow label={t('gitScreen.forcePull')} destructive onPress={askToForcePull} />
         </>
       )}
     </>

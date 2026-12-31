@@ -40,10 +40,14 @@ const gitScreen: typeof en = {
   trustedFooter:
     'Host-Schlüssel, denen bei der ersten Verbindung vertraut wurde. Tippe auf einen, um ihn zu vergessen.',
   pull: 'Pull',
+  forcePull: 'Pull erzwingen',
+  forcePullTitle: 'Dieses Logbuch ersetzen?',
+  forcePullMessage: 'Das Logbuch auf diesem Gerät wird samt Ausrüstung und Anhängen durch das vom Server ersetzt. Nicht gepushte Änderungen gehen verloren, und das lässt sich nicht rückgängig machen. Exportiere vorher eine Sicherung, falls du sie noch brauchst.',
+  forcePullAction: 'Ersetzen',
   server: 'Server',
   sync: 'Synchronisieren',
   syncFooter:
-    'Synchronisieren committet das Logbuch, übernimmt die Änderungen vom Server und pusht das Ergebnis. Pull übernimmt nur Änderungen. Haben sich beide Seiten geändert, wird das Logbuch des Servers wie bei einem Import mit diesem zusammengeführt: Neue Tauchgänge werden hinzugefügt, passende kombiniert - ein Tauchgang, der auf einer Seite gelöscht und auf der anderen behalten wurde, kommt zurück.',
+    'Synchronisieren committet das Logbuch, übernimmt die Änderungen vom Server und pusht das Ergebnis. Pull übernimmt nur Änderungen. „Pull erzwingen“ verwirft den Stand auf diesem Gerät und übernimmt das Logbuch des Servers unverändert. Haben sich beide Seiten geändert, wird das Logbuch des Servers wie bei einem Import mit diesem zusammengeführt: Neue Tauchgänge werden hinzugefügt, passende kombiniert - ein Tauchgang, der auf einer Seite gelöscht und auf der anderen behalten wurde, kommt zurück.',
   trustedServers: 'Vertrauenswürdige Server',
   turnOff: 'Ausschalten',
   turnOffSync: 'Git-Synchronisierung ausschalten',

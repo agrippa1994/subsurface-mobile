@@ -9,6 +9,9 @@
 //   3. decide (src/models/git/sync-plan.ts) and bring in the server's logbook
 //   4. push, unless this is a pull
 //
+// A forced pull does none of the deciding: after the fetch it puts the server's logbook
+// in the place of this one. Edits that were never pushed are gone, and nothing is pushed.
+//
 // Everything that touches the app - flushing, merging, reloading - comes in
 // through `SyncDeps`, so this file is plain sequencing that the Node tests can
 // drive with a fake repository (src/lib/git/sync.test.ts).
@@ -17,6 +20,7 @@ import type { CommitFileArgs, Heads, Remote } from '../../../modules/git-sync/sr
 import type { GitSyncConfig } from '../../models/git/sync-config';
 import type { SyncMode, SyncOutcome, SyncResult } from '@/models/git/sync-plan';
 import { planSync } from '../../models/git/sync-plan';
+import { t } from '@/i18n';
 
 export type BookCommit = Omit<CommitFileArgs, 'file' | 'additional'>;
 
@@ -72,6 +76,21 @@ export async function runSync<Book>(
   const server = await git.fetchBranch(branch, remote);
   await logbook.flush();
 
+  const take = (from: string, adopt: boolean) =>
+    logbook.withServerBook(from, pathInRepo, async (book) => {
+      if (book === null) return false;
+      await logbook.install(book, () => git.setBranch(branch, from), adopt);
+      return true;
+    });
+
+  if (mode === 'force-pull') {
+    // Without a logbook on the server there is nothing to replace this one with.
+    if (server === null || !(await take(server, true))) {
+      throw new Error(t('errors.git.noServerLogbook'));
+    }
+    return { outcome: 'replaced', pushed: false, unpushed: false, head: server };
+  }
+
   const commit = (parents: string[], message: string, skipIfUnchanged = false) =>
     logbook.commit({
       pathInRepo,
@@ -117,11 +136,7 @@ export async function runSync<Book>(
     case 'start':
       return done(await commit([], messages.update), 'sent');
     case 'take': {
-      const taken = await logbook.withServerBook(plan.server, pathInRepo, async (book) => {
-        if (book === null) return false;
-        await logbook.install(book, () => git.setBranch(branch, plan.server), plan.adopt);
-        return true;
-      });
+      const taken = await take(plan.server, plan.adopt);
       // A server without the logbook, new or removed: ours goes on top of its history
       // rather than the deletion winning.
       return taken

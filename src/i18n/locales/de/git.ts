@@ -7,6 +7,7 @@ const git: typeof en = {
     sentPushed: 'Deine Änderungen wurden committet und gepusht.',
     sent: 'Deine Änderungen wurden committet. Sie erreichen den Server mit dem nächsten Push.',
     received: 'Das Logbuch wurde mit den Änderungen vom Server aktualisiert.',
+    replaced: 'Das Logbuch auf diesem Gerät wurde durch das vom Server ersetzt.',
     merged: 'Die Änderungen vom Server wurden mit deinen zusammengeführt.',
     mergedPushed: 'Die Änderungen vom Server wurden mit deinen zusammengeführt und gepusht.',
   },

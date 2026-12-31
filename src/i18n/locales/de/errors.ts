@@ -26,6 +26,7 @@ const errors: typeof en = {
     passphrase: 'Dieser Schlüssel ist durch eine Passphrase geschützt.',
     noRepository: 'Richte zuerst das Repository ein.',
     noKey: 'Erzeuge oder importiere zuerst einen SSH-Schlüssel.',
+    noServerLogbook: 'Auf dem Server ist kein Logbuch. Es wurde nichts geändert.',
   },
   invalidBackup: 'Ungültige, zu große oder nicht unterstützte Sicherung.',
   bookConflict:
