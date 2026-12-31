@@ -1,0 +1,218 @@
+Find the dives of an imported log in the whole log, not in one trip.
+process_imported_dives() merged an imported trip into the first trip that overlaps
+it, and compared its dives with that trip's only. Trips within three days of each
+other overlap, so with a trip per day that is often the one before: the dives were
+not found there and were added a second time. Manually added dives were never
+recognized at all, as dive::likely_same() refuses them. Merging a log with itself,
+as the git sync does when both sides changed, therefore duplicated dives.
+
+--- a/core/divelist.h	2026-12-31 16:26:10
++++ b/core/divelist.h	2026-12-31 16:26:10
+@@ -50,12 +50,12 @@
+ 	std::array<std::unique_ptr<dive>, 2> split_dive_at_time(const struct dive &dive, duration_t time) const;
+ 	merge_result merge_dives(const std::vector<dive *> &dives) const;
+ 	std::unique_ptr<dive> try_to_merge(const struct dive &a, const struct dive &b, bool prefer_downloaded) const;
++	std::unique_ptr<dive> merge_two_dives(const struct dive &a_in, const struct dive &b_in, int offset, bool prefer_downloaded) const;
+ 	bool has_dive(unsigned int deviceid, unsigned int diveid) const;
+ 	std::unique_ptr<dive> clone_delete_divecomputer(const struct dive &d, int dc_number);
+ private:
+ 	int calculate_cns(struct dive &dive) const; // Note: writes into dive->cns
+ 	std::array<std::unique_ptr<dive>, 2> split_dive_at(const struct dive &dive, int a, int b) const;
+-	std::unique_ptr<dive> merge_two_dives(const struct dive &a_in, const struct dive &b_in, int offset, bool prefer_downloaded) const;
+ };
+ 
+ void clear_dive_file_data();
+--- a/core/divelog.cpp	2026-12-31 16:25:54
++++ b/core/divelog.cpp	2026-12-31 16:28:47
+@@ -13,6 +13,8 @@
+ #include "selection.h" // clearly, a layering violation -> should be removed
+ #include "trip.h"
+ 
++#include <algorithm>
++#include <cstdlib>
+ #include <cstring>
+ 
+ struct divelog divelog;
+@@ -205,6 +207,10 @@
+ 					   /* output parameters: */
+ 					   struct dive_table &dives_to_add, struct std::vector<dive *> &dives_to_remove)
+ {
++	/* A dive can be replaced only once. */
++	if (std::find(dives_to_remove.begin(), dives_to_remove.end(), old_dive) != dives_to_remove.end())
++		return merge_into_result::no_match;
++
+ 	auto merged = dives_to_add.try_to_merge(*old_dive, dive_to_add, prefer_imported);
+ 	if (!merged)
+ 		return merge_into_result::no_match;
+@@ -305,8 +311,140 @@
+ 
+ 	return sequence_changed;
+ }
++
++// Helper function to convert a table of owned dives into a table of non-owning pointers.
++// Used to merge *all* dives of a log into a different table.
++static std::vector<dive *> dive_table_to_non_owning(const dive_table &dives)
++{
++	std::vector<dive *> res;
++	res.reserve(dives.size());
++	for (auto &d: dives)
++		res.push_back(d.get());
++	return res;
++}
++
++/* Merge an imported dive into an old one, if they are the same dive. Unlike
++ * dive_table::try_to_merge(), this recognizes manually added dives. These have no
++ * dive computer data to go by, so time, duration and depth have to be equal. */
++static std::unique_ptr<dive> merge_same_dive(const struct dive &old_dive, const struct dive &imported, bool prefer_imported)
++{
++	if (!is_dc_manually_added_dive(&old_dive.dcs[0]) || !is_dc_manually_added_dive(&imported.dcs[0]))
++		return divelog.dives.try_to_merge(old_dive, imported, prefer_imported);
+ 
++	if (old_dive.when != imported.when ||
++	    old_dive.duration.seconds != imported.duration.seconds ||
++	    old_dive.maxdepth.mm != imported.maxdepth.mm)
++		return {};
++
++	auto merged = divelog.dives.merge_two_dives(old_dive, imported, 0, prefer_imported);
++	/* Two versions of a made up profile are not two dive computers. */
++	const struct dive &preferred = prefer_imported ? imported : old_dive;
++	bool dropped = false;
++	while (merged->dcs.size() > preferred.dcs.size() && is_dc_manually_added_dive(&merged->dcs.back())) {
++		merged->dcs.pop_back();
++		dropped = true;
++	}
++	if (dropped)
++		divelog.dives.fixup_dive(*merged);
++	return merged;
++}
++
+ /* Helper function for process_imported_dives():
++ * Merge the imported dives that are in the log already, whatever trip they are in.
++ * Trips overlap if they are within days of each other, so the first trip that
++ * overlaps an imported one is not necessarily the trip that has its dives.
++ * A merged dive stays in its old trip. The new dives of an imported trip go into
++ * the old trip that has the other ones. What is left in import_log are the new
++ * dives without such a trip.
++ * For the output parameters see process_imported_dives(). */
++static void merge_known_dives(struct divelog &import_log, bool prefer_imported,
++			      /* output parameters: */
++			      struct dive_table &dives_to_add, std::vector<dive *> &dives_to_remove,
++			      bool &sequence_changed, int &num_merged)
++{
++	std::vector<bool> taken(divelog.dives.size(), false);
++	std::vector<std::pair<dive_trip *, dive_trip *>> known_trips; /* imported, old */
++
++	auto old_trip_of = [&known_trips](const dive_trip *trip) -> dive_trip * {
++		auto it = std::find_if(known_trips.begin(), known_trips.end(),
++				       [trip](auto &known) { return known.first == trip; });
++		return it != known_trips.end() ? it->second : nullptr;
++	};
++	auto pull = [&import_log](struct dive *d) {
++		if (d->divetrip) {
++			auto &trip_dives = d->divetrip->dives;
++			trip_dives.erase(std::remove(trip_dives.begin(), trip_dives.end(), d), trip_dives.end());
++		}
++		auto [owned, idx] = import_log.dives.pull(d);
++		return std::move(owned);
++	};
++
++	for (struct dive *imported: dive_table_to_non_owning(import_log.dives)) {
++		size_t best = std::string::npos;
++		std::unique_ptr<dive> best_merged;
++		bool best_unchanged = false;
++		timestamp_t best_distance = 0;
++		bool identical = false;
++
++		for (size_t i = 0; i < divelog.dives.size(); i++) {
++			const struct dive &old_dive = *divelog.dives[i];
++			if (old_dive.when > imported->when && old_dive.when >= imported->endtime())
++				break;
++			/* Merging a dive with itself is not a no-op: it drops dive computers
++			 * that look alike. An exact copy has nothing to bring in anyway, not
++			 * even if the old dive is taken. */
++			if (old_dive.when == imported->when && same_persistent_dive(old_dive, *imported)) {
++				best = i;
++				identical = true;
++				break;
++			}
++			if (taken[i] || (old_dive.when < imported->when && old_dive.endtime() <= imported->when))
++				continue;
++			auto merged = merge_same_dive(old_dive, *imported, prefer_imported);
++			if (!merged)
++				continue;
++			bool unchanged = same_persistent_dive(old_dive, *merged);
++			timestamp_t distance = std::abs(old_dive.when - imported->when);
++			if (best == std::string::npos || distance < best_distance ||
++			    (distance == best_distance && unchanged && !best_unchanged)) {
++				best = i;
++				best_merged = std::move(merged);
++				best_unchanged = unchanged;
++				best_distance = distance;
++			}
++		}
++		if (best == std::string::npos)
++			continue;
++
++		struct dive *old_dive = divelog.dives[best].get();
++		taken[best] = true;
++		if (imported->divetrip && old_dive->divetrip && !old_trip_of(imported->divetrip))
++			known_trips.emplace_back(imported->divetrip, old_dive->divetrip);
++		if (!identical && !best_unchanged) {
++			best_merged->divetrip = old_dive->divetrip;
++			range_insert_sorted(dives_to_remove, old_dive, comp_dives_ptr);
++			dives_to_add.put(std::move(best_merged));
++			num_merged++;
++		}
++		pull(imported); /* Deletes the imported dive */
++	}
++
++	for (struct dive *imported: dive_table_to_non_owning(import_log.dives)) {
++		dive_trip *trip = imported->divetrip ? old_trip_of(imported->divetrip) : nullptr;
++		if (!trip)
++			continue;
++		auto owned = pull(imported);
++		owned->divetrip = trip;
++		sequence_changed |= !dive_is_after_last(*owned);
++		dives_to_add.put(std::move(owned));
++	}
++
++	auto &trips = import_log.trips;
++	trips.erase(std::remove_if(trips.begin(), trips.end(),
++				   [](auto &trip) { return trip->dives.empty(); }), trips.end());
++}
++
++/* Helper function for process_imported_dives():
+  * Try to merge a trip into one of the existing trips.
+  * The bool pointed to by "sequence_changed" is set to true, if the sequence of
+  * the existing dives changes.
+@@ -334,17 +472,6 @@
+ 	}
+ 
+ 	return false;
+-}
+-
+-// Helper function to convert a table of owned dives into a table of non-owning pointers.
+-// Used to merge *all* dives of a log into a different table.
+-static std::vector<dive *> dive_table_to_non_owning(const dive_table &dives)
+-{
+-	std::vector<dive *> res;
+-	res.reserve(dives.size());
+-	for (auto &d: dives)
+-		res.push_back(d.get());
+-	return res;
+ }
+ 
+ /* Process imported dives: take a log.trips of dives to be imported and
+@@ -429,6 +556,12 @@
+ 	}
+ 	import_log.sites.clear();
+ 
++	/* Look for each dive in the whole log before going by trips. */
++	if (flags & import_flags::merge_all_trips)
++		merge_known_dives(import_log, flags & import_flags::prefer_imported,
++				  res.dives_to_add, res.dives_to_remove,
++				  sequence_changed, start_renumbering_at);
++
+ 	/* Merge overlapping trips. Since both trip tables are sorted, we
+ 	 * could be smarter here, but realistically not a whole lot of trips
+ 	 * will be imported so do a simple n*m loop until someone complains.

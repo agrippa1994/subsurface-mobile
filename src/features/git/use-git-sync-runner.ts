@@ -33,7 +33,7 @@ export function useGitSyncRunner(): GitSyncRunner {
         sync.mutate(mode, {
           onSuccess: (result) => {
             operationSucceeded();
-            Alert.alert(mode === 'pull' ? t('gitScreen.pulled') : t('gitScreen.synced'), describeSyncResult(result));
+            Alert.alert(mode === 'sync' ? t('gitScreen.synced') : t('gitScreen.pulled'), describeSyncResult(result));
           },
           onError: (error) => {
             if (

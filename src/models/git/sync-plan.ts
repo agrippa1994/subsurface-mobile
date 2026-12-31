@@ -68,7 +68,11 @@ export function shortId(commit: string): string {
   return commit.slice(0, 7);
 }
 
-export type SyncMode = 'sync' | 'pull';
+export type SyncMode =
+  | 'sync'
+  | 'pull'
+  /** The server's logbook takes the place of this one, whatever changed here. */
+  | 'force-pull';
 
 export type SyncOutcome =
   /** Nothing new on either side. */
@@ -77,6 +81,8 @@ export type SyncOutcome =
   | 'sent'
   /** Only the server had changes; the logbook now is the server's. */
   | 'received'
+  /** The logbook now is the server's, because that was asked for. */
+  | 'replaced'
   /** Both had changes; the server's were merged in. */
   | 'merged';
 

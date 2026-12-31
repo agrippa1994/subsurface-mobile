@@ -5,6 +5,7 @@ export default {
     sentPushed: 'Your changes were committed and pushed.',
     sent: 'Your changes were committed. They reach the server with the next push.',
     received: 'The logbook was updated with the changes from the server.',
+    replaced: 'The logbook on this device was replaced by the one on the server.',
     merged: 'The changes from the server were merged with yours.',
     mergedPushed: 'The changes from the server were merged with yours and pushed.',
   },

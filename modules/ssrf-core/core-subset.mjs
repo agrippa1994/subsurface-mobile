@@ -117,6 +117,7 @@ export const PATCHES = [
 	'0011-save-xml-expose-save-dives-buffer.patch',
 	'0012-save-xml-expose-transform-xslt.patch',
 	'0013-save-xml-expose-save-one-dive-site.patch',
+	'0014-import-find-dives-in-any-trip.patch',
 ];
 
 // Patches applied to the copied stylesheets in `resources/xslt/`, with

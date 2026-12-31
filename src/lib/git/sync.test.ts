@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import type { Remote } from '../../../modules/git-sync/src';
 import { DEFAULT_GIT_SYNC_CONFIG, type GitSyncConfig } from '../../models/git/sync-config';
+import type { SyncMode } from '../../models/git/sync-plan';
 import { runSync, type SyncDeps } from './sync';
 
 type Commit = { id: string; parents: string[]; files: Record<string, string> };
@@ -133,7 +134,7 @@ class World {
     };
   }
 
-  sync(mode: 'sync' | 'pull' = 'sync') {
+  sync(mode: SyncMode = 'sync') {
     return runSync(mode, config, remote, messages, this.deps());
   }
 
@@ -269,6 +270,46 @@ describe('runSync', () => {
     expect(world.installs).toEqual([{ adopt: true }]);
     expect(world.commits.size).toBe(commits + 1);
   });
+
+  test('a forced pull replaces the logbook even when both sides changed', async () => {
+    world.book = logbook('dive 1', 'duplicate');
+    await world.sync();
+    const server = world.serverCommits(logbook('dive 1'));
+    world.book = logbook('dive 1', 'duplicate', 'from phone');
+    const { pushes } = world;
+
+    const result = await world.sync('force-pull');
+    expect(result).toEqual({ outcome: 'replaced', pushed: false, unpushed: false, head: server });
+    expect(world.book).toBe(logbook('dive 1'));
+    expect(world.local).toBe(server);
+    expect(world.server).toBe(server);
+    expect(world.pushes).toBe(pushes);
+    expect(world.serverBooks).toBe(0);
+
+    // Nothing of the old logbook is left to come back with the next sync.
+    expect(await world.sync()).toMatchObject({ outcome: 'up-to-date', pushed: false });
+    expect(world.serverLogbook()).toBe(logbook('dive 1'));
+  });
+
+  test('a forced pull discards edits when the server has nothing new', async () => {
+    world.book = logbook('dive 1');
+    await world.sync();
+    world.book = logbook('dive 1', 'from phone');
+    expect(await world.sync('force-pull')).toMatchObject({ outcome: 'replaced' });
+    expect(world.book).toBe(logbook('dive 1'));
+  });
+
+  test.each(['an empty server', 'a server without the logbook'])(
+    'a forced pull from %s changes nothing',
+    async (which) => {
+      world.book = logbook('dive 1');
+      if (which !== 'an empty server') world.serverCommits(null);
+      await expect(world.sync('force-pull')).rejects.toThrow();
+      expect(world.book).toBe(logbook('dive 1'));
+      expect(world.local).toBeNull();
+      expect(world.commits.size).toBe(which === 'an empty server' ? 0 : 1);
+    },
+  );
 
   test('a push the server refuses fails the sync', async () => {
     world.book = logbook('dive 1');
