@@ -163,7 +163,8 @@ directly and avoids the copy.
     its sample blobs decoded by `cpp/bindings/suunto-xml.cpp`, which is a gap in
     the core rather than a mobile-only need - see that file's header.
 
-  Everything merges with `add_imported_dives(..., merge_all_trips)`, so
+  Everything merges with `add_imported_dives(..., merge_all_trips)`, which looks
+  for each dive in the whole log, whatever its trip (CORE_MANIFEST.md, patch 0014), so
   importing the same file twice merges instead of duplicating, and `merged` is
   `imported - added`. SAC, OTU and CNS are computed for the imported dives
   before they are merged (`update_cylinder_related_info`), because those are
