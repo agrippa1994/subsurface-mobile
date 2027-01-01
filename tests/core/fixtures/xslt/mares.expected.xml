@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<divelog program="subsurface-import" version="2">
+  <settings>
+    <divecomputerid deviceid="ffffffff" model="Mares" serial=""/>
+  </settings>
+  <divesites>
+    <site uuid="0" name="Foo">
+      <geo cat="2" origin="0" value=""/>
+    </site>
+    <site uuid="1" name="Line&#10;break">
+      <geo cat="2" origin="0" value="Line&#10;break"/>
+    </site>
+    <site uuid="0" name="">
+      <geo cat="2" origin="0" value="Foo"/>
+    </site>
+  </divesites>
+  <dives>
+    <dive number="" date="2011-05-06" time="10:11:12"><notes/>'
+          <weightsystem weight="12.5 kg" description="unknown"/><divecomputer deviceid="ffffffff" model="Mares import"><depth max="65 m" mean="32 m"/><temperature/><sample time="NaN:NaN min" depth=" m" temp="65 C"/><sample time="7:34 min" depth=" m"/><sample time="9:54 min" depth="abc m" temp="0.45 C"/><sample time="5:19 min" depth=" m"/><sample time="9:55 min" depth="1e2 m"/></divecomputer></dive>
+    <dive number="65" date="2011-05-06" time="10:11:12"><notes>Foo</notes>'
+          <weightsystem weight="0.32 kg" description="unknown"/><divecomputer deviceid="ffffffff" model="Mares import"><depth mean="21 m"/><temperature/><sample time="0:12 min" depth="-3 m"/><sample time="NaN:NaN min" depth="21 m" temp="101.3 C"/><sample time="7:39 min" depth="18.3762 m"/><sample time="14:46 min" depth="483 m"/><sample time="14:24 min" depth=" m"/></divecomputer></dive>
+    <dive number="-3" date="2011-05-06" time="10:11:12"><notes>Foo</notes>'
+          <weightsystem weight="21 kg" description="unknown"/><divecomputer deviceid="ffffffff" model="Mares import"><depth mean="200.05 m"/><temperature/><sample time="NaN:NaN min" depth=" m"/><sample time="4:20 min" depth="abc m" temp="39.0344 C"/><sample time="6:38 min" depth="21 m" temp="0.32 C"/><sample time="3:47 min" depth="abc m"/><sample time="15:21 min" depth="0.32 m" temp="65 C"/></divecomputer></dive>
+  </dives>
+</divelog>

@@ -9,7 +9,7 @@
 //   - a load, import or replace resets ['log', 'data'] wholesale, because dive
 //     ids are process-local and are reassigned on every loadFromXML. A key such as
 //     ['log','data','dive',7] cached across a load points at a different dive
-//     (see modules/ssrf-core/cpp/API.md).
+//     (see modules/ssrf-core/API.md).
 //
 // Dive site uuids are persisted and stable, but they live under the same root
 // for the simple reason that a reload replaces those objects too.

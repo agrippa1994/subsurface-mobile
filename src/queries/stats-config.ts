@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // Which chart the configurable statistics show. The configuration lives in settings.json,
-// so the last chart survives a restart, and each change goes through StatsState in C++:
+// so the last chart survives a restart, and each change goes through StatsState in the core:
 // what comes back is what to keep.
 
 import { useCallback } from 'react';

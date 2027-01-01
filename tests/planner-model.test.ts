@@ -286,7 +286,7 @@ describe('what the core says of a plan', () => {
 });
 
 describe('editing the draft', () => {
-  it('finds a first level shorter than its descent before the bindings refuse it', () => {
+  it('finds a first level shorter than its descent before the core refuses it', () => {
     const draft = defaultPlanDraft(METRIC_UNITS, WHEN);
     const short = patchSegment(draft, draft.segments[0].key, { depthMm: 60000, minutes: 2 });
     // 60 m at 18 m/min takes 200 s.

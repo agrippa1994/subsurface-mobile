@@ -24,6 +24,29 @@ criteria** pass. If blocked, leave it unchecked and add a note.
 
 Notes up to 2026-12-03 are in [PROGRESS-archive.md](PROGRESS-archive.md).
 
+- 2027-01-01 - **The core is TypeScript.** The C++ core, its shim, patches and bindings are gone,
+  with libxml2, libxslt and SQLite. `modules/ssrf-core/src/core` is a port of it, behind the same
+  `call(method, json)`. Native code is left for dive computers (`modules/ssrf-core/dc`:
+  libdivecomputer, Bluetooth and a thin layer that hands each dive over as JSON) and git. See
+  `modules/ssrf-core/PORT.md` for where the port differs, and for the tests that hold it to the C++.
+
+  Time in Hermes 260318099.0.5 on a Mac, against the C++ built with -O2, in ms:
+
+  | | C++ | TypeScript |
+  | --- | --- | --- |
+  | load 186 dives (6.8 MB) | 143 | 1,140, in slices |
+  | load 300 dives (16.7 MB) | 520 | 2,660, in slices |
+  | profile, 186 dives | 14 to 25 | 27 to 47 |
+  | profile after 300 days of diving, first time | 59 | 1,320 |
+  | edit, undo, save | up to 5 | up to 5 |
+
+  A load no longer has a thread of its own: it gives way to the screen every 8 ms.
+
+  The end-to-end flows pass on Android (17), and on iOS 27.2 but for `bulk-edit`, which fails the
+  same way on the commit before the port: the search field lies over "Select all results".
+
+  **Not verified:** a physical device, its load time above all, and a real dive computer.
+
 - 2026-12-22 - **End-to-end suite and cleanup.** `bun run e2e:ios` builds a Release app and
   runs 14 Maestro flows on simulators of its own, each from a fresh install (see README,
   Tests). Fixed on the way:

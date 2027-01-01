@@ -1,8 +1,8 @@
 // AI-generated (Claude)
 // Undo and redo of every kind of change, on every kind of log there is a sample of.
 //
-// The host build holds each step against a parse of the whole log (verify() and
-// verify_swap() in modules/ssrf-core/cpp/bindings/history.cpp), so running them is most of
+// The tests hold each step against the whole log written out anew (verifyHistory() in
+// modules/ssrf-core/src/core/api/history.ts), so running them is most of
 // the test: a dive that comes back other than it was fails the undo itself.
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -24,7 +24,6 @@ describe('undo and redo on sample logs', () => {
     return readFileSync(path, 'utf8');
   }
 
-  beforeAll(() => host.configure());
   afterAll(async () => {
     await host.close();
     expect(tried).toBeGreaterThan(SAMPLES.length / 2);

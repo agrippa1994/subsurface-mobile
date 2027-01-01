@@ -11,7 +11,6 @@ import { DIVES_DIR, fixture } from './harness/fixtures';
 import { SsrfHost } from './harness/ssrf-host';
 
 const host = new SsrfHost();
-beforeAll(() => host.configure());
 afterAll(() => host.close());
 
 /** Per dive, by id: the hash, and the series it stands for. */

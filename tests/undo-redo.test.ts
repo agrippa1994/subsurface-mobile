@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// Undo and redo through the bindings: every mutation, against the file it should
+// Undo and redo through the core: every mutation, against the file it should
 // take the log back to. The file is the source of truth, so that is the comparison:
 // saved before the change and saved after its undo, byte for byte.
 
@@ -64,7 +64,6 @@ describe('undo and redo', () => {
     host.updateDives(rows.map(toDiveEdit), { exclusive: true, historyKind: 'bulkEdit' });
 
   beforeAll(async () => {
-    await host.configure();
   });
 
   beforeEach(async () => {
@@ -492,7 +491,7 @@ describe('undo and redo', () => {
   });
 
   // The host build compares every shortcut the history takes with a full serialization,
-  // and fails the call if they differ (verify() in cpp/bindings/history.cpp).
+  // and fails the call if they differ (verify() in modules/ssrf-core/src/core/api/history.ts).
   it('writes only the edited dive anew, wherever it stands and whatever it holds', async () => {
     const files = readdirSync(DIVES_DIR).filter((name) => /\.(xml|ssrf)$/i.test(name));
     // What the text of a state is cut at, and where a dive ends in it.

@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The nitrox calculator on the Tools tab, minus the rendering.
 //
-// Every number comes from the core through `nitroxPlan` (cpp/bindings/nitrox.cpp):
+// Every number comes from the core through `nitroxPlan` (modules/ssrf-core/src/core/api/nitrox.ts):
 // the MOD from dive::gas_mod(), the best mix from dive::best_o2(), the
 // no-decompression limits from the Buehlmann model in deco.cpp. This file only
 // holds the inputs, turns them into the call's arguments, and labels the reply.
@@ -36,7 +36,7 @@ export const PO2_OPTIONS = [1200, 1300, 1400, 1500, 1600].map((mbar) =>
   labelled({ value: mbar }, () => decimals((mbar / 1000).toFixed(1))),
 );
 
-/** The bindings refuse anything shallower than 3 m (the core computes no NDL there) or deeper than 100 m. */
+/** The core refuses anything shallower than 3 m (the core computes no NDL there) or deeper than 100 m. */
 export const NITROX_DEPTH = unitStepper('depth', {
   m: { min: 3, max: 100, step: 1 },
   ft: { min: 10, max: 320, step: 5 },

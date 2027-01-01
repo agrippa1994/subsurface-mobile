@@ -4,7 +4,7 @@
 // Holds the plan the diver is editing and turns it into the arguments of
 // `planDive`, then turns the reply into what a screen leads with. No decompression
 // or gas physics here: every figure comes from the core's plan() through
-// cpp/bindings/planner.cpp. Stops are read off the waypoints plan() added, and
+// modules/ssrf-core/src/core/api/planner.ts. Stops are read off the waypoints plan() added, and
 // warnings out of the notes it wrote.
 
 import type {
@@ -166,7 +166,7 @@ export function defaultPlanDraft(
 
 export const TIME_RANGE = { min: 1, max: 240, step: 1 } as const;
 
-/** Well inside what the bindings accept: past this, plans run for days. */
+/** Well inside what the core accepts: past this, plans run for days. */
 export const PLAN_DEPTH = unitStepper('depth', {
   m: { min: 3, max: 150, step: 1 },
   ft: { min: 10, max: 500, step: 5 },
@@ -316,7 +316,7 @@ export function planInput(
   };
 }
 
-/** What the bindings would refuse, said in the diver's terms before asking. */
+/** What the core would refuse, said in the diver's terms before asking. */
 export function draftProblem(
   draft: PlanDraft,
   settings: PlannerSettings,
@@ -342,7 +342,7 @@ export function planHasResult(result: PlanResult): boolean {
   return result.error === 'ok' || result.error === 'recreationalExceedsNdl';
 }
 
-/** The bindings refuse to save anything else. */
+/** The core refuses to save anything else. */
 export function planCanBeSaved(result: PlanResult): boolean {
   return result.error === 'ok';
 }

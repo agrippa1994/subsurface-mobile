@@ -50,13 +50,11 @@ number comes from EAS and rises on every build; the marketing version stays
 `version` in `app.config.ts`.
 
 The build runs `expo prebuild`, which runs
-`modules/ssrf-core/plugin/withSsrfCore` - the plugin that vendors the core
-subset out of `subsurface/` into the module before `pod install`. That means
-**the submodule has to be part of what is uploaded**. `scripts/vendor-core.mjs`
-falls back to the pin recorded in `cpp/CORE_MANIFEST.md` when the submodule
-arrives without its git metadata, but it cannot invent the sources: if the
-upload does not carry `subsurface/core/dive.cpp`, the build stops with
-"subsurface/ submodule is empty".
+`modules/ssrf-core/plugin/withSsrfCore` - the plugin that copies libdivecomputer
+out of `subsurface/` into the module before `pod install`. That means
+**the submodule has to be part of what is uploaded**: without
+`subsurface/libdivecomputer` the build stops with
+"subsurface/libdivecomputer is empty".
 
 ### Submitting
 

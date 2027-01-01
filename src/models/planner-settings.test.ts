@@ -38,7 +38,7 @@ describe('plannerSettingsInput', () => {
     expect(plannerSettingsInput(own, METRIC_UNITS, gf)).toMatchObject({ gfLow: 50, gfHigh: 70 });
   });
 
-  it('never sends a low above a high, which the bindings refuse', () => {
+  it('never sends a low above a high, which the core refuses', () => {
     const own = { ...DEFAULT_PLANNER_SETTINGS, gfLow: 90 };
     expect(plannerSettingsInput(own, METRIC_UNITS, gf)).toMatchObject({ gfLow: 90, gfHigh: 90 });
   });
@@ -134,7 +134,7 @@ describe('reading the settings', () => {
     expect(readFields(PLANNER_FIELDS, undefined)).toEqual(DEFAULT_PLANNER_SETTINGS);
   });
 
-  it('keeps what is valid and refuses what the bindings would', () => {
+  it('keeps what is valid and refuses what the core would', () => {
     const parsed = readFields(PLANNER_FIELDS, {
       ascrate75: 0,
       descrate: 200,

@@ -163,7 +163,7 @@ describe('copyCylinderSetup', () => {
     expect(drafts.map((draft) => draft.sourceIndex)).toEqual([0, 2]);
   });
 
-  it('produces a patch the bindings accept', () => {
+  it('produces a patch the core accepts', () => {
     const current = dive({ cylinders: [cylinder(), cylinder()] });
     const drafts = copyCylinderSetup(cylinderDraftsFrom(current, METRIC_UNITS), [ean32], METRIC_UNITS);
     expect(buildCylinderPatches(current, drafts, METRIC_UNITS)).toEqual([

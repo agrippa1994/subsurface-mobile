@@ -2,9 +2,8 @@
 # Runs the TypeScript checks and the vitest suite, and builds the Android app. The iOS app
 # is built and driven nightly, see e2e.yml.
 #
-# macOS for the tests, because the golden tests drive the real C++ bindings: the suite builds
-# modules/ssrf-core for the host (see modules/ssrf-core/scripts/build-host.sh),
-# which needs the Xcode command line tools for the SDK's libxml2/libxslt/sqlite3.
+# macOS for the tests, because the suite builds the native side of the dive computer download
+# for the host (see modules/ssrf-core/scripts/build-dc-host.sh) and drives it.
 
 name: test
 
@@ -32,7 +31,7 @@ jobs:
           submodules: recursive
 
       # Dependencies are locked with bun (bun.lock). Node is still needed:
-      # build-host.sh runs scripts/vendor-core.mjs with node.
+      # build-dc-host.sh runs scripts/vendor-libdc.mjs with node.
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.2

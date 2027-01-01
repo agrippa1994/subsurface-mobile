@@ -3,7 +3,7 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-// Registers the CoreBluetooth driver with the core. CBCentralManager is only
+// Registers the CoreBluetooth driver with the download. CBCentralManager is only
 // created on the first scan or connect, so no permission prompt shows at launch.
 @interface SsrfGattDriver : NSObject
 + (void)install;

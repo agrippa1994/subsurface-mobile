@@ -4,7 +4,7 @@
 //
 // Pure functions only - no React, no native module. Which dives may merge and what
 // the merged dive looks like are the core's business: the pairs and the preview
-// come from the bindings (see modules/ssrf-core/cpp/API.md, mergeDives).
+// come from the core (see modules/ssrf-core/API.md, mergeDives).
 
 import { diveRowTitle, toDiveRow, tripTitle } from './dive-list';
 import type { DiveSummary, MergePair, MergePreview, Trip } from './index';

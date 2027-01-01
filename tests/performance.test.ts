@@ -29,7 +29,6 @@ describe('a large logbook', () => {
 
   beforeAll(async () => {
     for (const [log, count] of [[small, SMALL], [large, LARGE]] as const) {
-      await log.host.configure();
       log.path = writeLargeLog(count, { everyDays: 3 });
       expect((await log.host.loadFromXML(log.path)).dives).toBe(count);
       log.dives = await log.host.listDives();
@@ -45,7 +44,6 @@ describe('a large logbook', () => {
     // A host of its own: a load hands out new dive ids, and the other tests hold theirs.
     const host = new SsrfHost();
     try {
-      await host.configure();
       const factor = await growth(
         () => host.loadFromXML(small.path),
         () => host.loadFromXML(large.path),

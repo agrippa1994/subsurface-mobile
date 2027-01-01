@@ -7,8 +7,8 @@
 //
 // Units are the core's own integer units - millimetres, millibar, millikelvin,
 // millilitres, grams, seconds, permille, microdegrees. No conversion or
-// formatting happens in C++, so the same numbers can be rendered metric or
-// imperial. The key mapping is documented in cpp/API.md.
+// formatting happens in the core, so the same numbers can be rendered metric or
+// imperial. The key mapping is documented in modules/ssrf-core/API.md.
 //
 // Nothing here imports the native module, so the app's models and the Node tests use it too.
 

@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<divelog program="subsurface-import" version="2">
+  <settings>
+    <divecomputerid deviceid="" model="Shearwater" serial=""/>
+  </settings>
+  <dives>
+    <dive number="101.3" date="--" time="" duration="32 min">
+      <depth max="2967"/>
+      <surface pressure="0.00725 bar"/>
+      <cylinder description="NaN/NaN" o2="NaN%"/>
+      <cylinder description="32/35" o2="32%" he="35%"/>
+      <divecomputer deviceid="">
+        <extradata key="startBatteryVoltage" value="65"/>
+        <extradata key="endBatteryVoltage" value="65"/>
+        <extradata key="FW Version" value="7.25"/>
+        <extradata key="Serial" value=""/>
+        <extradata key="computerSoftwareVersion" value="65"/>
+        <extradata key="computerModel" value="Foo"/>
+        <extradata key="logVersion" value="65"/>
+        <extradata key="product" value=""/>
+        <extradata key="features" value=""/>
+        <extradata key="decoModel" value="&#x1F600; dive"/>
+        <extradata key="vpmbConservatism" value="32"/>
+        <extradata key="gfMin" value="1,5"/>
+        <extradata key="gfMax" value="1e2"/>
+        <event name="gaschange" time="0:29" o2="0.21" he="0"/>
+        <event name="gaschange" time="1:07" o2="" he=""/>
+        <event name="gaschange" time="0:18" o2="0.32" he="0.35"/>
+        <event name="gaschange" time="0:06" o2="0.5" he="0.35"/>
+        <event name="gaschange" time="0:31" o2="0.5" he="0"/>
+        <sample time="0:09" depth="62.38" temp="" po2="12.5 bar" pressure0="27.59 bar" ndl="18:00 min" stopdepth="101.3 m" stoptime="32 min" in_deco="1"/>
+        <sample time="0:29" depth="0" temp="" po2=" bar" pressure0="1.72 bar" ndl="7.25:00 min" stopdepth="15.2203 m" stoptime="12.5 min" in_deco="1"/>
+        <sample time="NaN:NaN" depth="54.7" temp="200.05" pressure0="27.59 bar" ndl="-3:00 min" stopdepth="65 m" stoptime="21 min" in_deco="1"/>
+        <sample time="0:05" depth="" temp="0" po2="54.7 bar" ndl="32:00 min"/>
+        <sample time="1:07" depth="0.8875" temp="" ndl="-3:00 min" stopdepth="abc m" stoptime="200.05 min" in_deco="1"/>
+        <sample time="0:18" depth="18" temp="32" pressure0="7.54 bar" pressure1="0.04 bar" stopdepth="29.9639 m" stoptime=" min" in_deco="1"/>
+        <sample time="0:06" depth="54.7" temp="7.25" po2="119 bar" pressure0="4.41 bar" ndl="200.05:00 min" stopdepth="9.3837 m" stoptime="21.3212 min" in_deco="1"/>
+        <sample time="0:31" depth="101.3" temp="0.45" po2="1,5 bar" pressure0="1.72 bar" ndl="0.45:00 min"/>
+      </divecomputer>
+    </dive>
+  </dives>
+</divelog>

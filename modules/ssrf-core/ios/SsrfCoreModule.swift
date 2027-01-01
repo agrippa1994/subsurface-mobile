@@ -1,14 +1,13 @@
 // AI-generated (Claude)
 import ExpoModulesCore
 
-// Expo Modules synchronous functions are dispatched over JSI, so the calls
-// below run C++ on the JS thread with no bridge serialization.
+// The native side of the dive computer download. The logbook itself is in TypeScript
+// (src/core); what is here reaches the Bluetooth radio and libdivecomputer.
 public class SsrfCoreModule: Module {
   public func definition() -> ModuleDefinition {
     Name("SsrfCore")
 
-    // Download progress and scan results. The core pushes them from its own
-    // threads; each is one JSON object, parsed in src/index.ts.
+    // Each is one JSON object, see dc/call.h, sent from a thread of its own.
     Events("onCoreEvent")
 
     OnCreate {
@@ -17,23 +16,23 @@ public class SsrfCoreModule: Module {
       }
     }
 
-    // The entire core API goes through this one function; adding a method is a
-    // C++ and a TypeScript change only, never a native-glue change.
-    Function("call") { (method: String, argsJson: String) -> String in
+    // The JavaScript that would answer the download is going, e.g. for a reload.
+    OnDestroy {
+      _ = SsrfCoreBridge.call("downloadCancel", argsJson: "{}")
+      _ = SsrfCoreBridge.call("scanStop", argsJson: "{}")
+    }
+
+    // All of it goes through this one function, on the JS thread. It never waits for the
+    // radio, see dc/call.h. Adding a method is a C++ and a TypeScript change only.
+    Function("dcCall") { (method: String, argsJson: String) -> String in
       SsrfCoreBridge.call(method, argsJson: argsJson)
     }
 
-    // The same for what takes long: parsing a file, or the whole log again. The core
-    // locks itself, so a call above waits for one here. On a thread of its own, since the
-    // half megabyte of stack a dispatch queue gives is little for libxslt.
-    AsyncFunction("callAsync") { (method: String, argsJson: String, promise: Promise) in
-      let thread = Thread {
-        promise.resolve(SsrfCoreBridge.call(method, argsJson: argsJson))
+    // rename(2): the logbook is the old file or the new one at any moment, whatever happens.
+    Function("replaceFile") { (from: String, to: String) in
+      if rename(from, to) != 0 {
+        throw Exception(name: "ReplaceFile", description: String(cString: strerror(errno)))
       }
-      thread.name = "ssrf-core"
-      thread.stackSize = 4 << 20
-      thread.qualityOfService = .userInitiated
-      thread.start()
     }
   }
 }

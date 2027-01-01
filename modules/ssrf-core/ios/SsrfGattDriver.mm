@@ -1,8 +1,8 @@
 // AI-generated (Claude)
 //
-// The GATT driver on CoreBluetooth; see cpp/bindings/gatt-driver.h for the
+// The GATT driver on CoreBluetooth; see dc/gatt-driver.h for the
 // contract. It only translates: which service to use, the credit protocol,
-// timeouts and retries all live in cpp/bindings/ble-stream.cpp.
+// timeouts and retries all live in dc/ble-stream.cpp.
 //
 // Everything here runs on one private serial queue. A driver method only
 // dispatches onto it, so the download thread never touches CoreBluetooth.
@@ -11,12 +11,12 @@
 
 #import <CoreBluetooth/CoreBluetooth.h>
 
-#include "bindings/gatt-driver.h"
+#include "dc/gatt-driver.h"
 
 #include <string>
 #include <vector>
 
-using namespace ssrf::ble;
+using namespace dc::ble;
 
 static std::string std_string(NSString *value)
 {

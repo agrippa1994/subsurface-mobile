@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// Configurable statistics through the real bindings.
+// Configurable statistics through the real core.
 //
 // stats/statsvariables.cpp and stats/statsstate.cpp are compiled unchanged, so the
 // binning and aggregation are the desktop's by construction. What needs pinning is

@@ -9,7 +9,9 @@ import { logbookStamp, setPersistTarget, flush, hasPendingChanges } from './logb
 import { withLogbookReplacement, LogbookLockedError } from '../../modules/ssrf-core/src';
 
 const call = vi.hoisted(() => vi.fn((_method: string) => JSON.stringify({ ok: true, result: [] })));
-vi.mock('../../modules/ssrf-core/src/SsrfCoreModule', () => ({ default: { call } }));
+vi.mock('../../modules/ssrf-core/src/SsrfCoreModule', () => ({ default: {} }));
+vi.mock('../../modules/ssrf-core/src/native', () => ({}));
+vi.mock('../../modules/ssrf-core/src/core/api/api', () => ({ call, callAsync: call }));
 vi.mock('./logbook-load', () => ({ ensureLogbookLoaded: async () => undefined }));
 const client = new QueryClient();
 const id = '12345678-1234-4123-a123-123456789aaa';

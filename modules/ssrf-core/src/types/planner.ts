@@ -41,7 +41,7 @@ export type PlanSegmentInput = {
   diveMode?: PlanDiveMode;
 };
 
-/** The core's planner preferences. Anything left out is the core's default. See cpp/API.md. */
+/** The core's planner preferences. Anything left out is the core's default. See modules/ssrf-core/API.md. */
 export type PlanSettingsInput = {
   /** Units the notes are written in and the stop table steps by (3 m or 10 ft). */
   units?: CoreUnitsInput;
@@ -193,7 +193,7 @@ export type NitroxPlanInput = {
   gfHigh?: number;
 };
 
-/** Result of `nitroxPlan` - see cpp/API.md. */
+/** Result of `nitroxPlan` - see modules/ssrf-core/API.md. */
 export type NitroxPlan = {
   /** Maximum operating depth at the working pO2. */
   modMm: number;
@@ -212,7 +212,7 @@ export type NitroxPlan = {
   airNdlMin: number | null;
 };
 
-/** Arguments of `surfaceGf` - see cpp/API.md. */
+/** Arguments of `surfaceGf` - see modules/ssrf-core/API.md. */
 export type SurfaceGfInput = GradientFactors & {
   /** The dive the surface interval follows. */
   id: number;
@@ -226,7 +226,7 @@ export type SurfaceGfInput = GradientFactors & {
 
 /**
  * Result of `surfaceGf`: the Buehlmann surface gradient factor over the surface
- * interval after one dive - see cpp/API.md. Times are the core's: wall clock
+ * interval after one dive - see modules/ssrf-core/API.md. Times are the core's: wall clock
  * written as if it were UTC, in seconds.
  */
 export type SurfaceGfSeries = {

@@ -1,0 +1,91 @@
+<dive version="1"><diveLog><number>101.3</number>
+<gfMin>1,5</gfMin>
+<gfMax>1e2</gfMax>
+<surfaceConditions>😀 dive</surfaceConditions>
+<logVersion>65</logVersion>
+<computerFirmware>7.25</computerFirmware>
+<computerSerial> </computerSerial>
+<computerModel>Foo</computerModel>
+<computerSoftwareVersion>65</computerSoftwareVersion>
+
+
+<decoModel>😀 dive</decoModel>
+<vpmbConservatism>32</vpmbConservatism>
+<startBatteryVoltage>65</startBatteryVoltage>
+<endBatteryVoltage>65</endBatteryVoltage>
+<imperialUnits>false</imperialUnits>
+
+<maxTime>32</maxTime>
+<maxDepth>2967</maxDepth>
+<startSurfacePressure>7.25</startSurfacePressure><diveLogRecords>
+  <diveLogRecord>
+  <currentTime>9427</currentTime>
+ <currentDepth>62.38</currentDepth>
+ <firstStopDepth>101.3</firstStopDepth>
+ <firstStopTime>32</firstStopTime>
+ <averagePPO2>12.5</averagePPO2>
+ <fractionO2>0.32</fractionO2>
+ <fractionHe>0</fractionHe>
+ <currentNdl>18</currentNdl>
+ <currentCircuitSetting>0</currentCircuitSetting>
+ 
+ <tank0pressurePSI>200.05</tank0pressurePSI>
+ <tank1pressurePSI></tank1pressurePSI></diveLogRecord>
+<diveLogRecord>
+  <currentTime>29171</currentTime>
+ <currentDepth>0</currentDepth>
+ <firstStopDepth>15.2203</firstStopDepth>
+ <firstStopTime>12.5</firstStopTime>
+ <averagePPO2></averagePPO2>
+ <fractionO2>0.21</fractionO2>
+ <fractionHe>0</fractionHe>
+ <currentNdl>7.25</currentNdl>
+ <currentCircuitSetting>0</currentCircuitSetting>
+ 
+ <tank0pressurePSI>12.5</tank0pressurePSI>
+ <tank1pressurePSI>abc</tank1pressurePSI></diveLogRecord>
+<diveLogRecord>
+  <currentTime/><currentDepth>54.7</currentDepth><firstStopDepth>65</firstStopDepth><firstStopTime>21</firstStopTime><averagePPO2>18</averagePPO2><currentNdl>-3</currentNdl><currentCircuitSetting>1</currentCircuitSetting><waterTemp>200.05</waterTemp><tank0pressurePSI>200.05</tank0pressurePSI><tank1pressurePSI>abc</tank1pressurePSI></diveLogRecord>
+<diveLogRecord>
+  <currentTime>5478</currentTime>
+ <currentDepth></currentDepth>
+ 
+ 
+ <averagePPO2>54.7</averagePPO2>
+ <fractionO2>0.21</fractionO2>
+ <fractionHe>0.35</fractionHe>
+ <currentNdl>32</currentNdl>
+ <currentCircuitSetting>0</currentCircuitSetting>
+ <waterTemp>0</waterTemp>
+ <tank0pressurePSI></tank0pressurePSI>
+ <tank1pressurePSI>1,5</tank1pressurePSI></diveLogRecord>
+<diveLogRecord>
+  <currentTime>67018</currentTime><currentDepth>0.8875</currentDepth><firstStopDepth>abc</firstStopDepth><firstStopTime>200.05</firstStopTime><averagePPO2>2870</averagePPO2><fractionO2/><fractionHe/><currentNdl>-3</currentNdl><currentCircuitSetting>1</currentCircuitSetting><tank0pressurePSI/></diveLogRecord>
+<diveLogRecord>
+  <currentTime>18196</currentTime>
+ <currentDepth>18</currentDepth>
+ <firstStopDepth>29.9639</firstStopDepth>
+ <firstStopTime/>
+ <averagePPO2></averagePPO2>
+ <fractionO2>0.32</fractionO2>
+ <fractionHe>0.35</fractionHe>
+ 
+ <currentCircuitSetting>1</currentCircuitSetting>
+ <waterTemp>32</waterTemp>
+ <tank0pressurePSI>54.7</tank0pressurePSI>
+ <tank1pressurePSI>0.32</tank1pressurePSI></diveLogRecord>
+<diveLogRecord>
+  <currentTime>6137</currentTime><currentDepth>54.7</currentDepth><firstStopDepth>9.3837</firstStopDepth><firstStopTime>21.3212</firstStopTime><averagePPO2>119</averagePPO2><fractionO2>0.5</fractionO2><fractionHe>0.35</fractionHe><currentNdl>200.05</currentNdl><currentCircuitSetting>0</currentCircuitSetting><waterTemp>7.25</waterTemp><tank0pressurePSI>32</tank0pressurePSI><tank1pressurePSI>0</tank1pressurePSI></diveLogRecord>
+<diveLogRecord>
+  <currentTime>31423</currentTime>
+ <currentDepth>101.3</currentDepth>
+ 
+ 
+ <averagePPO2>1,5</averagePPO2>
+ <fractionO2>0.5</fractionO2>
+ <fractionHe>0</fractionHe>
+ <currentNdl>0.45</currentNdl>
+ <currentCircuitSetting>0</currentCircuitSetting>
+ <waterTemp>0.45</waterTemp>
+ <tank0pressurePSI>12.5</tank0pressurePSI>
+ <tank1pressurePSI>abc</tank1pressurePSI></diveLogRecord></diveLogRecords></diveLog></dive>

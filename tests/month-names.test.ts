@@ -3,7 +3,7 @@
 //
 // The configurable statistics' monthly binner labels its bins through
 // `monthname()` (core/time.cpp), which the gettext shim maps to the names the app
-// hands `configure` (cpp/shim/gettext.cpp). Everything else the app shows is
+// hands `configure` (modules/ssrf-core/src/core/stats/stats-helpers.ts). Everything else the app shows is
 // formatted in TypeScript (src/models/date-format.ts); this is the one place the
 // core spells a month.
 

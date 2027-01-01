@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // What the undo history says, in a diver's words.
 //
-// The bindings report the facts of a change (cpp/bindings/history.cpp); the wording is
+// The core reports the facts of a change (modules/ssrf-core/src/core/api/history.ts); the wording is
 // here, so that it is plain data to test: one table, with every kind of change there is.
 
 import { computerModel } from './dive-computers';

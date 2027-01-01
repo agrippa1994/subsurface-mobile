@@ -4,13 +4,13 @@ import { join } from 'node:path';
 
 import type { ExpoConfig, ConfigContext } from 'expo/config';
 
-// Which Subsurface core the app is built on, taken from the manifest that has
-// to be kept accurate anyway (modules/ssrf-core/cpp/CORE_MANIFEST.md) so the
+// Which Subsurface core the app's is a port of, taken from the record that has
+// to be kept accurate anyway (modules/ssrf-core/PORT.md) so the
 // About screen cannot claim a pin the build does not have. The GPL-2.0 notice
-// this feeds is not decoration: the app links the core, so it has to say what
-// it links and where the source is.
+// this feeds is not decoration: the app's core is derived from that one and links
+// libdivecomputer, so it has to say what it is made of and where the source is.
 function corePins(): { commit: string; version: string } {
-  const manifest = readFileSync(join(__dirname, 'modules/ssrf-core/cpp/CORE_MANIFEST.md'), 'utf8');
+  const manifest = readFileSync(join(__dirname, 'modules/ssrf-core/PORT.md'), 'utf8');
   const commit = /`subsurface\/` submodule \| `([0-9a-f]+)`/.exec(manifest);
   const version = /Core version string \| `([^`]+)`/.exec(manifest);
   return { commit: commit?.[1] ?? 'unknown', version: version?.[1] ?? 'unknown' };
@@ -90,7 +90,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
         },
       ],
       // Deliberately *not* LSSupportsOpeningDocumentsInPlace: opening in place
-      // hands over a security-scoped URL, and the C++ core reads plain paths
+      // hands over a security-scoped URL, and the core reads plain paths
       // with fopen(). Without the entitlement iOS drops a copy into
       // Documents/Inbox, which is inside the sandbox and always readable; the
       // app merges it into its own logbook and deletes the copy.
@@ -210,8 +210,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
           ccacheEnabled: true,
         },
         android: {
-          // The ABIs the native modules' static dependencies (libxml2,
-          // libxslt, libgit2) are cross-built for: devices and Apple Silicon
+          // The ABIs the native modules' static dependencies (libgit2,
+          // OpenSSL) are cross-built for: devices and Apple Silicon
           // emulators, Intel emulators. 32-bit devices are not supported.
           buildArchs: ['arm64-v8a', 'x86_64'],
         },

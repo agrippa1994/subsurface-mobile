@@ -135,16 +135,6 @@ export function createCore(call: Carrier, write: Carrier = call) {
     },
 
     /**
-     * Points the core at the directory holding the XSLT stylesheets, which is how
-     * every non-SSRF XML format is read. The native module does this once by itself
-     * with the stylesheets it ships (see `modules/ssrf-core/resources/xslt`); the
-     * Node test harness calls it with the submodule's copy.
-     */
-    configure(paths: { xsltDir: string }) {
-      return call('configure', paths, nothing);
-    },
-
-    /**
      * Hands the core the app's preferences it reads itself (see CorePreferences).
      * Kept in the core's global `prefs`, so it lasts until the next call.
      */
@@ -188,7 +178,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
      *
      * `gf` sets the gradient factors the deco ceiling is computed with; omitted, the
      * core's 30/75 apply. They ride on the call because the core keeps them in a
-     * global that the last caller wins - see cpp/API.md.
+     * global that the last caller wins - see modules/ssrf-core/API.md.
      */
     getProfile(id: number, dcIndex = 0, gf?: GradientFactors) {
       return call('getProfile', { id, dcIndex, ...gf });
@@ -196,8 +186,8 @@ export function createCore(call: Carrier, write: Carrier = call) {
 
     /**
      * Aggregate statistics over the dives the filter matches. The aggregation runs
-     * in C++ (the core's statistics.cpp, plus `timeline` / `byDuration` /
-     * `siteCount` from the bindings), so a narrowed filter is recomputed there
+     * in the core (the core's statistics.cpp, plus `timeline` / `byDuration` /
+     * `siteCount` from the core), so a narrowed filter is recomputed there
      * rather than by filtering rows in JS - which is what keeps the numbers
      * identical to desktop Subsurface's.
      */
@@ -208,7 +198,7 @@ export function createCore(call: Carrier, write: Carrier = call) {
     /**
      * One chart of the configurable statistics, and what its choices allow. The variables,
      * binners, operations and valid combinations are the desktop's own, compiled from
-     * stats/statsvariables.cpp and stats/statsstate.cpp; see cpp/API.md.
+     * stats/statsvariables.cpp and stats/statsstate.cpp; see modules/ssrf-core/API.md.
      */
     statsChart(request: StatsChartRequest = {}) {
       return call('statsChart', request);

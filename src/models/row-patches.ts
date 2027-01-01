@@ -3,7 +3,7 @@
 
 type RowDraft = { sourceIndex: number | null };
 
-/** One field of a row: what the editor shows of it, and what it says to the bindings. */
+/** One field of a row: what the editor shows of it, and what it says to the core. */
 export type RowField<Draft, Patch> = {
   shown: (draft: Draft) => unknown;
   patch: (draft: Draft) => Partial<Patch>;
@@ -13,7 +13,7 @@ export type RowField<Draft, Patch> = {
  * The list as the patch wants it, or null when the drafts describe exactly the rows the
  * dive already has - in which case the key is left out and the module skips that path.
  *
- * The array is always the *complete* resulting list, because that is what the bindings
+ * The array is always the *complete* resulting list, because that is what the core
  * expect: a row missing from it is one the user deleted. Inside an entry only the fields
  * the user touched are named, so an untouched row crosses as `{ sourceIndex: n }`.
  *
@@ -34,7 +34,7 @@ export function buildRowPatches<Row, Draft extends RowDraft, Patch extends { sou
   let previous = -1;
 
   // A row that moved up because an earlier one was deleted is unchanged in itself, but its
-  // position is not: the bindings need every entry.
+  // position is not: the core needs every entry.
   const entries = drafts.map((draft) => {
     const { sourceIndex } = draft;
     // What the editor put in the fields when it opened this row.
@@ -44,7 +44,7 @@ export function buildRowPatches<Row, Draft extends RowDraft, Patch extends { sou
     );
     changed ||= touched.length > 0;
     if (sourceIndex !== null) {
-      // The order the bindings enforce, checked here so that the editor can report it.
+      // The order the core enforces, checked here so that the editor can report it.
       if (sourceIndex <= previous) {
         throw new Error('The rows of a dive may not be reordered.');
       }

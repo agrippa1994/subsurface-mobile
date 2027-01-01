@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// Editing, driven through the real C++ bindings (task 10).
+// Editing, driven through the real core (task 10).
 //
 // The point of these tests is persistence, not the UI: a change is only a
 // change once it is in the SSRF file, because the file is the source of truth.
@@ -565,12 +565,8 @@ describe('dive site management', () => {
   });
 
   it('reports an unknown dive id instead of taking the process down', async () => {
-    // `dive_table::get_by_uniq_id()` (core/divelist.cpp:757-765) calls exit(1)
-    // on an unknown id in a DEBUG build, and dive ids are process-local: a
-    // screen that outlived a reload of the logbook hands over a stale one as a
-    // matter of course. The bindings must answer with an error - if this
-    // regresses, the host process dies here and every later call in this file
-    // fails with "ssrf-smoke exited".
+    // Dive ids are process-local: a screen that outlived a reload of the logbook hands over
+    // a stale one as a matter of course. The core must answer with an error.
     const opened = await freshLogbook('stale-id.ssrf');
     await expect(opened.host.getDive(999_999)).rejects.toThrow(/no dive with id/);
     await expect(opened.host.getProfile(999_999)).rejects.toThrow(/no dive with id/);

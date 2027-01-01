@@ -1,11 +1,11 @@
 // AI-generated (Claude)
-// Import and export, driven through the real C++ bindings (task 11).
+// Import and export, driven through the real core (task 11).
 //
 // Three things are asserted here that nothing else covers:
 //
 //  1. A Suunto DM4 XML export arrives with a *decoded* profile. That file
 //     carries its samples as base64 blobs which no core parser reads (see
-//     cpp/bindings/suunto-xml.h), so without the decoder the dive would still
+//     modules/ssrf-core/src/core/api/suunto-xml.ts), so without the decoder the dive would still
 //     import - with a fabricated profile and no temperature or pressure at all.
 //  2. Importing merges into the loaded logbook instead of replacing it, and
 //     importing the same file twice merges rather than duplicates.
@@ -33,7 +33,6 @@ const hosts: SsrfHost[] = [];
 async function newHost(): Promise<SsrfHost> {
   const host = new SsrfHost();
   hosts.push(host);
-  await host.configure();
   return host;
 }
 

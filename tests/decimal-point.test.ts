@@ -38,7 +38,6 @@ let summary: StatsSummary;
 
 beforeAll(async () => {
   host = new SsrfHost();
-  await host.configure();
   await host.loadFromXML(fixture('abitofeverything.ssrf'));
   sites = await host.listDiveSites();
   summary = await host.getStatistics();

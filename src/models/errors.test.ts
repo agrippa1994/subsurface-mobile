@@ -29,7 +29,7 @@ describe('formatErrorLine', () => {
   });
 
   it('shortens sandbox paths and drops a detail that restates the message', () => {
-    // Exactly what the bindings report for a malformed logbook.
+    // Exactly what the core reports for a malformed logbook.
     const info = {
       message: 'failed to parse /var/mobile/Containers/Data/Application/ABC/Documents/log.ssrf',
       details: ["Failed to parse '/var/mobile/Containers/Data/Application/ABC/Documents/log.ssrf'"],

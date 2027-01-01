@@ -4,7 +4,7 @@
 //
 // Pure functions only - no React, no native module. The trips themselves, and
 // what happens to one that loses its last dive, are the core's business (see
-// modules/ssrf-core/cpp/API.md). Totals come out of statistics.cpp; nothing is
+// modules/ssrf-core/API.md). Totals come out of statistics.cpp; nothing is
 // aggregated here.
 
 import { formatDiveDate } from './date-format';

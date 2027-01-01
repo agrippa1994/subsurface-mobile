@@ -3,7 +3,7 @@
 **Your whole dive log, on your phone. In a file you own.**
 
 A native iOS and Android companion to [Subsurface](https://subsurface-divelog.org/),
-built on the same C++ core as the desktop app. It reads and writes the same SSRF
+on a port of the desktop app's core. It reads and writes the same SSRF
 logbook, computes the same profiles, and needs no account.
 
 <p align="center">
@@ -128,8 +128,8 @@ distribution.
 
 ## Architecture
 
-TS / React Native (Expo Router, @expo/ui, react-native-skia) over a native
-`ssrf-core` module that owns the in-memory `divelog` and serializes to SSRF XML.
+TS / React Native (Expo Router, @expo/ui, react-native-skia). The core, in
+`modules/ssrf-core/src/core`, owns the in-memory logbook and serializes it to SSRF XML.
 The SSRF file is the source of truth — no separate database.
 
 The app runs on iOS and Android, not on the web. A file with two versions is `x.tsx`
@@ -143,14 +143,17 @@ goes through `src/lib/logbook-write.ts`, whoever makes it. Screens and hooks do 
 native modules (`modules/`): `lib` and `queries` do. The modules know nothing of `src/`. ESLint
 checks both.
 
-The upstream C++ core is vendored via the `subsurface/` git submodule, pinned to
-a fixed commit and consumed read-only. See
-`modules/ssrf-core/cpp/CORE_MANIFEST.md` for the vendored file list and pin.
+The core is a TypeScript port of Subsurface's C++ core, tested against what that one makes of
+the same logbooks. Native code is left where a device or a library needs it: dive computers
+(libdivecomputer over Bluetooth, `modules/ssrf-core/dc`), git (`modules/git-sync`), Apple Health.
+The `subsurface/` git submodule, pinned to a fixed commit and read-only, is the reference for
+the port, the test data, and the source of libdivecomputer. See
+[modules/ssrf-core/PORT.md](modules/ssrf-core/PORT.md) for the pin, and for where the port differs.
 
 ## Requirements
 
 - Xcode + iOS 26 SDK, with a native development build on an iOS device or
-  simulator. The native C++ module does not run in Expo Go.
+  simulator. The native modules do not run in Expo Go.
 - Node LTS, `git`, CocoaPods.
 - For Android: Android SDK with NDK 27.1.12297006 (the one React Native pins),
   JDK 17, and `ANDROID_HOME` set. Devices and emulators must be 64-bit
@@ -275,23 +278,22 @@ Android app is built on every pull request, but its flows run only locally: run 
 a release.
 
 ```sh
-bun run test          # vitest: models + golden tests against the real C++ bindings
+bun run test          # vitest: models + golden tests against the real core
 bun run typecheck
 bun run lint
 ```
 
-The golden tests do not mock the native module: they build
-`modules/ssrf-core` for the host and drive the same
-`call(method, argsJson)` bindings the app uses over JSI, against the logbooks in
-`subsurface/dives/`. macOS with the Xcode command line tools is therefore
-required, and the submodule must be checked out.
+The golden tests run the core itself against the logbooks in `subsurface/dives/`, so the
+submodule must be checked out. For the dive computer download they build libdivecomputer and
+`modules/ssrf-core/dc` for the host, which needs macOS with the Xcode command line tools.
 
 ```sh
-SSRF_ASAN=1 bun run test   # adds the AddressSanitizer sweep over every fixture
+modules/ssrf-core/scripts/build-dc-host.sh --asan   # or --tsan; prints the binary
+DC_HOST_BINARY=<binary> bun run test tests/core/download.test.ts tests/dive-computer-download.test.ts
 ```
 
-Run that after any change to the C++ shim, the bindings or the pinned core:
-memory errors there show up as rare silent data corruption rather than crashes.
+Run that after any change to `modules/ssrf-core/dc` or the pinned libdivecomputer: memory errors
+and races there show up as rare silent data corruption rather than crashes.
 
 Two things the suite structurally cannot check are written up as manual passes,
 both with the values to compare against:

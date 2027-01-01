@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // The nitrox calculator. The numbers are the core's: see src/models/nitrox.ts and
-// `nitroxPlan` in cpp/bindings/nitrox.cpp.
+// `nitroxPlan` in modules/ssrf-core/src/core/api/nitrox.ts.
 import {
   NativeForm,
   NoteRow,

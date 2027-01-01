@@ -22,7 +22,7 @@ export type DiagnosticEntry = {
   /** Where it happened, e.g. "import" or "render". */
   context: string;
   message: string;
-  /** Whatever the C++ core reported, when the failure came from the module. */
+  /** Whatever the core reported, when the failure came from the module. */
   details: string[];
 };
 

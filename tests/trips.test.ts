@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// Trip management, driven through the real C++ bindings.
+// Trip management, driven through the real core.
 //
 // As with editing, a change only counts once it is in the SSRF file, so each
 // case mutates, saves and loads the file in a fresh process. What the file looks

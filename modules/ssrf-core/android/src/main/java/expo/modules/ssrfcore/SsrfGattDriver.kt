@@ -20,9 +20,9 @@ import android.os.Build
 import android.util.Log
 import java.util.UUID
 
-// The GATT driver on android.bluetooth; see cpp/bindings/gatt-driver.h for the
+// The GATT driver on android.bluetooth; see dc/gatt-driver.h for the
 // contract. It only translates: which service to use, the credit protocol,
-// timeouts and retries all live in cpp/bindings/ble-stream.cpp.
+// timeouts and retries all live in dc/ble-stream.cpp.
 //
 // Called from the download thread through JNI (ssrfcore-jni.cpp) and answered from
 // Binder threads. BluetoothGatt takes one operation at a time, which the stream
@@ -322,7 +322,7 @@ class SsrfGattDriver(private val context: Context) {
     private const val MAX_MTU = 512
     private val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
-    // AdapterState in cpp/bindings/gatt-driver.h, by value.
+    // AdapterState in dc/gatt-driver.h, by value.
     const val ADAPTER_UNSUPPORTED = 1
     const val ADAPTER_UNAUTHORIZED = 2
     const val ADAPTER_OFF = 3

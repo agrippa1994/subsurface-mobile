@@ -1,14 +1,14 @@
 // AI-generated (Claude)
 // Downloading dives, through everything but the radio.
 //
-// The host binary is linked with a simulated Deep Six Excursion behind the GATT
-// driver seam (modules/ssrf-core/tests/fake-dive-computer.cpp). It speaks the
-// real protocol, so these downloads run ble-stream.cpp, libdivecomputer's device
-// and parser backends and upstream's dive_cb and fingerprint logic for real. What
-// this cannot cover is the platform driver and any real dive computer.
+// The native side (modules/ssrf-core/dc) runs in a process of its own with a simulated Deep Six
+// Excursion behind the GATT driver seam (dc/host/fake-dive-computer.cpp). It speaks the
+// real protocol, so these downloads run ble-stream.cpp, libdivecomputer's device and parser
+// backends and the core's download for real. What this cannot cover is the platform driver
+// and any real dive computer.
 //
-// Build with build-host.sh --tsan and set SSRF_HOST_BINARY to race-check the lot:
-// this is the only multi-threaded code in the module.
+// Build with build-dc-host.sh --tsan and set DC_HOST_BINARY to race-check the lot: this is
+// the only multi-threaded code in the module.
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';

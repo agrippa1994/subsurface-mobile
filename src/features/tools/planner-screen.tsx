@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The dive planner. The result is pinned above a native form, so a change to the plan
 // shows what it did without scrolling, and the controls never move. The figures are the
-// core's, see src/models/planner.ts and cpp/bindings/planner.cpp. In landscape the plan and
+// core's, see src/models/planner.ts and modules/ssrf-core/src/core/api/planner.ts. In landscape the plan and
 // the result sit side by side.
 import { Stack } from 'expo-router';
 import { View } from 'react-native';

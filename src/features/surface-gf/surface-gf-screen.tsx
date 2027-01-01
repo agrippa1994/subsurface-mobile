@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The surface GF timeline: a form with the Skia chart in its first section. State:
 // use-surface-gf-screen.ts; numbers and texts: src/models/surface-gf.ts; the series:
-// `surfaceGf` in the core bindings.
+// `surfaceGf` in the core.
 import {
   ActionRow,
   ButtonsRow,

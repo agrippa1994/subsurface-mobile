@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// The dive planner, through the same bindings the app runs.
+// The dive planner, through the same core the app runs.
 //
 // The plans and expectations are subsurface/tests/testplan.cpp's: what the core's
 // own regression test says a plan must come to, not numbers copied back out of the

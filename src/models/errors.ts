@@ -1,9 +1,9 @@
 // AI-generated (Claude)
 // Turning failures into something a screen can show.
 //
-// The bindings report failure as a thrown SsrfCoreError carrying both a summary
-// and whatever the C++ core routed through report_error() (see
-// modules/ssrf-core/cpp/API.md). The parser is chatty - a malformed logbook
+// The core reports failure as a thrown SsrfCoreError carrying both a summary
+// and whatever the core routed through report_error() (see
+// modules/ssrf-core/API.md). The parser is chatty - a malformed logbook
 // produces one core message per problem - so the UI shows the summary and keeps
 // the details for a secondary line.
 
@@ -13,7 +13,7 @@ import { t } from '@/i18n';
 export type ErrorInfo = {
   /** One line, always non-empty. */
   message: string;
-  /** Messages the C++ core reported, in order. May be empty. */
+  /** Messages the core reported, in order. May be empty. */
   details: string[];
 };
 

@@ -5,7 +5,10 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
-import { fixture, HOST_BINARY, tempDir } from './harness/fixtures';
+import { call } from '../modules/ssrf-core/src/core/api/api';
+import { setCoreFiles } from '../modules/ssrf-core/src/core/host';
+import { fixture, tempDir } from './harness/fixtures';
+import { nodeFiles } from './harness/node-files';
 import { readBook } from './harness/filesystem';
 import { SsrfHost } from './harness/ssrf-host';
 import { runSync } from '@/lib/git/sync';
@@ -39,12 +42,7 @@ vi.mock('../modules/git-sync/src/GitSyncModule', () => ({
   },
 }));
 function core(method: string, args: object) {
-  const reply = JSON.parse(
-    execFileSync(HOST_BINARY, ['repl'], {
-      input: method + '\t' + JSON.stringify(args) + '\n',
-      encoding: 'utf8',
-    }).trim(),
-  );
+  const reply = JSON.parse(call(method, JSON.stringify(args)));
   if (!reply.ok) throw Error(reply.error);
   return reply.result;
 }
@@ -60,6 +58,7 @@ vi.mock('../modules/ssrf-core/src', () => ({
 const prefix = process.env.LIBGIT2_PREFIX ?? '/opt/homebrew/opt/libgit2';
 const enabled = process.platform === 'darwin' && existsSync(prefix + '/include/git2.h');
 let workspace: string;
+setCoreFiles(nodeFiles);
 beforeAll(() => {
   if (!enabled) return;
   workspace = tempDir('git-migration-');
@@ -71,7 +70,7 @@ beforeAll(() => {
     '-Werror',
     '-Imodules/git-sync/ios',
     '-Imodules/git-sync/cpp',
-    '-Imodules/ssrf-core/cpp/third_party',
+    '-Imodules/ssrf-core/dc/third_party',
     '-I' + prefix + '/include',
     'modules/git-sync/cpp/git-sync-core.cpp',
     'modules/git-sync/cpp/git-sync-call.cpp',

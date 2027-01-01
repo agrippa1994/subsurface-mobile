@@ -1,0 +1,93 @@
+<Divinglog DBVersion="4"><Logbook><Dive ID="1"><Number></Number>
+<Divedate>2011-05-06</Divedate>
+<Entrytime>10:11</Entrytime>
+<Divetime>45</Divetime>
+<Depth>65</Depth>
+
+<Airtemp>21</Airtemp>
+<Watertemp>26.8424</Watertemp>
+<Weight>1e2</Weight>
+<Divesuit>two  spaces</Divesuit>
+<Computer>Line&#10;break</Computer>
+<Country Name="Blaue Grotte &amp; Höhle"/><City Name="Blaue Grotte &amp; Höhle"/><Buddy Names=" "/>
+<Place Name=""><Lat>54.7</Lat><Lon>1e2</Lon></Place>
+<Divemaster>a &quot;q&quot; b</Divemaster>
+<Comments> </Comments>
+<Rating>1,5</Rating>
+<rating>656</rating>
+<O2>0.32</O2>
+<He>55.61</He>
+<Tanksize></Tanksize>
+<Tanktype>two  spaces</Tanktype>
+<PresS>101.3</PresS>
+<PresE>0.32</PresE>
+<PresW>1.3793</PresW>
+<DblTank>False</DblTank>
+<Gas></Gas><Profile>
+  <P><Depth>132.27</Depth><Temp>1,5</Temp><Press1>32</Press1><Gas></Gas></P>
+<P Time="32"><Depth>-3</Depth><Temp>1e2</Temp><Press1>118.81</Press1><Gas>(O2=50)</Gas></P>
+<P Time=""><Depth>0.32</Depth><Temp>200.05</Temp><Gas>(O2=50)</Gas></P>
+<P Time="101.3"><Depth>1,5</Depth><Temp>7.25</Temp><Press1>200.05</Press1><Gas>(O2=50)</Gas></P>
+<P Time="0"><Depth>1507</Depth><Temp>200.05</Temp><Press1>0.45</Press1><Gas>(O2=50)</Gas></P></Profile></Dive>
+<Dive ID="1"><Number>1843</Number>
+<Divedate>2011-05-06</Divedate>
+<Entrytime>10:11</Entrytime>
+
+
+<DepthAvg>101.3</DepthAvg>
+
+<Watertemp>7.25</Watertemp>
+<Weight>0.45</Weight>
+<Divesuit>a &quot;q&quot; b</Divesuit>
+<Computer/>
+<Country/><City Name="Foo"/><Buddy Names=" "/>
+<Place Name="&lt;x>"><Lat>32.8701</Lat><Lon>200.05</Lon></Place>
+<Divemaster>😀 dive</Divemaster>
+<Comments>Line&#10;break</Comments>
+<Rating>1e2</Rating>
+<rating>1,5</rating>
+<O2>30.72</O2>
+
+<Tanksize>7.25</Tanksize>
+<Tanktype>Blaue Grotte &amp; Höhle</Tanktype>
+<PresS>abc</PresS>
+
+<PresW>5.5533</PresW>
+<DblTank>False</DblTank>
+<Gas></Gas><Profile>
+  <P Time="0.45"><Depth>18</Depth><Temp>15.57</Temp><Gas>(O2=50)</Gas></P>
+<P Time="101.3"><Temp>1,5</Temp><Press1>abc</Press1></P>
+<P><Depth/><Temp>abc</Temp><Press1>0</Press1><Gas></Gas></P>
+<P Time=""><Depth>32</Depth><Temp>101.3</Temp><Press1>0.32</Press1><Gas/></P>
+<P Time="32"><Depth/><Press1>54.7</Press1></P></Profile></Dive>
+<Dive ID="1"><Number>83.67</Number>
+<Divedate>2011-05-06</Divedate>
+<Entrytime>10:11</Entrytime>
+<Divetime>45.5</Divetime>
+<Depth>54.7</Depth>
+<DepthAvg>0.45</DepthAvg>
+
+<Watertemp>7.25</Watertemp>
+<Weight/>
+<Divesuit>😀 dive</Divesuit>
+<Computer> </Computer>
+<Country Name=""/><City/><Buddy Names="two  spaces"/>
+<Place Name="Line&#10;break"><Lat>0</Lat><Lon>0.32</Lon></Place>
+<Divemaster>Line&#10;break</Divemaster>
+<Comments>a &quot;q&quot; b</Comments>
+<Rating>54.7</Rating>
+<rating>7.25</rating>
+<O2>18</O2>
+<He/>
+<Tanksize>2245</Tanksize>
+<Tanktype>😀 dive</Tanktype>
+<PresS>abc</PresS>
+<PresE>18</PresE>
+
+<DblTank>False</DblTank>
+<Gas></Gas><Profile>
+  <P Time="65"><Depth>101.3</Depth><Temp>12.5</Temp><Press1>0</Press1><Gas>(O2=50)</Gas></P>
+<P Time="21"><Temp>200.05</Temp><Press1>1e2</Press1><Gas>(O2=50)</Gas></P>
+<P Time="-3"><Temp>0.32</Temp><Press1>200.05</Press1><Gas></Gas></P>
+<P Time="1,5"><Depth>0</Depth><Press1>65</Press1><Gas></Gas></P>
+<P Time=""><Temp>65</Temp><Press1>12.5</Press1><Gas>(O2=50)</Gas></P></Profile></Dive></Logbook></Divinglog>

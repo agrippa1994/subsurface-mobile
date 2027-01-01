@@ -1,20 +1,19 @@
 ---
 name: update-subsurface
-description: Bump the read-only `subsurface/` git submodule (the upstream Subsurface C++ core) to the latest upstream commit, fix whatever the vendored core build breaks via patches/shim only, verify host + ASAN + iOS builds, update the recorded pins, and report what changed upstream. Use when asked to update, bump, refresh or fetch the latest Subsurface / core / submodule.
+description: Bump the read-only `subsurface/` git submodule to the latest upstream commit, carry upstream's changes over into the TypeScript port of the core, verify tests and the iOS and Android builds, update the recorded pins, and report what changed upstream. Use when asked to update, bump, refresh or fetch the latest Subsurface / core / submodule.
 ---
 
 <!-- AI-generated (Claude) -->
 
 # Update the Subsurface core submodule
 
-`subsurface/` is consumed read-only. **Never edit anything under it.** Every
-build break caused by a new upstream commit is fixed in
-`modules/ssrf-core/patches/*.patch`, `modules/ssrf-core/cpp/shim/` or
-`modules/ssrf-core/core-subset.mjs` - nowhere else.
+`subsurface/` is read-only. **Never edit anything under it.** Its C++ core is not compiled:
+`modules/ssrf-core/src/core` is a TypeScript port of it, file by file. So a bump means reading what
+changed in the files that are ported, and carrying it over. libdivecomputer is compiled from the
+submodule, and the stylesheets in `xslt/` are generated from it.
 
-Background reading: `modules/ssrf-core/cpp/CORE_MANIFEST.md` (pins, compiled
-sources, patches, shim overrides) and `modules/ssrf-core/scripts/vendor-core.mjs`
-(copy -> patch -> overlay into `cpp/generated/`).
+Background reading: `modules/ssrf-core/PORT.md` (pins, the mapping of files, deliberate
+differences).
 
 ## 1. Fetch and move the pin
 
@@ -27,59 +26,41 @@ NEW=$(git -C subsurface rev-parse HEAD)
 bash -c 'cd subsurface && scripts/get-version.sh 3'     # core version, e.g. 6.0.5741
 ```
 
-Do not run `git checkout` inside `subsurface/` while an Xcode build is running:
-the build phase re-vendors the core keyed on the submodule's HEAD.
+Do not run `git checkout` inside `subsurface/` while an Xcode build is running: it compiles
+libdivecomputer from there.
 
 ## 2. Scope the upstream change
 
 ```sh
 git -C subsurface log --oneline --no-merges $OLD..$NEW | wc -l
-git -C subsurface diff --stat $OLD $NEW -- core libdivecomputer xslt
+git -C subsurface diff --stat $OLD $NEW -- core stats/statsvariables.cpp stats/statsstate.cpp libdivecomputer xslt tests dives
 ```
 
-Only files listed in `core-subset.mjs` (`CORE_SOURCES`, all `core/*.h`,
-`xslt/`) plus libdivecomputer's headers and the sources in its Makefile.am reach the build. For each of those
-that changed, `git -C subsurface log --format='%h %s' $OLD..$NEW -- <file>`
-gives the commits to report. Also check whether any changed header is one the
-shim replaces (`cpp/shim/override/`): upstream signature changes there must be
-mirrored by hand, the compiler only catches them where a vendored caller uses
-the new signature.
+`core/foo-bar.cpp` matters if `modules/ssrf-core/src/core/foo-bar.ts` exists. For each of those that
+changed, `git -C subsurface log --format='%h %s' $OLD..$NEW -- <file>` gives the commits to report.
 
-## 3. Build and fix
+## 3. Carry it over
 
-```sh
-rm -rf modules/ssrf-core/build/host modules/ssrf-core/build/asan
-./modules/ssrf-core/scripts/build-host.sh
-```
+1. Upstream's tests first: what changed in `subsurface/tests/test*.cpp` goes into the file of
+   `tests/core/` that ports it, with upstream's expectations. Watch them fail.
+2. Then the code, function by function from the diff. Skip what is Qt, desktop or git storage. If
+   upstream fixed something PORT.md lists as our difference, delete that row.
+3. `node modules/ssrf-core/scripts/build-stylesheets.mjs` if `xslt/` changed. A patch that no longer
+   applies fails it: regenerate `modules/ssrf-core/patches/xslt-0001`.
+4. libdivecomputer: `modules/ssrf-core/scripts/build-dc-host.sh`. A new parser field or sample type
+   goes through `dc/dive-json.cpp` and `src/core/libdivecomputer.ts`.
 
-Always clean first: `build-host.sh` rebuilds only `.cpp` files newer than their
-object, so shim/bindings objects are not rebuilt when a core header changes.
-Both the host and the iOS build go through ccache when it is installed
-(`brew install ccache`), so the clean rebuild is mostly cache hits.
-
-Typical failures and fixes:
-
-- **`[vendor-core] patch failed`** - upstream touched a patched region. Diff
-  the file `$OLD..$NEW`. If upstream fully fixed the issue, delete the patch,
-  remove it from `PATCHES` in `core-subset.mjs` and its row in the manifest. If
-  only partly, regenerate the patch against the new file (keep the `a/` `b/`
-  prefixes and the explanatory header) and update the manifest row.
-- **Signature mismatch against a shim override** (e.g. `git_save_dives` gained
-  an argument) - update `cpp/shim/override/<header>` and the matching stub in
-  `cpp/shim/<file>.cpp` to upstream's signature, defaults included.
-- **Undefined symbol at link** - a vendored source started calling something
-  new. Stub it in the shim if it is Qt/cloud/desktop-only; add the source to
-  `CORE_SOURCES` only if it is Qt-free and genuinely needed. Record either in
-  the manifest.
-- **New Qt include in a core header** - patch it out (see patch 0001/0002).
+`tests/core/fixtures/native-parity.json` holds what the C++ core of an older pin made of the corpus.
+An upstream change of behaviour changes hashes in it: say in the commit which files and why, and
+replace only those.
 
 ## 4. Verify
 
 All of these must pass:
 
 ```sh
-npm test                    # vitest: models + golden round-trip tests
-SSRF_ASAN=1 npm test        # AddressSanitizer sweep over every fixture
+npm test                    # vitest
+modules/ssrf-core/scripts/build-dc-host.sh --asan   # then the download tests, see README
 npm run typecheck
 ```
 
@@ -106,7 +87,7 @@ grep -rn "<old-sha9>\|<old-version>" --exclude-dir=node_modules --exclude-dir=su
   --exclude-dir=ios --exclude=subsurface.xml .
 ```
 
-That is `modules/ssrf-core/cpp/CORE_MANIFEST.md` (Pins table: submodule SHA +
+That is `modules/ssrf-core/PORT.md` (Pins table: submodule SHA +
 subject, core version, libdivecomputer SHA), `docs/device-acceptance.md`,
 `docs/interop-check.md`, `src/models/about.ts`, `src/models/about.test.ts`.
 Re-run `npm test` after.
@@ -115,14 +96,14 @@ Re-run `npm test` after.
 
 One commit, in the style of earlier bumps (`git log --oneline -- subsurface`):
 subject `Update subsurface submodule to <sha9>`, body listing the upstream
-commit count, the notable themes, every patch/shim change and why, and the
+commit count, the notable themes, every change to the port and why, and the
 verification that was run.
 
 Report to the user:
 
 - old -> new SHA, core version, libdivecomputer SHA, commit count
-- upstream changes that reach the mobile build (per vendored file, with
+- upstream changes that reach the port (per file, with
   commit subjects), called out separately from desktop/mobile-Qt/CI noise
-- what had to change here (patches, shim, subset) and why
+- what had to change here (the port, `dc/`, the stylesheets) and why
 - verification results, including anything skipped or failing and whether it
   predates the bump

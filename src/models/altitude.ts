@@ -15,5 +15,5 @@ function altitudeStepper(max: { m: number; ft: number }): UnitStepper {
 /** Up to the lowest pressure the planner takes, 689 mbar (SURFACE_PRESSURE_RANGE). */
 export const PLANNER_ALTITUDE = altitudeStepper({ m: 3000, ft: 9750 });
 
-/** Up to near the lowest pressure surface GF takes, 500 mbar (cpp/bindings/surface-gf.cpp). */
+/** Up to near the lowest pressure surface GF takes, 500 mbar (modules/ssrf-core/src/core/api/surface-gf.ts). */
 export const SURFACE_GF_ALTITUDE = altitudeStepper({ m: 5000, ft: 16350 });

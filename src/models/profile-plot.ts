@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Presentation model of the dive profile.
 //
-// The C++ core does the hard part: `getProfile` returns a fully plotted
+// The core does the hard part: `getProfile` returns a fully plotted
 // `plot_info` - interpolated samples, deco ceilings, per-cylinder pressures -
 // in raw core units (mm, mbar, mkelvin, seconds). This file turns that into the
 // handful of series a chart draws. Its axes are profile-axes.ts, what the scrubber reads

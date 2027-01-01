@@ -202,7 +202,7 @@ export function usePrepareProfile(id: number): (dcIndex: number) => Promise<Plot
 }
 
 /**
- * Statistics for a filter, aggregated in C++. The filtered numbers are never
+ * Statistics for a filter, aggregated in the core. The filtered numbers are never
  * derived from the unfiltered ones - the module recomputes them, which is what
  * keeps them identical to desktop's.
  */
