@@ -119,8 +119,8 @@ export const STATS_PRESETS: readonly StatsPreset[] = [
 export const DEFAULT_STATS_CONFIG: StatsChartConfigInput = STATS_PRESETS[0].config;
 
 /**
- * Reads a saved configuration. Its content is checked by the bindings, which complete
- * or correct anything they do not recognise; this only guards the shape.
+ * Reads a saved configuration. Its content is checked by the core, which completes
+ * or corrects anything it does not recognise; this only guards the shape.
  */
 export function parseStatsConfig(raw: unknown): StatsChartConfig | null {
   if (typeof raw !== 'object' || raw === null) {

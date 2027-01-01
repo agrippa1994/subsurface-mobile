@@ -1,7 +1,7 @@
 // AI-generated (Claude)
-// The nitrox calculator on the Tools tab, through the same bindings the app
+// The nitrox calculator on the Tools tab, through the same core the app
 // runs. Expectations are the textbook values the core's formulas must land on,
-// not numbers copied back out of the bindings.
+// not numbers copied back out of the core.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 

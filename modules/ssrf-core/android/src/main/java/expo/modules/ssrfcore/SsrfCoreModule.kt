@@ -1,25 +1,19 @@
 // AI-generated (Claude)
 package expo.modules.ssrfcore
 
-import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.util.Log
-import expo.modules.kotlin.Promise
+import android.system.Os
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
-import org.json.JSONObject
-import java.io.File
 
-// The Android counterpart of ios/SsrfCoreModule.swift. Expo Modules
-// synchronous functions are dispatched over JSI, so the calls below run C++ on
-// the JS thread, exactly as on iOS.
+// The Android counterpart of ios/SsrfCoreModule.swift: the native side of the dive
+// computer download. The logbook itself is in TypeScript (src/core).
 class SsrfCoreModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SsrfCore")
 
-    // Download progress and scan results. The core pushes them from its own
-    // threads; each is one JSON object, parsed in src/index.ts.
+    // Each is one JSON object, see dc/call.h, sent from a thread of its own.
     Events("onCoreEvent")
 
     OnCreate {
@@ -32,23 +26,25 @@ class SsrfCoreModule : Module() {
       }
     }
 
-    // The entire core API goes through this one function; adding a method is a
-    // C++ and a TypeScript change only, never a native-glue change.
-    Function("call") { method: String, argsJson: String ->
-      configureOnce()
+    // The JavaScript that would answer the download is going, e.g. for a reload.
+    OnDestroy {
+      nativeCall("downloadCancel", "{}")
+      nativeCall("scanStop", "{}")
+    }
+
+    // All of it goes through this one function, on the JS thread. It never waits for the
+    // radio, see dc/call.h. Adding a method is a C++ and a TypeScript change only.
+    Function("dcCall") { method: String, argsJson: String ->
       nativeCall(method, argsJson)
     }
 
-    // The same for what takes long: parsing a file, or the whole log again. The core
-    // locks itself, so a call above waits for one here. On a thread of its own, for the
-    // stack: libxslt recurses.
-    AsyncFunction("callAsync") { method: String, argsJson: String, promise: Promise ->
-      configureOnce()
-      Thread(null, { promise.resolve(nativeCall(method, argsJson)) }, "ssrf-core", 4L shl 20).start()
+    // rename(2): the logbook is the old file or the new one at any moment, whatever happens.
+    Function("replaceFile") { from: String, to: String ->
+      Os.rename(from, to)
     }
 
     // Android only. A file opened with the app arrives as a content:// URL,
-    // which the core cannot fopen(); this copies it into the cache under the
+    // which is no file to read; this copies it into the cache under the
     // name the sending app gave it (the extension is how the importer picks a
     // format) and returns the plain path. expo-file-system cannot do this: it
     // names a content:// file after the last URL segment, often a bare id.
@@ -65,53 +61,13 @@ class SsrfCoreModule : Module() {
     }
   }
 
-  // The core loads an XSLT stylesheet by name from a directory when it reads
-  // a non-SSRF XML format (Suunto DM4, UDDF, ...). On Android they ship as
-  // APK assets, which are not files libxslt can open, so they are copied out
-  // into the app's private storage once per process and the core is pointed
-  // there. Copying every launch keeps them in step with an app update; the
-  // set is a few hundred kilobytes.
-  private fun configureOnce() {
-    if (configured) return
-    synchronized(SsrfCoreModule::class.java) {
-      if (configured) return
-      configured = true
-      val context = appContext.reactContext ?: return
-      try {
-        val dir = copyStylesheets(context)
-        nativeCall("configure", JSONObject().put("xsltDir", dir.absolutePath).toString())
-      } catch (e: Exception) {
-        Log.w(TAG, "XSLT stylesheets unavailable - XML imports other than SSRF will fail", e)
-      }
-    }
-  }
-
-  private fun copyStylesheets(context: Context): File {
-    val dir = File(context.filesDir, "ssrf-core/xslt")
-    dir.mkdirs()
-    val assets = context.assets
-    for (name in assets.list(ASSET_DIR).orEmpty()) {
-      assets.open("$ASSET_DIR/$name").use { input ->
-        File(dir, name).outputStream().use { input.copyTo(it) }
-      }
-    }
-    return dir
-  }
-
   companion object {
-    private const val TAG = "ssrf-core"
-    // build.gradle adds modules/ssrf-core/resources as an asset root.
-    private const val ASSET_DIR = "xslt"
-
-    @Volatile
-    private var configured = false
-
     @Volatile
     private var eventSink: ((String) -> Unit)? = null
 
     private var driver: SsrfGattDriver? = null
 
-    // Called from C++, on whatever thread the core pushes an event from.
+    // Called from C++, on whatever thread an event is sent from.
     @JvmStatic
     fun onCoreEvent(json: String) {
       eventSink?.invoke(json)

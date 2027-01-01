@@ -16,7 +16,7 @@
 // is compared too, but there the documented fixups are allowed.
 //
 // The sweep over every logbook in subsurface/dives/ is the project-level
-// "round-trip parity with the C++ core" criterion. Files the API deliberately
+// "round-trip parity with the core" criterion. Files the API deliberately
 // rejects (CSV, sqlite, binary dive-computer dumps) are skipped by trying the
 // load and moving on when it fails - the same discrimination the app makes.
 

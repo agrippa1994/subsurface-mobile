@@ -1,6 +1,6 @@
 // AI-generated (Claude)
-// The configurable statistics (statsChart), see cpp/API.md. The configuration is what
-// StatsState holds on the desktop; the app persists it and hands it back, and the bindings
+// The configurable statistics (statsChart), see modules/ssrf-core/API.md. The configuration is what
+// StatsState holds on the desktop; the app persists it and hands it back, and the core
 // rebuild the state from it.
 
 import type { CoreUnitsInput } from './core';

@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// One dive from diver to diver, through the bindings: what the file holds and leaves out,
+// One dive from diver to diver, through the core: what the file holds and leaves out,
 // and what comes of it in another logbook.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -31,7 +31,6 @@ describe('sharing a dive', () => {
   }
 
   beforeAll(async () => {
-    await host.configure();
     await host.importFile(fixture('TestDiveDM4.db'));
     const [{ id }] = await host.listDives();
     const siteUuid = await host.upsertDiveSite({

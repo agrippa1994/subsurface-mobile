@@ -67,7 +67,7 @@ export const DEFAULT_SETTINGS: Settings = defaultsOf(SETTINGS_FIELDS);
 
 /**
  * Allowed range for either gradient factor, in percent. Matches what the
- * bindings clamp to (modules/ssrf-core/cpp/bindings/gradient-factors.cpp); keeping the UI
+ * core clamps to (modules/ssrf-core/src/core/api/gradient-factors.ts); keeping the UI
  * inside it means the value shown is the value the profile was plotted with.
  */
 export const GF_RANGE = { min: 10, max: 150, step: 1 } as const;
@@ -82,7 +82,7 @@ function clampGf(value: number, fallback: number): number {
 /**
  * Puts a pair of gradient factors into range and in order. A gf low above gf
  * high has no meaning for the model, so the low one wins and high is raised to
- * it - the same rule the bindings apply, so the two cannot disagree.
+ * it - the same rule the core applies, so the two cannot disagree.
  */
 export function clampGradientFactors(
   gfLow: number,

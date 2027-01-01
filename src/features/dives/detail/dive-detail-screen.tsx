@@ -3,7 +3,7 @@
 //
 // The dive and its profile are their own queries rather than something derived
 // from the list, because the list rows carry neither. Ids are process-local
-// (see modules/ssrf-core/cpp/API.md), so a reload of the log removes both keys -
+// (see modules/ssrf-core/API.md), so a reload of the log removes both keys -
 // which is why the lookup failing renders "not found" instead of throwing.
 //
 // This screen is React Native rather than SwiftUI: the profile is a Skia

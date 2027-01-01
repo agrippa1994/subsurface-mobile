@@ -62,7 +62,7 @@ export type StatsSummary = {
   byDepth: Stats[];
   /** 5 C buckets; entry 0 is the combined total. */
   byTemp: Stats[];
-  /** Months with dives, chronological. Computed by the bindings, not the core. */
+  /** Months with dives, chronological. Computed by the core, not the core. */
   timeline: StatsMonth[];
   /** 10-minute buckets, the last one open-ended. Bindings, not the core. */
   byDuration: StatsDurationBin[];

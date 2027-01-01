@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// "Make first dive computer" through the bindings: dive 224 of abitofeverything has
+// "Make first dive computer" through the core: dive 224 of abitofeverything has
 // three computers. The order is what SSI upload, CSV export and the summary read,
 // so it must hold in memory, in the saved file, and come back on undo.
 

@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// Adding a dive by hand, and correcting one, through the bindings: what the core makes
+// Adding a dive by hand, and correcting one, through the core: what the core makes
 // of the figures (numbers, profile, statistics, SAC), what it writes, and the rule that
 // depth and duration can only change on a dive with no samples of its own.
 
@@ -53,7 +53,6 @@ describe('adding a dive', () => {
     return host.getDive(found!.id);
   }
 
-  beforeAll(() => host.configure());
   afterAll(async () => {
     await host.close();
     expect(host.diagnostics).not.toMatch(/AddressSanitizer/);
@@ -303,7 +302,6 @@ describe('correcting a dive', () => {
     throw new Error('the fixture has no downloaded dive');
   }
 
-  beforeAll(() => host.configure());
   afterAll(async () => {
     await host.close();
     expect(host.diagnostics).not.toMatch(/AddressSanitizer/);

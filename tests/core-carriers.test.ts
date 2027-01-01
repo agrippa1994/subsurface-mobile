@@ -1,16 +1,18 @@
 // AI-generated (Claude)
-// How calls travel between the app and the native module (modules/ssrf-core/src/index.ts).
-// The module is a stub here: what the methods do is tested against the real one.
+// How calls travel between the app and the core (modules/ssrf-core/src/index.ts).
+// The core is a stub here: what the methods do is tested against the real one.
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Reply = { ok: boolean; result?: unknown; error?: string; history?: { revision: number } };
 
-const native = vi.hoisted(() => ({
+const core = vi.hoisted(() => ({
   call: vi.fn<(method: string, args: string) => string>(),
   callAsync: vi.fn<(method: string, args: string) => Promise<string>>(),
 }));
-vi.mock('../modules/ssrf-core/src/SsrfCoreModule', () => ({ default: native }));
+vi.mock('../modules/ssrf-core/src/SsrfCoreModule', () => ({ default: {} }));
+vi.mock('../modules/ssrf-core/src/native', () => ({}));
+vi.mock('../modules/ssrf-core/src/core/api/api', () => core);
 
 const {
   background,
@@ -27,12 +29,12 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => {
   started = [];
-  native.call
+  core.call
     .mockReset()
     .mockImplementation((method) =>
       JSON.stringify({ ok: true, result: method === 'updateDives' ? [] : { revision: 1 } }),
     );
-  native.callAsync.mockReset().mockImplementation(
+  core.callAsync.mockReset().mockImplementation(
     (method) =>
       new Promise((resolve) => {
         started.push({ method, answer: (reply) => resolve(JSON.stringify(reply)) });
@@ -71,7 +73,7 @@ describe('background calls', () => {
     const undo = background.undo();
     await settle();
     // An edit that ran after the undo, but whose reply is read before it.
-    native.call.mockReturnValue(
+    core.call.mockReturnValue(
       JSON.stringify({ ok: true, result: [], history: { revision: 102 } }),
     );
     updateDive(1, { notes: 'later' });

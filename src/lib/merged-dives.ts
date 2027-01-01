@@ -42,7 +42,7 @@ export function recordMerge(sourceIds: readonly number[], mergedId: number): voi
 
 /**
  * After an undo or redo: a merge may have been taken back, or put back again, and
- * ids survive both (cpp/bindings/history.cpp). Which way a merge leads depends on
+ * ids survive both (modules/ssrf-core/src/core/api/history.ts). Which way a merge leads depends on
  * which side of it the log now holds.
  */
 export function reconcileMerges(liveIds: ReadonlySet<number>): void {

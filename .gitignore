@@ -35,17 +35,12 @@ ios/Pods/
 # vitest reports
 /.vitest/
 
-# ssrf-core: vendored Subsurface core subset + host build output.
-# Reproduced by modules/ssrf-core/scripts/vendor-core.mjs; never edit by hand.
-modules/ssrf-core/cpp/generated/
-modules/ssrf-core/resources/xslt/
+# ssrf-core: vendored libdivecomputer and host build output.
+# Reproduced by modules/ssrf-core/scripts/vendor-libdc.mjs; never edit by hand.
+modules/ssrf-core/dc/generated/
 modules/ssrf-core/build/
-# ssrf-core: libxslt cross-build scratch (sources + per-slice installs).
-modules/ssrf-core/ios/vendor/build/.work/
 # git-sync: libgit2/libssh2/OpenSSL cross-build scratch.
 modules/git-sync/ios/vendor/build/.work/
-# ssrf-core: Android libxml2/libxslt cross-build scratch.
-modules/ssrf-core/android/vendor/build/.work/
 # git-sync: Android libgit2/libssh2/OpenSSL cross-build scratch.
 modules/git-sync/android/vendor/build/.work/
 # Android module build output (Gradle / CMake).

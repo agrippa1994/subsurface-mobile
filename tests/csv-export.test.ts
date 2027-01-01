@@ -1,8 +1,8 @@
 // AI-generated (Claude)
-// Per-dive CSV export, driven through the real C++ bindings.
+// Per-dive CSV export, driven through the real core.
 //
 // The three formats are written by the core's own code (two XSLT stylesheets
-// and save-profiledata.cpp), so what is asserted here is the part the bindings
+// and save-profiledata.cpp), so what is asserted here is the part the core
 // add: that exactly the one dive asked for ends up in the file, that the unit
 // switch reaches the stylesheets, and that bad arguments are refused rather
 // than producing an empty file.
@@ -23,7 +23,6 @@ const hosts: SsrfHost[] = [];
 async function loadedHost(): Promise<SsrfHost> {
   const host = new SsrfHost();
   hosts.push(host);
-  await host.configure();
   await host.loadFromXML(SAMPLE);
   return host;
 }

@@ -9,7 +9,7 @@
 //
 // Which fields a dive may change is legacy's rule (mobile-widgets/qmlmanager.cpp):
 // date, temperatures and number on any dive, depth and duration only on a manually
-// added one, since elsewhere they come from the samples. The bindings refuse the rest.
+// added one, since elsewhere they come from the samples. The core refuses the rest.
 
 import type { Dive, DivePatch, DiveSummary, Trip } from './index';
 import { parseUnitInput, unitInputText } from './unit-input';
@@ -25,7 +25,7 @@ export function isManualDive(dive: Pick<DiveSummary, 'dcModel'>): boolean {
   return dive.dcModel === MANUAL_DC_MODEL;
 }
 
-// The bindings' limits (dive-edit.cpp), said here first so that they can be said in words.
+// The core's limits (dive-edit.cpp), said here first so that they can be said in words.
 export const MIN_DEPTH_MM = 1000;
 export const MAX_DEPTH_MM = 500000;
 export const MAX_DURATION_SEC = 24 * 3600;

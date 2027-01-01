@@ -23,7 +23,6 @@ const hosts: SsrfHost[] = [];
 async function newHost(): Promise<SsrfHost> {
   const host = new SsrfHost();
   hosts.push(host);
-  await host.configure();
   return host;
 }
 

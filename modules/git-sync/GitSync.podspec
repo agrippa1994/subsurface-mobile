@@ -44,7 +44,7 @@ Pod::Spec.new do |s|
     # umbrella.
     'HEADER_SEARCH_PATHS' => [
       '"$(PODS_TARGET_SRCROOT)/cpp"',
-      '"$(PODS_TARGET_SRCROOT)/../ssrf-core/cpp/third_party"',
+      '"$(PODS_TARGET_SRCROOT)/../ssrf-core/dc/third_party"',
       '"$(PODS_TARGET_SRCROOT)/ios/vendor/include"',
     ].join(' '),
     'CLANG_CXX_LANGUAGE_STANDARD' => 'c++20',

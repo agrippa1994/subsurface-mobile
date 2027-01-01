@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// The presets and the builder's wording against what the bindings really offer:
+// The presets and the builder's wording against what the core really offers:
 // a preset is a configuration, and StatsState would quietly correct a wrong one.
 
 import { join } from 'node:path';

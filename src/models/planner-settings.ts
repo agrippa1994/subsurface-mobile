@@ -16,11 +16,11 @@ import type en from '@/i18n/locales/en';
 
 const DECO_MODES = [PlanDecoMode.Buehlmann, PlanDecoMode.Recreational, PlanDecoMode.VpmB];
 
-/** In mbar, as the desktop has it and the bindings check it. */
+/** In mbar, as the desktop has it and the core checks it. */
 export const SURFACE_PRESSURE_RANGE = { min: 689, max: 1100, step: 1 } as const;
 
 /**
- * What the bindings accept, so that no file leaves a plan they refuse with no way to fix it
+ * What the core accepts, so that no file leaves a plan it refuses with no way to fix it
  * from the screen. The defaults are default_prefs' in core/pref.cpp, except what the
  * comments say.
  */
@@ -86,7 +86,7 @@ export function plannerSettingsInput(
     ...rest,
     units,
     gfLow: low,
-    // A low above a high means nothing to the model; the bindings refuse it.
+    // A low above a high means nothing to the model; the core refuses it.
     gfHigh: Math.max(low, gfHigh ?? gf.gfHigh),
   };
 }

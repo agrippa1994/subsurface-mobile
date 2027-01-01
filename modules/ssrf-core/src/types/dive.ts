@@ -226,7 +226,7 @@ export type DiveSiteInput = {
  * `sourceIndex` names the cylinder in the dive's *current* list that this entry
  * carries forward; an entry without one is a new cylinder. The array is the
  * whole resulting list, so a cylinder simply left out of it is removed - which
- * the bindings refuse for a cylinder the samples or gas-switch events still use
+ * the core refuses for a cylinder the samples or gas-switch events still use
  * (`dive::is_cylinder_used`). Entries must stay in source order, with the new
  * ones last.
  */

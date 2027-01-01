@@ -3,14 +3,14 @@
 //
 // The shapes themselves are declared once, at the module boundary
 // (modules/ssrf-core/src/types), because those files are the normative
-// description of the JSON the C++ bindings emit - see modules/ssrf-core/cpp/API.md.
+// description of the JSON the core emits - see modules/ssrf-core/API.md.
 // Re-exporting them here rather than restating them keeps a single definition:
-// a field renamed in the bindings breaks compilation instead of silently
+// a field renamed in the core breaks compilation instead of silently
 // drifting from a hand-copied mirror.
 //
 // Everything crossing the boundary is in the core's raw integer units
 // (mm, mbar, mkelvin, ml, g, s, permille, microdegrees). Conversion and
-// formatting live in ./units, never in C++, so the same numbers render metric
+// formatting live in ./units, never in the core, so the same numbers render metric
 // or imperial.
 
 export * from '../../modules/ssrf-core/src/SsrfCore.types';

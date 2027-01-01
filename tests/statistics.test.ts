@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// Statistics driven through the real bindings.
+// Statistics driven through the real core.
 //
 // The acceptance criterion for task 09 is that the summary totals match a hand
 // count of a known logbook, so the expectations here are counted off
@@ -87,7 +87,7 @@ describe('abitofeverything.ssrf - hand-counted totals', () => {
   });
 });
 
-describe('the buckets the bindings add', () => {
+describe('the buckets the core adds', () => {
   it('puts every dive in exactly one duration bucket', () => {
     expect(summary.byDuration.reduce((acc, bin) => acc + bin.dives, 0)).toBe(dives.length);
     expect(summary.byDuration.reduce((acc, bin) => acc + bin.totalTimeSec, 0)).toBe(
@@ -265,7 +265,7 @@ describe('a single-dive logbook', () => {
 
 describe("the legacy dive summary's periods", () => {
   /**
-   * The start of a period, worked out apart from the bindings: QDateTime::addMonths
+   * The start of a period, worked out apart from the core: QDateTime::addMonths
    * on the wall clock, keeping the day and clamping it to the shorter month.
    */
   function monthsBefore(now: number, months: number): number {

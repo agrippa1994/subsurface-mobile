@@ -4,7 +4,7 @@
 // Every number is computed by the core and only labelled here: the tiles by its
 // statistics.cpp (src/models/statistics.ts), the charts by the same engine that
 // draws the ones the diver builds (src/models/stats-overview.ts). Narrowing to a
-// year or a site recomputes in C++ rather than filtering the rows in JS.
+// year or a site recomputes in the core rather than filtering the rows in JS.
 //
 // React Native rather than SwiftUI, for the same reason the dive detail screen
 // is: the charts are Skia canvases, and a SwiftUI Form cannot host one.

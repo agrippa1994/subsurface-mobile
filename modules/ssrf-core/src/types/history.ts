@@ -1,8 +1,8 @@
 // AI-generated (Claude)
-// The undo history (cpp/bindings/history.cpp).
+// The undo history (modules/ssrf-core/src/core/api/history.ts).
 
 /**
- * What a change can be: the edits by their names (cpp/bindings/api.cpp), but `updateDives` by
+ * What a change can be: the edits by their names (modules/ssrf-core/src/core/api/methods-table.ts), but `updateDives` by
  * what it came to, one dive or several, unless whoever called it named a kind of its own.
  * tests/contract.test.ts holds this against the table there.
  */
@@ -31,7 +31,7 @@ export const HISTORY_KINDS = [
 export type HistoryKind = (typeof HISTORY_KINDS)[number];
 
 /**
- * The facts of one change, as the bindings saw them. Which of the fields are there depends
+ * The facts of one change, as the core saw them. Which of the fields are there depends
  * on the kind. Worded by src/models/logbook-history.ts.
  */
 export type HistoryEntry = {

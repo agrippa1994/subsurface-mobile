@@ -2,7 +2,7 @@
 // Presentation model of the dive editor.
 //
 // Pure functions only - no React, no native module. The module owns the dive
-// (see modules/ssrf-core/cpp/API.md); this file turns a dive into an editable
+// (see modules/ssrf-core/API.md); this file turns a dive into an editable
 // draft, turns the draft back into the smallest `DivePatch` that expresses the
 // user's changes, and builds the autocomplete suggestions.
 //

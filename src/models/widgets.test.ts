@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Tests for what the widgets show (src/models/widgets.ts).
 //
-// Small logbooks are written here and read by the real bindings, so that every total is
+// Small logbooks are written here and read by the real core, so that every total is
 // the core's, as in the app. The last block does the same with the sample logbook.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

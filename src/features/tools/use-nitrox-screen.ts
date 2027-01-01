@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // Everything the nitrox calculator screen does, minus the rendering.
 //
-// A plan is a few hundred Buehlmann steps in C++, well under a frame, so there is
+// A plan is a few hundred Buehlmann steps in the core, well under a frame, so there is
 // nothing to cache or debounce.
 
 import { useMemo, useState } from 'react';

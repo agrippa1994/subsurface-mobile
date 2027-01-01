@@ -30,7 +30,6 @@ beforeAll(async () => {
     }
     return reply;
   };
-  await host.configure();
 });
 
 afterAll(() => host.close());
@@ -68,7 +67,7 @@ describe('the methods', () => {
     table = await host.call('host.methods');
   });
 
-  it('are the same in C++ and in TypeScript', () => {
+  it('are the same in the core and in TypeScript', () => {
     expect(Object.keys(table).sort()).toEqual(contract.methods);
   });
 

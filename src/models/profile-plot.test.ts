@@ -2,7 +2,7 @@
 // Tests for the profile presentation model.
 //
 // The interesting cases need a real plot_info, so most of this drives the
-// bindings over the host harness: a Suunto import (the dive the task 08
+// core over the test harness: a Suunto import (the dive the task 08
 // acceptance is about) and a hand-checked logbook fixture.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

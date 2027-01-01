@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<divelog program="subsurface-import" version="2">
+  <settings>
+    <divecomputerid deviceid="" model="A" serial=""/>
+    <divecomputerid deviceid="1" model="" serial="1"/>
+    <divecomputerid deviceid="" model="" serial=""/>
+    <divecomputerid deviceid="2" model="B" serial="2"/>
+  </settings>
+  <dives>
+    <dive number="0.45" date="2011-5-6" time="10:11" duration="0:00 min">
+      <location>Blaue Grotte &amp; Höhle</location>
+      <notes>a "q" b
+Weather: Line
+break
+Visibility: Blaue Grotte &amp; Höhle</notes>
+      <cylinder end="29.6222 bar" workpressure="54.7 bar" o2="abc%"/>
+      <weightsystem weight="7.25 kg" description="unknown"/>
+      <buddy>a "q" b</buddy>
+      <divemaster/>
+      <divecomputer deviceid="" model="A">
+        <extradata key="Sample Interval" value="0.32"/>
+        <extradata key="Personal Mode" value="12.5"/>
+        <depth max=" m" mean=" m"/>
+        <temperature air="38.9785 C" water=""/>
+        <sample time="NaN:NaN min" depth=" m"/>
+      </divecomputer>
+    </dive>
+    <dive number="0" date="2011-5-6" time="10:11" duration="0:12 min">
+      <location>Blaue Grotte &amp; Höhle</location>
+      <notes>&lt;x&gt;
+Weather: 
+Visibility: Foo
+Boat: a "q" b</notes>
+      <cylinder end="0.45 bar" workpressure="21 bar" description="Blaue Grotte &amp; H&#xF6;hle" o2="54.7%"/>
+      <weightsystem weight="8.8837 kg" description="unknown"/>
+      <buddy>😀 dive</buddy>
+      <divemaster>Line
+break</divemaster>
+      <divecomputer deviceid="1" model="">
+        <extradata key="Sample Interval" value="21"/>
+        <extradata key="Altitude Mode" value="1,5"/>
+        <extradata key="Personal Mode" value="5.75"/>
+        <depth max="0.32 m" mean=" m"/>
+        <temperature air="200.05 C" water="54.7 C"/>
+        <sample time="NaN:NaN min" depth=" m"/>
+      </divecomputer>
+    </dive>
+    <dive number="65" date="2011-5-6" time="10:11" duration="0:00 min">
+      <location>  / Line
+break</location>
+      <notes>
+Weather: 
+Visibility: two  spaces</notes>
+      <cylinder end="65 bar" size="12.46 l" workpressure="7.25 bar"/>
+      <weightsystem weight="7.25 kg" description="unknown"/>
+      <buddy>😀 dive</buddy>
+      <divemaster>Blaue Grotte &amp; Höhle</divemaster>
+      <divecomputer deviceid="" model="">
+        <extradata key="Sample Interval" value="0.32"/>
+        <extradata key="Altitude Mode" value="-3"/>
+        <extradata key="Personal Mode" value="1,5"/>
+        <depth max="23.5685 m" mean="7.25 m"/>
+        <temperature air="0.32 C" water="0 C"/>
+        <sample time="NaN:NaN min" depth=" m"/>
+      </divecomputer>
+    </dive>
+    <dive number="5.8660" date="2011-5-6" time="10:11" duration="0:18 min">
+      <location>Line
+break</location>
+      <notes>Blaue Grotte &amp; Höhle
+Weather: &lt;x&gt;
+Visibility: 😀 dive</notes>
+      <cylinder start="12.5 bar" size="200.05 l" workpressure="200.05 bar" o2="18%"/>
+      <weightsystem weight="7.25 kg" description="unknown"/>
+      <buddy>😀 dive</buddy>
+      <divemaster>&lt;x&gt;</divemaster>
+      <divecomputer deviceid="2" model="B">
+        <extradata key="Sample Interval" value="200.05"/>
+        <extradata key="Altitude Mode" value="0"/>
+        <extradata key="Personal Mode" value="0.32"/>
+        <depth max=" m" mean="0 m"/>
+        <temperature air="1,5 C" water=""/>
+        <sample time="NaN:NaN min" depth=" m"/>
+      </divecomputer>
+    </dive>
+    <dive number="0" date="2011-5-6" time="10:11" duration="0:00 min">
+      <location>&lt;x&gt; / Line
+break</location>
+      <notes>
+Weather: 😀 dive
+Visibility: two  spaces
+Boat: 😀 dive</notes>
+      <cylinder size="21 l" workpressure="0.45 bar" description="Line&#10;break" o2="67.54%"/>
+      <weightsystem weight="12.5 kg" description="unknown"/>
+      <buddy>Blaue Grotte &amp; Höhle</buddy>
+      <divemaster>a "q" b</divemaster>
+      <divecomputer deviceid="1" model="">
+        <extradata key="Sample Interval" value="200.05"/>
+        <extradata key="Altitude Mode" value="1,5"/>
+        <extradata key="Personal Mode" value="12.5"/>
+        <depth max="0.45 m" mean="65 m"/>
+        <temperature air="12.5 C" water=""/>
+        <sample time="NaN:NaN min" depth=" m"/>
+      </divecomputer>
+    </dive>
+  </dives>
+</divelog>

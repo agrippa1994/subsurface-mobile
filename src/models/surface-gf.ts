@@ -2,7 +2,7 @@
 // The live surface gradient factor: how desaturated the diver is now, how that
 // goes on, and what it will be at a planned next entry.
 //
-// The numbers come from the core (`surfaceGf` in cpp/bindings/surface-gf.cpp):
+// The numbers come from the core (`surfaceGf` in modules/ssrf-core/src/core/api/surface-gf.ts):
 // a series of surface GF values, one per step, from the end of a dive. Nothing
 // here recomputes tissues. What this file adds is the time axis of the phone
 // (the core's times are wall clock written as if UTC), lookups on the series
@@ -30,7 +30,7 @@ export type SurfaceGfTimeline = {
   endMs: number;
   /** When surface GF reaches 0 %, null when past the series. */
   gfZeroMs: number | null;
-  /** When the tissues are clean (see cpp/API.md), null when past the series. */
+  /** When the tissues are clean (see modules/ssrf-core/API.md), null when past the series. */
   cleanMs: number | null;
   /** The value of the profile's last point. */
   endSurfaceGf: number;

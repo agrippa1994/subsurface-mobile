@@ -2,7 +2,7 @@
 // Presentation model of the dive list.
 //
 // Pure functions only - no React, no native module. The native module owns the
-// dives (see modules/ssrf-core/cpp/API.md); this file only decides how the rows
+// dives (see modules/ssrf-core/API.md); this file only decides how the rows
 // it hands over are ordered, grouped and rendered, which is what the vitest
 // suite can check without a device.
 

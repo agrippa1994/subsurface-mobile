@@ -1,6 +1,6 @@
 // AI-generated (Claude)
-// JNI facade over the pure C++ core in ../../../../cpp, the Android
-// counterpart of ios/SsrfCoreBridge.mm. Called from SsrfCoreModule.kt.
+// JNI facade over the C++ of the dive computer download in ../../../../dc, the
+// Android counterpart of ios/SsrfCoreBridge.mm. Called from SsrfCoreModule.kt.
 
 #include <jni.h>
 
@@ -10,14 +10,13 @@
 #include <string>
 #include <vector>
 
-#include "bindings/api.h"
-#include "bindings/download.h"
-#include "bindings/gatt-driver.h"
+#include "call.h"
+#include "gatt-driver.h"
 
 namespace {
 
 // Java strings are modified UTF-8 under GetStringUTFChars, which mangles
-// characters outside the BMP (emoji in a dive note). Going through the UTF-16
+// characters outside the BMP (emoji in the name of a device). Going through the UTF-16
 // code units and converting here keeps the JSON exact in both directions.
 std::string to_utf8(JNIEnv *env, jstring value)
 {
@@ -98,7 +97,7 @@ jstring from_utf8(JNIEnv *env, const std::string &value)
 	return env->NewString(reinterpret_cast<const jchar *>(out.data()), static_cast<jsize>(out.size()));
 }
 
-// --- Threads the core started -----------------------------------------------
+// --- Threads the download started -----------------------------------------------
 //
 // The download thread and the driver's callbacks both come through here. A thread
 // the JVM does not know is attached on its first call, and detached when it ends.
@@ -147,8 +146,8 @@ std::vector<uint8_t> to_bytes(JNIEnv *env, jbyteArray array)
 	return out;
 }
 
-// The ssrf::ble::GattDriver contract over SsrfGattDriver.kt.
-class AndroidGattDriver : public ssrf::ble::GattDriver {
+// The dc::ble::GattDriver contract over SsrfGattDriver.kt.
+class AndroidGattDriver : public dc::ble::GattDriver {
 public:
 	AndroidGattDriver(JNIEnv *env, jobject driver) : object(env->NewGlobalRef(driver))
 	{
@@ -239,11 +238,11 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *)
 	JNIEnv *env = nullptr;
 	if (vm->GetEnv(reinterpret_cast<void **>(&env), JNI_VERSION_1_6) != JNI_OK)
 		return JNI_ERR;
-	// Here, because FindClass from a thread the core started finds nothing of the app.
+	// Here, because FindClass from a thread the download started finds nothing of the app.
 	jclass module = env->FindClass("expo/modules/ssrfcore/SsrfCoreModule");
 	g_module_class = static_cast<jclass>(env->NewGlobalRef(module));
 	g_on_core_event = env->GetStaticMethodID(g_module_class, "onCoreEvent", "(Ljava/lang/String;)V");
-	ssrf::set_event_sink(forward_event);
+	dc::set_event_sink(forward_event);
 	return JNI_VERSION_1_6;
 }
 
@@ -251,38 +250,38 @@ extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeInstallGattDriver(JNIEnv *env, jclass, jobject driver)
 {
 	// Never destroyed, as the contract in gatt-driver.h asks.
-	ssrf::ble::set_gatt_driver(new AndroidGattDriver(env, driver));
+	dc::ble::set_gatt_driver(new AndroidGattDriver(env, driver));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleAdapterState(JNIEnv *, jclass, jint state)
 {
-	ssrf::ble::gatt_event_adapter_state(static_cast<ssrf::ble::AdapterState>(state));
+	dc::ble::gatt_event_adapter_state(static_cast<dc::ble::AdapterState>(state));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleDeviceFound(JNIEnv *env, jclass, jstring address, jstring name, jint rssi)
 {
-	ssrf::ble::gatt_event_device_found(to_utf8(env, address), to_utf8(env, name), rssi);
+	dc::ble::gatt_event_device_found(to_utf8(env, address), to_utf8(env, name), rssi);
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleConnected(JNIEnv *env, jclass, jstring error)
 {
-	ssrf::ble::gatt_event_connected(to_utf8(env, error));
+	dc::ble::gatt_event_connected(to_utf8(env, error));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleServices(JNIEnv *env, jclass, jstring lines, jstring error)
 {
 	// One service per line: its uuid, then "characteristic:props" per characteristic.
-	std::vector<ssrf::ble::Service> services;
+	std::vector<dc::ble::Service> services;
 	std::istringstream text(to_utf8(env, lines));
 	std::string line;
 	while (std::getline(text, line)) {
 		std::istringstream fields(line);
 		std::string field;
-		ssrf::ble::Service service;
+		dc::ble::Service service;
 		fields >> service.uuid;
 		while (fields >> field) {
 			const size_t colon = field.find(':');
@@ -291,42 +290,42 @@ Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleServices(JNIEnv *env, jclass,
 		}
 		services.push_back(std::move(service));
 	}
-	ssrf::ble::gatt_event_services(services, to_utf8(env, error));
+	dc::ble::gatt_event_services(services, to_utf8(env, error));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleNotifyEnabled(JNIEnv *env, jclass, jstring characteristic, jstring error)
 {
-	ssrf::ble::gatt_event_notify_enabled(to_utf8(env, characteristic), to_utf8(env, error));
+	dc::ble::gatt_event_notify_enabled(to_utf8(env, characteristic), to_utf8(env, error));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleWriteComplete(JNIEnv *env, jclass, jstring characteristic, jstring error)
 {
-	ssrf::ble::gatt_event_write_complete(to_utf8(env, characteristic), to_utf8(env, error));
+	dc::ble::gatt_event_write_complete(to_utf8(env, characteristic), to_utf8(env, error));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleReadComplete(JNIEnv *env, jclass, jstring characteristic, jbyteArray value, jstring error)
 {
-	ssrf::ble::gatt_event_read_complete(to_utf8(env, characteristic), to_bytes(env, value), to_utf8(env, error));
+	dc::ble::gatt_event_read_complete(to_utf8(env, characteristic), to_bytes(env, value), to_utf8(env, error));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleValueChanged(JNIEnv *env, jclass, jstring characteristic, jbyteArray value)
 {
-	ssrf::ble::gatt_event_value_changed(to_utf8(env, characteristic), to_bytes(env, value));
+	dc::ble::gatt_event_value_changed(to_utf8(env, characteristic), to_bytes(env, value));
 }
 
 extern "C" JNIEXPORT void JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeBleDisconnected(JNIEnv *env, jclass, jstring error)
 {
-	ssrf::ble::gatt_event_disconnected(to_utf8(env, error));
+	dc::ble::gatt_event_disconnected(to_utf8(env, error));
 }
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_expo_modules_ssrfcore_SsrfCoreModule_nativeCall(JNIEnv *env, jclass, jstring method, jstring argsJson)
 {
-	// The reply is always a JSON envelope; ssrf::call never throws.
-	return from_utf8(env, ssrf::call(to_utf8(env, method), to_utf8(env, argsJson)));
+	// The reply is always a JSON envelope; dc::call never throws.
+	return from_utf8(env, dc::call(to_utf8(env, method), to_utf8(env, argsJson)));
 }

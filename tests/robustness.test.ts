@@ -40,7 +40,6 @@ describe('malformed input', () => {
   const host = new SsrfHost();
 
   beforeAll(async () => {
-    await host.configure();
   });
 
   afterAll(async () => {
@@ -130,7 +129,6 @@ describe('a stress session of edits, imports and saves', () => {
 
   it('never leaves the logbook unreadable or short of dives', async () => {
     const host = new SsrfHost();
-    await host.configure();
     await host.loadFromXML(SAMPLE);
     await host.saveToXML(logbook);
 
@@ -168,7 +166,6 @@ describe('a stress session of edits, imports and saves', () => {
 
       // The file, as a relaunch would see it.
       const reader = new SsrfHost();
-      await reader.configure();
       const load = await reader.loadFromXML(logbook);
       const reloaded = await reader.listDives();
       expect(load.dives).toBe(reloaded.length);

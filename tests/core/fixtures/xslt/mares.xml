@@ -1,0 +1,78 @@
+<exportTrak><locations><location id="0"><title>Foo</title><country></country></location>
+<location id="1"><title>Line&#10;break</title><country>Line&#10;break</country></location>
+<location id="0"><title></title><country>Foo</country></location></locations><logbooks><logbook><dive>
+  
+ <units>Metric</units>
+ <start>2011-05-06T10:11:12</start>
+ <location>1</location>
+ <locationRef>0</locationRef>
+ <maxDepth>65</maxDepth>
+ <avgDepth>32</avgDepth>
+ <airTemp>32</airTemp>
+ <minTemp>18</minTemp>
+ <weight>12.5</weight>
+ 
+ <duration></duration>
+ <diveProfiles>
+  <diveProfile>
+  
+ <diveProfileDepth/>
+ <diveProfileTemperature>65</diveProfileTemperature></diveProfile>
+<diveProfile>
+  <diveProfileTime>454463</diveProfileTime>
+ 
+ </diveProfile>
+<diveProfile>
+  <diveProfileTime>594659</diveProfileTime><diveProfileDepth>abc</diveProfileDepth><diveProfileTemperature>0.45</diveProfileTemperature></diveProfile>
+<diveProfile>
+  <diveProfileTime>319097</diveProfileTime>
+ <diveProfileDepth></diveProfileDepth>
+ </diveProfile>
+<diveProfile>
+  <diveProfileTime>595233</diveProfileTime><diveProfileDepth>1e2</diveProfileDepth></diveProfile></diveProfiles></dive>
+<dive>
+  <number>65</number>
+ <units>Metric</units>
+ <start>2011-05-06T10:11:12</start>
+ <location>1</location>
+ <locationRef>2</locationRef>
+ <maxDepth></maxDepth>
+ <avgDepth>21</avgDepth>
+ <airTemp>1e2</airTemp>
+ 
+ <weight>0.32</weight>
+ <comment>Foo</comment>
+ <duration>101.3</duration>
+ <diveProfiles>
+  <diveProfile>
+  <diveProfileTime>12596</diveProfileTime>
+ <diveProfileDepth>-3</diveProfileDepth>
+ <diveProfileTemperature>-3</diveProfileTemperature></diveProfile>
+<diveProfile>
+  <diveProfileTime/><diveProfileDepth>21</diveProfileDepth><diveProfileTemperature>101.3</diveProfileTemperature></diveProfile>
+<diveProfile>
+  <diveProfileTime>459847</diveProfileTime><diveProfileDepth>18.3762</diveProfileDepth></diveProfile>
+<diveProfile>
+  <diveProfileTime>886013</diveProfileTime>
+ <diveProfileDepth>483</diveProfileDepth>
+ <diveProfileTemperature/></diveProfile>
+<diveProfile>
+  <diveProfileTime>864405</diveProfileTime></diveProfile></diveProfiles></dive>
+<dive>
+  <number>-3</number><start>2011-05-06T10:11:12</start><location>2</location><locationRef>1</locationRef><avgDepth>200.05</avgDepth><minTemp>32</minTemp><weight>21</weight><comment>Foo</comment><duration>54.7</duration><diveProfiles>
+  <diveProfile>
+  <diveProfileTemperature></diveProfileTemperature></diveProfile>
+<diveProfile>
+  <diveProfileTime>260545</diveProfileTime>
+ <diveProfileDepth>abc</diveProfileDepth>
+ <diveProfileTemperature>39.0344</diveProfileTemperature></diveProfile>
+<diveProfile>
+  <diveProfileTime>398424</diveProfileTime><diveProfileDepth>21</diveProfileDepth><diveProfileTemperature>0.32</diveProfileTemperature></diveProfile>
+<diveProfile>
+  <diveProfileTime>227548</diveProfileTime>
+ <diveProfileDepth>abc</diveProfileDepth>
+ <diveProfileTemperature/></diveProfile>
+<diveProfile>
+  <diveProfileTime>921745</diveProfileTime>
+ <diveProfileDepth>0.32</diveProfileDepth>
+ <diveProfileTemperature>65</diveProfileTemperature></diveProfile></diveProfiles></dive></logbook></logbooks></exportTrak>

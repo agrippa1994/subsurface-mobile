@@ -1,0 +1,166 @@
+<dives><units>Imperial</units><schema>2.2.0</schema><dive>
+  <date>2011-05-06</date><identifier>-3</identifier><diveNumber>0</diveNumber><divenumber>0</divenumber><rating>18</rating><computer/><maxDepth>21</maxDepth><maxdepth>32</maxdepth><averageDepth>21</averageDepth><tempAir>-3</tempAir><tempair>1,5</tempair><tempLow>65</tempLow><templow>7.25</templow><temlow>32</temlow><duration>0.32</duration><surfaceConditions></surfaceConditions><current>&lt;x></current><entryType>&lt;x></entryType><diveMaster>Line&#10;break</diveMaster><notes>Line&#10;break</notes><weight>12.5</weight><sampleInterval>232</sampleInterval><country></country><location/><site>Line&#10;break</site><siteLat>2785</siteLat><siteLon>abc</siteLon><sitelat>200.05</sitelat><sitelon>23.8836</sitelon><tags>
+  <tag>&lt;x></tag>
+<tag>a &quot;q&quot; b</tag>
+<tag> </tag></tags><buddies>
+  <buddy> </buddy>
+<buddy>Blaue Grotte &amp; Höhle</buddy>
+<buddy>😀 dive</buddy></buddies><gases>
+  <gas>
+  <pressureStart>21</pressureStart>
+ <pressureEnd>7.25</pressureEnd>
+ <oxygen>21</oxygen>
+ <helium>abc</helium>
+ <o2percent>7.25</o2percent>
+ <double>1</double>
+ <tankSize>15.7445</tankSize>
+ <workingPressure>abc</workingPressure>
+ <duration>97.34</duration>
+ <tankName>😀 dive</tankName></gas>
+<gas>
+  <pressureStart>18</pressureStart><pressureEnd/><oxygen>0.32</oxygen><helium>200.05</helium><double>1</double><tankSize>1,5</tankSize><workingPressure/><duration>-3</duration></gas>
+<gas>
+  <pressureStart>1,5</pressureStart>
+ <pressureEnd>0.32</pressureEnd>
+ <oxygen>200.05</oxygen>
+ 
+ <o2percent>12.5</o2percent>
+ <double>1</double>
+ <tankSize>0.32</tankSize>
+ 
+ <duration>23.68</duration>
+ <tankName>Line&#10;break</tankName></gas></gases><samples>
+  <sample>
+  <time>abc</time><depth>1e2</depth><pressure>65</pressure><temperature>21</temperature><ppo2>7.25</ppo2><ndt>18</ndt><alarm>tissue_warning</alarm></sample>
+<sample>
+  <time>152</time>
+ <depth/>
+ <pressure>65</pressure>
+ 
+ <ppo2>18</ppo2>
+ <ndt>12.5</ndt>
+ <alarm>po2_high</alarm></sample>
+<sample>
+  
+ <depth></depth>
+ <pressure>0.45</pressure>
+ <temperature>12.5</temperature>
+ <ppo2></ppo2>
+ <ndt>-3</ndt>
+ <alarm>po2_high</alarm></sample>
+<sample>
+  <time>7.25</time><depth>0.45</depth><pressure>-3</pressure><temperature>200.05</temperature><ppo2>abc</ppo2><alarm>deep_stop</alarm></sample>
+<sample>
+  <time>21</time>
+ <depth>7.25</depth>
+ 
+ <temperature>0.32</temperature>
+ <ppo2>abc</ppo2>
+ <ndt>-3</ndt>
+ <alarm>other</alarm></sample></samples></dive>
+<dive>
+  <date>2012-1-2 9:05</date><identifier>-3</identifier><diveNumber>16.8676</diveNumber><divenumber>647</divenumber><rating>21</rating><serial>0</serial><maxDepth>21.0703</maxDepth><maxdepth>0</maxdepth><averageDepth>7.25</averageDepth><avgdepth>1e2</avgdepth><tempAir>200.05</tempAir><tempair>-3</tempair><tempLow>1,5</tempLow><templow/><temlow>-3</temlow><duration>7.25</duration><surfaceConditions></surfaceConditions><current> </current><entryType>Blaue Grotte &amp; Höhle</entryType><notes>Foo</notes><weight>54.7</weight><site>😀 dive</site><siteLat>0.45</siteLat><siteLon>1e2</siteLon><sitelon>54.7</sitelon><tags>
+  <tag> </tag>
+
+<tag/></tags><buddies>
+  <buddy></buddy>
+<buddy></buddy>
+<buddy>two  spaces</buddy></buddies><gases>
+  <gas>
+  <pressureStart></pressureStart>
+ <pressureEnd>0</pressureEnd>
+ <oxygen>180.39</oxygen>
+ <helium>abc</helium>
+ <o2percent>1,5</o2percent>
+ <double>0</double>
+ <tankSize>21</tankSize>
+ <workingPressure>7.25</workingPressure>
+ <duration>101.3</duration>
+ <tankName>Blaue Grotte &amp; Höhle</tankName></gas>
+<gas>
+  <pressureStart>21</pressureStart>
+ 
+ 
+ <helium>245</helium>
+ <o2percent>1,5</o2percent>
+ <double>0</double>
+ <tankSize>1859</tankSize>
+ <workingPressure></workingPressure>
+ 
+ </gas>
+<gas>
+  <pressureStart>7.25</pressureStart><pressureEnd>7.25</pressureEnd><oxygen>200.05</oxygen><helium>7.25</helium><o2percent/><double>0</double><tankSize>65</tankSize><workingPressure>101.3</workingPressure><duration>1e2</duration><tankName>😀 dive</tankName></gas></gases><samples>
+  <sample>
+  <time>abc</time>
+ <depth>abc</depth>
+ 
+ <temperature>1,5</temperature>
+ <ppo2>1,5</ppo2>
+ <ndt>32</ndt>
+ <alarm>ascent_rate</alarm></sample>
+<sample>
+  <time>7.25</time><depth>abc</depth><pressure>2802</pressure><temperature></temperature><ppo2>54.7</ppo2><ndt/><alarm>attention</alarm></sample>
+<sample>
+  <time>0.32</time><depth>1,5</depth><pressure>101.3</pressure><temperature>1e2</temperature><ppo2></ppo2><ndt/><alarm>attention</alarm></sample>
+<sample>
+  <time>101.3</time>
+ <depth>32</depth>
+ <pressure/>
+ <temperature></temperature>
+ <ppo2>0.32</ppo2>
+ 
+ <alarm>user_depth_alarm</alarm></sample>
+<sample>
+  <depth></depth><pressure>21</pressure><temperature>12.5</temperature><ppo2>0.32</ppo2></sample></samples></dive>
+<dive>
+  <date>2011-05-06</date><divenumber>180.88</divenumber><computer></computer><maxDepth>76.70</maxDepth><maxdepth>54.7</maxdepth><averageDepth>0.32</averageDepth><avgdepth>abc</avgdepth><tempAir>1,5</tempAir><tempair>16.9596</tempair><tempLow>18</tempLow><templow>abc</templow><temlow>101.3</temlow><duration>abc</duration><surfaceConditions>a &quot;q&quot; b</surfaceConditions><current>Foo</current><entryType></entryType><notes>Foo</notes><weight>0</weight><sampleInterval>101.3</sampleInterval><country>two  spaces</country><location>a &quot;q&quot; b</location><siteLat/><siteLon>0.45</siteLon><sitelat>12.5</sitelat><sitelon>-3</sitelon><site>
+  <country>two  spaces</country><name>Foo</name><lat>200.05</lat><lon>0.32</lon></site><tags>
+  <tag>Line&#10;break</tag>
+
+<tag>&lt;x></tag></tags><buddies>
+  
+<buddy>&lt;x></buddy>
+<buddy></buddy></buddies><gases>
+  <gas>
+  <pressureStart>101.3</pressureStart><pressureEnd>32</pressureEnd><oxygen>101.3</oxygen><helium></helium><o2percent>-3</o2percent><double/><tankSize>18</tankSize><workingPressure>12.5</workingPressure><tankName>Line&#10;break</tankName></gas>
+<gas>
+  <pressureStart>200.05</pressureStart>
+ 
+ <oxygen>65</oxygen>
+ <helium>101.3</helium>
+ <o2percent>1632</o2percent>
+ <double>1</double>
+ <tankSize>21</tankSize>
+ <workingPressure>54.7</workingPressure>
+ <duration>1,5</duration>
+ <tankName>&lt;x></tankName></gas>
+<gas>
+  <pressureStart>18</pressureStart><pressureEnd/><helium>1351</helium><double>0</double><workingPressure/><tankName>&lt;x></tankName></gas></gases><samples>
+  <sample>
+  <time>1e2</time>
+ <depth>0.32</depth>
+ <pressure>10</pressure>
+ 
+ <ppo2>0.32</ppo2>
+ <ndt>32</ndt>
+ <alarm>deep_stop</alarm></sample>
+<sample>
+  <time>-3</time>
+ <depth>12.5</depth>
+ <pressure>0</pressure>
+ <temperature>18</temperature>
+ <ppo2></ppo2>
+ 
+ <alarm>deep_stop</alarm></sample>
+<sample>
+  <time/><depth>0.32</depth><temperature>0.32</temperature><ppo2>1e2</ppo2><ndt>0.45</ndt><alarm>gas_change</alarm></sample>
+<sample>
+  <time></time>
+ <depth>0.32</depth>
+ 
+ <temperature>65</temperature>
+ <ppo2>12.5</ppo2>
+ <ndt>188.44</ndt>
+ <alarm></alarm></sample>
+<sample>
+  <time>65</time><depth>18</depth><pressure>0.32</pressure><temperature>0.32</temperature><ppo2>21</ppo2><ndt>54.7</ndt><alarm></alarm></sample></samples></dive></dives>

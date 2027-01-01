@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<divelog program="subsurface-import" version="2">
+  <dives>
+    <dive number="" rating="1,5" date="2011-05-06" time="10:11" duration="45 min">
+      <depth max="65 m"/>
+      <location>Blaue Grotte &amp; Höhle / Blaue Grotte &amp; Höhle / </location>
+      <gps>54.7 1e2</gps>
+      <buddy> </buddy>
+      <divemaster>a "q" b</divemaster>
+      <cylinder description="two  spaces" start="101.3" end="0.32" size="" o2="0.32%" he="55.61%"/>
+      <temperature air="21 C" water="26.8424 C"/>
+      <suit>two  spaces</suit>
+      <weightsystem weight="1e2 kg" description="unknown"/>
+      <notes/>
+      <divecomputer model="Line&#10;break">
+        <sample time="NaN:NaN min" temp="1,5 C" pressure="2.21 bar" depth="40.3 m"/>
+        <sample time="0:32 min" temp="37.8 C" pressure="8.19 bar" depth="-0.9 m"/>
+        <sample time="NaN:NaN min" temp="93.4 C" pressure="NaN bar" depth="0.1 m"/>
+        <sample time="1:41 min" temp="7.25 C" pressure="13.79 bar" depth="NaN m"/>
+        <sample time="0:00 min" temp="93.4 C" pressure="0.03 bar" depth="459.3 m"/>
+      </divecomputer>
+    </dive>
+    <dive number="1843" date="2011-05-06" time="10:11" duration=" min">
+      <depth mean="101.3 m"/>
+      <location>Foo / &lt;x&gt;</location>
+      <gps>32.8701 200.05</gps>
+      <buddy> </buddy>
+      <divemaster>😀 dive</divemaster>
+      <cylinder description="Blaue Grotte &amp; H&#xF6;hle" start="abc" end="" size="7.25" o2="30.72%"/>
+      <temperature water="7.25 C"/>
+      <suit>a "q" b</suit>
+      <weightsystem weight="0.45 kg" description="unknown"/>
+      <notes>Line
+break</notes>
+      <divecomputer>
+        <sample time="0:00 min" temp="15.57 C" pressure="" depth="18 m"/>
+        <sample time="1:41 min" temp="1,5 C" pressure="abc" depth=""/>
+        <sample time="NaN:NaN min" temp="abc C" pressure="0" depth=""/>
+        <sample time="NaN:NaN min" temp="38.5 C" pressure="0.32" depth="32 m"/>
+        <sample time="0:32 min" pressure="54.7" depth=""/>
+      </divecomputer>
+    </dive>
+    <dive number="83.67" rating="54.7" date="2011-05-06" time="10:11" duration="45:03 min">
+      <depth max="54.7 m" mean="0.45 m"/>
+      <location> / Line
+break</location>
+      <gps>0 0.32</gps>
+      <buddy>two  spaces</buddy>
+      <divemaster>Line
+break</divemaster>
+      <cylinder description="&#x1F600; dive" start="abc" end="18" size="2245" o2="18%"/>
+      <temperature water="7.25 C"/>
+      <suit>😀 dive</suit>
+      <notes>a "q" b</notes>
+      <divecomputer>
+        <sample time="1:05 min" temp="12.5 C" pressure="0" depth="101.3 m"/>
+        <sample time="0:21 min" temp="93.4 C" pressure="1e2" depth=""/>
+        <sample time="-1:-03 min" temp="0.32 C" pressure="200.05" depth=""/>
+        <sample time="NaN:NaN min" pressure="65" depth="0 m"/>
+        <sample time="NaN:NaN min" temp="18.3 C" pressure="12.5" depth=""/>
+      </divecomputer>
+    </dive>
+  </dives>
+</divelog>

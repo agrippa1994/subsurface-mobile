@@ -1,0 +1,30 @@
+<logbook><prefs/><dive Computer="A" Number="0.45" DateTime="5/6/2011 10:11" AirTemp="38.9785" DiveBuddy="a &quot;q&quot; b" Duration="0.45" StartPSI="" EndPSI="29.6222" Location="" Site="Blaue Grotte &amp; Höhle" SampleInterval="0.32" Tank="" WorkingPressure="54.7" Weight="7.25" Weather="Line&#10;break" Visibility="Blaue Grotte &amp; Höhle" NitroxEnrichment="abc" PersonalMode="12.5"><notes>a &quot;q&quot; b</notes><profile>
+  <d sample="1"/>
+<d sample="4" depth="21.4174"/>
+<d depth="101.3"/>
+<d sample="4" depth="12.5"/>
+<d sample="4"/></profile></dive>
+<dive ComputerID="1" Number="0" DateTime="5/6/2011 10:11" AirTemp="200.05" MaxDepth="0.32" WaterTempMD="54.7" DiveBuddy="😀 dive" DiveMaster="Line&#10;break" Duration="12.5" EndPSI="0.45" Site="Blaue Grotte &amp; Höhle" SampleInterval="21" Tank="Blaue Grotte &amp; Höhle" WorkingPressure="21" Weight="8.8837" Boat="a &quot;q&quot; b" Visibility="Foo" NitroxEnrichment="54.7" AltitudeMode="1,5" PersonalMode="5.75"><notes>&lt;x></notes><profile>
+  <d sample="3" depth="32"/>
+<d depth="2839"/>
+<d sample="9" depth="0.32"/>
+<d depth="21"/>
+<d sample="1" depth="32"/></profile></dive>
+<dive Number="65" DateTime="5/6/2011 10:11" AirTemp="0.32" AverageDepth="7.25" MaxDepth="23.5685" WaterTempMD="0" DiveBuddy="😀 dive" DiveMaster="Blaue Grotte &amp; Höhle" Duration="0" EndPSI="65" Location=" " Site="Line&#10;break" SampleInterval="0.32" Tank="" TankSize="12.4602" WorkingPressure="7.25" Weight="7.25" Boat="" Visibility="two  spaces" NitroxEnrichment="21" AltitudeMode="-3" PersonalMode="1,5"><notes/><profile>
+  <d sample="5" depth="498"/>
+<d/>
+<d depth="18"/>
+<d sample="0" depth=""/>
+<d sample="6" depth="18"/></profile></dive>
+<dive ComputerID="2" Computer="B" Number="5.8660" DateTime="5/6/2011 10:11" AirTemp="1,5" AverageDepth="0" DiveBuddy="😀 dive" DiveMaster="&lt;x>" Duration="18" StartPSI="12.5" EndPSI="1,5" Location="" Site="Line&#10;break" SampleInterval="200.05" TankSize="200.05" WorkingPressure="200.05" Weight="7.25" Weather="&lt;x>" Visibility="😀 dive" NitroxEnrichment="18" AltitudeMode="0" PersonalMode="0.32"><notes>Blaue Grotte &amp; Höhle</notes><profile>
+  <d depth="7.25"/>
+<d sample="1" depth="101.3"/>
+<d sample="7" depth="1012"/>
+<d sample="2" depth="12.5"/>
+<d sample="1" depth="-3"/></profile></dive>
+<dive ComputerID="1" Number="0" DateTime="5/6/2011 10:11" AirTemp="12.5" AverageDepth="65" MaxDepth="0.45" DiveBuddy="Blaue Grotte &amp; Höhle" DiveMaster="a &quot;q&quot; b" Duration="0.32" StartPSI="-3" EndPSI="-3" Location="&lt;x>" Site="Line&#10;break" SampleInterval="200.05" Tank="Line&#10;break" TankSize="21" WorkingPressure="0.45" Weight="12.5" Boat="😀 dive" Weather="😀 dive" Visibility="two  spaces" NitroxEnrichment="67.54" AltitudeMode="1,5" PersonalMode="12.5"><profile>
+  <d depth="0.32"/>
+<d sample="5" depth="65"/>
+<d sample="3" depth="1e2"/>
+<d depth="128.67"/>
+<d sample="1" depth="36.02"/></profile></dive></logbook>

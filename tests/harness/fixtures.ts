@@ -13,16 +13,7 @@ import type { Dive, DiveSite, DiveSummary } from '../../src/models';
 
 export const REPO_ROOT = resolve(__dirname, '../..');
 export const MODULE_ROOT = join(REPO_ROOT, 'modules/ssrf-core');
-// SSRF_HOST_BINARY points a run at a sanitizer build (build-host.sh --tsan, --asan).
-export const HOST_BINARY =
-  process.env.SSRF_HOST_BINARY ?? join(MODULE_ROOT, 'build/host/ssrf-smoke');
 export const DIVES_DIR = join(REPO_ROOT, 'subsurface/dives');
-/**
- * The stylesheets the app ships: the vendored copy, which carries the patches in
- * modules/ssrf-core/patches/xslt-*. global-setup.ts builds it before any test runs.
- */
-export const XSLT_DIR = join(MODULE_ROOT, 'resources/xslt');
-
 export function fixture(name: string): string {
   return join(DIVES_DIR, name);
 }
@@ -35,7 +26,7 @@ export function tempDir(prefix = 'ssrf-test-'): string {
  * Everything about a loaded logbook that a round trip must preserve, with the
  * process-local dive and trip ids removed.
  *
- * `dive::id` is a runtime counter that is not persisted (see cpp/API.md), so it
+ * `dive::id` is a runtime counter that is not persisted (see modules/ssrf-core/API.md), so it
  * differs after every load and would make any save/load comparison fail for the
  * wrong reason. Dive site uuids *are* persisted and stay in the snapshot.
  */

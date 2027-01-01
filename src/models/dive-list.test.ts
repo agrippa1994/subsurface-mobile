@@ -2,7 +2,7 @@
 // Tests for the dive-list presentation model.
 //
 // The pure cases below use hand-built summaries; the last block drives the real
-// bindings over the host harness against the logbook the app bundles as its
+// core over the test harness against the logbook the app bundles as its
 // sample, so the grouping is checked against data a user actually sees.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

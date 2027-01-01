@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The undo history, between the module and the screens.
 //
-// The history itself is the native module's (cpp/bindings/history.cpp). This keeps
+// The history itself is the native module's (modules/ssrf-core/src/core/api/history.ts). This keeps
 // the last state it reported for the screens to render, and does what an undo or redo
 // needs around the module's call: an undo is a mutation like any other, so the cache
 // re-reads and the file is written. Free of React Native, so the Node tests reach it.

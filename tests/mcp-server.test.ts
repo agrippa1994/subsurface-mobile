@@ -1,6 +1,6 @@
 import type { Equipment } from '@/models/inventory';
 // AI-generated (Claude)
-// The MCP server's tools, driven through the real C++ bindings: the same
+// The MCP server's tools, driven through the real core: the same
 // handler the app runs (src/models/mcp), with the host binary standing in for
 // the native module. What is asserted is the part the tools add - filtering,
 // paging, unit conversion and picking the dive - against what the core itself
@@ -24,7 +24,6 @@ let nextCsv = 0;
 
 beforeAll(async () => {
   host = new SsrfHost();
-  await host.configure();
   await host.loadFromXML(SAMPLE);
   const dir = tempDir('mcp-');
   const items: Equipment[] = [];

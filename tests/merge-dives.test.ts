@@ -1,7 +1,7 @@
 // AI-generated (Claude)
-// Merging dives, driven through the real C++ bindings.
+// Merging dives, driven through the real core.
 //
-// The surroundings of the core's merge are repeated in the bindings from the
+// The surroundings of the core's merge are repeated in the core from the
 // desktop's MergeDives command, so these cases pin that behaviour: which dives may
 // merge, the trip, site and numbers left behind. As everywhere, a change only
 // counts once it is in the SSRF file, so each case saves and loads it again.
@@ -407,8 +407,7 @@ describe('sites', () => {
 });
 
 describe('every fixture', () => {
-  // Run under AddressSanitizer too (SSRF_HOST_BINARY): this is what found the
-  // cylinder references above.
+  // This is what found the cylinder references above.
   it('merges each pair the core offers, and loads back with one dive less', async () => {
     let merged = 0;
     for (const name of readdirSync(DIVES_DIR).filter((file) => /\.(xml|ssrf)$/.test(file))) {

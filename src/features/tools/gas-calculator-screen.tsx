@@ -1,7 +1,7 @@
 // AI-generated (Claude)
 // The gas calculator: the legacy calculator's table with a live answer in place of its
 // Calculate button. The depths are the core's, see src/models/gas-calculator.ts and `gasInfo`
-// in cpp/bindings/planner.cpp.
+// in modules/ssrf-core/src/core/api/planner.ts.
 import {
   NativeForm,
   NoteRow,

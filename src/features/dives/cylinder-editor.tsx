@@ -7,7 +7,7 @@
 // the unit conversion live in models/cylinder-edit.ts.
 //
 // A cylinder the samples or the gas-switch events refer to cannot be removed -
-// the bindings refuse it (dive-edit.cpp, apply_cylinders) - so the row does not offer
+// the core refuses it (dive-edit.cpp, apply_cylinders) - so the row does not offer
 // a delete button for one, rather than offering it and failing on save.
 
 import { StyleSheet, Text } from 'react-native';

@@ -2,7 +2,7 @@
 // What every method of the core's one entry point answers.
 //
 // The one place this is said in TypeScript: the wrappers (api.ts) take their types from
-// here. The C++ side is the table in cpp/bindings/api.cpp. tests/contract.test.ts holds
+// here. The C++ side is the table in modules/ssrf-core/src/core/api/methods-table.ts. tests/contract.test.ts holds
 // the two together: the names are the same, a reply has the fields its type says, no fewer
 // and no more, and what changes the log goes through `write`.
 
@@ -52,7 +52,7 @@ export type CoreReplies = {
   bleScanStop: Nothing;
   clear: Nothing;
   clearHistory: HistoryState;
-  configure: { xsltDir: string; dataDir: string };
+  configure: { dataDir: string };
   createTrip: Trip;
   dcDownloadAccept: ImportResult;
   dcDownloadCancel: Nothing;

@@ -15,7 +15,7 @@ export type AmbientSource = 'barometer' | 'altitude' | 'default';
 /** Standard atmosphere at sea level, mbar: what the core uses for a dive with no pressure. */
 export const SEA_LEVEL_MBAR = 1013;
 
-/** The range the binding accepts (cpp/bindings/surface-gf.cpp). */
+/** The range the binding accepts (modules/ssrf-core/src/core/api/surface-gf.ts). */
 export const AMBIENT_RANGE_MBAR = { min: 500, max: 1100 } as const;
 
 export function isPlausibleAmbient(mbar: number | null | undefined): mbar is number {

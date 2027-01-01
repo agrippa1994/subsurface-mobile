@@ -1,0 +1,781 @@
+{
+ "subsurface/dives/DL7.xml": {
+  "dives": 3,
+  "saved": "fcc06b7b85d12be5",
+  "details": "fea8e24288c01d51",
+  "profiles": "3a7b2965138d3f11",
+  "statistics": "e1d349d383f4474f"
+ },
+ "subsurface/dives/Dive_2013-02-02-1614.xml": {
+  "dives": 1,
+  "saved": "83b25dbcbc069c8b",
+  "details": "b73dd3f83a588ea3",
+  "profiles": "a7f5d6dfede066fc",
+  "statistics": "13ea1d7ba28683db"
+ },
+ "subsurface/dives/Freedom_MIX2_header_v2_00000007.dlf.xml": {
+  "dives": 1,
+  "saved": "d3896ab5e8ebb8d7",
+  "details": "febfb47be64c4b9c",
+  "profiles": "30492016b8c7c43d",
+  "statistics": "b2caf0748285a3e5"
+ },
+ "subsurface/dives/Freedom_MIX2_header_v2_factory_test_00000001.dlf.xml": {
+  "dives": 1,
+  "saved": "44277484b521cb18",
+  "details": "914328fcac932492",
+  "profiles": "034957b6a88a0e21",
+  "statistics": "a6f8ac1db107897c"
+ },
+ "subsurface/dives/Freedom_MIX_header_v1_00000115.dlf.xml": {
+  "dives": 1,
+  "saved": "bb10bd34a802bd04",
+  "details": "c0f62828b1c12d05",
+  "profiles": "5f087564cbde0b67",
+  "statistics": "8f34dd05c0f7cbf8"
+ },
+ "subsurface/dives/Freedom_MIX_header_v2_00000003.dlf.xml": {
+  "dives": 1,
+  "saved": "b723492f1674a476",
+  "details": "2193569186e71d75",
+  "profiles": "5cd1d6b00a9421cd",
+  "statistics": "63a7ca1783d8986c"
+ },
+ "subsurface/dives/Liberty_CCR_header_v1_00000011.dlf.xml": {
+  "dives": 1,
+  "saved": "92f7ec5695865dcb",
+  "details": "c3b154806645ef77",
+  "profiles": "a9089203121889f3",
+  "statistics": "701116d0543d4e35"
+ },
+ "subsurface/dives/SampleDivesV2.ssrf": {
+  "dives": 29,
+  "saved": "b9cd3d6913f4a7cd",
+  "details": "1937339447b89a88",
+  "profiles": "2ad64e9eff0276b0",
+  "statistics": "aba9da073b2402fc"
+ },
+ "subsurface/dives/TestAtmPress.xml": {
+  "dives": 2,
+  "saved": "128c5c1d3c512a44",
+  "details": "87cea6c31166b5be",
+  "profiles": "350d9fd3903e6e22",
+  "statistics": "29e55b937e1e22a3"
+ },
+ "subsurface/dives/TestDiveDM4.xml": {
+  "dives": 1,
+  "saved": "84aa9292c95422e5",
+  "details": "4f175bc945e06677",
+  "profiles": "8e65db7006a31917",
+  "statistics": "b01489c715d96017"
+ },
+ "subsurface/dives/TestDiveDM5.xml": {
+  "dives": 4,
+  "saved": "f81793a6c3779d49",
+  "details": "8bf2076fc0c374d7",
+  "profiles": "56ca15e44c1d969d",
+  "statistics": "08da6d164efa876c"
+ },
+ "subsurface/dives/TestDiveDivelogsDE.udcf": {
+  "dives": 1,
+  "saved": "2a8b6c8e4fe05fbc",
+  "details": "8df176dcaa5af56a",
+  "profiles": "4f25e128523bd725",
+  "statistics": "b2116a7e86559fb2"
+ },
+ "subsurface/dives/TestDiveDivelogsDE.xml": {
+  "dives": 1,
+  "saved": "889cfbfb4579728c",
+  "details": "9054c54ffc45504f",
+  "profiles": "640e2610842eba93",
+  "statistics": "ec4fec8a8862d70a"
+ },
+ "subsurface/dives/TestDiveJDiveLog.jlb": {
+  "dives": 1,
+  "saved": "cdca3b6dc31fe278",
+  "details": "aa994486c3ceee52",
+  "profiles": "95c9e5430ab04043",
+  "statistics": "add130bf8d5d607e"
+ },
+ "subsurface/dives/TestDiveSeabearHUDC.xml": {
+  "dives": 1,
+  "saved": "6c18cd7e57bd2784",
+  "details": "31f6f42ad3411233",
+  "profiles": "6ad49780579ce6fc",
+  "statistics": "8c21140982db847c"
+ },
+ "subsurface/dives/TestDiveSeabearNewFormat.xml": {
+  "dives": 9,
+  "saved": "32f5e7ceba164fb9",
+  "details": "2ac93910b86ba2c1",
+  "profiles": "16713040dfeea0fc",
+  "statistics": "4f0df9c0ddcbed15"
+ },
+ "subsurface/dives/TestDiveShearwaterCloud.xml": {
+  "dives": 2,
+  "saved": "594250541e85d8bc",
+  "details": "5af545fb4ae9f443",
+  "profiles": "acd1aed1716e6f01",
+  "statistics": "5fc9bb53cb6376a0"
+ },
+ "subsurface/dives/TestDiveShearwaterCloudAI.xml": {
+  "dives": 4,
+  "saved": "fccfd18415869730",
+  "details": "75e362854df3b2bb",
+  "profiles": "43e0e8b2f0e806bf",
+  "statistics": "1e2479a0a99ccd18"
+ },
+ "subsurface/dives/TwoTimesTwo.ssrf": {
+  "dives": 4,
+  "saved": "8339604cf6c0de2e",
+  "details": "3b0743bc6135b5c7",
+  "profiles": "712b4ec8854984cc",
+  "statistics": "2313f23ba6dab1df"
+ },
+ "subsurface/dives/abitofeverything.ssrf": {
+  "dives": 18,
+  "saved": "e0c1f2321e37c766",
+  "details": "03b96c2f459c3d0c",
+  "profiles": "0010481c0ce8fc39",
+  "statistics": "ec0da81261800ead"
+ },
+ "subsurface/dives/gps-import.xml": {
+  "dives": 1,
+  "saved": "acf3b9eb638688ad",
+  "details": "88d4aeefe4041d5c",
+  "profiles": "db1bd6315defd302",
+  "statistics": "0984f14f690e0cd4"
+ },
+ "subsurface/dives/merged-tank-sensors.xml": {
+  "dives": 4,
+  "saved": "f8d8f2b65d46f0b4",
+  "details": "9a574887e958141e",
+  "profiles": "76ec023a473afb6f",
+  "statistics": "99d19460b26c75c9"
+ },
+ "subsurface/dives/mergedVyperOstc.xml": {
+  "dives": 4,
+  "saved": "a4f2b72cade10ee4",
+  "details": "b584300e61ac1076",
+  "profiles": "5fb392c1a85c02a8",
+  "statistics": "03b81527bfe3b04f"
+ },
+ "subsurface/dives/ostc.xml": {
+  "dives": 2,
+  "saved": "b0099b94d178fa42",
+  "details": "877835a6c3d70340",
+  "profiles": "c1b8888a0157e5d7",
+  "statistics": "595fd5d62565b2ba"
+ },
+ "subsurface/dives/sac-test.xml": {
+  "dives": 5,
+  "saved": "7de0d9f831495eeb",
+  "details": "c5db242a88a7acb1",
+  "profiles": "0cad8d907d1ad2f7",
+  "statistics": "77510a39588dc3e3"
+ },
+ "subsurface/dives/surface-interval.xml": {
+  "dives": 6,
+  "saved": "a14f2135d2b23587",
+  "details": "1193e3d85ec34422",
+  "profiles": "345ee28e85336142",
+  "statistics": "b73765fc0cf3d24e"
+ },
+ "subsurface/dives/suunto_eon_core_nitrox.xml": {
+  "dives": 1,
+  "saved": "3239717c876aa717",
+  "details": "070af8d3aba743b1",
+  "profiles": "a3f29bad78408800",
+  "statistics": "26c9b785649cf94b"
+ },
+ "subsurface/dives/suunto_nautic_multigas.xml": {
+  "dives": 1,
+  "saved": "534b994cee3ce13a",
+  "details": "22db45bb5202b34e",
+  "profiles": "735f79387c67ced0",
+  "statistics": "83d10ef6347d3fcc"
+ },
+ "subsurface/dives/suunto_nautic_sidemount.xml": {
+  "dives": 1,
+  "saved": "79d34199f5d80453",
+  "details": "04b6ba861592f6e7",
+  "profiles": "cc68ec58f5b55043",
+  "statistics": "09435fe3d1dff7de"
+ },
+ "subsurface/dives/suunto_ocean_air.xml": {
+  "dives": 1,
+  "saved": "baa1939e5abd9bae",
+  "details": "0178359abd7b7823",
+  "profiles": "da42188dcfe550be",
+  "statistics": "1c0115dfb959aac6"
+ },
+ "subsurface/dives/suunto_ocean_nitrox.xml": {
+  "dives": 1,
+  "saved": "7953bf144f67d1c9",
+  "details": "ea7f37f240ae2e08",
+  "profiles": "8198bc6c0b092034",
+  "statistics": "4dea8057372f2073"
+ },
+ "subsurface/dives/tank_pressure.xml": {
+  "dives": 1,
+  "saved": "3df5965b4f1ef0bb",
+  "details": "aeeb3f1f3f63a27e",
+  "profiles": "da7a74fc8a432fff",
+  "statistics": "837b9b0ca4c2b6fd"
+ },
+ "subsurface/dives/test-42-uddf-import-reference.xml": {
+  "dives": 1,
+  "saved": "c2506a5a8323bc68",
+  "details": "f816e587a2210bc3",
+  "profiles": "db529be31eb8a37c",
+  "statistics": "54f8faba69b19c1b"
+ },
+ "subsurface/dives/test-apd-inspiration-reference.xml": {
+  "dives": 1,
+  "saved": "116ecb3397e5e0d2",
+  "details": "e06005d2c06373d1",
+  "profiles": "eefa9dcb813396fe",
+  "statistics": "137824bd167de814"
+ },
+ "subsurface/dives/test-apd-inspiration.uddf": {
+  "dives": 1,
+  "saved": "116ecb3397e5e0d2",
+  "details": "e06005d2c06373d1",
+  "profiles": "eefa9dcb813396fe",
+  "statistics": "137824bd167de814"
+ },
+ "subsurface/dives/test-csv-detail-bare-samples.xml": {
+  "dives": 3,
+  "saved": "c328f17a42b9cabe",
+  "details": "8138430918264494",
+  "profiles": "f86fb94498ff30c4",
+  "statistics": "836bbd8d777e05bc"
+ },
+ "subsurface/dives/test-csv.xml": {
+  "dives": 4,
+  "saved": "b12a564221663e23",
+  "details": "0c66d855d41410e7",
+  "profiles": "b1ee2d8edcbfcbbf",
+  "statistics": "a3f7df198b343af8"
+ },
+ "subsurface/dives/test-export-sensors.uddf": {
+  "dives": 4,
+  "saved": "774e6f4704bf3cc7",
+  "details": "edfa0f399441b4d1",
+  "profiles": "eb969475fd7892b8",
+  "statistics": "62fb1c625cb70dc4"
+ },
+ "subsurface/dives/test-export-sensors.xml": {
+  "dives": 4,
+  "saved": "d8b75bb77edcd926",
+  "details": "33eb5558466da2d5",
+  "profiles": "b1bd80775b77a239",
+  "statistics": "ba071360293dd577"
+ },
+ "subsurface/dives/test-selected-trip-export.xml": {
+  "dives": 5,
+  "saved": "e65cbfbcdba2429e",
+  "details": "92db61e836b3fc4b",
+  "profiles": "01aa05f9e38af780",
+  "statistics": "07b0c76d9492d208"
+ },
+ "subsurface/dives/test-tank-sensor-mapping-merge.xml": {
+  "dives": 4,
+  "saved": "00370de5343b99ac",
+  "details": "bb75ab751d12928a",
+  "profiles": "696f871229fbf35d",
+  "statistics": "99d19460b26c75c9"
+ },
+ "subsurface/dives/test-tank-sensor-mapping.xml": {
+  "dives": 4,
+  "saved": "1e8d955da3d91428",
+  "details": "cb9649d2fe3bad3e",
+  "profiles": "1760efbed17650b7",
+  "statistics": "99d19460b26c75c9"
+ },
+ "subsurface/dives/test-tank-sensors.xml": {
+  "dives": 4,
+  "saved": "1e8d955da3d91428",
+  "details": "cb9649d2fe3bad3e",
+  "profiles": "1760efbed17650b7",
+  "statistics": "99d19460b26c75c9"
+ },
+ "subsurface/dives/test-tsv.xml": {
+  "dives": 4,
+  "saved": "018dde7cd4c7ef07",
+  "details": "d5f9cbee9e779151",
+  "profiles": "b1ee2d8edcbfcbbf",
+  "statistics": "a3f7df198b343af8"
+ },
+ "subsurface/dives/test-uddf-ccr-3.1.uddf": {
+  "dives": 1,
+  "saved": "6eb58f3293a0a1b4",
+  "details": "a5763d56d917d429",
+  "profiles": "9ed39a764c976612",
+  "statistics": "37f9f09e1962d7ee"
+ },
+ "subsurface/dives/test-uddf-ccr-3.2.uddf": {
+  "dives": 1,
+  "saved": "6eb58f3293a0a1b4",
+  "details": "a5763d56d917d429",
+  "profiles": "9ed39a764c976612",
+  "statistics": "37f9f09e1962d7ee"
+ },
+ "subsurface/dives/test-uddf-ccr-reference.xml": {
+  "dives": 1,
+  "saved": "6eb58f3293a0a1b4",
+  "details": "a5763d56d917d429",
+  "profiles": "9ed39a764c976612",
+  "statistics": "37f9f09e1962d7ee"
+ },
+ "subsurface/dives/test-uddf-export-events-import-reference.xml": {
+  "dives": 1,
+  "saved": "28b1a0711bd9c224",
+  "details": "58c6bd9226d49177",
+  "profiles": "8fea68043b84c836",
+  "statistics": "6665a2eae1f9d9b1"
+ },
+ "subsurface/dives/test-uddf-export-events.uddf": {
+  "dives": 1,
+  "saved": "28b1a0711bd9c224",
+  "details": "58c6bd9226d49177",
+  "profiles": "8fea68043b84c836",
+  "statistics": "6665a2eae1f9d9b1"
+ },
+ "subsurface/dives/test-uddf-export-events.xml": {
+  "dives": 1,
+  "saved": "51b48fdb6110ccb5",
+  "details": "e19bd61327e78327",
+  "profiles": "0ffb2bddc95878e2",
+  "statistics": "af13b0c074b6d741"
+ },
+ "subsurface/dives/test-uddf-gf-fallback.uddf": {
+  "dives": 1,
+  "saved": "4b3b0319d1a8b29d",
+  "details": "27f2467afd92663a",
+  "profiles": "83c16789104580d7",
+  "statistics": "890becc55d308e66"
+ },
+ "subsurface/dives/test-uddf-gf-linked.uddf": {
+  "dives": 18,
+  "saved": "8c950c327b0e2232",
+  "details": "a491277d7b2ef28e",
+  "profiles": "7f3fe67b74678e02",
+  "statistics": "dfc7277ba6b1263d"
+ },
+ "subsurface/dives/test-uddf-non-version-namespace.uddf": null,
+ "subsurface/dives/test-uddf-zero-before-positive-reference.xml": {
+  "dives": 1,
+  "saved": "c8528201bbf49468",
+  "details": "1abaade05a584307",
+  "profiles": "fecfb03a5fde682c",
+  "statistics": "408c601ffd313483"
+ },
+ "subsurface/dives/test-uddf-zero-before-positive.uddf": {
+  "dives": 1,
+  "saved": "c8528201bbf49468",
+  "details": "1abaade05a584307",
+  "profiles": "fecfb03a5fde682c",
+  "statistics": "408c601ffd313483"
+ },
+ "subsurface/dives/test0.xml": {
+  "dives": 1,
+  "saved": "48967c52cc2de600",
+  "details": "4b45744b1ea22ef6",
+  "profiles": "0c2ff20c9ba5911e",
+  "statistics": "bb0d7d77375dfca1"
+ },
+ "subsurface/dives/test0b.xml": {
+  "dives": 4,
+  "saved": "7b8dcea664805faf",
+  "details": "55b1f0e259a3d064",
+  "profiles": "18a7796801d7b316",
+  "statistics": "593ac078c52299d8"
+ },
+ "subsurface/dives/test1.xml": {
+  "dives": 1,
+  "saved": "ae1960b16afc4d51",
+  "details": "6a8d1a098161e6f7",
+  "profiles": "0c2ff20c9ba5911e",
+  "statistics": "945946ab86fe6bd8"
+ },
+ "subsurface/dives/test10.xml": {
+  "dives": 1,
+  "saved": "c4cc6c7ec4bb959b",
+  "details": "598e92e31f99e32c",
+  "profiles": "1967fd8468bf8402",
+  "statistics": "39975dc4731c809b"
+ },
+ "subsurface/dives/test11.xml": {
+  "dives": 1,
+  "saved": "f26233921782554b",
+  "details": "7c301ec80b85e0fd",
+  "profiles": "67b5d13a56658c74",
+  "statistics": "cfcfd27e4cefadad"
+ },
+ "subsurface/dives/test12.xml": {
+  "dives": 1,
+  "saved": "6199641fa110eb5e",
+  "details": "4362f4a0bc781b3f",
+  "profiles": "25a01342465daf73",
+  "statistics": "b2c804bd2b569418"
+ },
+ "subsurface/dives/test13.xml": {
+  "dives": 1,
+  "saved": "797a4439a80a64ce",
+  "details": "38c75e437e114398",
+  "profiles": "dbaa877c99fe522d",
+  "statistics": "10bc97919fc96c06"
+ },
+ "subsurface/dives/test14.xml": {
+  "dives": 1,
+  "saved": "848fbc23f5c2ee36",
+  "details": "775e34cca78c9672",
+  "profiles": "89629c6d0201b406",
+  "statistics": "a7d8c17b34676601"
+ },
+ "subsurface/dives/test15.xml": {
+  "dives": 1,
+  "saved": "486e99d24e77bd3a",
+  "details": "9dd776224a92b073",
+  "profiles": "8a588828d8348eb2",
+  "statistics": "04b87d1ee6f04dd6"
+ },
+ "subsurface/dives/test16.xml": {
+  "dives": 1,
+  "saved": "6878df16b306b4a6",
+  "details": "825a6d8469a01fb0",
+  "profiles": "b41c89387bb33e87",
+  "statistics": "851801fff7d884cc"
+ },
+ "subsurface/dives/test17.xml": {
+  "dives": 1,
+  "saved": "e4097b9484a0481c",
+  "details": "4ff7efeb8e6d8eea",
+  "profiles": "ff50a78cc90199c5",
+  "statistics": "329f5d9dafaa6761"
+ },
+ "subsurface/dives/test18.xml": {
+  "dives": 1,
+  "saved": "d5504c24415bbb09",
+  "details": "2154797798edecf4",
+  "profiles": "d91917ff7674c431",
+  "statistics": "749a5338e32c0955"
+ },
+ "subsurface/dives/test19.xml": {
+  "dives": 1,
+  "saved": "af30d77be5b0c811",
+  "details": "4c02a704cf22da9f",
+  "profiles": "f77ea34c09f8dc47",
+  "statistics": "5f19f5414fade221"
+ },
+ "subsurface/dives/test2.xml": {
+  "dives": 1,
+  "saved": "4950eddcbcfd1d00",
+  "details": "688326ea2cc41935",
+  "profiles": "3a3ae6c4624c94f8",
+  "statistics": "add8d1b98abff3b5"
+ },
+ "subsurface/dives/test20.xml": {
+  "dives": 1,
+  "saved": "727c12827b445569",
+  "details": "a5d46902c6b140f6",
+  "profiles": "4c339d635e6388ea",
+  "statistics": "d222f282e2fbf175"
+ },
+ "subsurface/dives/test21.xml": {
+  "dives": 1,
+  "saved": "b6727e687de03073",
+  "details": "fbf13704ec2bc76b",
+  "profiles": "e9bea68f022413cd",
+  "statistics": "e971aa5ad4b974e4"
+ },
+ "subsurface/dives/test22.xml": {
+  "dives": 1,
+  "saved": "5a40f978f1c086e2",
+  "details": "855cce6d291c9539",
+  "profiles": "e9bea68f022413cd",
+  "statistics": "eddc8d975396f0dc"
+ },
+ "subsurface/dives/test23.xml": {
+  "dives": 2,
+  "saved": "984772784bbe9e04",
+  "details": "6cc4f1e51f584bc1",
+  "profiles": "35bbf5208affecba",
+  "statistics": "75939c31ab4d1f4e"
+ },
+ "subsurface/dives/test24.xml": null,
+ "subsurface/dives/test25.xml": {
+  "dives": 1,
+  "saved": "ccc79744126579f0",
+  "details": "49ef87bdc1705759",
+  "profiles": "53e0ef4cf781ef32",
+  "statistics": "18aeb2b13f5c2303"
+ },
+ "subsurface/dives/test26.xml": {
+  "dives": 1,
+  "saved": "ec818ae4dc050305",
+  "details": "169f7a4261e8fbb7",
+  "profiles": "53e0ef4cf781ef32",
+  "statistics": "7dd253b5eed828dd"
+ },
+ "subsurface/dives/test27.xml": {
+  "dives": 1,
+  "saved": "06cd65975e457f29",
+  "details": "502f6733d60572d4",
+  "profiles": "8a0bc02fbee81837",
+  "statistics": "c615b128d52da85e"
+ },
+ "subsurface/dives/test28.xml": {
+  "dives": 1,
+  "saved": "f5a1dbefd03ec8eb",
+  "details": "b215185828e42768",
+  "profiles": "7d26e03dd3e15785",
+  "statistics": "0a9fcef489e32ea9"
+ },
+ "subsurface/dives/test29.xml": {
+  "dives": 4,
+  "saved": "65edd6532a16b81b",
+  "details": "57088ddf6c9b8a17",
+  "profiles": "23e44e370fee6ab5",
+  "statistics": "2dc47766f226f712"
+ },
+ "subsurface/dives/test3.xml": {
+  "dives": 1,
+  "saved": "6230c35d43e9be19",
+  "details": "de4fd3c6dcc9a396",
+  "profiles": "9ca15d3c4a4cc608",
+  "statistics": "9a0ff46aebd3598a"
+ },
+ "subsurface/dives/test30.xml": {
+  "dives": 1,
+  "saved": "4a6a133e8e156e2b",
+  "details": "c6703a8b49f2b5d5",
+  "profiles": "a6f55f44342289a7",
+  "statistics": "45203df299763ba9"
+ },
+ "subsurface/dives/test31.xml": {
+  "dives": 1,
+  "saved": "e373a9985639e5b7",
+  "details": "44a15f62357ce854",
+  "profiles": "4536fc2c7f8fa167",
+  "statistics": "ebc71f50122ece37"
+ },
+ "subsurface/dives/test32.xml": {
+  "dives": 1,
+  "saved": "509c0d70a14e8a3f",
+  "details": "8bad5c7009c20ab4",
+  "profiles": "1f903c141f8c18d7",
+  "statistics": "10bad34fd37c75fe"
+ },
+ "subsurface/dives/test33.xml": {
+  "dives": 1,
+  "saved": "db913a379263e49f",
+  "details": "4c5f7d4c01c5bd0f",
+  "profiles": "591befbb8ba0f917",
+  "statistics": "ba5572d2fd73e217"
+ },
+ "subsurface/dives/test34.xml": {
+  "dives": 1,
+  "saved": "d22009d92ca0e19e",
+  "details": "799145e99e990356",
+  "profiles": "48f23fc115f97d73",
+  "statistics": "98f1302dd6248a13"
+ },
+ "subsurface/dives/test35.xml": {
+  "dives": 1,
+  "saved": "05d3b531dd470927",
+  "details": "84561048602d68dc",
+  "profiles": "c5c23ce1a1720955",
+  "statistics": "b3e45d2eead306a5"
+ },
+ "subsurface/dives/test36.xml": {
+  "dives": 1,
+  "saved": "2fa43933ec51ca57",
+  "details": "0f97ec9832a3e7ac",
+  "profiles": "655b08bae1dda73e",
+  "statistics": "5e6837133c51311e"
+ },
+ "subsurface/dives/test38.xml": {
+  "dives": 1,
+  "saved": "283bfe8a997559fd",
+  "details": "405312b9e842c9b5",
+  "profiles": "0c2ff20c9ba5911e",
+  "statistics": "bc870bf21b502fa8"
+ },
+ "subsurface/dives/test4.xml": {
+  "dives": 1,
+  "saved": "5dea86fd60a24fc5",
+  "details": "a3eea226607b6e37",
+  "profiles": "1331e93fb8ae0716",
+  "statistics": "ccf676bfb6caf8a0"
+ },
+ "subsurface/dives/test40-42.xml": {
+  "dives": 3,
+  "saved": "5d515bbed90c6d3e",
+  "details": "764fd283a1c5a60c",
+  "profiles": "ead3963c996ffc86",
+  "statistics": "3fd2948782e48926"
+ },
+ "subsurface/dives/test40.xml": {
+  "dives": 1,
+  "saved": "b5ead58e603b50bc",
+  "details": "3a66e0f4083a1a52",
+  "profiles": "6530db3aa0ddb609",
+  "statistics": "a9604a24abfe4458"
+ },
+ "subsurface/dives/test42-csv.xml": {
+  "dives": 1,
+  "saved": "37d7239a521dcfc5",
+  "details": "f031c7c45819f869",
+  "profiles": "55382f5b65ea9bb8",
+  "statistics": "3a13ef390b1df0fd"
+ },
+ "subsurface/dives/test42.uddf": {
+  "dives": 1,
+  "saved": "c2506a5a8323bc68",
+  "details": "f816e587a2210bc3",
+  "profiles": "db529be31eb8a37c",
+  "statistics": "54f8faba69b19c1b"
+ },
+ "subsurface/dives/test42.xml": {
+  "dives": 1,
+  "saved": "a518daa5bda093ae",
+  "details": "2caa48327e47d13b",
+  "profiles": "469a30c31481081f",
+  "statistics": "8c158de073f5695b"
+ },
+ "subsurface/dives/test43.xml": {
+  "dives": 1,
+  "saved": "2122859e246f264f",
+  "details": "d56046e16aeef771",
+  "profiles": "75fc3ec3e5aa58b3",
+  "statistics": "07102dab34357112"
+ },
+ "subsurface/dives/test44.xml": {
+  "dives": 1,
+  "saved": "a5b9a087b021d63c",
+  "details": "3305540156e7f93d",
+  "profiles": "75fc3ec3e5aa58b3",
+  "statistics": "07102dab34357112"
+ },
+ "subsurface/dives/test47+48.xml": {
+  "dives": 1,
+  "saved": "dc98bbaba8aa7ad6",
+  "details": "bcf6dfd6d453f9bd",
+  "profiles": "3bbe2d35b74e779e",
+  "statistics": "e4174cf6eb9799b2"
+ },
+ "subsurface/dives/test47.xml": {
+  "dives": 1,
+  "saved": "5e071f1508294339",
+  "details": "6946b3875962e9a8",
+  "profiles": "3bbe2d35b74e779e",
+  "statistics": "e4174cf6eb9799b2"
+ },
+ "subsurface/dives/test47b.xml": {
+  "dives": 1,
+  "saved": "5221b8a6fc7e3263",
+  "details": "4c7c3a86b00c4fb9",
+  "profiles": "3bbe2d35b74e779e",
+  "statistics": "e4174cf6eb9799b2"
+ },
+ "subsurface/dives/test47c.xml": {
+  "dives": 2,
+  "saved": "6229758f58003c5b",
+  "details": "b9dc237ebe091782",
+  "profiles": "895eda7b3ceb0d3b",
+  "statistics": "01049d6999fca04e"
+ },
+ "subsurface/dives/test48+47.xml": {
+  "dives": 1,
+  "saved": "dc98bbaba8aa7ad6",
+  "details": "bcf6dfd6d453f9bd",
+  "profiles": "3bbe2d35b74e779e",
+  "statistics": "e4174cf6eb9799b2"
+ },
+ "subsurface/dives/test48.xml": {
+  "dives": 1,
+  "saved": "10cd3c67d60f37c4",
+  "details": "93a0eaab6bb2e6ef",
+  "profiles": "a61be8e7f729c124",
+  "statistics": "e4174cf6eb9799b2"
+ },
+ "subsurface/dives/test5.xml": {
+  "dives": 1,
+  "saved": "9233a1bc05d7e44c",
+  "details": "50e5d0e3736e9805",
+  "profiles": "b6d3b08db73a7686",
+  "statistics": "d5fbb637faf1d266"
+ },
+ "subsurface/dives/test50.xml": {
+  "dives": 3,
+  "saved": "2019b33336f9d3bc",
+  "details": "849fa00d17e28b84",
+  "profiles": "22a7a76e2a41bce5",
+  "statistics": "18f124f4d01d0192"
+ },
+ "subsurface/dives/test51.xml": {
+  "dives": 1,
+  "saved": "a95cc7034efc1e29",
+  "details": "e8c3fd7f39d7137d",
+  "profiles": "16fbba293281fe82",
+  "statistics": "b2a62cbd9ac5322e"
+ },
+ "subsurface/dives/test6.xml": {
+  "dives": 1,
+  "saved": "35857db2dc43a323",
+  "details": "d37d310e907e1f4e",
+  "profiles": "f62df881a75dd5ff",
+  "statistics": "6480208cb3f9f3ca"
+ },
+ "subsurface/dives/test7.xml": {
+  "dives": 1,
+  "saved": "e312d93ab63392ec",
+  "details": "a29bf8d8b1ba95ab",
+  "profiles": "7053a61bebd0636d",
+  "statistics": "7964c71e59ffbc2c"
+ },
+ "subsurface/dives/test8.xml": {
+  "dives": 1,
+  "saved": "c2cf4de43428fdf1",
+  "details": "9ff26fbc1a0ac3e3",
+  "profiles": "885c68f32f07d99a",
+  "statistics": "04278005850eda30"
+ },
+ "subsurface/dives/test9.xml": {
+  "dives": 1,
+  "saved": "3c524805cb6a8acd",
+  "details": "7f6f72e6b7922ea0",
+  "profiles": "5695bb7613701b50",
+  "statistics": "74763ebca8870a98"
+ },
+ "subsurface/dives/test9a.xml": {
+  "dives": 1,
+  "saved": "88810ad2ee96affe",
+  "details": "1777a13678ae2a1f",
+  "profiles": "2e141e4dd534d28f",
+  "statistics": "92271809bfe88c07"
+ },
+ "subsurface/dives/testsensormove.xml": {
+  "dives": 1,
+  "saved": "ef8beda903323f73",
+  "details": "17c91722f9e0ef73",
+  "profiles": "43cc1a6d6e788f40",
+  "statistics": "ef505ae9db86dc7e"
+ },
+ "subsurface/dives/vyper.xml": {
+  "dives": 2,
+  "saved": "978c4a355ea1087e",
+  "details": "c375f767e8d1696e",
+  "profiles": "37a19bf57e2b9f02",
+  "statistics": "414721560251efbf"
+ },
+ "subsurface.xml": {
+  "dives": 186,
+  "saved": "06433f043131d751",
+  "details": "5640c796e679597c",
+  "profiles": "416d49e3fb476fb2",
+  "statistics": "c20c025273bd86b2"
+ }
+}

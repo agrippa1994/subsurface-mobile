@@ -18,9 +18,9 @@ either matches or produces a finding.
 | Build | `npx expo prebuild` then `npx expo run:ios --device` |
 | Configuration | **Debug**. `__DEV__` must be true - the Developer section is the import route that needs no picker |
 | Device | iPhone, iOS 26, Developer Mode on, paired and trusted |
-| Host suite | `npm test` green and `SSRF_ASAN=1 npm test` clean before starting |
+| Host suite | `npm test` green before starting |
 | Submodule pin | `e6ebf3c5e` (`git submodule status`) |
-| Core version | `6.0.5873` (`modules/ssrf-core/cpp/CORE_MANIFEST.md`) |
+| Core version | `6.0.5873` (`modules/ssrf-core/PORT.md`) |
 | Logbook | the bundled sample, restored via Settings > Logbook > "Restore the sample logbook" |
 | Appearance | start in dark; section E flips it |
 

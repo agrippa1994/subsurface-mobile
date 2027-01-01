@@ -18,7 +18,6 @@ beforeEach(async () => {
   directory = tempDir('logbook-e2e-');
   path = join(directory, 'logbook.ssrf');
   host = new SsrfHost();
-  await host.configure();
 });
 
 afterEach(async () => {
@@ -30,7 +29,6 @@ afterEach(async () => {
 async function reopen() {
   await host.close();
   host = new SsrfHost();
-  await host.configure();
   await host.loadFromXML(path);
   return host.listDives();
 }

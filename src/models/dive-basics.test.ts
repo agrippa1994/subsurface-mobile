@@ -130,7 +130,7 @@ describe('validateDiveBasics', () => {
     expect(errors.maxDepthText).toMatch(/how deep/);
   });
 
-  it('refuses what the bindings would', () => {
+  it('refuses what the core would', () => {
     const check = (over: Partial<DiveBasicsDraft>) =>
       validateDiveBasics(draft(over), METRIC_UNITS, NEW);
     expect(check({ durationText: 'long' }).durationText).toBeDefined();

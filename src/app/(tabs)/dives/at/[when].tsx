@@ -2,7 +2,7 @@
 // A dive by its start time, for links from outside the app.
 //
 // A widget names a dive by when it started rather than by id: ids are
-// process-local and reassigned on every load (modules/ssrf-core/cpp/API.md),
+// process-local and reassigned on every load (modules/ssrf-core/API.md),
 // and a widget's link outlives the process that wrote it. This route waits for
 // the dive list, finds the dive and hands over to the dive screen; a dive that
 // is no longer there (deleted, or the logbook replaced) lands on the list.

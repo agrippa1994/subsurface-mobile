@@ -1,11 +1,16 @@
 // AI-generated (Claude)
 // Public TypeScript API of the ssrf-core native module.
 //
-// The functions are api.ts's; this file is what carries their calls to the one native
-// entry point (`call(method, argsJson)`) and back. The native module owns the in-memory
-// divelog; all values are the core's raw integer units - see types/.
+// The functions are api.ts's; this file is what carries their calls to the core's one entry
+// point (`call(method, argsJson)`) and back. The core (core/) owns the in-memory divelog; all
+// values are its raw integer units - see types/. Native code is only what talks to a dive
+// computer (../dc).
+import './native';
+
 import SsrfCoreModule from './SsrfCoreModule';
 import { createCore, type AsyncCore, type Carrier } from './api';
+import { call as coreCall, callAsync } from './core/api/api';
+import { subscribeDownloadEvents } from './core/api/download';
 import type { CoreMethod, CoreReplies } from './methods';
 import {
   LogbookLockedError,
@@ -56,16 +61,16 @@ const call: Carrier = <M extends CoreMethod, T>(
   args: object = {},
   read?: (reply: CoreReplies[M]) => T,
 ) => {
-  const reply = open<M>(SsrfCoreModule.call(method, JSON.stringify(args)));
+  const reply = open<M>(coreCall(method, JSON.stringify(args)));
   return read ? read(reply) : reply;
 };
 
 let queue: Promise<unknown> = Promise.resolve();
 
-/** In the order asked for, though each runs on a thread of its own. */
+/** In the order asked for. */
 function callInBackground<M extends CoreMethod>(method: M, args: object): Promise<CoreReplies[M]> {
   const reply = queue.then(async () =>
-    open<M>(await SsrfCoreModule.callAsync(method, JSON.stringify(args))),
+    open<M>(await callAsync(method, JSON.stringify(args))),
   );
   queue = reply.catch(() => undefined);
   return reply;
@@ -114,7 +119,6 @@ export const {
   readSharedDive,
   previewSharedDive,
   addSharedDive,
-  configure,
   configurePreferences,
   defaultCylinder,
   listDives,
@@ -177,21 +181,20 @@ const later = (async (method: CoreMethod, args: object = {}, read?: (reply: neve
 
 /**
  * What takes long enough on a large logbook to be felt: it parses files, or the whole log
- * again. The same functions, off the JS thread, so that the screen goes on moving.
+ * again. The same functions in slices of a few milliseconds, so that the screen goes on
+ * moving (core/steps.ts).
  *
- * The core does one thing at a time. A call on this thread meanwhile waits for these to
- * finish, and the screen with it, so do not read the log until they have.
+ * A read meanwhile gets the log as it was. A change or a save finishes these first, and the
+ * screen waits for it.
  */
 export const background: Pick<
   AsyncCore,
   'loadFromXML' | 'importFile' | 'dcDownloadAccept' | 'undo' | 'redo' | 'primeHistory'
 > = createCore(later) as unknown as AsyncCore;
 
-/** Native pushes: download progress, scan results, the state of the adapter. */
+/** Download progress, scan results, the state of the adapter. */
 export function addCoreEventListener(listener: (event: CoreEvent) => void): { remove(): void } {
-  return SsrfCoreModule.addListener('onCoreEvent', ({ json }: { json: string }) => {
-    listener(JSON.parse(json) as CoreEvent);
-  });
+  return { remove: subscribeDownloadEvents(listener) };
 }
 
 /**

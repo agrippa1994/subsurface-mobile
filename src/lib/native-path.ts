@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// The C++ core takes plain filesystem paths, expo-file-system `file://` URIs. A
+// The core takes plain filesystem paths, expo-file-system `file://` URIs. A
 // name may hold any character, `#` and `%` included, so both directions go through
 // here: a hand-built `'file://' + encodeURI(path)` leaves `#` alone and names
 // another file.

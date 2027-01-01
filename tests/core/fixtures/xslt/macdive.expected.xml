@@ -1,0 +1,86 @@
+<?xml version="1.0"?>
+<divelog program="subsurface-import" version="2">
+  <settings>
+    <divecomputerid deviceid="ffffffff" model="" serial=""/>
+    <divecomputerid deviceid="ffffffff" model="" serial="0"/>
+    <divecomputerid deviceid="ffffffff" model="" serial=""/>
+  </settings>
+  <dives>
+    <dive number="0" rating="18" date="2011-05-06" duration="0:00 min" tags="&lt;x&gt;,&lt;x&gt;,a &quot;q&quot; b,">
+      <location>Line
+break</location>
+      <gps>200.05 23.8836</gps>
+      <gps>2785 abc</gps>
+      <notes>Line
+break</notes>
+      <cylinder o2="21%" he="abc%" start="1.45 bar" end="0.5 bar" size="NaN l" description="&#x1F600; dive"/>
+      <cylinder o2="0.32%" he="200.05%" start="1.24 bar"/>
+      <cylinder o2="200.05%" end="0.02 bar" size="" description="Line&#10;break"/>
+      <event name="gaschange" time="0:00" value="NaN"/>
+      <event name="gaschange" time="1:37" value="13110477.12"/>
+      <event name="gaschange" time="1:34" value="NaN"/>
+      <divemaster>Line
+break</divemaster>
+      <buddy>, Blaue Grotte &amp; Höhle, 😀 dive</buddy>
+      <weightsystem weight="5.67 kg" description="unknown"/>
+      <divecomputer deviceid="ffffffff" model="">
+        <depth max="9.75 m" mean="NaN m"/>
+        <temperature air="NaN C" water="0.0 C"/>
+        <extradata key="current" value="&lt;x&gt;"/>
+        <extradata key="entryType" value="&lt;x&gt;"/>
+        <sample time="NaN:NaN min" depth="30.48 m" pressure="4.48 bar" temp="-6.1 C"/>
+        <sample time="2:32 min" depth="NaN m" pressure="4.48 bar"/>
+        <sample time="" depth="NaN m" pressure="0.03 bar" temp="-10.8 C"/>
+        <sample time="0:07 min" depth="0.14 m" pressure="-0.21 bar" temp="93.4 C"/>
+        <sample time="0:21 min" depth="2.21 m" temp="-17.6 C"/>
+      </divecomputer>
+    </dive>
+    <dive number="647" rating="21" date="2012-1-2 9:05" duration="0:07 min" tags="Blaue Grotte &amp; H&#xF6;hle,,">
+      <location>😀 dive</location>
+      <gps>0.45 1e2</gps>
+      <notes>Foo</notes>
+      <cylinder o2="180.39%" he="abc%" size="1205.7 l" workpressure="0.5 bar" description="Blaue Grotte &amp; H&#xF6;hle"/>
+      <cylinder he="245%" start="1.45 bar" size="NaN l"/>
+      <cylinder o2="200.05%" he="7.25%" start="0.5 bar" end="0.5 bar" size="267.09 l" workpressure="6.98 bar" description="&#x1F600; dive"/>
+      <event name="gaschange" time="0:00" value="NaN"/>
+      <event name="gaschange" time="1:41" value="NaN"/>
+      <event name="gaschange" time="1:41" value="475336.05"/>
+      <buddy>, two  spaces</buddy>
+      <weightsystem weight="24.81 kg" description="unknown"/>
+      <divecomputer deviceid="ffffffff" model="">
+        <depth max="0 m" mean="30.48 m"/>
+        <temperature air="-19.4 C" water="NaN C"/>
+        <extradata key="entryType" value="Blaue Grotte &amp; H&#xF6;hle"/>
+        <sample time="NaN:NaN min" depth="NaN m" temp="NaN C"/>
+        <sample time="0:07 min" depth="NaN m" pressure="193.19 bar"/>
+        <sample time="0:00 min" depth="NaN m" pressure="6.98 bar" temp="37.8 C"/>
+        <sample time="1:41 min" depth="9.75 m"/>
+        <sample time="" depth="NaN m" pressure="1.45 bar" temp="-10.8 C"/>
+      </divecomputer>
+    </dive>
+    <dive number="180.88" date="2011-05-06" duration="NaN:NaN min" tags=",Line&#10;break,&lt;x&gt;">
+      <location debug="true">two  spaces / Foo</location>
+      <gps>200.05 0.32</gps>
+      <notes>Foo</notes>
+      <cylinder o2="101.3%" start="6.98 bar" end="2.21 bar" size="NaN l" workpressure="0.86 bar" description="Line&#10;break"/>
+      <cylinder o2="65%" he="101.3%" start="13.79 bar" size="319.61 l" workpressure="3.77 bar" description="&lt;x&gt;"/>
+      <cylinder he="1351%" start="1.24 bar" description="&lt;x&gt;"/>
+      <event name="gaschange" time="0:00" value="NaN"/>
+      <event name="gaschange" time="0:00" value="6638861.8"/>
+      <event name="gaschange" time="NaN:NaN" value="NaN"/>
+      <buddy>&lt;x&gt;</buddy>
+      <weightsystem weight="0" description="unknown"/>
+      <divecomputer deviceid="ffffffff" model="">
+        <depth max="16.67 m" mean="NaN m"/>
+        <temperature air="-8.4 C" water="38.5 C"/>
+        <extradata key="current" value="Foo"/>
+        <extradata key="surfaceConditions" value="a &quot;q&quot; b"/>
+        <sample time="1:40 min" depth="0.1 m" pressure="0.69 bar"/>
+        <sample time="-1:-03 min" depth="3.81 m" pressure="0 bar" temp="-7.8 C"/>
+        <sample time="" depth="0.1 m" temp="-17.6 C"/>
+        <sample time="" depth="0.1 m" temp="18.3 C"/>
+        <sample time="1:05 min" depth="5.49 m" pressure="0.02 bar" temp="-17.6 C"/>
+      </divecomputer>
+    </dive>
+  </dives>
+</divelog>

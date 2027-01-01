@@ -4,7 +4,7 @@
 // Most of the app formats in TypeScript (src/models/units.ts), but three things
 // are written by the core: the planner's notes, the configurable statistics'
 // binners and axis titles, and the CSV stylesheets. Each takes the app's
-// per-quantity `units` (cpp/bindings/marshal.cpp, units_from_json) and must show
+// per-quantity `units` (modules/ssrf-core/src/core/api/marshal.ts, units_from_json) and must show
 // a mixed choice - feet with bar, say - rather than all metric or all imperial.
 
 import { readFileSync } from 'node:fs';
@@ -20,7 +20,6 @@ let host: SsrfHost;
 
 beforeAll(async () => {
   host = new SsrfHost();
-  await host.configure();
   await host.loadFromXML(fixture('abitofeverything.ssrf'));
 });
 

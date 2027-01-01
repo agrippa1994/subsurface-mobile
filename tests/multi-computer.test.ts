@@ -1,5 +1,5 @@
 // AI-generated (Claude)
-// A dive recorded by several computers, through the bindings: what the detail
+// A dive recorded by several computers, through the core: what the detail
 // screen relies on when it switches between them. Dive 224 of abitofeverything
 // has three, whose figures all differ.
 

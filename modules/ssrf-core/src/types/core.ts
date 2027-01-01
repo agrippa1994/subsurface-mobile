@@ -29,17 +29,9 @@ export type CorePreferences = {
   defaultCylinder?: string;
 };
 
-// Native surface exposed by the Swift/Kotlin module definition.
-export type SsrfCoreNativeModule = {
-  // The whole core API. Returns the JSON envelope described in cpp/api.h.
-  call(method: string, argsJson: string): string;
-  // The same, on a thread of its own.
-  callAsync(method: string, argsJson: string): Promise<string>;
-};
-
-/** Thrown by every wrapper in index.ts when the native call reports failure. */
+/** Thrown by every wrapper in index.ts when the core reports failure. */
 export class SsrfCoreError extends Error {
-  /** Messages the C++ core routed through report_error during the call. */
+  /** Messages the core routed through report_error during the call. */
   readonly coreErrors: string[];
 
   constructor(message: string, coreErrors: string[] = []) {

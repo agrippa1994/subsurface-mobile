@@ -18,7 +18,7 @@ endif()
 
 set(CPP "${CMAKE_CURRENT_SOURCE_DIR}/../cpp")
 # nlohmann/json.hpp, which ssrf-core vendors.
-set(JSON "${CMAKE_CURRENT_SOURCE_DIR}/../../ssrf-core/cpp/third_party")
+set(JSON "${CMAKE_CURRENT_SOURCE_DIR}/../../ssrf-core/dc/third_party")
 add_library(gitsync SHARED "${CPP}/git-sync-core.cpp" "${CPP}/git-sync-call.cpp" src/main/cpp/git-sync-jni.cpp)
 target_include_directories(gitsync PRIVATE "${CPP}" "${JSON}" "${VENDOR}/include")
 

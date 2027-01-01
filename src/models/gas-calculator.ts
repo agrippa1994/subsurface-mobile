@@ -1,6 +1,6 @@
 // AI-generated (Claude)
 // The gas calculator on the Tools tab, minus the rendering. Every depth comes from
-// the core through `gasInfo` (cpp/bindings/planner.cpp).
+// the core through `gasInfo` (modules/ssrf-core/src/core/api/planner.ts).
 
 import type { GasInfoInput, GasInfoRow } from './index';
 import type { MixInput } from './mix-input';

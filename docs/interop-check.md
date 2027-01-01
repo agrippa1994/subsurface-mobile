@@ -15,7 +15,7 @@ there is nothing to automate against the binary a user actually runs.
 | Fact | Value |
 | --- | --- |
 | Desktop | `/Applications/Subsurface.app`, version from its `Info.plist` (was `6.0.5592-CICD-release` when this was written) |
-| App core | pin `e6ebf3c5e`, core version `6.0.5873` (`modules/ssrf-core/cpp/CORE_MANIFEST.md`) |
+| App core | pin `e6ebf3c5e`, core version `6.0.5873` (`modules/ssrf-core/PORT.md`) |
 | Data format | `dataformat_version` is a compile-time `3` on both sides (`subsurface/core/version.h`) |
 
 Note the skew direction: the app is built on a core *newer* than the installed
@@ -48,15 +48,14 @@ baseline A1 is a round trip of.
    - cylinders: type, size, working pressure, start and end pressure, gas mix
    - water and air temperature
    - sample count and the shape of the profile (A2 especially - that profile
-     came out of `cpp/bindings/suunto-xml.cpp`, not out of an XML file)
+     came out of `src/core/api/suunto-xml.ts`, not out of an XML file)
    - events, including gas switches
    - buddy, divemaster, rating, visibility, suit, tags, notes (A3)
    - dive site name and GPS position (A3)
    - SAC, OTU, CNS
 4. The stronger check, worth doing at least for A1: in desktop, **Save As** to a
    copy, then `diff` that copy against the app's file. Also run both files
-   through the app's own core - `modules/ssrf-core/scripts/build-host.sh <file>`
-   - so the comparison is of parsed models, not of text layout.
+   through the app's own core (`tests/harness/ssrf-host.ts`), so the comparison is of parsed models, not of text layout.
 
 ## What is allowed to differ
 
@@ -83,18 +82,15 @@ The writer is not where to look first: `core/save-xml.cpp` is vendored
 **unpatched**, contains no `prefs.` references, and the file carries no app
 provenance. In order of suspicion:
 
-1. **Shim overrides on the save path** -
-   `modules/ssrf-core/cpp/shim/override/filterconstraint.cpp` is a
-   reimplementation and `save-xml.cpp` includes `filterconstraint.h`. Also
-   `format.cpp`, `qthelper.cpp`, `gettext.cpp`.
-2. **Patch `0006-xslt-match-namespace-declaration`**, the only patch on the
-   read path (`core/parse-xml.cpp`) - relevant if the app *read* something
-   wrongly rather than wrote it.
+1. **The port of the save path** - `modules/ssrf-core/src/core/save-xml.ts` and `format.ts`.
+2. **The port of the read path** - `parse-xml.ts`, `parse.ts` and the fixups in `dive.ts`, if the
+   app *read* something wrongly rather than wrote it. `modules/ssrf-core/PORT.md` lists the
+   differences that are deliberate.
 3. **Version skew** between the pin and the installed desktop. Check the
-   upstream history of the element in question before assuming a shim bug.
+   upstream history of the element in question before assuming a bug of the port.
 
-Identify the source before changing anything. A C++ change must be followed by
-`npm test` and `SSRF_ASAN=1 npm test`.
+Identify the source before changing anything. A change must be followed by
+`npm test`.
 
 ## Known gap
 
